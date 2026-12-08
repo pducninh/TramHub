@@ -1,0 +1,54 @@
+@model List<StationListItem>
+@{
+    ViewData["Title"] = "Trạm sạc";
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Trạm sạc <span class="badge bg-secondary">@Model.Count</span></h1>
+    @if (isOwner)
+    {
+        <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm trạm</a>
+    }
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Chưa có trạm nào.</div>
+}
+else
+{
+    <div class="row g-3">
+    @foreach (var i in Model)
+    {
+        var s = i.Station;
+        <div class="col-md-6 col-xl-4">
+            <div class="card shadow-sm h-100 @(s.DangHoatDong ? "" : "opacity-75")">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <h5 class="card-title mb-1">@s.TenTram</h5>
+                        @if (!s.DangHoatDong) { <span class="badge bg-secondary align-self-start">Ngừng</span> }
+                    </div>
+                    <div class="font-mono text-ev mb-2">@s.MaTram</div>
+                    @if (!string.IsNullOrEmpty(s.DiaChi)) { <div class="small text-secondary mb-2"><i class="bi bi-geo-alt"></i> @s.DiaChi</div> }
+                    <div class="small">
+                        <div>Phiên đã nhập: <b>@i.SoPhien.ToString("N0")</b> · @i.TongKwh.ToString("N0") kWh</div>
+                        <div>Phiên gần nhất: @(i.PhienCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "—")</div>
+                        <div>Đơn giá: @(s.DonGiaKwh is decimal gia ? gia.ToString("N0") + " đ/kWh" : "chưa khai báo")</div>
+                        @if (i.Models.Count > 0)
+                        {
+                            <div class="mt-1">@foreach (var m in i.Models) { <span class="badge text-bg-light border me-1">@m</span> }</div>
+                        }
+                    </div>
+                </div>
+                @if (isOwner)
+                {
+                    <div class="card-footer bg-white text-end">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@s.Id"><i class="bi bi-pencil"></i> Sửa</a>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    </div>
+}

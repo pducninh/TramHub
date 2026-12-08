@@ -1,0 +1,30 @@
+﻿@{
+    ViewData["Title"] = "Tích điểm trạm sạc";
+}
+
+<div class="py-5 text-center">
+    <div class="display-6 fw-bold mb-2"><i class="bi bi-ev-station text-success"></i> EVStation</div>
+    <p class="lead text-secondary mb-4">Sạc xe tại trạm – tích điểm – đổi quà rửa xe, cà phê và nhiều dịch vụ khác.</p>
+
+    <div class="row g-3 justify-content-center">
+        <div class="col-12 col-md-5">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-camera"></i> Khách hàng</h5>
+                    <p class="card-text text-secondary">Gửi ảnh chụp màn hình phiên sạc để tích điểm.</p>
+                    <a class="btn btn-success" href="/TichDiem"><i class="bi bi-camera"></i> Gửi phiếu tích điểm</a>
+                    <a class="btn btn-outline-success" asp-controller="Khach" asp-action="Index">Ví điểm &amp; đổi quà</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-5">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-building"></i> Chủ trạm &amp; nhân viên</h5>
+                    <p class="card-text text-secondary">Quản lý trạm, nhập dữ liệu phiên sạc, đối soát điểm.</p>
+                    <a class="btn btn-primary" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

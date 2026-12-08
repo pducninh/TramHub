@@ -1,0 +1,69 @@
+@model ImportResultViewModel
+@{
+    ViewData["Title"] = "Kết quả nhập file";
+    var o = Model.Outcome;
+    var b = o.Batch!;
+}
+
+<h1 class="h4 mb-3">Kết quả nhập: <span class="text-secondary">@Model.TenFile</span></h1>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm"><div class="card-body"><div class="label">Phiên mới</div><div class="value text-success">@b.SoMoi</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm"><div class="card-body"><div class="label">Đã có từ trước</div><div class="value">@b.SoTrung</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm"><div class="card-body"><div class="label">Lỗi / không nhập</div><div class="value @(b.SoLoi > 0 ? "text-danger" : "")">@b.SoLoi</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat-card shadow-sm"><div class="card-body"><div class="label">kWh mới</div><div class="value">@b.TongKwhMoi.ToString("N1")</div></div></div></div>
+</div>
+
+@if (b.TuNgay != null)
+{
+    <p>Các phiên mới từ <b>@b.TuNgay?.ToString("dd/MM/yyyy HH:mm")</b> đến <b>@b.DenNgay?.ToString("dd/MM/yyyy HH:mm")</b>.</p>
+}
+
+@{ var ds = o.DoiSoat; }
+@if (ds.XacNhan + ds.CanXemLai + ds.KhongTimThay > 0)
+{
+    <div class="alert alert-success">
+        <div class="fw-semibold mb-1"><i class="bi bi-arrow-repeat"></i> Đối soát phiếu tích điểm</div>
+        <div>Cộng điểm tự động: <b>@ds.XacNhan</b> phiếu (@ds.DiemCong.ToString("N0") điểm)</div>
+        @if (ds.CanXemLai > 0) { <div>Cần xem lại: <b>@ds.CanXemLai</b> phiếu · <a asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai">Xem ngay</a></div> }
+        @if (ds.KhongTimThay > 0) { <div>Không tìm thấy phiên: <b>@ds.KhongTimThay</b> phiếu · <a asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="KhongTimThay">Xem</a></div> }
+    </div>
+}
+
+@if (o.UnknownStations.Count > 0)
+{
+    <div class="alert alert-warning">
+        <div class="fw-semibold mb-1">Mã trạm chưa khai báo</div>
+        @foreach (var (code, n) in o.UnknownStations)
+        {
+            <div>@code — @n phiên · <a asp-controller="Tram" asp-action="Create" asp-route-maTram="@code">Thêm trạm này</a></div>
+        }
+        <div class="small mt-1">Thêm trạm xong, nhập lại cùng file — phiên đã có sẽ được bỏ qua.</div>
+    </div>
+}
+
+@if (o.Errors.Count > 0)
+{
+    <div class="card border-danger mb-3">
+        <div class="card-header bg-danger-subtle fw-semibold">Lỗi (@o.Errors.Count)</div>
+        <ul class="list-group list-group-flush small">
+            @foreach (var e in o.Errors.Take(200)) { <li class="list-group-item">@e</li> }
+        </ul>
+    </div>
+}
+
+@if (o.Warnings.Count > 0)
+{
+    <div class="card border-warning mb-3">
+        <div class="card-header bg-warning-subtle fw-semibold">Cảnh báo (@o.Warnings.Count)</div>
+        <ul class="list-group list-group-flush small">
+            @foreach (var w in o.Warnings.Take(200)) { <li class="list-group-item">@w</li> }
+        </ul>
+    </div>
+}
+
+<div class="d-flex gap-2">
+    <a class="btn btn-primary" asp-controller="PhienSac" asp-action="Index"
+       asp-route-TuNgay="@b.TuNgay?.ToString("yyyy-MM-dd")" asp-route-DenNgay="@b.DenNgay?.ToString("yyyy-MM-dd")">Xem phiên sạc</a>
+    <a class="btn btn-outline-secondary" asp-action="Index">Nhập file khác</a>
+</div>

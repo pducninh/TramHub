@@ -1,0 +1,32 @@
+@model ChangePasswordViewModel
+@{
+    ViewData["Title"] = "Đổi mật khẩu";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-6 col-lg-5">
+        <h1 class="h4 mb-3">Đổi mật khẩu</h1>
+        <form asp-action="DoiMatKhau" method="post" data-loading class="card card-body shadow-sm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <div class="mb-3">
+                <label asp-for="MatKhauCu" class="form-label"></label>
+                <input asp-for="MatKhauCu" class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="MatKhauCu" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="MatKhauMoi" class="form-label"></label>
+                <input asp-for="MatKhauMoi" class="form-control" autocomplete="new-password" />
+                <div class="form-text">Ít nhất 8 ký tự, có chữ số.</div>
+                <span asp-validation-for="MatKhauMoi" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="NhapLai" class="form-label"></label>
+                <input asp-for="NhapLai" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="NhapLai" class="text-danger small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu mật khẩu mới</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

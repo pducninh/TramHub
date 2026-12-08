@@ -1,0 +1,16 @@
+@model ImportBatch
+@{
+    ViewData["Title"] = "Chi tiết lần nhập";
+}
+
+<h1 class="h4 mb-1">Chi tiết lần nhập</h1>
+<p class="text-secondary">@Model.TenFile · @Model.ThoiGian.ToString("dd/MM/yyyy HH:mm") · @Model.NguoiNhapTen</p>
+<p>Mới <b>@Model.SoMoi</b> · Đã có <b>@Model.SoTrung</b> · Lỗi <b>@Model.SoLoi</b></p>
+
+<ul class="list-group small mb-3">
+    @foreach (var line in (Model.ChiTiet ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+    {
+        <li class="list-group-item">@line</li>
+    }
+</ul>
+<a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>

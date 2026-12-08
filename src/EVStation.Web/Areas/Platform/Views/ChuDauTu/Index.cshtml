@@ -1,0 +1,58 @@
+@model List<TenantListItem>
+@{
+    ViewData["Title"] = "Chủ đầu tư";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Chủ đầu tư <span class="badge bg-secondary">@Model.Count</span></h1>
+    <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm chủ đầu tư</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Chưa có chủ đầu tư nào. Bấm <b>Thêm chủ đầu tư</b> để tạo tài khoản đầu tiên.</div>
+}
+else
+{
+    <div class="table-responsive card shadow-sm">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tên</th><th>Người đại diện</th><th>Tài khoản</th>
+                    <th class="text-end">Trạm</th><th class="text-end">Phiên sạc</th><th class="text-end">Người dùng</th>
+                    <th>Trạng thái</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var t in Model)
+            {
+                <tr class="@(t.DangHoatDong ? "" : "text-secondary")">
+                    <td class="fw-semibold">@t.Ten<div class="small text-secondary">Tạo @t.NgayTao.ToString("dd/MM/yyyy")</div></td>
+                    <td>@t.NguoiLienHe</td>
+                    <td class="font-mono">@t.SoDienThoai</td>
+                    <td class="text-end">@t.SoTram</td>
+                    <td class="text-end">@t.SoPhien.ToString("N0")</td>
+                    <td class="text-end">@t.SoTaiKhoan</td>
+                    <td>
+                        @if (t.DangHoatDong) { <span class="badge bg-success">Đang hoạt động</span> }
+                        else { <span class="badge bg-secondary">Tạm ngưng</span> }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@t.Id"><i class="bi bi-pencil"></i> Sửa</a>
+                        <form asp-action="ToggleActive" asp-route-id="@t.Id" method="post" class="d-inline">
+                            @if (t.DangHoatDong)
+                            {
+                                <button class="btn btn-sm btn-outline-danger" data-confirm="Tạm ngưng &quot;@t.Ten&quot;? Mọi tài khoản của chủ đầu tư này sẽ bị đăng xuất. Dữ liệu được giữ nguyên.">Tạm ngưng</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-outline-success" data-confirm="Mở lại &quot;@t.Ten&quot;?">Mở lại</button>
+                            }
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

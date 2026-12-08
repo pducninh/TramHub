@@ -1,0 +1,63 @@
+@model KetQuaPhieuViewModel
+@{
+    ViewData["Title"] = "Kết quả gửi phiếu";
+    Layout = "_LayoutKhach";
+}
+
+@if (Model.BiTuChoi)
+{
+    <div class="card shadow-sm border-danger mb-3">
+        <div class="card-body text-center">
+            <i class="bi bi-x-circle-fill text-danger display-5"></i>
+            <h1 class="h5 mt-2">Phiếu chưa được ghi nhận</h1>
+            <ul class="text-start mt-3 mb-0">
+                @foreach (var l in Model.LyDo) { <li>@l</li> }
+            </ul>
+        </div>
+    </div>
+    <a class="btn btn-success w-100" href="/TichDiem"><i class="bi bi-camera"></i> Gửi phiếu khác</a>
+}
+else
+{
+    <div class="card shadow-sm border-success mb-3">
+        <div class="card-body text-center">
+            @if (Model.TrangThai == ClaimStatus.DaXacNhan)
+            {
+                <i class="bi bi-check-circle-fill text-success display-5"></i>
+                <h1 class="h5 mt-2">Đã cộng @Model.DiemCong?.ToString("N0") điểm!</h1>
+                <p class="mb-0">Số dư ví <strong>@Model.TenChuDauTu</strong>: <strong>@Model.SoDuVi.ToString("N0") điểm</strong></p>
+            }
+            else
+            {
+                <i class="bi bi-hourglass-split text-success display-5"></i>
+                <h1 class="h5 mt-2">Đã nhận phiếu – dự kiến @Model.DiemDuKien.ToString("N0") điểm</h1>
+                <p class="mb-0 text-secondary">
+                    @(Model.TrangThai == ClaimStatus.CanXemLai
+                        ? "Phiếu sẽ được nhân viên trạm kiểm tra lại trước khi cộng điểm."
+                        : "Điểm có hiệu lực sau khi trạm đối soát dữ liệu (thường trong 1–2 ngày).")
+                </p>
+            }
+            <div class="small text-secondary mt-2">
+                @Model.TenTram · Mã <span class="font-mono">@Model.MaPhien</span>
+            </div>
+            @if (Model.KhachMoi)
+            {
+                <div class="alert alert-success mt-3 mb-0 text-start small">
+                    <i class="bi bi-person-plus"></i> Đã tạo tài khoản tích điểm cho số @Model.SoDienThoaiChe.
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (!Model.DaKichHoat)
+    {
+        <div class="alert alert-info small">
+            <i class="bi bi-gift"></i> Để đổi điểm lấy quà, lần tới đến trạm hãy nhờ nhân viên bấm <strong>Kích hoạt tài khoản</strong>
+            và quét mã QR để đặt mật khẩu.
+        </div>
+    }
+    <div class="d-grid gap-2">
+        <a class="btn btn-success" href="/TichDiem"><i class="bi bi-camera"></i> Gửi thêm phiếu</a>
+        <a class="btn btn-outline-success" asp-controller="Khach" asp-action="Index"><i class="bi bi-wallet2"></i> Xem ví điểm</a>
+    </div>
+}

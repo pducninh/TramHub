@@ -1,0 +1,63 @@
+@model StaffFormViewModel
+@{
+    var isNew = Model.Id == null;
+    ViewData["Title"] = isNew ? "Thêm nhân viên" : "Sửa nhân viên";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <h1 class="h4 mb-3">@ViewData["Title"]</h1>
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" data-loading class="card card-body shadow-sm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="HoTen" class="form-label"></label>
+                    <input asp-for="HoTen" class="form-control" />
+                    <span asp-validation-for="HoTen" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="SoDienThoai" class="form-label"></label>
+                    <input asp-for="SoDienThoai" class="form-control" inputmode="tel" readonly="@(!isNew)" />
+                    <span asp-validation-for="SoDienThoai" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="MatKhau" class="form-label">@(isNew ? "Mật khẩu" : "Đặt lại mật khẩu (để trống nếu không đổi)")</label>
+                    <input asp-for="MatKhau" class="form-control" autocomplete="new-password" />
+                    <div class="form-text">Ít nhất 8 ký tự, có chữ số.</div>
+                    <span asp-validation-for="MatKhau" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-check form-switch">
+                        <input asp-for="DangHoatDong" class="form-check-input" />
+                        <label asp-for="DangHoatDong" class="form-check-label"></label>
+                        <div class="form-text">Tắt để khóa tài khoản (đăng xuất trong vòng 1 phút).</div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Trạm phụ trách</label>
+                    @if (Model.TatCaTram.Count == 0)
+                    {
+                        <div class="text-secondary small">Chưa có trạm. Thêm trạm trước rồi gán sau.</div>
+                    }
+                    <div class="row">
+                    @foreach (var t in Model.TatCaTram)
+                    {
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="TramIds" value="@t.Id" id="tram-@t.Id" checked="@Model.TramIds.Contains(t.Id)" />
+                                <label class="form-check-label" for="tram-@t.Id">@t.TenTram <span class="font-mono text-secondary">@t.MaTram</span></label>
+                            </div>
+                        </div>
+                    }
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

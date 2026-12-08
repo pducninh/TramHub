@@ -1,0 +1,53 @@
+@model TenantFormViewModel
+@{
+    var isNew = Model.Id == null;
+    ViewData["Title"] = isNew ? "Thêm chủ đầu tư" : "Sửa chủ đầu tư";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <h1 class="h4 mb-3">@ViewData["Title"]</h1>
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" data-loading class="card card-body shadow-sm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Ten" class="form-label"></label>
+                    <input asp-for="Ten" class="form-control" />
+                    <span asp-validation-for="Ten" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="NguoiLienHe" class="form-label"></label>
+                    <input asp-for="NguoiLienHe" class="form-control" />
+                    <span asp-validation-for="NguoiLienHe" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="SoDienThoai" class="form-label"></label>
+                    <input asp-for="SoDienThoai" class="form-control" inputmode="tel" readonly="@(!isNew)" />
+                    @if (!isNew) { <div class="form-text">Số đăng nhập không đổi được.</div> }
+                    <span asp-validation-for="SoDienThoai" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="DiaChi" class="form-label"></label>
+                    <input asp-for="DiaChi" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="MatKhau" class="form-label">@(isNew ? "Mật khẩu đăng nhập" : "Đặt lại mật khẩu (để trống nếu không đổi)")</label>
+                    <input asp-for="MatKhau" class="form-control" autocomplete="new-password" />
+                    <div class="form-text">Ít nhất 8 ký tự, có chữ số. Báo cho chủ đầu tư để họ tự đổi sau khi đăng nhập.</div>
+                    <span asp-validation-for="MatKhau" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

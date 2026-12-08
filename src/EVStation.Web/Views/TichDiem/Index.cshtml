@@ -1,0 +1,65 @@
+@model GuiPhieuViewModel
+@{
+    ViewData["Title"] = "Gửi phiếu tích điểm";
+    Layout = "_LayoutKhach";
+}
+
+<h1 class="h4 mb-1"><i class="bi bi-lightning-charge-fill text-success"></i> Tích điểm phiên sạc</h1>
+<p class="text-secondary mb-3">1 kWh = 1 điểm. Gửi ảnh chụp màn hình chi tiết phiên sạc trong ứng dụng VinFast trong vòng 7 ngày.</p>
+
+@if (Model.TenTram != null)
+{
+    <div class="alert alert-success py-2"><i class="bi bi-geo-alt-fill"></i> Trạm: <strong>@Model.TenTram</strong></div>
+}
+@if (Model.Loi != null)
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @Model.Loi</div>
+}
+
+<form asp-action="Gui" method="post" enctype="multipart/form-data" data-loading="Đang đọc ảnh, vui lòng chờ...">
+    <input type="hidden" name="maTram" value="@Model.MaTram" />
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <label class="form-label fw-semibold" for="soDienThoai">Số điện thoại của bạn</label>
+            <input class="form-control form-control-lg" id="soDienThoai" name="soDienThoai" value="@Model.SoDienThoai"
+                   type="tel" inputmode="numeric" autocomplete="tel" placeholder="VD 0912345678" required />
+            <div class="form-text">Điểm được cộng vào tài khoản theo số điện thoại này.</div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <label class="form-label fw-semibold">Ảnh chụp màn hình phiên sạc</label>
+            <label class="drop-zone d-block" for="anh">
+                <img id="preview" class="d-none mb-2" alt="Ảnh đã chọn" />
+                <div id="pickText"><i class="bi bi-image fs-1 text-success"></i><br />Bấm để chọn ảnh</div>
+            </label>
+            <input class="d-none" type="file" id="anh" name="anh" accept="image/jpeg,image/png,image/webp" required />
+            <div class="form-text">
+                Mở ứng dụng VinFast → <strong>Lịch sử sạc</strong> → chọn phiên → chụp màn hình có đủ <em>Mã dịch vụ</em>, giờ, số kWh và địa chỉ trạm.
+            </div>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-success btn-lg w-100"><i class="bi bi-send"></i> Gửi phiếu</button>
+</form>
+
+<p class="text-center small text-secondary mt-4">
+    Đã có tài khoản? <a asp-controller="Khach" asp-action="DangNhap">Đăng nhập để xem điểm và đổi quà</a>
+</p>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('anh');
+            input.addEventListener('change', function () {
+                var f = input.files && input.files[0];
+                if (!f) return;
+                var img = document.getElementById('preview');
+                img.src = URL.createObjectURL(f);
+                img.classList.remove('d-none');
+                document.getElementById('pickText').innerHTML = '<span class="small text-secondary">Bấm để chọn ảnh khác</span>';
+            });
+        })();
+    </script>
+}

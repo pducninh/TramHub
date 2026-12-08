@@ -1,0 +1,100 @@
+@model ZaloOaFormViewModel
+@{
+    var isEdit = Model.Id != null;
+    ViewData["Title"] = Model.LaOaChung ? (isEdit ? "Sửa OA chung của nền tảng" : "Kết nối OA chung của nền tảng")
+                                        : (isEdit ? "Sửa kết nối Zalo OA" : "Kết nối Zalo OA");
+    string Saved(bool has) => has ? "Đã lưu – để trống nếu không đổi" : "";
+}
+
+<h1 class="h4 mb-1">@ViewData["Title"]</h1>
+@if (Model.TenChuDauTu != null)
+{
+    <div class="text-secondary mb-3">Chủ đầu tư: <strong>@Model.TenChuDauTu</strong></div>
+}
+else if (Model.LaOaChung)
+{
+    <div class="text-secondary mb-3">Dùng cho các chủ đầu tư chưa kết nối OA riêng (gói Demo).</div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form method="post" data-loading="Đang lưu..." autocomplete="off">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Ten"></label>
+                        <input class="form-control" asp-for="Ten" placeholder="VD Trạm sạc Lê Duẩn" />
+                        <span class="text-danger small" asp-validation-for="Ten"></span>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="OaId"></label>
+                            <input class="form-control font-mono" asp-for="OaId" inputmode="numeric" />
+                            <span class="text-danger small" asp-validation-for="OaId"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="AppId"></label>
+                            <input class="form-control font-mono" asp-for="AppId" inputmode="numeric" />
+                            <span class="text-danger small" asp-validation-for="AppId"></span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="OaSecret"></label>
+                        <input class="form-control font-mono" asp-for="OaSecret" type="password" placeholder="@Saved(Model.CoOaSecret)" />
+                        <div class="form-text">Bắt buộc — dùng kiểm chữ ký tin Zalo gửi về, chống giả mạo.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="AppSecret"></label>
+                        <input class="form-control font-mono" asp-for="AppSecret" type="password" placeholder="@Saved(Model.CoAppSecret)" />
+                        <div class="form-text">Cần để hệ thống tự làm mới access token (token Zalo chỉ sống khoảng 25 giờ).</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="AccessToken"></label>
+                        <textarea class="form-control font-mono small" asp-for="AccessToken" rows="2" placeholder="@Saved(Model.CoAccessToken)"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="RefreshToken"></label>
+                        <textarea class="form-control font-mono small" asp-for="RefreshToken" rows="2" placeholder="@Saved(Model.CoRefreshToken)"></textarea>
+                    </div>
+                    <div class="mb-2 form-check form-switch">
+                        <input class="form-check-input" asp-for="DangBat" />
+                        <label class="form-check-label" asp-for="DangBat"></label>
+                    </div>
+                    <div class="mb-2 form-check form-switch">
+                        <input class="form-check-input" asp-for="BaoCaoCuoiNgay" />
+                        <label class="form-check-label" asp-for="BaoCaoCuoiNgay"></label>
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" asp-for="NhacNhapExcel" />
+                        <label class="form-check-label" asp-for="NhacNhapExcel"></label>
+                    </div>
+                    <p class="small text-secondary">Khóa bí mật và token được lưu mã hóa, không hiện lại sau khi lưu.</p>
+                    <button class="btn btn-success">Lưu</button>
+                    <a class="btn btn-link" asp-action="Index">Quay lại</a>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 bg-light">
+            <div class="card-body small">
+                <h2 class="h6"><i class="bi bi-list-check"></i> Các bước lấy thông số</h2>
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">Vào <strong>developers.zalo.me</strong> → tạo ứng dụng → liên kết với Zalo OA của bạn. Ghi lại <strong>App ID</strong> và <strong>Khóa bí mật của ứng dụng</strong>.</li>
+                    <li class="mb-2">Mục <strong>Webhook</strong>: dán địa chỉ
+                        <div class="input-group input-group-sm my-1">
+                            <input class="form-control font-mono" readonly value="@Model.WebhookUrl" id="webhookUrl" />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrl').value);this.textContent='Đã chép'">Chép</button>
+                        </div>
+                        bật các sự kiện: <em>người dùng gửi tin nhắn văn bản, gửi hình ảnh, quan tâm / bỏ quan tâm OA, gửi thông tin (user_submit_info)</em>. Chép <strong>OA Secret Key</strong> ở mục này.</li>
+                    <li class="mb-2">Xin quyền <strong>gửi tin tư vấn</strong> và <strong>yêu cầu thông tin người dùng</strong> cho ứng dụng.</li>
+                    <li class="mb-2">Lấy <strong>access token</strong> và <strong>refresh token</strong> của OA (công cụ API Explorer của Zalo hoặc cấp quyền OAuth v4).</li>
+                    <li>Lưu rồi bấm <strong>Kiểm tra kết nối</strong>. Nhắn thử "menu" vào OA — hệ thống trả lời trong vài giây.</li>
+                </ol>
+                <hr />
+                <p class="mb-0 text-secondary">Tin tư vấn miễn phí chỉ gửi được trong 7 ngày kể từ lần khách nhắn OA gần nhất; quá hạn hệ thống bỏ qua thông báo (không dùng tin ZNS tốn phí).</p>
+            </div>
+        </div>
+    </div>
+</div>

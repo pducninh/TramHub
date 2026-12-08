@@ -1,0 +1,154 @@
+using EVStation.Core.Entities;
+using EVStation.Core.Points;
+using EVStation.Core.Sessions;
+using EVStation.Core.Text;
+
+namespace EVStation.Core.Claims;
+
+public sealed record StationCandidate(int Id, int TenantId, string TenTram, string? DiaChi, string? TenNhanDien, decimal? DonGiaKwh);
+
+public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh);
+
+/// <summary>Dữ liệu đầu vào để quyết định một phiếu tích điểm — mọi tra cứu CSDL đã làm trước.</summary>
+public sealed record ClaimInput
+{
+    public required ReceiptData Receipt { get; init; }
+    public required DateTime Now { get; init; }
+    public bool KhachSuaTay { get; init; }
+    public StationCandidate? Station { get; init; }
+    public string? StationProblem { get; init; }
+    public bool MaPhienDaTichDiem { get; init; }
+    public bool AnhDaGui { get; init; }
+    public SessionFacts? Session { get; init; }
+    public int SoPhieuCuaKhachHomNay { get; init; }
+    public bool TrungGioPhieuKhac { get; init; }
+}
+
+public sealed class ClaimDecision
+{
+    public ClaimStatus Status { get; set; }
+    public string? MaPhien { get; set; }
+    public DateTime? BatDauTheoMa { get; set; }
+    public List<string> LyDoTuChoi { get; } = new();
+    public List<string> CanXemLai { get; } = new();
+    public int DiemDuKien { get; set; }
+    public int? DiemCong { get; set; }
+
+    public bool BiTuChoi => Status == ClaimStatus.TuChoi;
+    public string? GhiChu => BiTuChoi
+        ? string.Join('\n', LyDoTuChoi)
+        : CanXemLai.Count > 0 ? string.Join('\n', CanXemLai) : null;
+}
+
+/// <summary>
+/// Quy tắc chống gian lận khi khách gửi ảnh. Excel là nguồn sự thật: chỉ cộng điểm khi phiên
+/// trên ảnh khớp phiên trong Excel; điểm tính theo kWh trong Excel.
+/// </summary>
+public static class ClaimRules
+{
+    public static readonly TimeSpan TimeTolerance = TimeSpan.FromMinutes(2);
+    public const decimal KwhTolerance = 0.05m;
+    public const int HanGuiNgay = 7;
+    public const int SoPhieuToiDaMoiNgay = 5;
+
+    public static ClaimDecision Evaluate(ClaimInput x)
+    {
+        var d = new ClaimDecision();
+        var r = x.Receipt;
+
+        if (r.LaPhieuSac == false)
+            d.LyDoTuChoi.Add("Ảnh không phải màn hình chi tiết phiên sạc. Vui lòng chụp màn hình \"Lịch sử sạc\" của phiên vừa sạc.");
+
+        var id = SessionIdDecoder.Normalize(r.MaPhien);
+        d.MaPhien = id;
+        if (id == null)
+            d.LyDoTuChoi.Add("Không đọc được \"Mã dịch vụ\" trên ảnh (cần đủ 24 ký tự). Vui lòng chụp rõ toàn bộ màn hình.");
+
+        if (x.Station == null)
+            d.LyDoTuChoi.Add(x.StationProblem ?? "Phiên sạc không thuộc trạm tham gia chương trình tích điểm.");
+
+        if (x.MaPhienDaTichDiem) d.LyDoTuChoi.Add("Phiên sạc này đã được gửi tích điểm trước đó.");
+        if (x.AnhDaGui) d.LyDoTuChoi.Add("Ảnh này đã được gửi trước đó.");
+
+        if (id != null)
+        {
+            var start = SessionIdDecoder.DecodeStartLocal(id)!.Value;
+            d.BatDauTheoMa = start;
+            if (start > x.Now.AddMinutes(5))
+                d.LyDoTuChoi.Add("Thời gian phiên sạc không hợp lệ.");
+            else if (x.Now - start > TimeSpan.FromDays(HanGuiNgay))
+                d.LyDoTuChoi.Add($"Phiên sạc ngày {start:dd/MM/yyyy} đã quá {HanGuiNgay} ngày — không còn nhận tích điểm.");
+
+            if (r.BatDau == null)
+                d.CanXemLai.Add("Không đọc được giờ cắm sạc trên ảnh.");
+            else if ((r.BatDau.Value - start).Duration() > TimeTolerance)
+                d.CanXemLai.Add($"Giờ cắm sạc trên ảnh ({r.BatDau:dd/MM/yyyy HH:mm}) không khớp mã phiên ({start:dd/MM/yyyy HH:mm}).");
+        }
+
+        if (d.LyDoTuChoi.Count > 0)
+        {
+            d.Status = ClaimStatus.TuChoi;
+            return d;
+        }
+
+        if (r.Kwh is not > 0 && x.Session == null)
+            d.CanXemLai.Add("Không đọc được số kWh trên ảnh.");
+
+        if (r.Kwh is > 0 && r.TongTien is > 0 && x.Station?.DonGiaKwh is > 0)
+        {
+            var expected = r.Kwh.Value * x.Station.DonGiaKwh.Value;
+            if (Math.Abs(r.TongTien.Value - expected) > Math.Max(expected * 0.01m, 1000m))
+                d.CanXemLai.Add($"Số tiền trên ảnh ({r.TongTien:N0} đ) không khớp số kWh × đơn giá ({expected:N0} đ).");
+        }
+
+        if (x.KhachSuaTay) d.CanXemLai.Add("Khách đã sửa thông tin AI đọc được.");
+        if (x.SoPhieuCuaKhachHomNay >= SoPhieuToiDaMoiNgay)
+            d.CanXemLai.Add($"Khách đã gửi {x.SoPhieuCuaKhachHomNay} phiếu trong hôm nay.");
+        if (x.TrungGioPhieuKhac) d.CanXemLai.Add("Trùng giờ sạc với một phiếu khác của cùng khách.");
+
+        if (x.Session != null) d.CanXemLai.AddRange(CompareWithSession(r.Kwh, r.BatDau, x.Session));
+
+        d.DiemDuKien = PointRules.FromKwh(x.Session?.Kwh ?? r.Kwh ?? 0);
+        if (d.CanXemLai.Count > 0) d.Status = ClaimStatus.CanXemLai;
+        else if (x.Session != null)
+        {
+            d.Status = ClaimStatus.DaXacNhan;
+            d.DiemCong = PointRules.FromKwh(x.Session.Kwh);
+        }
+        else d.Status = ClaimStatus.ChoDoiSoat;
+        return d;
+    }
+
+    /// <summary>So thông tin trên ảnh với dòng Excel; trả danh sách điểm lệch (rỗng = khớp).</summary>
+    public static List<string> CompareWithSession(decimal? anhKwh, DateTime? anhBatDau, SessionFacts s)
+    {
+        var issues = new List<string>();
+        if (anhKwh is > 0 && Math.Abs(anhKwh.Value - s.Kwh) > KwhTolerance)
+            issues.Add($"Số kWh trên ảnh ({anhKwh:0.##}) khác dữ liệu trạm ({s.Kwh:0.##}).");
+        if (anhBatDau != null && (anhBatDau.Value - s.BatDau).Duration() > TimeTolerance)
+            issues.Add($"Giờ bắt đầu trên ảnh ({anhBatDau:dd/MM HH:mm}) khác dữ liệu trạm ({s.BatDau:dd/MM HH:mm}).");
+        return issues;
+    }
+}
+
+/// <summary>Nhận ra trạm từ dòng "Địa chỉ" trên ảnh.</summary>
+public static class StationMatcher
+{
+    private const int MinKeyLength = 8;
+
+    public static List<StationCandidate> Match(string? diaChi, IEnumerable<StationCandidate> stations)
+    {
+        var key = TextNormalizer.Key(diaChi);
+        if (key.Length < MinKeyLength) return new();
+        return stations.Where(s => Keys(s).Any(k => key.Contains(k) || (k.Contains(key) && key.Length >= MinKeyLength * 2))).ToList();
+    }
+
+    public static bool Matches(string? diaChi, StationCandidate s) => Match(diaChi, new[] { s }).Count == 1;
+
+    private static IEnumerable<string> Keys(StationCandidate s)
+    {
+        var raw = new List<string?> { s.TenTram };
+        if (s.TenNhanDien != null) raw.AddRange(s.TenNhanDien.Split('\n'));
+        return raw.Select(TextNormalizer.Key).Where(k => k.Length >= MinKeyLength);
+    }
+}

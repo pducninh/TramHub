@@ -1,0 +1,53 @@
+@model StationFormViewModel
+@{
+    var isNew = Model.Id == null;
+    ViewData["Title"] = isNew ? "Thêm trạm" : "Sửa trạm";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <h1 class="h4 mb-3">@ViewData["Title"]</h1>
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" data-loading class="card card-body shadow-sm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="MaTram" class="form-label"></label>
+                    <input asp-for="MaTram" class="form-control font-mono" placeholder="C.LDO12762" />
+                    <span asp-validation-for="MaTram" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="TenTram" class="form-label"></label>
+                    <input asp-for="TenTram" class="form-control" />
+                    <span asp-validation-for="TenTram" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="DiaChi" class="form-label"></label>
+                    <input asp-for="DiaChi" class="form-control" placeholder="Thôn 5, Xã Kiến Đức, Tỉnh Lâm Đồng" />
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="TenNhanDien" class="form-label"></label>
+                    <textarea asp-for="TenNhanDien" class="form-control" rows="3" placeholder="HỘ KINH DOANH VŨ THỊ HỒNG THANH"></textarea>
+                    <div class="form-text">Dòng "Địa chỉ" trên màn hình Lịch sử sạc của khách. Dùng để AI nhận ra đúng trạm khi khách gửi ảnh (giai đoạn 2).</div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="DonGiaKwh" class="form-label"></label>
+                    <input asp-for="DonGiaKwh" class="form-control" type="number" step="1" min="0" placeholder="3858" />
+                    <div class="form-text">Dùng kiểm tra chéo số tiền trên ảnh.</div>
+                    <span asp-validation-for="DonGiaKwh" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="DangHoatDong" class="form-check-input" />
+                        <label asp-for="DangHoatDong" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

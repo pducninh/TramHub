@@ -1,0 +1,28 @@
+@model KichHoatViewModel
+@{
+    ViewData["Title"] = "Kích hoạt tài khoản";
+    Layout = "_LayoutKhach";
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h1 class="h5 mb-1"><i class="bi bi-shield-lock"></i> Đặt mật khẩu</h1>
+        <p class="text-secondary">Tài khoản <strong>@Model.SoDienThoaiChe</strong></p>
+        <form method="post" data-loading="Đang lưu...">
+            <input type="hidden" asp-for="Token" />
+            <input type="hidden" asp-for="SoDienThoaiChe" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MatKhau"></label>
+                <input class="form-control form-control-lg" asp-for="MatKhau" autocomplete="new-password" />
+                <span class="text-danger small" asp-validation-for="MatKhau"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="NhapLai"></label>
+                <input class="form-control form-control-lg" asp-for="NhapLai" autocomplete="new-password" />
+                <span class="text-danger small" asp-validation-for="NhapLai"></span>
+            </div>
+            <button class="btn btn-success btn-lg w-100">Kích hoạt</button>
+        </form>
+    </div>
+</div>

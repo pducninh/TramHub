@@ -1,0 +1,14 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Có lỗi xảy ra";
+}
+
+<div class="py-5 text-center">
+    <h1 class="h3 text-danger"><i class="bi bi-exclamation-triangle"></i> Có lỗi xảy ra</h1>
+    <p class="text-secondary">Hệ thống chưa xử lý được yêu cầu. Vui lòng thử lại sau ít phút.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="small text-secondary">Mã tra soát: <code>@Model.RequestId</code></p>
+    }
+    <a class="btn btn-primary" href="~/">Về trang chủ</a>
+</div>

@@ -1,0 +1,47 @@
+@model List<RewardListItem>
+@{
+    ViewData["Title"] = "Quà đổi điểm";
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Quà đổi điểm</h1>
+    @if (isOwner) { <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm quà</a> }
+</div>
+<p class="text-secondary small">1 kWh = 1 điểm. Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Chưa có quà nào. @(isOwner ? "Bấm Thêm quà để tạo (VD Rửa xe – 100 điểm, Cà phê – 30 điểm)." : "")</div>
+}
+else
+{
+    <div class="table-responsive card shadow-sm">
+        <table class="table table-hover mb-0">
+            <thead class="table-light"><tr><th>Quà</th><th class="text-end">Điểm</th><th class="text-end">Còn</th><th class="text-end">Hạn mã</th><th class="text-end">Đã đổi / đã dùng</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var i in Model)
+            {
+                var r = i.Reward;
+                <tr class="@(r.DangMo ? "" : "text-secondary")">
+                    <td class="fw-semibold">@r.Ten<div class="small text-secondary fw-normal">@r.MoTa</div></td>
+                    <td class="text-end">@r.SoDiem.ToString("N0")</td>
+                    <td class="text-end">@(r.SoLuongCon?.ToString("N0") ?? "∞")</td>
+                    <td class="text-end">@r.SoNgayHieuLuc ngày</td>
+                    <td class="text-end">@i.DaDoi / @i.DaDung</td>
+                    <td>@(r.DangMo ? Html.Raw("<span class=\"badge bg-success\">Đang mở</span>") : Html.Raw("<span class=\"badge bg-secondary\">Ngưng</span>"))</td>
+                    <td class="text-end text-nowrap">
+                        @if (isOwner)
+                        {
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@r.Id"><i class="bi bi-pencil"></i> Sửa</a>
+                            <form asp-action="Toggle" asp-route-id="@r.Id" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-outline-secondary">@(r.DangMo ? "Ngưng" : "Mở lại")</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

@@ -1,0 +1,98 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Tổng quan";
+    var maxKwh = Model.TheoNgay.Count == 0 ? 0 : Model.TheoNgay.Max(d => d.Kwh);
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Tổng quan</h1>
+    @if (isOwner)
+    {
+        <a class="btn btn-success" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-upload"></i> Nhập Excel phiên sạc</a>
+    }
+</div>
+
+@if (Model.SoTram == 0)
+{
+    <div class="alert alert-warning">
+        @if (isOwner)
+        {
+            <text>Bạn chưa khai báo trạm nào. <a asp-controller="Tram" asp-action="Create">Thêm trạm đầu tiên</a> (mã trạm như trong file Excel, VD <code>C.LDO12762</code>).</text>
+        }
+        else
+        {
+            <text>Bạn chưa được gán trạm nào. Vui lòng liên hệ chủ đầu tư.</text>
+        }
+    </div>
+}
+
+@if (isOwner && Model.LanNhapGanNhat is { } last && last.ThoiGian.Date < DateTime.Today.AddDays(-1))
+{
+    <div class="alert alert-info"><i class="bi bi-clock-history"></i> Lần nhập Excel gần nhất: @last.ThoiGian.ToString("dd/MM/yyyy HH:mm"). Nhớ nhập file hằng ngày để khách được cộng điểm kịp thời.</div>
+}
+
+@if (Model.PhieuCanXemLai > 0)
+{
+    <a class="alert alert-warning d-flex justify-content-between align-items-center text-decoration-none" asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai">
+        <span><i class="bi bi-receipt"></i> Có <b>@Model.PhieuCanXemLai</b> phiếu tích điểm cần xem lại</span><i class="bi bi-chevron-right"></i>
+    </a>
+}
+@if (Model.PhieuChoDoiSoat > 0)
+{
+    <div class="alert alert-info"><i class="bi bi-hourglass-split"></i> <b>@Model.PhieuChoDoiSoat</b> phiếu đang chờ đối soát — nhập file Excel mới nhất để khách được cộng điểm.</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+        <div class="label">Trạm</div><div class="value">@Model.SoTram</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+        <div class="label">Hôm qua</div><div class="value">@Model.KwhHomQua.ToString("N1") <small class="fs-6">kWh</small></div>
+        <div class="small text-secondary">@Model.PhienHomQua phiên</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+        <div class="label">30 ngày</div><div class="value">@Model.Kwh30Ngay.ToString("N0") <small class="fs-6">kWh</small></div>
+        <div class="small text-secondary">@Model.Phien30Ngay.ToString("N0") phiên</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+        <div class="label">Tiền điện 30 ngày</div><div class="value">@Model.Tien30Ngay.ToString("N0") <small class="fs-6">đ</small></div>
+        <div class="small text-secondary">Phiên mới nhất: @(Model.PhienMoiNhat?.ToString("dd/MM HH:mm") ?? "—")</div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">kWh theo ngày (14 ngày)</div>
+            <div class="card-body">
+                @foreach (var d in Model.TheoNgay)
+                {
+                    var pct = maxKwh == 0 ? 0 : (int)(d.Kwh / maxKwh * 100);
+                    <a class="d-flex align-items-center gap-2 mb-2 text-decoration-none text-body"
+                       asp-controller="PhienSac" asp-action="Index" asp-route-TuNgay="@d.Ngay.ToString("yyyy-MM-dd")" asp-route-DenNgay="@d.Ngay.ToString("yyyy-MM-dd")">
+                        <span class="small text-secondary" style="width:70px">@d.Ngay.ToString("ddd dd/MM")</span>
+                        <div class="bar-track flex-grow-1"><div class="bar-fill" style="width:@pct%"></div></div>
+                        <span class="small text-end" style="width:120px">@d.Kwh.ToString("N1") kWh · @d.SoPhien</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Theo trạm (30 ngày)</div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead class="table-light"><tr><th>Trạm</th><th class="text-end">Phiên</th><th class="text-end">kWh</th></tr></thead>
+                    <tbody>
+                    @if (Model.TheoTram.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-secondary text-center py-3">Chưa có dữ liệu.</td></tr>
+                    }
+                    @foreach (var s in Model.TheoTram)
+                    {
+                        <tr><td>@s.TenTram</td><td class="text-end">@s.SoPhien</td><td class="text-end">@s.Kwh.ToString("N1")</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

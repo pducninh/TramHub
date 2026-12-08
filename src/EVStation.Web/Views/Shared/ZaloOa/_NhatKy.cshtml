@@ -1,0 +1,35 @@
+@model List<ZaloLogRow>
+@if (Model.Count == 0)
+{
+    <div class="text-secondary small">Chưa có tin nhắn nào.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead class="table-light"><tr><th style="width:110px">Thời gian</th><th style="width:90px"></th><th>Người</th><th>Nội dung</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td class="text-nowrap text-secondary">@r.ThoiGian.ToString("dd/MM HH:mm:ss")</td>
+                    <td>
+                        @if (r.Den)
+                        {
+                            <span class="badge bg-info-subtle text-info-emphasis"><i class="bi bi-arrow-down-left"></i> Đến</span>
+                        }
+                        else
+                        {
+                            <span class="badge @(r.Ok ? "bg-success-subtle text-success-emphasis" : "bg-danger-subtle text-danger-emphasis")"><i class="bi bi-arrow-up-right"></i> @r.Loai</span>
+                        }
+                    </td>
+                    <td class="text-nowrap">@r.Nguoi</td>
+                    <td style="white-space:pre-line;max-width:520px">@(r.NoiDung.Length > 300 ? r.NoiDung[..300] + "…" : r.NoiDung)
+                        @if (r.Loi != null) { <div class="text-danger">@r.Loi</div> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

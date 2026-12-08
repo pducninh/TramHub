@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EVStation.Core/EVStation.Core.csproj" />
+    <Project Path="src/EVStation.Infrastructure/EVStation.Infrastructure.csproj" />
+    <Project Path="src/EVStation.Web/EVStation.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EVStation.Tests/EVStation.Tests.csproj" />
+  </Folder>
+</Solution>

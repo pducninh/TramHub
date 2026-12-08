@@ -1,0 +1,139 @@
+@using EVStation.Core.Points
+@model CodeCheckViewModel
+@{
+    ViewData["Title"] = "Xác nhận mã khuyến mãi";
+    var r = Model.Redemption;
+}
+
+<h1 class="h4 mb-3">Xác nhận mã khuyến mãi</h1>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <form method="get" id="codeForm">
+                    <label class="form-label fw-semibold" for="ma">Mã khách đưa (hoặc quét QR)</label>
+                    <div class="input-group input-group-lg">
+                        <input class="form-control font-mono text-uppercase" id="ma" name="ma" value="@Model.Ma" placeholder="EV-XXXX-XXXX" autocomplete="off" autofocus />
+                        <button class="btn btn-primary"><i class="bi bi-search"></i></button>
+                    </div>
+                </form>
+                <button type="button" class="btn btn-outline-success w-100 mt-2" id="scanBtn"><i class="bi bi-qr-code-scan"></i> Quét QR bằng camera</button>
+                <div id="scanBox" class="d-none mt-2 text-center">
+                    <video id="scanVideo" playsinline muted style="width:100%;max-width:360px;border-radius:8px"></video>
+                    <div class="small text-secondary" id="scanMsg">Đưa mã QR của khách vào khung hình…</div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Loi != null)
+        {
+            <div class="alert alert-danger"><i class="bi bi-x-circle"></i> @Model.Loi</div>
+        }
+
+        @if (r != null)
+        {
+            var active = r.TrangThai == RedemptionStatus.ChuaDung;
+            <div class="card shadow-sm @(active ? "border-success" : "border-danger")">
+                <div class="card-body">
+                    <div class="code-big">@RedemptionCode.Display(r.MaKhuyenMai)</div>
+                    <div class="fs-5 fw-semibold mt-1">@r.TenQua</div>
+                    <div class="small text-secondary">Khách: <span class="font-mono">@Model.Customer?.SoDienThoai</span> @Model.Customer?.HoTen · đổi lúc @r.NgayDoi.ToString("dd/MM/yyyy HH:mm")</div>
+                    <hr />
+                    @switch (r.TrangThai)
+                    {
+                        case RedemptionStatus.ChuaDung:
+                            <div class="text-success mb-2"><i class="bi bi-check-circle-fill"></i> Mã hợp lệ – hạn đến @r.HetHan.ToString("dd/MM/yyyy")</div>
+                            <form asp-action="XacNhan" method="post" data-loading="Đang xác nhận...">
+                                <input type="hidden" name="id" value="@r.Id" />
+                                <div class="mb-2">
+                                    <select class="form-select" name="stationId" required>
+                                        @if (Model.Trams.Count != 1) { <option value="">– Trạm đang trực –</option> }
+                                        @foreach (var t in Model.Trams) { <option value="@t.Id">@t.TenTram</option> }
+                                    </select>
+                                </div>
+                                <button class="btn btn-success btn-lg w-100"><i class="bi bi-check2-all"></i> Xác nhận khách đã dùng</button>
+                            </form>
+                            break;
+                        case RedemptionStatus.DaDung:
+                            <div class="text-danger fw-semibold"><i class="bi bi-x-octagon-fill"></i> Mã ĐÃ DÙNG lúc @r.DungLuc?.ToString("dd/MM/yyyy HH:mm") tại @Model.TenTramDung (@r.NhanVienXacNhanTen)</div>
+                            break;
+                        case RedemptionStatus.HetHan:
+                            <div class="text-danger fw-semibold"><i class="bi bi-clock-history"></i> Mã đã hết hạn (điểm đã hoàn cho khách).</div>
+                            break;
+                        default:
+                            <div class="text-danger fw-semibold"><i class="bi bi-slash-circle"></i> Mã đã bị khách hủy.</div>
+                            break;
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-semibold">Đã dùng hôm nay</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Giờ</th><th>Mã</th><th>Quà</th><th>Khách</th><th>Nhân viên</th></tr></thead>
+                    <tbody>
+                    @if (Model.DungHomNay.Count == 0) { <tr><td colspan="5" class="text-secondary text-center py-3">Chưa có.</td></tr> }
+                    @foreach (var d in Model.DungHomNay)
+                    {
+                        <tr>
+                            <td class="small">@d.DungLuc?.ToString("HH:mm")</td>
+                            <td class="font-mono small">@RedemptionCode.Display(d.MaKhuyenMai)</td>
+                            <td class="small">@d.TenQua</td>
+                            <td class="font-mono small">@d.Customer?.SoDienThoai</td>
+                            <td class="small">@d.NhanVienXacNhanTen</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var btn = document.getElementById('scanBtn');
+            if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+                btn.innerHTML = '<i class="bi bi-info-circle"></i> Trình duyệt này chưa hỗ trợ quét QR – vui lòng nhập mã';
+                btn.disabled = true;
+                return;
+            }
+            var stream = null;
+            btn.addEventListener('click', async function () {
+                try {
+                    var detector = new BarcodeDetector({ formats: ['qr_code'] });
+                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    var video = document.getElementById('scanVideo');
+                    video.srcObject = stream;
+                    await video.play();
+                    document.getElementById('scanBox').classList.remove('d-none');
+                    btn.classList.add('d-none');
+                    var tick = async function () {
+                        if (!stream) return;
+                        try {
+                            var codes = await detector.detect(video);
+                            if (codes.length) {
+                                stream.getTracks().forEach(function (t) { t.stop(); });
+                                stream = null;
+                                document.getElementById('ma').value = codes[0].rawValue;
+                                document.getElementById('codeForm').submit();
+                                return;
+                            }
+                        } catch (e) { }
+                        requestAnimationFrame(tick);
+                    };
+                    tick();
+                } catch (e) {
+                    document.getElementById('scanMsg').textContent = 'Không mở được camera. Vui lòng cho phép truy cập camera hoặc nhập mã.';
+                    document.getElementById('scanBox').classList.remove('d-none');
+                }
+            });
+        })();
+    </script>
+}

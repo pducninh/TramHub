@@ -1,0 +1,45 @@
+@model QuaKhachViewModel
+@{
+    ViewData["Title"] = "Đổi quà";
+    Layout = "_LayoutKhach";
+}
+
+<a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Ví điểm</a>
+<div class="card shadow-sm wallet-card my-3">
+    <div class="card-body">
+        <div class="small text-secondary">@Model.TenChuDauTu</div>
+        <div class="points">@Model.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+    </div>
+</div>
+
+@if (Model.Qua.Count == 0)
+{
+    <div class="alert alert-light border">Chủ trạm chưa mở quà nào để đổi.</div>
+}
+<div class="row g-3">
+    @foreach (var q in Model.Qua)
+    {
+        var du = Model.SoDu >= q.SoDiem;
+        <div class="col-12">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold">@q.Ten</div>
+                        @if (!string.IsNullOrEmpty(q.MoTa)) { <div class="small text-secondary">@q.MoTa</div> }
+                        <div class="small">
+                            <span class="badge bg-warning text-dark">@q.SoDiem.ToString("N0") điểm</span>
+                            <span class="text-secondary">· mã dùng trong @q.SoNgayHieuLuc ngày</span>
+                            @if (q.SoLuongCon != null) { <span class="text-secondary">· còn @q.SoLuongCon</span> }
+                        </div>
+                    </div>
+                    <form asp-action="DoiQua" method="post" data-loading="Đang đổi...">
+                        <input type="hidden" name="rewardId" value="@q.Id" />
+                        <input type="hidden" name="tenantId" value="@Model.TenantId" />
+                        <button class="btn @(du ? "btn-success" : "btn-outline-secondary") text-nowrap" disabled="@(!du)"
+                                data-confirm="Đổi @q.SoDiem.ToString("N0") điểm lấy &quot;@q.Ten&quot;?">Đổi</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,64 @@
+@model ImportPageViewModel
+@{
+    ViewData["Title"] = "Nhập Excel phiên sạc";
+}
+
+<h1 class="h4 mb-3">Nhập Excel phiên sạc</h1>
+
+@if (Model.SoTram == 0)
+{
+    <div class="alert alert-warning">Cần <a asp-controller="Tram" asp-action="Create">khai báo trạm</a> trước — hệ thống chỉ nhận phiên của trạm đã khai báo.</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" data-loading="Đang nhập file..." class="card card-body shadow-sm h-100">
+            <label class="form-label fw-semibold" for="file">Chọn file .xlsx xuất từ hệ thống trạm sạc</label>
+            <input class="form-control mb-3" type="file" name="file" id="file" accept=".xlsx" required />
+            <button type="submit" class="btn btn-success"><i class="bi bi-upload"></i> Nhập file</button>
+        </form>
+    </div>
+    <div class="col-lg-6">
+        <div class="card card-body shadow-sm h-100 small">
+            <div class="fw-semibold mb-1">Lưu ý</div>
+            <ul class="mb-0 ps-3">
+                <li>Hệ thống đọc theo <b>tên cột</b> (Mã Giao Dịch Sạc, Mã Trạm, Thời Gian Bắt Đầu Sạc, Tổng Điện Tiêu Thụ…), không phụ thuộc thứ tự cột.</li>
+                <li>Nhập lại cùng file hoặc file có phiên trùng <b>không sinh dữ liệu trùng</b> — phiên đã có được bỏ qua.</li>
+                <li>Phiên của trạm chưa khai báo sẽ không được nhập.</li>
+                <li>Nên nhập hằng ngày để khách được cộng điểm sớm.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5">Lịch sử nhập</h2>
+@if (Model.LichSu.Count == 0)
+{
+    <div class="text-secondary">Chưa nhập file nào.</div>
+}
+else
+{
+    <div class="table-responsive card shadow-sm">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+                <tr><th>Thời gian</th><th>File</th><th>Người nhập</th><th class="text-end">Mới</th><th class="text-end">Đã có</th><th class="text-end">Lỗi</th><th class="text-end">kWh mới</th><th>Khoảng phiên</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var b in Model.LichSu)
+            {
+                <tr>
+                    <td class="text-nowrap">@b.ThoiGian.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@b.TenFile</td>
+                    <td>@b.NguoiNhapTen</td>
+                    <td class="text-end text-success fw-semibold">@b.SoMoi</td>
+                    <td class="text-end">@b.SoTrung</td>
+                    <td class="text-end @(b.SoLoi > 0 ? "text-danger fw-semibold" : "")">@b.SoLoi</td>
+                    <td class="text-end">@b.TongKwhMoi.ToString("N1")</td>
+                    <td class="small text-nowrap">@(b.TuNgay == null ? "—" : $"{b.TuNgay:dd/MM HH:mm} → {b.DenNgay:dd/MM HH:mm}")</td>
+                    <td>@if (b.ChiTiet != null) { <a asp-action="ChiTiet" asp-route-id="@b.Id" class="small">Chi tiết</a> }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

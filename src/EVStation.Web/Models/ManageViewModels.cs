@@ -1,0 +1,130 @@
+using System.ComponentModel.DataAnnotations;
+using EVStation.Core.Entities;
+using EVStation.Infrastructure.Services;
+
+namespace EVStation.Web.Models;
+
+public class DashboardViewModel
+{
+    public int SoTram { get; set; }
+    public int PhienHomQua { get; set; }
+    public decimal KwhHomQua { get; set; }
+    public int Phien30Ngay { get; set; }
+    public decimal Kwh30Ngay { get; set; }
+    public decimal Tien30Ngay { get; set; }
+    public DateTime? PhienMoiNhat { get; set; }
+    public ImportBatch? LanNhapGanNhat { get; set; }
+    public List<DayStat> TheoNgay { get; set; } = new();
+    public List<StationStat> TheoTram { get; set; } = new();
+    public int PhieuCanXemLai { get; set; }
+    public int PhieuChoDoiSoat { get; set; }
+}
+
+public record DayStat(DateTime Ngay, int SoPhien, decimal Kwh);
+public record StationStat(string TenTram, int SoPhien, decimal Kwh);
+
+public class StationFormViewModel
+{
+    public int? Id { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập mã trạm.")]
+    [StringLength(50)]
+    [Display(Name = "Mã trạm (đúng như trong file Excel, VD C.LDO12762)")]
+    public string MaTram { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập tên trạm.")]
+    [StringLength(200)]
+    [Display(Name = "Tên trạm")]
+    public string TenTram { get; set; } = string.Empty;
+
+    [StringLength(300)]
+    [Display(Name = "Địa chỉ")]
+    public string? DiaChi { get; set; }
+
+    [StringLength(1000)]
+    [Display(Name = "Tên hiển thị trên app VinFast (mỗi dòng một cách ghi)")]
+    public string? TenNhanDien { get; set; }
+
+    [Range(0, 100000, ErrorMessage = "Đơn giá không hợp lệ.")]
+    [Display(Name = "Đơn giá điện (đ/kWh)")]
+    public decimal? DonGiaKwh { get; set; }
+
+    [Display(Name = "Đang hoạt động")]
+    public bool DangHoatDong { get; set; } = true;
+}
+
+public class StationListItem
+{
+    public Station Station { get; set; } = null!;
+    public int SoPhien { get; set; }
+    public decimal TongKwh { get; set; }
+    public DateTime? PhienCuoi { get; set; }
+    public List<string> Models { get; set; } = new();
+}
+
+public class StaffListItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string HoTen { get; set; } = string.Empty;
+    public string? SoDienThoai { get; set; }
+    public bool DangHoatDong { get; set; }
+    public List<string> Trams { get; set; } = new();
+}
+
+public class StaffFormViewModel
+{
+    public string? Id { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập họ tên.")]
+    [StringLength(150)]
+    [Display(Name = "Họ và tên")]
+    public string HoTen { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
+    [Display(Name = "Số điện thoại (dùng để đăng nhập)")]
+    public string SoDienThoai { get; set; } = string.Empty;
+
+    [DataType(DataType.Password)]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có ít nhất 8 ký tự.")]
+    [Display(Name = "Mật khẩu")]
+    public string? MatKhau { get; set; }
+
+    [Display(Name = "Đang làm việc")]
+    public bool DangHoatDong { get; set; } = true;
+
+    public List<int> TramIds { get; set; } = new();
+    public List<Station> TatCaTram { get; set; } = new();
+}
+
+public class ImportPageViewModel
+{
+    public List<ImportBatch> LichSu { get; set; } = new();
+    public int SoTram { get; set; }
+}
+
+public class ImportResultViewModel
+{
+    public ImportOutcome Outcome { get; set; } = null!;
+    public string TenFile { get; set; } = string.Empty;
+}
+
+public class SessionFilter
+{
+    public DateTime? TuNgay { get; set; }
+    public DateTime? DenNgay { get; set; }
+    public int? TramId { get; set; }
+    public string? Tim { get; set; }
+    public int Trang { get; set; } = 1;
+}
+
+public class SessionListViewModel
+{
+    public SessionFilter Loc { get; set; } = new();
+    public List<ChargingSession> Items { get; set; } = new();
+    public List<Station> Trams { get; set; } = new();
+    public int TongSo { get; set; }
+    public decimal TongKwh { get; set; }
+    public decimal TongTien { get; set; }
+    public int SoTrang { get; set; }
+    public const int PageSize = 50;
+}

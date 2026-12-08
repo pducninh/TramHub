@@ -1,0 +1,13 @@
+@model ZaloOaStatusViewModel
+@{
+    ViewData["Title"] = "Nhật ký Zalo OA";
+}
+
+<h1 class="h4 mb-1">Nhật ký: @Model.Oa!.Ten</h1>
+<div class="small text-secondary mb-3">
+    @(Model.Oa.Tenant?.Ten ?? "OA chung nền tảng") · Quan tâm @Model.SoNguoiQuanTam · Khách liên kết @Model.SoKhachLienKet · Quản trị liên kết @Model.SoQuanTriLienKet
+</div>
+<div class="card shadow-sm">
+    <div class="card-body"><partial name="~/Views/Shared/ZaloOa/_NhatKy.cshtml" model="Model.NhatKy" /></div>
+</div>
+<a class="btn btn-link mt-2" asp-action="Index">Quay lại</a>

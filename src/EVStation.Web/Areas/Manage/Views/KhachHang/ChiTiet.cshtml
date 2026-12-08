@@ -1,0 +1,145 @@
+@using EVStation.Core.Points
+@model CustomerDetailViewModel
+@{
+    var c = Model.Customer;
+    ViewData["Title"] = "Khách " + c.SoDienThoai;
+    string LoaiText(LedgerType t) => t switch
+    {
+        LedgerType.Cong => "Cộng", LedgerType.Tru => "Đổi quà", LedgerType.Hoan => "Hoàn", LedgerType.HetHan => "Hết hạn", _ => "Điều chỉnh",
+    };
+    string MaText(RedemptionStatus s) => s switch
+    {
+        RedemptionStatus.ChuaDung => "Chưa dùng", RedemptionStatus.DaDung => "Đã dùng", RedemptionStatus.HetHan => "Hết hạn", _ => "Đã hủy",
+    };
+}
+
+<a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Khách hàng</a>
+<div class="row g-3 mt-1">
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="h5 mb-0 font-mono">@c.SoDienThoai</div>
+                <div>@c.HoTen @(c.BienSo != null ? "· " + c.BienSo : "")</div>
+                <div class="small text-secondary">Tạo @c.NgayTao.ToString("dd/MM/yyyy")</div>
+                <hr />
+                <div class="wallet-card ps-3">
+                    <div class="small text-secondary">Số dư tại chủ đầu tư này</div>
+                    <div class="points">@Model.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+                    @if (Model.DiemCho > 0) { <div class="small text-secondary">+@Model.DiemCho.ToString("N0") điểm đang chờ đối soát</div> }
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Tài khoản đổi quà</div>
+            <div class="card-body">
+                @if (Model.QrKichHoat != null)
+                {
+                    <div class="text-center">
+                        <p class="small mb-2">Đưa khách quét mã này bằng camera điện thoại để @(c.DaKichHoat ? "đặt lại" : "đặt") mật khẩu.</p>
+                        <img class="qr-img" src="@Model.QrKichHoat" alt="QR kích hoạt" />
+                        <div class="small text-danger mt-1">Hết hạn lúc @Model.HetHanKichHoat?.ToString("HH:mm") (10 phút, dùng 1 lần)</div>
+                        <div class="input-group input-group-sm mt-2">
+                            <input class="form-control font-mono" value="@Model.LinkKichHoat" readonly id="actLink" />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('actLink').value);this.textContent='Đã chép'">Chép link</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="small mb-2">
+                        @if (c.DaKichHoat) { <span class="badge bg-success">Đã kích hoạt</span> <text>@c.KichHoatLuc?.ToString("dd/MM/yyyy")</text> }
+                        else { <span class="badge bg-light text-dark border">Chưa kích hoạt</span> <text>– khách chưa đổi quà được.</text> }
+                    </p>
+                    <p class="small text-secondary">Kiểm tra khách đúng là chủ số điện thoại (gọi thử / xem ứng dụng VinFast) trước khi cấp mã.</p>
+                    <form asp-action="KichHoat" asp-route-id="@c.Id" method="post">
+                        <button class="btn btn-success w-100"><i class="bi bi-qr-code"></i> @(c.DaKichHoat ? "Cấp lại mật khẩu" : "Kích hoạt tài khoản")</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (User.IsInRole(Roles.ChuDauTu))
+        {
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">Điều chỉnh điểm</div>
+                <div class="card-body">
+                    <form asp-action="DieuChinh" asp-route-id="@c.Id" method="post">
+                        <div class="row g-2">
+                            <div class="col-4"><input class="form-control" name="soDiem" type="number" placeholder="±điểm" required /></div>
+                            <div class="col-8"><input class="form-control" name="lyDo" placeholder="Lý do" required /></div>
+                        </div>
+                        <button class="btn btn-outline-primary btn-sm mt-2" data-confirm="Ghi điều chỉnh điểm cho khách này?">Ghi điều chỉnh</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Sổ điểm</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Thời gian</th><th>Loại</th><th class="text-end">Điểm</th><th>Ghi chú</th><th>Người ghi</th></tr></thead>
+                    <tbody>
+                    @if (Model.SoCai.Count == 0) { <tr><td colspan="5" class="text-secondary text-center py-3">Chưa có bút toán.</td></tr> }
+                    @foreach (var l in Model.SoCai)
+                    {
+                        <tr>
+                            <td class="small">@l.ThoiGian.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@LoaiText(l.Loai)</td>
+                            <td class="text-end fw-semibold @(l.SoDiem < 0 ? "text-danger" : "text-success")">@l.SoDiem.ToString("+#,0;-#,0;0")</td>
+                            <td class="small">@l.GhiChu</td>
+                            <td class="small text-secondary">@l.NguoiTaoTen</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Phiếu tích điểm</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Phiên</th><th>Trạm</th><th class="text-end">kWh</th><th class="text-end">Điểm</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                    @foreach (var p in Model.Phieu)
+                    {
+                        <tr>
+                            <td class="small"><a asp-controller="PhieuTichDiem" asp-action="ChiTiet" asp-route-id="@p.Id">@p.BatDauTheoMa.ToString("dd/MM/yyyy HH:mm")</a></td>
+                            <td class="small">@p.Station?.TenTram</td>
+                            <td class="text-end">@p.AnhKwh?.ToString("N2")</td>
+                            <td class="text-end">@(p.DiemCong?.ToString("N0") ?? "~" + p.DiemDuKien)</td>
+                            <td><span class="badge @ClaimStatusText.Badge(p.TrangThai)">@ClaimStatusText.Label(p.TrangThai)</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-semibold">Mã khuyến mãi</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Mã</th><th>Quà</th><th class="text-end">Điểm</th><th>Đổi lúc</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                    @if (Model.Ma.Count == 0) { <tr><td colspan="5" class="text-secondary text-center py-3">Chưa đổi quà.</td></tr> }
+                    @foreach (var r in Model.Ma)
+                    {
+                        <tr>
+                            <td class="font-mono">@RedemptionCode.Display(r.MaKhuyenMai)</td>
+                            <td>@r.TenQua</td>
+                            <td class="text-end">@r.SoDiem.ToString("N0")</td>
+                            <td class="small">@r.NgayDoi.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="small">@MaText(r.TrangThai) @(r.DungLuc?.ToString("dd/MM HH:mm"))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

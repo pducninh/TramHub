@@ -1,0 +1,50 @@
+@model RewardFormViewModel
+@{
+    ViewData["Title"] = Model.Id == null ? "Thêm quà" : "Sửa quà";
+}
+
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+<div class="card shadow-sm" style="max-width:640px">
+    <div class="card-body">
+        <form method="post" data-loading="Đang lưu...">
+            <div class="mb-3">
+                <label class="form-label" asp-for="Ten"></label>
+                <input class="form-control" asp-for="Ten" placeholder="VD Rửa xe miễn phí" />
+                <span class="text-danger small" asp-validation-for="Ten"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MoTa"></label>
+                <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD Áp dụng tại tiệm rửa xe cạnh trạm, xe dưới 7 chỗ"></textarea>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="SoDiem"></label>
+                    <input class="form-control" asp-for="SoDiem" type="number" min="1" />
+                    <span class="text-danger small" asp-validation-for="SoDiem"></span>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="SoNgayHieuLuc"></label>
+                    <input class="form-control" asp-for="SoNgayHieuLuc" type="number" min="1" max="365" />
+                    <span class="text-danger small" asp-validation-for="SoNgayHieuLuc"></span>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="ThuTu"></label>
+                    <input class="form-control" asp-for="ThuTu" type="number" />
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label" asp-for="SoLuongCon"></label>
+                    <input class="form-control" asp-for="SoLuongCon" type="number" min="0" />
+                    <span class="text-danger small" asp-validation-for="SoLuongCon"></span>
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="DangMo" />
+                        <label class="form-check-label" asp-for="DangMo"></label>
+                    </div>
+                </div>
+            </div>
+            <button class="btn btn-success">Lưu</button>
+            <a class="btn btn-link" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+</div>

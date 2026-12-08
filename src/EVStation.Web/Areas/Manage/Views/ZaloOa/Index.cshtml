@@ -1,0 +1,81 @@
+@model ZaloOaStatusViewModel
+@{
+    ViewData["Title"] = "Zalo OA";
+    var oa = Model.Oa;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-chat-dots"></i> Zalo OA</h1>
+    <a class="btn btn-outline-primary" asp-controller="ZaloCuaToi" asp-action="Index"><i class="bi bi-link-45deg"></i> Liên kết Zalo của tôi</a>
+</div>
+
+@if (oa == null)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            @if (Model.TenOaChung != null)
+            {
+                <p>Bạn đang dùng <strong>OA chung của nền tảng: @Model.TenOaChung</strong>. Khách nhắn OA này vẫn tích điểm, xem điểm và nhận thông báo của trạm bạn.</p>
+            }
+            else
+            {
+                <p class="text-secondary">Chưa có Zalo OA nào phục vụ khách của bạn — khách chỉ gửi phiếu qua trang web.</p>
+            }
+            <p class="mb-3">Kết nối <strong>Zalo OA riêng</strong> để khách thấy thương hiệu của bạn khi nhắn tin, gửi ảnh phiếu sạc, xem điểm, lấy mã đăng nhập.</p>
+            <a class="btn btn-success" asp-action="Create"><i class="bi bi-plug"></i> Kết nối OA riêng</a>
+            <div class="small text-secondary mt-3">Tài khoản quản trị đã liên kết Zalo: @Model.SoQuanTriLienKet</div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <div>
+                    <div class="h5 mb-1">@oa.Ten @(oa.DangBat ? Html.Raw("<span class=\"badge bg-success\">Đang bật</span>") : Html.Raw("<span class=\"badge bg-secondary\">Đã tắt</span>"))</div>
+                    <div class="small text-secondary font-mono">OA ID @oa.OaId · App ID @oa.AppId</div>
+                </div>
+                <div class="text-nowrap">
+                    <form asp-action="Test" method="post" class="d-inline" data-loading="Đang kiểm tra...">
+                        <button class="btn btn-sm btn-outline-success"><i class="bi bi-plug"></i> Kiểm tra kết nối</button>
+                    </form>
+                    <a class="btn btn-sm btn-outline-primary" asp-action="Edit"><i class="bi bi-pencil"></i> Sửa</a>
+                    <form asp-action="Toggle" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-outline-secondary">@(oa.DangBat ? "Tắt" : "Bật")</button>
+                    </form>
+                    <form asp-action="Delete" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-outline-danger" data-confirm="Gỡ kết nối OA @oa.Ten? Danh sách khách đã liên kết qua OA này sẽ bị xóa."><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+            <div class="row g-3 mt-1 small">
+                <div class="col-6 col-md-3"><div class="text-secondary">Người quan tâm</div><div class="fs-5 fw-semibold">@Model.SoNguoiQuanTam.ToString("N0")</div></div>
+                <div class="col-6 col-md-3"><div class="text-secondary">Khách đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoKhachLienKet.ToString("N0")</div></div>
+                <div class="col-6 col-md-3"><div class="text-secondary">Quản trị đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoQuanTriLienKet</div></div>
+                <div class="col-6 col-md-3"><div class="text-secondary">Thông báo chờ gửi</div><div class="fs-5 fw-semibold">@Model.SoThongBaoCho</div></div>
+            </div>
+            <div class="small mt-3">
+                Tin đến gần nhất: <strong>@(oa.LanNhanCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
+                Gửi thành công gần nhất: <strong>@(oa.LanGuiCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
+                Token hết hạn: <strong>@(oa.TokenHetHan?.ToString("dd/MM HH:mm") ?? "chưa rõ (tự làm mới khi cần)")</strong>
+            </div>
+            @if (oa.LoiCuoi != null)
+            {
+                <div class="alert alert-warning py-2 small mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i> @oa.LanLoiCuoi?.ToString("dd/MM HH:mm"): @oa.LoiCuoi</div>
+            }
+            <div class="small text-secondary mt-2">Địa chỉ webhook: <span class="font-mono">@Model.WebhookUrl</span></div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Nhật ký tin nhắn gần đây</div>
+        <div class="card-body"><partial name="~/Views/Shared/ZaloOa/_NhatKy.cshtml" model="Model.NhatKy" /></div>
+    </div>
+}
+
+<div class="alert alert-light border small mt-3">
+    <strong>Khách nhắn OA:</strong> gửi ảnh phiếu sạc để tích điểm · <code>diem</code> xem điểm · <code>qua</code> xem quà · <code>ma</code> mã khuyến mãi (kèm ảnh QR) · <code>otp</code> mã đăng nhập.
+    <strong>Hệ thống tự báo:</strong> cộng điểm sau đối soát, phiếu bị từ chối, không tìm thấy phiên, mã sắp hết hạn (gom 1 tin / người).
+    <strong>Bạn nhận:</strong> phiếu cần xem lại, nhắc nhập Excel 8h, báo cáo 21h; nhắn <code>bc</code> để xem báo cáo ngay.
+</div>

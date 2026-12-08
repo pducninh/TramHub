@@ -1,0 +1,58 @@
+@using TramHub.Core.Shared.Text
+@model KhachOtpViewModel
+@{
+    ViewData["Title"] = Model.DatLai ? "Đặt lại mật khẩu" : "Đăng nhập bằng mã Zalo";
+    Layout = "_LayoutKhach";
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h1 class="h5 mb-3"><i class="bi bi-chat-dots"></i> @ViewData["Title"]</h1>
+        @if (Model.Loi != null)
+        {
+            <div class="alert alert-danger py-2">@Model.Loi</div>
+        }
+        @if (Model.ThongBao != null)
+        {
+            <div class="alert alert-info py-2 small">@Model.ThongBao</div>
+        }
+
+        @if (!Model.DaGui)
+        {
+            <p class="small text-secondary">Mã 6 số được gửi tới Zalo đã liên kết với số điện thoại của bạn.</p>
+            <form asp-action="GuiOtp" method="post" data-loading="Đang gửi mã...">
+                <input type="hidden" asp-for="DatLai" />
+                <div class="mb-3">
+                    <label class="form-label" for="SoDienThoai">Số điện thoại</label>
+                    <input class="form-control form-control-lg" asp-for="SoDienThoai" type="tel" inputmode="numeric" autocomplete="tel" required />
+                </div>
+                <button class="btn btn-success btn-lg w-100"><i class="bi bi-send"></i> Gửi mã qua Zalo</button>
+            </form>
+        }
+        else
+        {
+            <p class="small">Số điện thoại: <strong>@Masking.Phone(Model.SoDienThoai)</strong></p>
+            <form asp-action="XacNhanOtp" method="post" data-loading="Đang kiểm tra...">
+                <input type="hidden" asp-for="SoDienThoai" />
+                <input type="hidden" asp-for="DatLai" />
+                <div class="mb-3">
+                    <label class="form-label" for="MaOtp">Mã 6 số trong Zalo</label>
+                    <input class="form-control form-control-lg font-mono text-center" asp-for="MaOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                </div>
+                <button class="btn btn-success btn-lg w-100">@(Model.DatLai ? "Tiếp tục đặt mật khẩu" : "Đăng nhập")</button>
+            </form>
+            <form asp-action="GuiOtp" method="post" class="mt-2 text-center" data-loading="Đang gửi...">
+                <input type="hidden" asp-for="SoDienThoai" />
+                <input type="hidden" asp-for="DatLai" />
+                <button class="btn btn-link btn-sm">Gửi lại mã</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="alert alert-light border mt-3 small">
+    <i class="bi bi-info-circle"></i> <strong>Chưa liên kết Zalo?</strong> Mở Zalo OA của trạm, gửi ảnh phiếu sạc hoặc nhắn <code>diem</code>
+    rồi bấm <strong>Chia sẻ</strong> số điện thoại khi được hỏi. Sau đó nhắn <code>otp</code> để nhận mã.
+    Hoặc nhờ nhân viên tại trạm bấm <strong>Kích hoạt tài khoản</strong>.
+    <div class="mt-2"><a asp-action="DangNhap">← Đăng nhập bằng mật khẩu</a></div>
+</div>

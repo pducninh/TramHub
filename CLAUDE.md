@@ -1,28 +1,28 @@
-# CLAUDE.md – TramHub (tramhub.vn) · mã nguồn EVStation
+# CLAUDE.md – TramHub (tramhub.vn)
 
-- **Thương hiệu: TramHub — tên miền chính thức `tramhub.vn`** (chốt 09/12/2026). Tên mã giữ "EVStation" (namespace, CSDL, cookie) — KHÔNG đổi tên mã. Mọi chữ hiện cho người dùng và link tuyệt đối lấy từ `SiteOptions` (mục `Site` trong appsettings: `Ten`, `PublicUrl`, liên hệ, bản đồ) — CẤM viết cứng "TramHub" / "tramhub.vn" trong mã.
+- **Thương hiệu: TramHub — tên miền chính thức `tramhub.vn`** (chốt 09/12/2026). Tên mã đổi từ EVStation sang TramHub ngày 09/12/2026 (project, namespace, CSDL, cookie, bộ khóa mã hóa); mã đổi quà vẫn dạng `EV-XXXX-XXXX`. Mọi chữ hiện cho người dùng và link tuyệt đối lấy từ `SiteOptions` (mục `Site` trong appsettings: `Ten`, `PublicUrl`, liên hệ, bản đồ) — CẤM viết cứng "TramHub" / "tramhub.vn" trong mã.
 
 - **Luôn trả lời bằng tiếng Việt** — người dùng không đọc được tiếng Anh. Giao diện, thông báo lỗi, comment nghiệp vụ đều bằng tiếng Việt.
 - Dự án **độc lập 100%** với SchoolManager (`F:\School`): CSDL, khóa AI, máy chủ riêng. Chỉ được sao chép cách làm từ SchoolManager khi cần, không tham chiếu project.
 - Thiết kế & quyết định đã chốt: [`docs/thiet-ke-he-thong.md`](docs/thiet-ke-he-thong.md) — đọc trước khi làm giai đoạn mới.
 
 ## Công nghệ & lệnh
-- .NET 10 (LTS), ASP.NET Core MVC, EF Core 10, SQL Server (`.\SQLEXPRESS`, CSDL `EVStation`), Identity, ClosedXML, Bootstrap 5 + Bootstrap Icons.
+- .NET 10 (LTS), ASP.NET Core MVC, EF Core 10, SQL Server (`.\SQLEXPRESS`, CSDL `TramHub`), Identity, ClosedXML, Bootstrap 5 + Bootstrap Icons.
 ```powershell
-dotnet build EVStation.slnx
-dotnet test EVStation.slnx
-dotnet run --project src/EVStation.Web --launch-profile http     # http://localhost:5062
+dotnet build TramHub.slnx
+dotnet test TramHub.slnx
+dotnet run --project src/TramHub.Web --launch-profile http     # http://localhost:5062
 # Đổi cấu trúc CSDL: thêm migration rồi cập nhật (CSDL cục bộ riêng của dự án)
-dotnet ef migrations add <Ten> --project src/EVStation.Infrastructure --startup-project src/EVStation.Web --output-dir Data/Migrations
-dotnet ef database update --project src/EVStation.Infrastructure --startup-project src/EVStation.Web
+dotnet ef migrations add <Ten> --project src/TramHub.Infrastructure --startup-project src/TramHub.Web --output-dir Data/Migrations
+dotnet ef database update --project src/TramHub.Infrastructure --startup-project src/TramHub.Web
 ```
 - Tài khoản Super Admin máy phát triển: `appsettings.Development.json` → `Seed:SuperAdmin` (chỉ tạo khi chưa có Super Admin nào).
 - File Excel mẫu (16 phiên thật 27/11/2026): `docs/mau/phien-sac-mau-27-11-2026.xlsx`.
 
 ## Cấu trúc — Modular Monolith (tái cấu trúc 09/12/2026)
-Một ứng dụng, một CSDL, chia theo **module**; mỗi tầng (Core / Infrastructure / Web) có cùng các thư mục module. Namespace = `EVStation.{Tầng}.{Module}`.
+Một ứng dụng, một CSDL, chia theo **module**; mỗi tầng (Core / Infrastructure / Web) có cùng các thư mục module. Namespace = `TramHub.{Tầng}.{Module}`.
 ```
-src/EVStation.Core/                     quy tắc thuần + bảng (entity), KHÔNG phụ thuộc CSDL
+src/TramHub.Core/                     quy tắc thuần + bảng (entity), KHÔNG phụ thuộc CSDL
   Shared/        nền tảng dùng chung   Tenancy (ITenantOwned, ITenantContext, Roles) · Tenants (Tenant, Station, StationPhoto, StaffStation)
                                        Customers (Customer, CustomerOtp) · Wallet (SourceModule, IWalletService, PointLedger, PointHold)
                                        Modules/TenantModules (cờ module + Released) · Discovery (Provinces 34 tỉnh, GeoPoint, StationAmenity, StationDirectoryRules) · Media (StationPhotoRules) · Ai (AiKey, AiVisionTask) · Operations (AuditLog, ScheduledJobRun, ServiceResult) · Text
@@ -30,7 +30,7 @@ src/EVStation.Core/                     quy tắc thuần + bảng (entity), KH�
                                        Claims (PointClaim, ClaimRules, StationMatcher, ReceiptData + ReceiptPrompt.AiTask) · Rewards (Reward, Redemption, RedemptionCode, PointRules)
   Channels/Zalo/ kênh Zalo OA          ZaloEntities · ZaloEvent · ZaloRules (lệnh, menu, chữ ký, ZaloText)
   Pos/ · CarWash/                      (tạo khi làm module)
-src/EVStation.Infrastructure/
+src/TramHub.Infrastructure/
   Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai, AnhTram)
   Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa, 3 nhà cung cấp)
                  Customers/CustomerAccountService · Storage/StorageOptions · Persistence/SharedModel · Discovery (IStationDirectory + StationDirectoryCache)
@@ -39,13 +39,13 @@ src/EVStation.Infrastructure/
                  Rewards (RedemptionService, LoyaltyWallets, LoyaltyCatalog) · Persistence/LoyaltyModel
   Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
                  ZaloConversationService (hội thoại menu số) · ZaloReports · ZaloWorker (+ ZaloOutboxProcessor, ZaloDailyJobs 8h/9h/21h) · Persistence/ZaloModel
-src/EVStation.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
+src/TramHub.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
   Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI, OA chung) · Areas/Manage (chủ đầu tư/nhân viên)
   Controllers: Home (trang chào tramhub.vn, /quan-ly chuyển theo vai trò), TimTram (/tram, /tram/tim JSON, /tram/{mã}), Anh (/anh/tram/{trạm}/{tệp}.jpg), Seo (robots.txt, sitemap.xml),
-               TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), Khach (ví, đổi quà, mã — cookie EVStation_Khach), ZaloWebhook (/zalo/webhook)
+               TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), Khach (ví, đổi quà, mã — cookie TramHub_Khach), ZaloWebhook (/zalo/webhook)
   Infrastructure/ModuleAccess (+ [RequireModule]) · StationScope · Tenancy · CustomerAuth · SiteOptions
   Views/Shared/_LayoutSite (trang công khai) · Site/_TramFinder + _StationCard (bộ tìm trạm) · wwwroot/js/tram-finder.js · wwwroot/lib/leaflet 1.9.4
-tests/EVStation.Tests/                  xUnit + EF InMemory; ArchitectureTests bảo vệ ranh giới module
+tests/TramHub.Tests/                  xUnit + EF InMemory; ArchitectureTests bảo vệ ranh giới module
 ```
 **Luật phụ thuộc (ArchitectureTests — hỏng là phải sửa mã, KHÔNG nới test):**
 - `Shared` KHÔNG tham chiếu `Loyalty` / `Pos` / `CarWash` / `Channels`.

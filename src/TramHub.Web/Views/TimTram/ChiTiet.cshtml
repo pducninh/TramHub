@@ -1,0 +1,221 @@
+@using TramHub.Core.Shared.Discovery
+@inject SiteOptions Site
+@model TramCongKhaiViewModel
+@{
+    Layout = "_LayoutSite";
+    var s = Model.Tram;
+    ViewData["Title"] = s.TenTram;
+    ViewData["Description"] = $"{s.TenTram}{(s.DiaChi != null ? " – " + s.DiaChi : "")}. Giờ mở cửa, tiện ích, chỉ đường và tích điểm đổi quà trên {Site.Ten}.";
+    ViewData["CanonicalPath"] = "/tram/" + Uri.EscapeDataString(s.MaTram);
+    if (s.AnhBia != null) ViewData["OgImage"] = s.AnhBia.Url;
+    var tichDiem = s.DichVu.Contains(StationService.TichDiem);
+    var url = Site.Url("/tram/" + Uri.EscapeDataString(s.MaTram));
+    var ld = new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "AutomotiveBusiness",
+        ["name"] = s.TenTram,
+        ["url"] = url,
+        ["telephone"] = s.SoDienThoai,
+        ["openingHours"] = s.TienIch.HasFlag(StationAmenity.Mo24h) ? "Mo-Su 00:00-23:59" : null,
+        ["address"] = new Dictionary<string, object?> { ["@type"] = "PostalAddress", ["streetAddress"] = s.DiaChi, ["addressRegion"] = s.TinhThanh, ["addressCountry"] = "VN" },
+        ["image"] = s.Anh.Count > 0 ? s.Anh.Select(a => Site.Url(a.Url)).ToList() : null,
+        ["geo"] = s.ViTri is GeoPoint g ? new Dictionary<string, object> { ["@type"] = "GeoCoordinates", ["latitude"] = g.Lat, ["longitude"] = g.Lng } : null,
+    };
+    var ldJson = System.Text.Json.JsonSerializer.Serialize(ld.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value));
+}
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script type="application/ld+json">@Html.Raw(ldJson)</script>
+}
+
+<section class="section pt-4">
+    <div class="container station-detail">
+        <nav class="small mb-2"><a href="/tram"><i class="bi bi-chevron-left"></i> Tìm trạm</a>@if (s.TinhThanh != null) { <span class="text-secondary"> · </span><a href="/tram?tinh=@Uri.EscapeDataString(s.TinhThanh)">@s.TinhThanh</a> }</nav>
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                @if (s.AnhBia is PublicPhoto bia)
+                {
+                    <button type="button" class="station-hero" data-bs-toggle="modal" data-bs-target="#gallery" data-slide="0" aria-label="Xem ảnh trạm">
+                        <img src="@bia.Url" alt="@(bia.ChuThich ?? s.TenTram)" width="@bia.Rong" height="@bia.Cao" fetchpriority="high" />
+                        @if (s.Anh.Count > 1)
+                        {
+                            <span class="more"><i class="bi bi-images"></i> Xem @s.Anh.Count ảnh</span>
+                        }
+                    </button>
+                    @if (s.Anh.Count > 1)
+                    {
+                        <div class="photo-strip">
+                            @for (var i = 1; i < s.Anh.Count; i++)
+                            {
+                                <button type="button" data-bs-toggle="modal" data-bs-target="#gallery" data-slide="@i" aria-label="Xem ảnh @(i + 1)">
+                                    <img src="@s.Anh[i].ThumbUrl" alt="@s.Anh[i].ChuThich" loading="lazy" />
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="station-hero station-hero-empty"><i class="bi bi-ev-station"></i><span class="small">Trạm chưa có ảnh giới thiệu</span></div>
+                }
+                <h1 class="h3 fw-bold mb-1">@s.TenTram</h1>
+                <div class="text-secondary mb-3"><i class="bi bi-geo-alt"></i> @(s.DiaChi ?? s.TinhThanh ?? "Đang cập nhật địa chỉ")</div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (s.ViTri is GeoPoint p)
+                    {
+                        <a class="btn btn-ev" target="_blank" rel="noopener" href="@p.DirectionsUrl()"><i class="bi bi-sign-turn-right"></i> Chỉ đường</a>
+                    }
+                    @if (tichDiem)
+                    {
+                        <a class="btn btn-outline-ev" href="/t/@Uri.EscapeDataString(s.MaTram)"><i class="bi bi-camera"></i> Tích điểm tại trạm này</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(s.SoDienThoai))
+                    {
+                        <a class="btn btn-outline-secondary" href="tel:@s.SoDienThoai"><i class="bi bi-telephone"></i> @s.SoDienThoai</a>
+                    }
+                    <button type="button" class="btn btn-outline-secondary" data-share data-title="@s.TenTram" data-url="@url"><i class="bi bi-share"></i> Chia sẻ</button>
+                </div>
+
+                <div class="info-grid mb-3">
+                    <div><div class="l">Giờ mở cửa</div><div class="v">@(s.TienIch.HasFlag(StationAmenity.Mo24h) ? "Mở 24/7" : s.GioMoCua ?? "Đang cập nhật")</div></div>
+                    @if (s.SoCongSac != null)
+                    {
+                        <div><div class="l">Số cổng sạc</div><div class="v">@s.SoCongSac</div></div>
+                    }
+                    @if (s.CongSuatToiDaKw != null)
+                    {
+                        <div><div class="l">Công suất tối đa</div><div class="v">@s.CongSuatToiDaKw kW</div></div>
+                    }
+                    <div><div class="l">Đơn vị vận hành</div><div class="v">@s.ChuDauTu</div></div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(s.MoTa))
+                {
+                    <p class="mb-3" style="white-space:pre-line">@s.MoTa</p>
+                }
+
+                @if (s.DichVu.Count > 0 || s.TienIch != StationAmenity.None)
+                {
+                    <h2 class="h6 fw-semibold mt-4">Dịch vụ &amp; tiện ích</h2>
+                    <div class="station-tags mb-3">
+                        @foreach (var d in s.DichVu)
+                        {
+                            var x = StationDirectoryRules.Describe(d);
+                            <span class="tag tag-service"><i class="bi @x.Icon"></i> @x.Label</span>
+                        }
+                        @foreach (var a in StationAmenities.Of(s.TienIch))
+                        {
+                            <span class="tag"><i class="bi @a.Icon"></i> @a.Label</span>
+                        }
+                    </div>
+                }
+
+                @if (Model.Qua.Count > 0)
+                {
+                    <h2 class="h6 fw-semibold mt-4">Quà đổi điểm</h2>
+                    <div class="list-group mb-2">
+                        @foreach (var q in Model.Qua)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div><div class="fw-semibold">@q.Ten</div>@if (!string.IsNullOrWhiteSpace(q.MoTa)) { <div class="small text-secondary">@q.MoTa</div> }</div>
+                                <span class="badge rounded-pill text-bg-success fs-6">@q.SoDiem.ToString("N0") điểm</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="small text-secondary mb-3">1 kWh sạc = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                }
+            </div>
+
+            <div class="col-12 col-lg-5">
+                @if (s.ViTri is GeoPoint pos)
+                {
+                    <div class="detail-map" data-lat="@pos.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-lng="@pos.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                         data-tile="@Site.MapTileUrl" data-attr="@Site.MapAttribution" data-name="@s.TenTram"></div>
+                }
+                @if (Model.GanDo.Count > 0)
+                {
+                    <h2 class="h6 fw-semibold mt-3">Trạm gần đó</h2>
+                    <div class="finder-list">
+                        @foreach (var h in Model.GanDo)
+                        {
+                            <partial name="Site/_StationCard" model="h" />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (s.Anh.Count > 0)
+{
+    <div class="modal fade gallery-modal" id="gallery" tabindex="-1" aria-label="Ảnh trạm">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="d-flex justify-content-between align-items-center px-3 pt-2 text-white">
+                    <span class="small">@s.TenTram</span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div id="galleryCarousel" class="carousel slide" data-bs-touch="true" data-bs-interval="false">
+                    <div class="carousel-inner">
+                        @for (var i = 0; i < s.Anh.Count; i++)
+                        {
+                            var a = s.Anh[i];
+                            <div class="carousel-item @(i == 0 ? "active" : "")">
+                                <img src="@(i == 0 ? a.Url : null)" data-src="@a.Url" alt="@(a.ChuThich ?? s.TenTram)" />
+                                <div class="carousel-caption small">@(i + 1)/@s.Anh.Count@(a.ChuThich != null ? " · " + a.ChuThich : "")</div>
+                            </div>
+                        }
+                    </div>
+                    @if (s.Anh.Count > 1)
+                    {
+                        <button class="carousel-control-prev" type="button" data-bs-target="#galleryCarousel" data-bs-slide="prev" aria-label="Ảnh trước"><span class="carousel-control-prev-icon"></span></button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#galleryCarousel" data-bs-slide="next" aria-label="Ảnh sau"><span class="carousel-control-next-icon"></span></button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script>
+        (function () {
+            // Bộ ảnh: mở đúng ảnh được bấm; ảnh lớn chỉ tải khi mở (trang nhẹ trên 4G).
+            var gallery = document.getElementById("gallery");
+            if (gallery) {
+                var carouselEl = document.getElementById("galleryCarousel");
+                var carousel = bootstrap.Carousel.getOrCreateInstance(carouselEl);
+                var load = function () {
+                    carouselEl.querySelectorAll("img[data-src]").forEach(function (img) { if (!img.getAttribute("src")) img.src = img.dataset.src; });
+                };
+                gallery.addEventListener("show.bs.modal", function (e) {
+                    load();
+                    var i = parseInt((e.relatedTarget && e.relatedTarget.dataset.slide) || "0", 10);
+                    carousel.to(i);
+                });
+                document.addEventListener("keydown", function (e) {
+                    if (!gallery.classList.contains("show")) return;
+                    if (e.key === "ArrowLeft") carousel.prev();
+                    if (e.key === "ArrowRight") carousel.next();
+                });
+            }
+            var el = document.querySelector('.detail-map');
+            if (el && window.L) {
+                var p = [parseFloat(el.dataset.lat), parseFloat(el.dataset.lng)];
+                var m = L.map(el, { scrollWheelZoom: false }).setView(p, 15);
+                L.tileLayer(el.dataset.tile, { maxZoom: 19, attribution: el.dataset.attr }).addTo(m);
+                L.marker(p, { title: el.dataset.name }).addTo(m);
+            }
+            var b = document.querySelector('[data-share]');
+            if (b) b.addEventListener('click', function () {
+                var d = { title: b.dataset.title, url: b.dataset.url };
+                if (navigator.share) { navigator.share(d).catch(function () { }); return; }
+                navigator.clipboard.writeText(d.url).then(function () { b.innerHTML = '<i class="bi bi-check2"></i> Đã chép link'; });
+            });
+        })();
+    </script>
+}

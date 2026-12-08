@@ -1,0 +1,135 @@
+using System.Reflection;
+using TramHub.Core.Channels.Zalo;
+using TramHub.Core.Loyalty;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.Shared.Discovery;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace TramHub.Infrastructure.Data;
+
+/// <summary>
+/// CSDL chung của Modular Monolith (một CSDL, một giao dịch xuyên module). Mỗi module tự cấu hình bảng của mình
+/// trong thư mục Persistence của module (IEntityTypeConfiguration); tệp này chỉ ghép lại và áp quy tắc đa chủ đầu tư.
+/// </summary>
+public class AppDbContext : IdentityDbContext<ApplicationUser>
+{
+    private readonly ITenantContext _tenant;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options)
+    {
+        _tenant = tenant;
+    }
+
+    // Đọc trong Global Query Filter — EF tham số hóa theo từng DbContext.
+    public int? CurrentTenantId => _tenant.TenantId;
+    public bool BypassTenantFilter => _tenant.IsSuperAdmin;
+
+    // ---- Nền tảng dùng chung ----
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Station> Stations => Set<Station>();
+    public DbSet<StationPhoto> StationPhotos => Set<StationPhoto>();
+    public DbSet<StaffStation> StaffStations => Set<StaffStation>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerOtp> CustomerOtps => Set<CustomerOtp>();
+    public DbSet<PointLedger> PointLedgers => Set<PointLedger>();
+    public DbSet<PointHold> PointHolds => Set<PointHold>();
+    public DbSet<AiKey> AiKeys => Set<AiKey>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ScheduledJobRun> ScheduledJobRuns => Set<ScheduledJobRun>();
+
+    // ---- Module Tích điểm sạc ----
+    public DbSet<Charger> Chargers => Set<Charger>();
+    public DbSet<ChargingSession> ChargingSessions => Set<ChargingSession>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<PointClaim> PointClaims => Set<PointClaim>();
+    public DbSet<Reward> Rewards => Set<Reward>();
+    public DbSet<Redemption> Redemptions => Set<Redemption>();
+
+    // ---- Kênh Zalo OA ----
+    public DbSet<ZaloOa> ZaloOas => Set<ZaloOa>();
+    public DbSet<ZaloFollower> ZaloFollowers => Set<ZaloFollower>();
+    public DbSet<ZaloInbound> ZaloInbounds => Set<ZaloInbound>();
+    public DbSet<ZaloOutbound> ZaloOutbounds => Set<ZaloOutbound>();
+    public DbSet<ZaloLinkCode> ZaloLinkCodes => Set<ZaloLinkCode>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+
+        b.Entity<ApplicationUser>(e =>
+        {
+            e.Property(x => x.HoTen).HasMaxLength(150);
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Cấu hình bảng của từng module (Shared/Persistence, Loyalty/Persistence, Channels/Zalo/Persistence…).
+        b.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        ApplyTenantFilters(b);
+    }
+
+    /// <summary>
+    /// Gắn bộ lọc chủ đầu tư cho MỌI bảng <see cref="ITenantOwned"/> — bảng mới của module mới tự được bảo vệ,
+    /// không phụ thuộc người viết có nhớ khai báo hay không (kiểm thử kiến trúc xác nhận).
+    /// </summary>
+    private void ApplyTenantFilters(ModelBuilder b)
+    {
+        var setFilter = typeof(AppDbContext).GetMethod(nameof(SetTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
+        foreach (var type in b.Model.GetEntityTypes().Where(t => t.BaseType == null && typeof(ITenantOwned).IsAssignableFrom(t.ClrType)).ToList())
+            setFilter.MakeGenericMethod(type.ClrType).Invoke(this, [b]);
+    }
+
+    private void SetTenantFilter<T>(ModelBuilder b) where T : class, ITenantOwned =>
+        b.Entity<T>().HasQueryFilter(x => BypassTenantFilter || x.TenantId == CurrentTenantId);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ApplyTenantRules();
+        var directory = TouchesDirectory();
+        var n = base.SaveChanges(acceptAllChangesOnSuccess);
+        if (directory) StationDirectoryCache.Invalidate();
+        return n;
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ApplyTenantRules();
+        var directory = TouchesDirectory();
+        var n = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (directory) StationDirectoryCache.Invalidate();
+        return n;
+    }
+
+    /// <summary>Đổi trạm / ảnh trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>
+    private bool TouchesDirectory() => ChangeTracker.Entries()
+        .Any(e => e.Entity is Station or Tenant or StationPhoto && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+    /// <summary>
+    /// Bản ghi mới tự nhận chủ đầu tư đang đăng nhập; CẤM ghi dữ liệu sang chủ đầu tư khác.
+    /// </summary>
+    private void ApplyTenantRules()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+
+            if (_tenant.IsSuperAdmin)
+            {
+                if (entry.Entity.TenantId == 0)
+                    throw new InvalidOperationException($"{entry.Entity.GetType().Name}: chưa gán chủ đầu tư.");
+                continue;
+            }
+
+            var current = _tenant.TenantId
+                ?? throw new InvalidOperationException("Không xác định được chủ đầu tư của người đang thao tác.");
+
+            if (entry.State == EntityState.Added && entry.Entity.TenantId == 0)
+                entry.Entity.TenantId = current;
+
+            if (entry.Entity.TenantId != current)
+                throw new InvalidOperationException("Không được ghi dữ liệu của chủ đầu tư khác.");
+        }
+    }
+}

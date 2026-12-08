@@ -1,0 +1,124 @@
+using System.ComponentModel.DataAnnotations;
+using TramHub.Core.Loyalty;
+using TramHub.Infrastructure.Loyalty;
+
+namespace TramHub.Web.Models;
+
+public class GuiPhieuViewModel
+{
+    public string? MaTram { get; set; }
+    public string? TenTram { get; set; }
+    public string? SoDienThoai { get; set; }
+    public string? Loi { get; set; }
+}
+
+/// <summary>Trang xác nhận sau khi AI đọc ảnh.</summary>
+public class XacNhanPhieuViewModel
+{
+    public string Token { get; set; } = string.Empty;
+    public string SoDienThoai { get; set; } = string.Empty;
+    public bool KhachMoi { get; set; }
+    public string? TenKhachChe { get; set; }
+    public string? TenTram { get; set; }
+    public bool AiDocDuoc { get; set; }
+    public bool KhongCoKhoaAi { get; set; }
+    public string? Loi { get; set; }
+
+    // Thông tin trên ảnh — khách sửa được nếu AI đọc sai
+    public string? MaPhien { get; set; }
+    public DateTime? Ngay { get; set; }
+    public string? GioCam { get; set; }
+    public string? GioRut { get; set; }
+    public string? Kwh { get; set; }
+    public string? TongTien { get; set; }
+    public string? DiaChi { get; set; }
+
+    [StringLength(150)] public string? HoTen { get; set; }
+    [StringLength(20)] public string? BienSo { get; set; }
+
+    public int DiemUocTinh { get; set; }
+
+    public static XacNhanPhieuViewModel From(ReceiptData r) => new()
+    {
+        MaPhien = r.MaPhien,
+        Ngay = r.BatDau?.Date ?? r.KetThuc?.Date,
+        GioCam = r.BatDau?.ToString("HH:mm"),
+        GioRut = r.KetThuc?.ToString("HH:mm"),
+        Kwh = r.Kwh?.ToString("0.###", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")),
+        TongTien = r.TongTien?.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")),
+        DiaChi = r.DiaChi,
+    };
+}
+
+/// <summary>Kết quả gửi phiếu (lưu qua TempData để tải lại trang không gửi lại).</summary>
+public class KetQuaPhieuViewModel
+{
+    public ClaimStatus TrangThai { get; set; }
+    public bool BiTuChoi { get; set; }
+    public List<string> LyDo { get; set; } = new();
+    public List<string> CanXemLai { get; set; } = new();
+    public string? MaPhien { get; set; }
+    public int DiemDuKien { get; set; }
+    public int? DiemCong { get; set; }
+    public int SoDuVi { get; set; }
+    public string? TenTram { get; set; }
+    public string? TenChuDauTu { get; set; }
+    public bool KhachMoi { get; set; }
+    public bool DaKichHoat { get; set; }
+    public string? SoDienThoaiChe { get; set; }
+}
+
+public class KhachDangNhapViewModel
+{
+    [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
+    [Display(Name = "Số điện thoại")]
+    public string SoDienThoai { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+    [DataType(DataType.Password), Display(Name = "Mật khẩu")]
+    public string MatKhau { get; set; } = string.Empty;
+
+    public string? ReturnUrl { get; set; }
+}
+
+public class KichHoatViewModel
+{
+    public string Token { get; set; } = string.Empty;
+    public string? SoDienThoaiChe { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+    [DataType(DataType.Password), Display(Name = "Mật khẩu mới (ít nhất 6 ký tự, có chữ số)")]
+    public string MatKhau { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu.")]
+    [Compare(nameof(MatKhau), ErrorMessage = "Hai mật khẩu không khớp.")]
+    [DataType(DataType.Password), Display(Name = "Nhập lại mật khẩu")]
+    public string NhapLai { get; set; } = string.Empty;
+}
+
+public class ViKhachViewModel
+{
+    public string SoDienThoai { get; set; } = string.Empty;
+    public string? HoTen { get; set; }
+    public List<WalletInfo> Vi { get; set; } = new();
+    public List<PointClaim> PhieuGanDay { get; set; } = new();
+    public Dictionary<int, string> TenChuDauTu { get; set; } = new();
+    public int SoMaChuaDung { get; set; }
+    public List<string> ZaloDaLienKet { get; set; } = new();
+    public string? MaLienKetZalo { get; set; }
+}
+
+public class QuaKhachViewModel
+{
+    public int TenantId { get; set; }
+    public string TenChuDauTu { get; set; } = string.Empty;
+    public int SoDu { get; set; }
+    public List<Reward> Qua { get; set; } = new();
+}
+
+public class MaKhachItem
+{
+    public Redemption Ma { get; set; } = null!;
+    public string TenChuDauTu { get; set; } = string.Empty;
+    public string? QrDataUri { get; set; }
+}

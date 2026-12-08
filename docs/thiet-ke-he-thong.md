@@ -1,6 +1,6 @@
-# EVStation – Phân tích & Thiết kế hệ thống tích điểm trạm sạc
+# TramHub – Phân tích & Thiết kế hệ thống tích điểm trạm sạc
 
-> Phiên bản 0.3 – 08/12/2026. Mã nguồn: `F:\EVStation`. Độc lập 100% (mã nguồn, CSDL, khóa AI, máy chủ).
+> Phiên bản 0.3 – 08/12/2026. Mã nguồn: `F:\TramHub`. Độc lập 100% (mã nguồn, CSDL, khóa AI, máy chủ).
 
 ## 0. Quyết định đã chốt (08/12/2026)
 
@@ -148,12 +148,12 @@ Mã hết hạn chưa dùng → hoàn điểm (tùy cấu hình)
 
 ### 7.2 Cấu trúc solution
 ```
-F:\EVStation\
-  EVStation.sln
-  src/EVStation.Web/        (MVC, Areas: Customer, Staff, Admin)
-  src/EVStation.Core/       (quy tắc thuần: SessionIdDecoder, ClaimValidator, PointRules, ExcelSessionParser)
-  src/EVStation.Infrastructure/ (EF Core, AI reader, lưu ảnh)
-  tests/EVStation.Tests/    (xUnit – kiểm tra toàn bộ quy tắc ở Core)
+F:\TramHub\
+  TramHub.sln
+  src/TramHub.Web/        (MVC, Areas: Customer, Staff, Admin)
+  src/TramHub.Core/       (quy tắc thuần: SessionIdDecoder, ClaimValidator, PointRules, ExcelSessionParser)
+  src/TramHub.Infrastructure/ (EF Core, AI reader, lưu ảnh)
+  tests/TramHub.Tests/    (xUnit – kiểm tra toàn bộ quy tắc ở Core)
   docs/
 ```
 Ảnh khách gửi lưu `App_Data/receipts/` (ngoài wwwroot), chỉ người có quyền xem được.

@@ -1,0 +1,72 @@
+@using TramHub.Core.Shared.Discovery
+@inject SiteOptions Site
+@model TramFinderModel
+@{
+    var amenityFilters = new[] { StationAmenity.Mo24h, StationAmenity.Cafe, StationAmenity.RuaXe, StationAmenity.Wifi, StationAmenity.NhaVeSinh };
+}
+<div class="finder" data-api="/tram/tim" data-tile="@Site.MapTileUrl" data-attr="@Site.MapAttribution" data-sync="@(Model.DongBoDiaChi ? "1" : "0")">
+    <form class="finder-form" action="/tram" method="get" role="search" autocomplete="off">
+        <div class="input-group input-group-lg finder-search shadow-sm">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+            <input name="q" type="search" class="form-control border-start-0" value="@Model.Q" maxlength="100"
+                   placeholder="Tên trạm, đường, xã, tỉnh…" aria-label="Tìm trạm" />
+            <button type="button" class="btn btn-ev" data-near title="Tìm trạm gần vị trí của tôi">
+                <i class="bi bi-crosshair"></i><span class="d-none d-sm-inline"> Gần tôi</span>
+            </button>
+        </div>
+        <div class="finder-filters">
+            <select name="tinh" class="form-select form-select-sm finder-province" aria-label="Tỉnh/thành">
+                <option value="">Tất cả tỉnh/thành</option>
+                @foreach (var p in Model.TheoTinh)
+                {
+                    <option value="@p.Tinh" selected="@(p.Tinh == Model.Tinh)">@p.Tinh (@p.SoTram)</option>
+                }
+            </select>
+            @foreach (var d in StationDirectoryRules.ReleasedServices())
+            {
+                var x = StationDirectoryRules.Describe(d);
+                <label class="chip"><input type="checkbox" name="dv" value="@d" checked="@(Model.Dv == d)" /><span><i class="bi @x.Icon"></i> @x.Label</span></label>
+            }
+            @foreach (var a in StationAmenities.All.Where(a => amenityFilters.Contains(a.Value)))
+            {
+                <label class="chip"><input type="checkbox" name="ti" value="@((int)a.Value)" checked="@Model.TienIch.HasFlag(a.Value)" /><span><i class="bi @a.Icon"></i> @a.Label</span></label>
+            }
+            <noscript><button class="btn btn-sm btn-ev">Tìm</button></noscript>
+        </div>
+    </form>
+
+    <div class="d-flex justify-content-between align-items-center my-2 gap-2">
+        <div class="finder-status small text-secondary" aria-live="polite">
+            @if (Model.TongSoTram == 0)
+            {
+                <span>Hệ thống đang cập nhật trạm.</span>
+            }
+            else
+            {
+                <span>@Model.BanDau.Count trạm</span>
+            }
+        </div>
+        <div class="btn-group btn-group-sm d-md-none finder-tabs" role="group">
+            <button type="button" class="btn btn-outline-ev active" data-tab="list"><i class="bi bi-list-ul"></i> Danh sách</button>
+            <button type="button" class="btn btn-outline-ev" data-tab="map"><i class="bi bi-map"></i> Bản đồ</button>
+        </div>
+    </div>
+
+    <div class="finder-body" data-view="list">
+        <div class="finder-list">
+            @foreach (var h in Model.BanDau)
+            {
+                <partial name="Site/_StationCard" model="h" />
+            }
+            @if (Model.BanDau.Count == 0 && Model.TongSoTram > 0)
+            {
+                <div class="finder-empty">Không có trạm phù hợp. Thử bỏ bớt bộ lọc hoặc tìm bằng tên tỉnh.</div>
+            }
+            @if (Model.TongSoTram == 0)
+            {
+                <div class="finder-empty">Các trạm đầu tiên đang được đưa lên hệ thống. Bạn là chủ trạm? <a href="/#chu-tram">Tham gia @Site.Ten</a>.</div>
+            }
+        </div>
+        <div class="finder-map-wrap"><div class="finder-map" role="region" aria-label="Bản đồ trạm"></div></div>
+    </div>
+</div>

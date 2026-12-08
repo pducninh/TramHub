@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TramHub.Core/TramHub.Core.csproj" />
+    <Project Path="src/TramHub.Infrastructure/TramHub.Infrastructure.csproj" />
+    <Project Path="src/TramHub.Web/TramHub.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TramHub.Tests/TramHub.Tests.csproj" />
+  </Folder>
+</Solution>

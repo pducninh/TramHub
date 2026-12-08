@@ -1,0 +1,145 @@
+using TramHub.Core.Loyalty;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Shared.Wallet;
+using Microsoft.EntityFrameworkCore;
+
+namespace TramHub.Infrastructure.Loyalty;
+
+/// <summary>Đổi điểm lấy mã khuyến mãi, nhân viên xác nhận dùng mã, hết hạn tự hoàn điểm.</summary>
+public sealed class RedemptionService
+{
+    private readonly SystemDbFactory _dbf;
+
+    public RedemptionService(SystemDbFactory dbf) => _dbf = dbf;
+
+    /// <param name="quaZaloDaXacMinh">
+    /// Khách đổi trên Zalo OA bằng Zalo ĐÃ liên kết từ nguồn xác minh (Zalo chia sẻ SĐT / mã LK từ trang đã đăng nhập)
+    /// — coi như đã đăng nhập nên không cần mật khẩu web. KHÔNG truyền true cho SĐT khách tự gõ (SoDienThoaiTam).
+    /// </param>
+    public async Task<ServiceResult<Redemption>> RedeemAsync(int customerId, int rewardId, CancellationToken ct = default, bool quaZaloDaXacMinh = false)
+    {
+        try
+        {
+            return await RedeemCoreAsync(customerId, rewardId, quaZaloDaXacMinh, ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateException || ex.GetType().Name == "SqlException")
+        {
+            // Hai lần đổi cùng lúc: SQL Server hủy một giao dịch (deadlock) — không trừ điểm, khách thử lại.
+            return ServiceResult<Redemption>.Fail("Hệ thống đang xử lý một yêu cầu khác của bạn. Vui lòng thử lại sau vài giây.");
+        }
+    }
+
+    private async Task<ServiceResult<Redemption>> RedeemCoreAsync(int customerId, int rewardId, bool quaZalo, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId, ct);
+        if (customer is not { DangHoatDong: true })
+            return ServiceResult<Redemption>.Fail("Tài khoản đang bị khóa. Vui lòng liên hệ nhân viên tại trạm.");
+        if (!quaZalo && !customer.DaKichHoat)
+            return ServiceResult<Redemption>.Fail("Tài khoản chưa kích hoạt.");
+
+        // Serializable: hai lần đổi cùng lúc không thể cùng thấy đủ điểm (CSDL ảo khi kiểm thử không có giao dịch).
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
+            : null;
+        var reward = await db.Rewards.FirstOrDefaultAsync(r => r.Id == rewardId, ct);
+        if (reward is not { DangMo: true }) return ServiceResult<Redemption>.Fail("Quà này hiện không còn mở đổi.");
+        if (reward.SoLuongCon is <= 0) return ServiceResult<Redemption>.Fail("Quà này đã hết.");
+        var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == reward.TenantId, ct);
+        if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.PartnerRedeem))
+            return ServiceResult<Redemption>.Fail("Trạm tạm ngưng đổi quà. Điểm của bạn vẫn được giữ nguyên.");
+
+        var balance = await WalletLedger.AvailableAsync(db, customerId, reward.TenantId, ct);
+        if (balance < reward.SoDiem)
+            return ServiceResult<Redemption>.Fail($"Bạn có {balance:N0} điểm, cần {reward.SoDiem:N0} điểm để đổi quà này.");
+
+        var code = RedemptionCode.New();
+        while (await db.Redemptions.AnyAsync(r => r.MaKhuyenMai == code, ct)) code = RedemptionCode.New();
+
+        var red = new Redemption
+        {
+            TenantId = reward.TenantId,
+            CustomerId = customerId,
+            RewardId = reward.Id,
+            TenQua = reward.Ten,
+            SoDiem = reward.SoDiem,
+            MaKhuyenMai = code,
+            HetHan = DateTime.Today.AddDays(reward.SoNgayHieuLuc + 1).AddSeconds(-1),
+        };
+        db.Redemptions.Add(red);
+        if (reward.SoLuongCon != null) reward.SoLuongCon--;
+        await db.SaveChangesAsync(ct);
+
+        WalletLedger.Add(db, reward.TenantId, customerId, LedgerType.Tru, -reward.SoDiem, SourceModule.PartnerRedeem, red.Id.ToString(),
+            $"Đổi quà: {reward.Ten}", quaZalo ? "Khách hàng (Zalo)" : "Khách hàng", DateTime.Now);
+        await db.SaveChangesAsync(ct);
+        if (tx != null) await tx.CommitAsync(ct);
+        return ServiceResult<Redemption>.Success(red);
+    }
+
+    /// <summary>Khách tự hủy mã chưa dùng — hoàn điểm.</summary>
+    public async Task<ServiceResult<Redemption>> CancelAsync(int customerId, long redemptionId, CancellationToken ct = default)
+    {
+        await using var db = _dbf.Create();
+        var red = await db.Redemptions.FirstOrDefaultAsync(r => r.Id == redemptionId && r.CustomerId == customerId, ct);
+        if (red == null) return ServiceResult<Redemption>.Fail("Không tìm thấy mã.");
+        if (red.TrangThai != RedemptionStatus.ChuaDung) return ServiceResult<Redemption>.Fail("Mã này không còn hủy được.");
+        Refund(db, red, RedemptionStatus.Huy, "Khách hủy mã");
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<Redemption>.Success(red);
+    }
+
+    /// <summary>Mã quá hạn chưa dùng → hết hạn + hoàn điểm. Gọi trước khi hiển thị / xác nhận mã.</summary>
+    public static async Task<int> ExpireOverdueAsync(AppDbContext db, int? customerId = null, CancellationToken ct = default)
+    {
+        var now = DateTime.Now;
+        var q = db.Redemptions.Where(r => r.TrangThai == RedemptionStatus.ChuaDung && r.HetHan < now);
+        if (customerId != null) q = q.Where(r => r.CustomerId == customerId);
+        var overdue = await q.ToListAsync(ct);
+        foreach (var r in overdue) Refund(db, r, RedemptionStatus.HetHan, "Mã hết hạn chưa dùng");
+        if (overdue.Count > 0) await db.SaveChangesAsync(ct);
+        return overdue.Count;
+    }
+
+    private static void Refund(AppDbContext db, Redemption r, RedemptionStatus status, string note)
+    {
+        r.TrangThai = status;
+        r.PhienBan = Guid.NewGuid();
+        WalletLedger.Add(db, r.TenantId, r.CustomerId, LedgerType.Hoan, r.SoDiem, SourceModule.PartnerRedeem, r.Id.ToString(),
+            $"{note}: {r.TenQua}", "Hệ thống", DateTime.Now);
+    }
+
+    /// <summary>Nhân viên xác nhận khách đã dùng mã (db theo ngữ cảnh chủ đầu tư — mã chủ đầu tư khác không thấy).</summary>
+    public static async Task<ServiceResult<Redemption>> UseAsync(AppDbContext db, long redemptionId, int stationId, string? userId, string? userName, CancellationToken ct = default)
+    {
+        await ExpireOverdueAsync(db, null, ct);
+        var red = await db.Redemptions.FirstOrDefaultAsync(r => r.Id == redemptionId, ct);
+        if (red == null) return ServiceResult<Redemption>.Fail("Không tìm thấy mã khuyến mãi.");
+        switch (red.TrangThai)
+        {
+            case RedemptionStatus.DaDung:
+                return ServiceResult<Redemption>.Fail($"Mã đã được dùng lúc {red.DungLuc:dd/MM/yyyy HH:mm}.");
+            case RedemptionStatus.HetHan:
+                return ServiceResult<Redemption>.Fail("Mã đã hết hạn (điểm đã hoàn cho khách).");
+            case RedemptionStatus.Huy:
+                return ServiceResult<Redemption>.Fail("Mã đã bị hủy.");
+        }
+        red.TrangThai = RedemptionStatus.DaDung;
+        red.PhienBan = Guid.NewGuid();
+        red.DungLuc = DateTime.Now;
+        red.StationIdDung = stationId;
+        red.NhanVienXacNhanId = userId;
+        red.NhanVienXacNhanTen = userName;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ServiceResult<Redemption>.Fail("Mã vừa được xử lý ở nơi khác, vui lòng kiểm tra lại.");
+        }
+        return ServiceResult<Redemption>.Success(red);
+    }
+}

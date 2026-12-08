@@ -1,0 +1,113 @@
+using System.ComponentModel.DataAnnotations;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Core.Loyalty;
+
+namespace TramHub.Web.Models;
+
+public class ClaimFilter
+{
+    public ClaimStatus? TrangThai { get; set; }
+    public int? TramId { get; set; }
+    public string? Tim { get; set; }
+    public int Trang { get; set; } = 1;
+}
+
+public class ClaimListViewModel
+{
+    public const int PageSize = 30;
+    public ClaimFilter Loc { get; set; } = new();
+    public List<Station> Trams { get; set; } = new();
+    public List<PointClaim> Items { get; set; } = new();
+    public Dictionary<ClaimStatus, int> DemTheoTrangThai { get; set; } = new();
+    public int TongSo { get; set; }
+    public int SoTrang { get; set; }
+}
+
+public class ClaimDetailViewModel
+{
+    public PointClaim Claim { get; set; } = null!;
+    public ChargingSession? Session { get; set; }
+
+    /// <summary>Phiên trong Excel cùng mã nhưng chưa gắn (phiếu nhập trước file).</summary>
+    public bool CoTheDuyet { get; set; }
+    public int? DiemNeuDuyet { get; set; }
+    public List<string> GhiChuDong => Claim.GhiChu?.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList() ?? new();
+}
+
+public class CustomerListItem
+{
+    public Customer Customer { get; set; } = null!;
+    public int SoDu { get; set; }
+    public int SoPhieu { get; set; }
+    public DateTime? PhieuCuoi { get; set; }
+}
+
+public class CustomerListViewModel
+{
+    public const int PageSize = 30;
+    public string? Tim { get; set; }
+    public int Trang { get; set; } = 1;
+    public int SoTrang { get; set; }
+    public int TongSo { get; set; }
+    public List<CustomerListItem> Items { get; set; } = new();
+}
+
+public class CustomerDetailViewModel
+{
+    public Customer Customer { get; set; } = null!;
+    public int SoDu { get; set; }
+    public int DiemCho { get; set; }
+    public List<PointLedger> SoCai { get; set; } = new();
+    public List<PointClaim> Phieu { get; set; } = new();
+    public List<Redemption> Ma { get; set; } = new();
+
+    /// <summary>Có sau khi nhân viên bấm "Kích hoạt" — hiện QR cho khách quét (10 phút).</summary>
+    public string? LinkKichHoat { get; set; }
+    public string? QrKichHoat { get; set; }
+    public DateTime? HetHanKichHoat { get; set; }
+}
+
+public class RewardFormViewModel
+{
+    public int? Id { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập tên quà."), StringLength(150), Display(Name = "Tên quà / khuyến mãi")]
+    public string Ten { get; set; } = string.Empty;
+
+    [StringLength(500), Display(Name = "Mô tả (điều kiện sử dụng)")]
+    public string? MoTa { get; set; }
+
+    [Range(1, 1_000_000, ErrorMessage = "Số điểm từ 1 trở lên."), Display(Name = "Số điểm cần đổi")]
+    public int SoDiem { get; set; } = 50;
+
+    [Range(0, 1_000_000, ErrorMessage = "Số lượng không hợp lệ."), Display(Name = "Số lượng còn (để trống = không giới hạn)")]
+    public int? SoLuongCon { get; set; }
+
+    [Range(1, 365, ErrorMessage = "Từ 1 đến 365 ngày."), Display(Name = "Mã dùng được trong (ngày)")]
+    public int SoNgayHieuLuc { get; set; } = 30;
+
+    [Display(Name = "Thứ tự hiển thị")]
+    public int ThuTu { get; set; }
+
+    [Display(Name = "Đang mở đổi")]
+    public bool DangMo { get; set; } = true;
+}
+
+public class RewardListItem
+{
+    public Reward Reward { get; set; } = null!;
+    public int DaDoi { get; set; }
+    public int DaDung { get; set; }
+}
+
+public class CodeCheckViewModel
+{
+    public string? Ma { get; set; }
+    public string? Loi { get; set; }
+    public Redemption? Redemption { get; set; }
+    public Customer? Customer { get; set; }
+    public List<Station> Trams { get; set; } = new();
+    public string? TenTramDung { get; set; }
+    public List<Redemption> DungHomNay { get; set; } = new();
+}

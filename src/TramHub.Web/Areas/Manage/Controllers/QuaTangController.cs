@@ -1,0 +1,101 @@
+using TramHub.Core.Loyalty;
+using TramHub.Infrastructure.Data;
+using TramHub.Web.Infrastructure;
+using TramHub.Web.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TramHub.Core.Shared.Wallet;
+
+namespace TramHub.Web.Areas.Manage.Controllers;
+
+/// <summary>Danh mục quà đổi điểm — chủ đầu tư tự đặt số điểm; nhân viên chỉ xem.</summary>
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
+public class QuaTangController : Controller
+{
+    private readonly AppDbContext _db;
+    private readonly AuditWriter _audit;
+
+    public QuaTangController(AppDbContext db, AuditWriter audit)
+    {
+        _db = db;
+        _audit = audit;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var stats = await _db.Redemptions.GroupBy(r => r.RewardId)
+            .Select(g => new { g.Key, DaDoi = g.Count(r => r.TrangThai != RedemptionStatus.Huy), DaDung = g.Count(r => r.TrangThai == RedemptionStatus.DaDung) })
+            .ToDictionaryAsync(x => x.Key);
+        var list = await _db.Rewards.AsNoTracking().OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync();
+        return View(list.Select(r => new RewardListItem
+        {
+            Reward = r,
+            DaDoi = stats.TryGetValue(r.Id, out var s) ? s.DaDoi : 0,
+            DaDung = s?.DaDung ?? 0,
+        }).ToList());
+    }
+
+    [HttpGet, Authorize(Policy = Policies.ChuDauTu)]
+    public IActionResult Create() => View("Form", new RewardFormViewModel());
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> Create(RewardFormViewModel vm)
+    {
+        if (!ModelState.IsValid) return View("Form", vm);
+        var r = new Reward();
+        Apply(r, vm);
+        _db.Rewards.Add(r);
+        _audit.Add("Thêm quà đổi điểm", $"{r.Ten} – {r.SoDiem} điểm");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"Đã thêm quà {r.Ten}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var r = await _db.Rewards.FindAsync(id);
+        if (r == null) return NotFound();
+        return View("Form", new RewardFormViewModel
+        {
+            Id = r.Id, Ten = r.Ten, MoTa = r.MoTa, SoDiem = r.SoDiem, SoLuongCon = r.SoLuongCon,
+            SoNgayHieuLuc = r.SoNgayHieuLuc, ThuTu = r.ThuTu, DangMo = r.DangMo,
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> Edit(int id, RewardFormViewModel vm)
+    {
+        var r = await _db.Rewards.FindAsync(id);
+        if (r == null) return NotFound();
+        if (!ModelState.IsValid) return View("Form", vm);
+        Apply(r, vm);
+        _audit.Add("Sửa quà đổi điểm", $"{r.Ten} – {r.SoDiem} điểm");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"Đã lưu quà {r.Ten}. Mã khách đã đổi trước đó giữ nguyên.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> Toggle(int id)
+    {
+        var r = await _db.Rewards.FindAsync(id);
+        if (r == null) return NotFound();
+        r.DangMo = !r.DangMo;
+        _audit.Add(r.DangMo ? "Mở đổi quà" : "Ngưng đổi quà", r.Ten);
+        await _db.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    private static void Apply(Reward r, RewardFormViewModel vm)
+    {
+        r.Ten = vm.Ten.Trim();
+        r.MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim();
+        r.SoDiem = vm.SoDiem;
+        r.SoLuongCon = vm.SoLuongCon;
+        r.SoNgayHieuLuc = vm.SoNgayHieuLuc;
+        r.ThuTu = vm.ThuTu;
+        r.DangMo = vm.DangMo;
+    }
+}

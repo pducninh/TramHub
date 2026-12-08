@@ -991,6 +991,9 @@ namespace EVStation.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CongSuatToiDaKw")
+                        .HasColumnType("int");
+
                     b.Property<bool>("DangHoatDong")
                         .HasColumnType("bit");
 
@@ -1002,13 +1005,37 @@ namespace EVStation.Infrastructure.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<string>("GioMoCua")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("HienThiCongKhai")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<double?>("KinhDo")
+                        .HasColumnType("float");
+
                     b.Property<string>("MaTram")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime>("NgayTao")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("SoCongSac")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SoDienThoai")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<string>("TenNhanDien")
                         .HasMaxLength(1000)
@@ -1021,6 +1048,16 @@ namespace EVStation.Infrastructure.Data.Migrations
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<int>("TienIch")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TinhThanh")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<double?>("ViDo")
+                        .HasColumnType("float");
 
                     b.HasKey("Id");
 

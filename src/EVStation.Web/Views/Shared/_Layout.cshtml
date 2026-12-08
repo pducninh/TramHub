@@ -1,5 +1,6 @@
 ﻿@inject Microsoft.Extensions.Configuration.IConfiguration ZaloCfg
 @inject ModuleAccess Modules
+@inject SiteOptions Site
 @using EVStation.Core.Shared
 @using EVStation.Core.Shared.Wallet
 @using EVStation.Web.Infrastructure
@@ -24,16 +25,17 @@
         <meta name="zalo-platform-site-verification" content="@ZaloCfg["Zalo:XacThucTenMien"]" />
     }
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - EVStation</title>
+    <title>@ViewData["Title"] - @Site.Ten</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
     <header>
         <nav class="navbar navbar-expand-lg navbar-dark bg-ev mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand fw-semibold" href="~/"><i class="bi bi-ev-station"></i> EVStation</a>
+                <a class="navbar-brand fw-semibold" href="@(role != null ? "/quan-ly" : "/")"><i class="bi bi-ev-station"></i> @Site.Ten</a>
                 @if (role != null)
                 {
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu">
@@ -85,6 +87,7 @@
                                 {
                                     <li><a class="dropdown-item" asp-area="Manage" asp-controller="ZaloCuaToi" asp-action="Index"><i class="bi bi-chat-dots"></i> Liên kết Zalo của tôi</a></li>
                                 }
+                                <li><a class="dropdown-item" href="/" target="_blank"><i class="bi bi-globe"></i> Xem trang @Site.Host</a></li>
                                 <li><hr class="dropdown-divider" /></li>
                                 <li>
                                     <form asp-area="" asp-controller="TaiKhoan" asp-action="DangXuat" method="post">
@@ -107,7 +110,7 @@
     </div>
 
     <footer class="border-top text-secondary small py-3">
-        <div class="container-xl">&copy; @DateTime.Now.Year EVStation – Tích điểm trạm sạc xe điện</div>
+        <div class="container-xl">&copy; @DateTime.Now.Year @Site.Ten – @Site.KhauHieu</div>
     </footer>
 
     @* Hộp xác nhận dùng chung cho nút có data-confirm (thay hộp thoại gốc của trình duyệt). *@

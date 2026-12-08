@@ -1,6 +1,7 @@
 using EVStation.Core.Shared.Wallet;
 using EVStation.Infrastructure.Data;
 using EVStation.Infrastructure.Shared.Ai;
+using EVStation.Infrastructure.Shared.Directory;
 using EVStation.Infrastructure.Shared.Wallet;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,8 @@ public static class SharedPlatform
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWalletService, WalletService>();
         services.AddScoped<CustomerAccountService>();
+        services.AddSingleton<StationDirectoryCache>();
+        services.AddScoped<IStationDirectory, StationDirectory>();
 
         services.AddSingleton<AiKeyProtector>();
         services.AddHttpClient<GeminiVisionProvider>(c => c.Timeout = TimeSpan.FromSeconds(90));

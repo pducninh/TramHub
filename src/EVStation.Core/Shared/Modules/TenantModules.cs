@@ -8,6 +8,12 @@ public static class TenantModules
     /// <summary>Các module bán theo gói (đổi quà đi kèm tích điểm nên không bật riêng).</summary>
     public static readonly IReadOnlyList<SourceModule> Sellable = [SourceModule.Loyalty, SourceModule.Pos, SourceModule.CarWash];
 
+    /// <summary>
+    /// Module đã phát hành (có chức năng thật). Module bật trong gói nhưng chưa phát hành thì KHÔNG quảng cáo
+    /// trên tramhub.vn. Làm xong POS / rửa xe thì thêm vào đây.
+    /// </summary>
+    public static readonly IReadOnlySet<SourceModule> Released = new HashSet<SourceModule> { SourceModule.Loyalty };
+
     public static bool IsEnabled(Tenant t, SourceModule module) => module switch
     {
         SourceModule.Loyalty or SourceModule.PartnerRedeem => t.EnableLoyalty,

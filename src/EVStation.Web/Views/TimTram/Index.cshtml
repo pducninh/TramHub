@@ -1,0 +1,26 @@
+@inject SiteOptions Site
+@model TimTramViewModel
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = string.IsNullOrEmpty(Model.Tinh) ? "Tìm trạm sạc xe điện" : $"Trạm sạc xe điện tại {Model.Tinh}";
+    ViewData["Description"] = $"Danh sách {Model.TongSoTram} trạm sạc trên {Site.Ten}: vị trí, giờ mở cửa, tiện ích, chỉ đường và tích điểm đổi quà.";
+    ViewData["CanonicalPath"] = string.IsNullOrEmpty(Model.Tinh) ? "/tram" : "/tram?tinh=" + Uri.EscapeDataString(Model.Tinh);
+    var finder = new TramFinderModel
+    {
+        Q = Model.Q, Tinh = Model.Tinh, Dv = Model.Dv,
+        TheoTinh = Model.TheoTinh, BanDau = Model.KetQua, TongSoTram = Model.TongSoTram, DongBoDiaChi = true,
+    };
+}
+@section Head { <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" /> }
+
+<section class="section pt-4">
+    <div class="container">
+        <h1 class="h3 fw-bold mb-3">@ViewData["Title"]</h1>
+        <partial name="Site/_TramFinder" model="finder" />
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/tram-finder.js" asp-append-version="true"></script>
+}

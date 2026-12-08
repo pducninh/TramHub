@@ -1,4 +1,6 @@
-# CLAUDE.md – EVStation (tích điểm trạm sạc xe điện)
+# CLAUDE.md – TramHub (tramhub.vn) · mã nguồn EVStation
+
+- **Thương hiệu: TramHub — tên miền chính thức `tramhub.vn`** (chốt 09/12/2026). Tên mã giữ "EVStation" (namespace, CSDL, cookie) — KHÔNG đổi tên mã. Mọi chữ hiện cho người dùng và link tuyệt đối lấy từ `SiteOptions` (mục `Site` trong appsettings: `Ten`, `PublicUrl`, liên hệ, bản đồ) — CẤM viết cứng "TramHub" / "tramhub.vn" trong mã.
 
 - **Luôn trả lời bằng tiếng Việt** — người dùng không đọc được tiếng Anh. Giao diện, thông báo lỗi, comment nghiệp vụ đều bằng tiếng Việt.
 - Dự án **độc lập 100%** với SchoolManager (`F:\School`): CSDL, khóa AI, máy chủ riêng. Chỉ được sao chép cách làm từ SchoolManager khi cần, không tham chiếu project.
@@ -23,23 +25,25 @@ Một ứng dụng, một CSDL, chia theo **module**; mỗi tầng (Core / Infra
 src/EVStation.Core/                     quy tắc thuần + bảng (entity), KHÔNG phụ thuộc CSDL
   Shared/        nền tảng dùng chung   Tenancy (ITenantOwned, ITenantContext, Roles) · Tenants (Tenant, Station, StaffStation)
                                        Customers (Customer, CustomerOtp) · Wallet (SourceModule, IWalletService, PointLedger, PointHold)
-                                       Modules/TenantModules (cờ module) · Ai (AiKey, AiVisionTask) · Operations (AuditLog, ScheduledJobRun, ServiceResult) · Text
+                                       Modules/TenantModules (cờ module + Released) · Directory (Provinces 34 tỉnh, GeoPoint, StationAmenity, StationDirectoryRules) · Ai (AiKey, AiVisionTask) · Operations (AuditLog, ScheduledJobRun, ServiceResult) · Text
   Loyalty/       tích điểm sạc         Sessions (ChargingSession, ImportBatch, Charger, SessionIdDecoder) · Import (ExcelSessionParser)
                                        Claims (PointClaim, ClaimRules, StationMatcher, ReceiptData + ReceiptPrompt.AiTask) · Rewards (Reward, Redemption, RedemptionCode, PointRules)
   Channels/Zalo/ kênh Zalo OA          ZaloEntities · ZaloEvent · ZaloRules (lệnh, menu, chữ ký, ZaloText)
   Pos/ · CarWash/                      (tạo khi làm module)
 src/EVStation.Infrastructure/
-  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (1 bản KhoiTao)
+  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai)
   Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa, 3 nhà cung cấp)
-                 Customers/CustomerAccountService · Storage/StorageOptions · Persistence/SharedModel
+                 Customers/CustomerAccountService · Storage/StorageOptions · Persistence/SharedModel · Directory (IStationDirectory + StationDirectoryCache)
   Loyalty/       LoyaltyModule.AddLoyaltyModule() · Claims (ClaimService + ClaimCredit, ClaimReconciler, ReceiptReader) · Import/SessionImportService
-                 Rewards (RedemptionService, LoyaltyWallets) · Persistence/LoyaltyModel
+                 Rewards (RedemptionService, LoyaltyWallets, LoyaltyCatalog) · Persistence/LoyaltyModel
   Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
                  ZaloConversationService (hội thoại menu số) · ZaloReports · ZaloWorker (+ ZaloOutboxProcessor, ZaloDailyJobs 8h/9h/21h) · Persistence/ZaloModel
 src/EVStation.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
   Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI, OA chung) · Areas/Manage (chủ đầu tư/nhân viên)
-  Controllers: TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), Khach (ví, đổi quà, mã — cookie EVStation_Khach), ZaloWebhook (/zalo/webhook)
-  Infrastructure/ModuleAccess (+ [RequireModule]) · StationScope · Tenancy · CustomerAuth
+  Controllers: Home (trang chào tramhub.vn, /quan-ly chuyển theo vai trò), TimTram (/tram, /tram/tim JSON, /tram/{mã}), Seo (robots.txt, sitemap.xml),
+               TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), Khach (ví, đổi quà, mã — cookie EVStation_Khach), ZaloWebhook (/zalo/webhook)
+  Infrastructure/ModuleAccess (+ [RequireModule]) · StationScope · Tenancy · CustomerAuth · SiteOptions
+  Views/Shared/_LayoutSite (trang công khai) · Site/_TramFinder + _StationCard (bộ tìm trạm) · wwwroot/js/tram-finder.js · wwwroot/lib/leaflet 1.9.4
 tests/EVStation.Tests/                  xUnit + EF InMemory; ArchitectureTests bảo vệ ranh giới module
 ```
 **Luật phụ thuộc (ArchitectureTests — hỏng là phải sửa mã, KHÔNG nới test):**
@@ -61,11 +65,12 @@ tests/EVStation.Tests/                  xUnit + EF InMemory; ArchitectureTests b
 8. **Luồng khách hàng** (gửi phiếu, ví, đổi quà) không thuộc chủ đầu tư nào → dùng `SystemDbFactory` và TỰ lọc theo khách/trạm; trang quản trị dùng `AppDbContext` theo chủ đầu tư. Cookie khách và cookie quản trị tách riêng.
 9. **Điểm chỉ thay đổi qua sổ cái `PointLedgers`** (số dư = tổng), và CHỈ `WalletLedger` / `WalletService` (`Infrastructure/Shared/Wallet`) được thêm bút toán (test `Only_the_wallet_writes_the_point_ledger_and_holds`): cộng từ phiếu qua `ClaimCredit.Add` (ReferenceId = mã phiên), đổi/hoàn qua `RedemptionService` (ReferenceId = Id mã khuyến mãi), điều chỉnh tay có lý do (`WalletLedger.NewAdjustmentReference()`). Không sửa/xóa bút toán. Sổ cái KHÔNG có khóa ngoại sang bảng của module; chỉ mục DUY NHẤT (`SourceModule`, `ReferenceId`, `Loai`) chặn cộng/trừ/hoàn hai lần cho cùng nghiệp vụ.
 17. **Gói dịch vụ**: trang của module gắn `[RequireModule(SourceModule.X)]` (chủ đầu tư chưa bật → trang `ModuleTat`) và menu ẩn qua `ModuleAccess`; luồng khách cũng phải tự kiểm (VD `ClaimService.ActiveStations`: trạm hoạt động + chủ đầu tư hoạt động + bật tích điểm). Super Admin bật/tắt ở `Platform/ChuDauTu` (ghi nhật ký "Đổi gói dịch vụ").
+18. **Trang công khai tramhub.vn & tìm trạm**: `/` là trang chào cho MỌI người (người quản trị đã đăng nhập thấy nút "Trang quản lý" → `/quan-ly` chuyển theo vai trò; đăng nhập xong mặc định về `/quan-ly`). Trang công khai dùng `_LayoutSite`; trạm công khai CHỈ đọc qua `IStationDirectory` (`Infrastructure/Shared/Directory`) — quy tắc hiện: `HienThiCongKhai` + trạm hoạt động + chủ đầu tư hoạt động; bản ghi `PublicStation` KHÔNG mang đơn giá, tên nhận diện (test `Public_record_never_exposes_internal_station_fields`). Danh bạ giữ trong bộ nhớ 5 phút, `AppDbContext.SaveChanges` đổi Station/Tenant thì làm mới ngay (sửa bằng SQL tay phải chờ hoặc khởi động lại). Dịch vụ hiện trên trang = module chủ đầu tư bật **và** đã phát hành (`TenantModules.Released` — làm xong POS / rửa xe thì thêm vào đây). Tỉnh/thành lưu đúng tên trong `Provinces.All` (34 tỉnh sau 01/7/2025); tọa độ đọc CHỈ qua `GeoPoint.TryParse` (link Google Maps đầy đủ / "vĩ độ, kinh độ"; link rút gọn không có tọa độ). Bản đồ Leaflet dùng lớp nền `Site:MapTileUrl` (mặc định OpenStreetMap — lưu lượng lớn phải đổi nhà cung cấp). API `/tram/tim` giới hạn 120 lượt/phút/IP. Test: `StationDirectoryTests.cs`.
 10. Phiếu bị từ chối ngay khi gửi KHÔNG lưu (không tạo khách, xóa ảnh tạm); phiếu nhân viên từ chối thì lưu `TuChoi` và chặn mã phiên đó vĩnh viễn. Duyệt tay bắt buộc có phiên trong Excel, điểm theo kWh Excel.
 11. Kiểm thử bằng curl trên Windows: tiếng Việt trong tham số dòng lệnh bị đổi thành "?" — gửi qua tệp UTF-8 (`--data-binary @file`), đừng kết luận ứng dụng lỗi font. Chạy SQL vào bảng có chỉ mục lọc bằng `sqlcmd -I`.
 12. **Zalo OA**: webhook CHỈ kiểm chữ ký (`X-ZEvent-Signature`, OA Secret Key BẮT BUỘC — thiếu thì không nhận tin) rồi lưu `ZaloInbounds`; xử lý ở `ZaloWorker` (BackgroundService trong tiến trình — chạy MỘT máy chủ). SĐT chỉ được coi là đã xác minh khi đến từ `user_submit_info` (Zalo chia sẻ) hoặc mã "LK" tạo từ trang đã đăng nhập; SĐT khách tự gõ chỉ lưu `SoDienThoaiTam` để gửi phiếu — CẤM dùng để xem điểm / cấp OTP.
 13. Thông báo Zalo chỉ xếp hàng qua `ZaloNotify` (không gửi thẳng trong trang quản trị); `ZaloOutboxProcessor` gom 1 tin / người, chỉ gửi trong 7 ngày kể từ lần người nhận nhắn OA, KHÔNG dùng ZNS. Các bảng Zalo là bảng cấp nền tảng (không `ITenantOwned`, OA chung có `TenantId = null`) → trang chủ đầu tư PHẢI tự lọc `TenantId`; OA dùng cho một chủ đầu tư lấy qua `ZaloOaResolver.ForTenantAsync`.
-14. Mã OTP lưu băm, 5 phút, sai 5 lần hủy mã, tối đa 5 mã / giờ; KHÔNG ghi mã vào nhật ký (`ZaloText.OtpLog`). Cấu hình máy chủ thật: `Zalo:PublicUrl` = tên miền HTTPS công khai (link trong tin nhắn, ảnh mời chia sẻ SĐT), `Zalo:XacThucTenMien` = mã xác thực tên miền Zalo (thẻ meta).
+14. Mã OTP lưu băm, 5 phút, sai 5 lần hủy mã, tối đa 5 mã / giờ; KHÔNG ghi mã vào nhật ký (`ZaloText.OtpLog`). Cấu hình máy chủ thật: `Site:PublicUrl` = `https://tramhub.vn` (link trong tin nhắn Zalo cũng dùng địa chỉ này khi `Zalo:PublicUrl` để trống), `Zalo:XacThucTenMien` = mã xác thực tên miền Zalo (thẻ meta).
 15. **Giao diện ưu tiên điện thoại (mobile-first) — BẮT BUỘC cho mọi trang khách hàng** (`_LayoutKhach`, `TichDiem`, `Khach`) và trang nhân viên tại trạm (xác nhận mã, phiếu tích điểm):
     - Thiết kế cho màn hình 360–414 px TRƯỚC, rồi mới mở rộng cho máy tính; không cuộn ngang, không bảng nhiều cột (trên điện thoại dùng thẻ / danh sách dọc).
     - Nút chính to, dễ bấm bằng ngón cái (cao ≥ 44 px, `btn-lg`, rộng hết hàng `w-100`), đặt ở cuối màn hình; mỗi màn hình CHỈ một việc chính, tối đa 1 nút chính.

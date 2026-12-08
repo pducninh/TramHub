@@ -1,0 +1,103 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Cfg
+@inject SiteOptions Site
+@{
+    // Trang công khai tramhub.vn (giới thiệu, tìm trạm, trang trạm). Rộng toàn màn hình, ưu tiên điện thoại.
+    var title = ViewData["Title"] as string;
+    var fullTitle = string.IsNullOrEmpty(title) ? $"{Site.Ten} – {Site.KhauHieu}" : $"{title} – {Site.Ten}";
+    var desc = ViewData["Description"] as string ?? "Tìm trạm sạc xe điện gần bạn, tích điểm mỗi lần sạc và đổi quà cà phê, rửa xe tại trạm.";
+    var canonical = Site.Url((ViewData["CanonicalPath"] as string) ?? Context.Request.Path.Value ?? "/");
+    var staff = User.Identity?.IsAuthenticated == true && (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien));
+    var path = Context.Request.Path.Value ?? "/";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    @if (!string.IsNullOrWhiteSpace(Cfg["Zalo:XacThucTenMien"]))
+    {
+        <meta name="zalo-platform-site-verification" content="@Cfg["Zalo:XacThucTenMien"]" />
+    }
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b6e4f" />
+    <title>@fullTitle</title>
+    <meta name="description" content="@desc" />
+    <link rel="canonical" href="@canonical" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="@Site.Ten" />
+    <meta property="og:title" content="@fullTitle" />
+    <meta property="og:description" content="@desc" />
+    <meta property="og:url" content="@canonical" />
+    <meta property="og:locale" content="vi_VN" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="site">
+    <nav class="navbar navbar-expand-md site-nav sticky-top">
+        <div class="container">
+            <a class="navbar-brand site-brand" href="/"><span class="site-logo"><i class="bi bi-ev-station-fill"></i></span> @Site.Ten</a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#siteNav" aria-label="Mở menu">
+                <i class="bi bi-list fs-2"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="siteNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link @(path.StartsWith("/tram") ? "active" : "")" href="/tram"><i class="bi bi-geo-alt"></i> Tìm trạm</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/TichDiem"><i class="bi bi-camera"></i> Tích điểm</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/Khach"><i class="bi bi-wallet2"></i> Ví điểm</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/#chu-tram"><i class="bi bi-shop"></i> Dành cho chủ trạm</a></li>
+                </ul>
+                @if (staff)
+                {
+                    <a class="btn btn-ev btn-sm" href="/quan-ly"><i class="bi bi-speedometer2"></i> Trang quản lý</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-ev btn-sm" href="/TaiKhoan/DangNhap"><i class="bi bi-box-arrow-in-right"></i> Chủ trạm đăng nhập</a>
+                }
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="container py-4">
+            <div class="row g-4">
+                <div class="col-12 col-md-5">
+                    <div class="site-brand text-white mb-2"><span class="site-logo"><i class="bi bi-ev-station-fill"></i></span> @Site.Ten</div>
+                    <p class="small mb-0 opacity-75">@Site.KhauHieu. Sạc xe – tích điểm – đổi quà tại các trạm trong hệ thống.</p>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="fw-semibold mb-2">Khách hàng</div>
+                    <ul class="list-unstyled small mb-0">
+                        <li><a href="/tram">Tìm trạm</a></li>
+                        <li><a href="/TichDiem">Gửi phiếu tích điểm</a></li>
+                        <li><a href="/Khach">Ví điểm &amp; đổi quà</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="fw-semibold mb-2">Liên hệ</div>
+                    <ul class="list-unstyled small mb-0">
+                        @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
+                        {
+                            <li><a href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> @Site.DienThoaiLienHe</a></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe))
+                        {
+                            <li><a href="mailto:@Site.EmailLienHe"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a></li>
+                        }
+                        <li><a href="/TaiKhoan/DangNhap">Chủ trạm đăng nhập</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="small opacity-50 mt-4">&copy; @DateTime.Now.Year @Site.Ten · @Site.Host</div>
+        </div>
+    </footer>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

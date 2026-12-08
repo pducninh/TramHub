@@ -211,8 +211,7 @@ public class KhachController : Controller
             TenChuDauTu = tenant.Ten,
             SoDu = await WalletLedger.AvailableAsync(db, Me, id),
             Qua = tenant.DangHoatDong
-                ? await db.Rewards.AsNoTracking().Where(r => r.TenantId == id && r.DangMo && (r.SoLuongCon == null || r.SoLuongCon > 0))
-                    .OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync()
+                ? await LoyaltyCatalog.OpenRewards(db, id).ToListAsync()
                 : new(),
         };
         return View(vm);

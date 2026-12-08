@@ -40,6 +40,12 @@ internal sealed class SharedModel :
         e.Property(x => x.DiaChi).HasMaxLength(300);
         e.Property(x => x.TenNhanDien).HasMaxLength(1000);
         e.Property(x => x.DonGiaKwh).HasPrecision(12, 2);
+        e.Property(x => x.TinhThanh).HasMaxLength(50);
+        e.Property(x => x.GioMoCua).HasMaxLength(100);
+        e.Property(x => x.SoDienThoai).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.MoTa).HasMaxLength(500);
+        e.Property(x => x.HienThiCongKhai).HasDefaultValue(true).HasSentinel(true);
+        e.Ignore(x => x.ViTri);
         e.HasIndex(x => x.TenantId);
         e.HasOne(x => x.Tenant).WithMany(t => t.Stations).HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

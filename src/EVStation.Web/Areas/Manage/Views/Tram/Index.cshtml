@@ -30,6 +30,20 @@ else
                         @if (!s.DangHoatDong) { <span class="badge bg-secondary align-self-start">Ngừng</span> }
                     </div>
                     <div class="font-mono text-ev mb-2">@s.MaTram</div>
+                    <div class="mb-2">
+                        @if (s.HienThiCongKhai && s.DangHoatDong)
+                        {
+                            <a class="badge text-bg-success text-decoration-none" href="/tram/@Uri.EscapeDataString(s.MaTram)" target="_blank"><i class="bi bi-globe"></i> Đang hiện công khai</a>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-light border"><i class="bi bi-eye-slash"></i> Không hiện công khai</span>
+                        }
+                        @if (s.ViTri == null)
+                        {
+                            <span class="badge text-bg-warning"><i class="bi bi-geo"></i> Chưa đặt vị trí bản đồ</span>
+                        }
+                    </div>
                     @if (!string.IsNullOrEmpty(s.DiaChi)) { <div class="small text-secondary mb-2"><i class="bi bi-geo-alt"></i> @s.DiaChi</div> }
                     <div class="small">
                         <div>Phiên đã nhập: <b>@i.SoPhien.ToString("N0")</b> · @i.TongKwh.ToString("N0") kWh</div>

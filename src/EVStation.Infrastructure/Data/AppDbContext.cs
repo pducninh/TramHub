@@ -3,6 +3,7 @@ using EVStation.Core.Channels.Zalo;
 using EVStation.Core.Loyalty;
 using EVStation.Core.Shared;
 using EVStation.Core.Shared.Wallet;
+using EVStation.Infrastructure.Shared.Directory;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -85,14 +86,24 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ApplyTenantRules();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var directory = TouchesDirectory();
+        var n = base.SaveChanges(acceptAllChangesOnSuccess);
+        if (directory) StationDirectoryCache.Invalidate();
+        return n;
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ApplyTenantRules();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var directory = TouchesDirectory();
+        var n = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (directory) StationDirectoryCache.Invalidate();
+        return n;
     }
+
+    /// <summary>Đổi trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>
+    private bool TouchesDirectory() => ChangeTracker.Entries()
+        .Any(e => e.Entity is Station or Tenant && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
 
     /// <summary>
     /// Bản ghi mới tự nhận chủ đầu tư đang đăng nhập; CẤM ghi dữ liệu sang chủ đầu tư khác.

@@ -1,3 +1,5 @@
+using EVStation.Core.Shared.Directory;
+
 namespace EVStation.Core.Shared;
 
 /// <summary>Chủ đầu tư (khách thuê nền tảng) — sở hữu một chuỗi trạm dịch vụ.</summary>
@@ -43,6 +45,25 @@ public class Station : ITenantOwned
 
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
+
+    // ---- Thông tin công khai trên tramhub.vn (trang công khai đọc qua IStationDirectory) ----
+    /// <summary>Hiện trạm trên trang tìm trạm tramhub.vn (còn cần trạm + chủ đầu tư đang hoạt động).</summary>
+    public bool HienThiCongKhai { get; set; } = true;
+    /// <summary>Tên chuẩn trong <see cref="Provinces.All"/>.</summary>
+    public string? TinhThanh { get; set; }
+    /// <summary>Vĩ độ WGS84 (Google Maps).</summary>
+    public double? ViDo { get; set; }
+    /// <summary>Kinh độ WGS84 (Google Maps).</summary>
+    public double? KinhDo { get; set; }
+    public string? GioMoCua { get; set; }
+    /// <summary>Số điện thoại trạm hiện công khai (khác SĐT chủ đầu tư).</summary>
+    public string? SoDienThoai { get; set; }
+    public string? MoTa { get; set; }
+    public int? SoCongSac { get; set; }
+    public int? CongSuatToiDaKw { get; set; }
+    public StationAmenity TienIch { get; set; }
+
+    public GeoPoint? ViTri => GeoPoint.From(ViDo, KinhDo);
 
     public Tenant? Tenant { get; set; }
 }

@@ -22,3 +22,92 @@ html { font-size: 15px; position: relative; min-height: 100%; }
 .code-big { font-family: ui-monospace, Consolas, monospace; font-size: 1.4rem; letter-spacing: .08em; font-weight: 700; }
 .qr-img { width: 200px; height: 200px; image-rendering: pixelated; }
 .receipt-thumb { max-width: 100%; max-height: 520px; border-radius: 8px; border: 1px solid #dee2e6; }
+
+/* ================= Trang công khai tramhub.vn ================= */
+:root { --ev: #0b6e4f; --ev-2: #0f8a63; --ev-soft: #e8f5ef; --ink: #13261f; }
+.btn-ev { --bs-btn-color: #fff; --bs-btn-bg: var(--ev); --bs-btn-border-color: var(--ev); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #095c42; --bs-btn-hover-border-color: #095c42; --bs-btn-active-bg: #084f39; --bs-btn-active-color: #fff; }
+.btn-outline-ev { --bs-btn-color: var(--ev); --bs-btn-border-color: var(--ev); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--ev); --bs-btn-hover-border-color: var(--ev); --bs-btn-active-bg: var(--ev); --bs-btn-active-color: #fff; }
+body.site { background: #f6f8f7; color: var(--ink); }
+.site-nav { background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #e3ebe7; }
+.site-nav .nav-link { color: #35524a; font-weight: 500; }
+.site-nav .nav-link.active, .site-nav .nav-link:hover { color: var(--ev); }
+.site-brand { font-weight: 800; font-size: 1.25rem; color: var(--ev); display: inline-flex; align-items: center; gap: .45rem; letter-spacing: -.01em; }
+.site-logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--ev), #19b07c); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+
+.hero { background: radial-gradient(1200px 400px at 85% -10%, rgba(255,255,255,.18), transparent), linear-gradient(135deg, #0a5c43 0%, #0f8a63 60%, #19b07c 100%); color: #fff; padding: 3rem 0 3.5rem; }
+.hero-badge { display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); padding: .3rem .8rem; border-radius: 99px; font-size: .85rem; margin-bottom: 1rem; }
+.hero-title { font-size: clamp(1.7rem, 5vw, 2.8rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.hero-lead { font-size: 1.1rem; opacity: .92; max-width: 40rem; margin: 1rem 0 1.5rem; }
+.hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.hero-stats > div { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 1rem .75rem; text-align: center; }
+.hero-stats .v { font-size: 1.6rem; font-weight: 800; }
+.hero-stats .l { font-size: .8rem; opacity: .85; }
+
+.section { padding: 3rem 0; }
+.section-head { text-align: center; max-width: 44rem; margin: 0 auto 1.5rem; }
+.section-head h2 { font-weight: 800; letter-spacing: -.01em; }
+.section-head p { color: #5a7068; margin: 0; }
+.section-finder { margin-top: -1.5rem; padding-top: 0; }
+.section-finder .container { background: #fff; border-radius: 18px; padding: 1.5rem; box-shadow: 0 10px 30px rgba(10, 60, 40, .08); }
+@media (max-width: 575.98px) { .section-finder .container { border-radius: 0; padding: 1rem; } }
+
+/* Bộ tìm trạm */
+.finder-search .form-control:focus { box-shadow: none; }
+.finder-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; align-items: center; }
+.finder-province { width: auto; max-width: 100%; }
+.chip { cursor: pointer; margin: 0; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-block; border: 1px solid #cfe0d8; border-radius: 99px; padding: .3rem .75rem; font-size: .85rem; background: #fff; color: #35524a; user-select: none; }
+.chip input:checked + span { background: var(--ev); border-color: var(--ev); color: #fff; }
+.chip input:focus-visible + span { outline: 2px solid var(--ev-2); outline-offset: 2px; }
+.finder-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1rem; }
+.finder-list { display: flex; flex-direction: column; gap: .6rem; max-height: 560px; overflow-y: auto; padding-right: .25rem; }
+.finder-map-wrap { position: relative; }
+.finder-map { height: 560px; border-radius: 14px; border: 1px solid #e3ebe7; z-index: 0; }
+.finder.is-loading .finder-list { opacity: .55; transition: opacity .15s; }
+.finder-empty { padding: 1.5rem 1rem; text-align: center; color: #5a7068; background: #f6f8f7; border-radius: 12px; }
+.finder-tabs .btn.active { background: var(--ev); color: #fff; }
+@media (max-width: 767.98px) {
+    .finder-body { grid-template-columns: 1fr; }
+    .finder-body[data-view="list"] .finder-map-wrap { display: none; }
+    .finder-body[data-view="map"] .finder-list { display: none; }
+    .finder-list { max-height: none; overflow: visible; }
+    .finder-map { height: 70vh; }
+}
+.station-card { position: relative; background: #fff; border: 1px solid #e3ebe7; border-radius: 12px; padding: .8rem .9rem; transition: border-color .15s, box-shadow .15s; }
+.station-card:hover { border-color: var(--ev-2); box-shadow: 0 4px 14px rgba(10, 60, 40, .08); }
+.station-name { font-weight: 700; color: var(--ink); text-decoration: none; }
+.station-km { white-space: nowrap; font-size: .8rem; font-weight: 600; color: var(--ev); background: var(--ev-soft); border-radius: 99px; padding: .1rem .5rem; }
+.station-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.tag { font-size: .75rem; background: #f1f4f3; color: #46605a; border-radius: 6px; padding: .12rem .45rem; }
+.tag-service { background: var(--ev-soft); color: var(--ev); font-weight: 600; }
+.map-popup { min-width: 180px; }
+.map-popup .btn { --bs-btn-padding-y: .15rem; --bs-btn-font-size: .8rem; }
+
+.steps .step { position: relative; background: #f6f8f7; border-radius: 16px; padding: 1.25rem 1rem; height: 100%; text-align: center; }
+.steps .step .n { position: absolute; top: .6rem; left: .8rem; font-weight: 800; color: #b5cfc3; }
+.steps .step i { font-size: 2rem; color: var(--ev); }
+.steps .step h3 { font-size: 1rem; font-weight: 700; margin: .5rem 0 .3rem; }
+.steps .step p { font-size: .85rem; color: #5a7068; margin: 0; }
+.service-card { background: #fff; border: 1px solid #e3ebe7; border-radius: 16px; padding: 1.25rem; }
+.service-card .service-icon { font-size: 2rem; color: var(--ev); }
+.service-card h3 { font-size: 1.1rem; font-weight: 700; margin: .75rem 0 .4rem; }
+.service-card p { color: #5a7068; margin: 0; font-size: .92rem; }
+.owner { background: linear-gradient(180deg, #fff, var(--ev-soft)); }
+.owner h2 { font-weight: 800; }
+.owner-list { list-style: none; padding: 0; margin: 0; }
+.owner-list li { margin-bottom: .5rem; }
+.owner-list i { color: var(--ev); margin-right: .35rem; }
+.owner-cta { background: #fff; border-radius: 16px; padding: 1.5rem; box-shadow: 0 10px 30px rgba(10, 60, 40, .08); }
+.site-footer { background: #0c2a20; color: #d5e6de; }
+.site-footer a { color: #d5e6de; text-decoration: none; }
+.site-footer a:hover { color: #fff; }
+
+.station-detail .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.station-detail .info-grid > div { background: #fff; border: 1px solid #e3ebe7; border-radius: 12px; padding: .65rem .8rem; }
+.station-detail .info-grid .l { font-size: .75rem; color: #5a7068; }
+.station-detail .info-grid .v { font-weight: 600; }
+.detail-map { height: 320px; border-radius: 14px; border: 1px solid #e3ebe7; z-index: 0; }
+
+/* Chọn vị trí trạm (trang quản lý) */
+.pick-map { height: 320px; border-radius: 10px; border: 1px solid #dee2e6; z-index: 0; }

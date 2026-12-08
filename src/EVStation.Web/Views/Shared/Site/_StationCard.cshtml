@@ -1,0 +1,27 @@
+@using EVStation.Core.Shared.Directory
+@model StationHit
+@{
+    var s = Model.Station;
+}
+@* Giữ đồng bộ với hàm card() trong wwwroot/js/tram-finder.js *@
+<div class="station-card" data-ma="@s.MaTram">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+        <a class="station-name stretched-link" href="/tram/@Uri.EscapeDataString(s.MaTram)">@s.TenTram</a>
+        @if (Model.KhoangCachKm is double km)
+        {
+            <span class="station-km">@km.ToString("0.#") km</span>
+        }
+    </div>
+    <div class="small text-secondary">@(s.DiaChi ?? s.TinhThanh)</div>
+    <div class="station-tags">
+        @foreach (var d in s.DichVu)
+        {
+            var x = StationDirectoryRules.Describe(d);
+            <span class="tag tag-service"><i class="bi @x.Icon"></i> @x.Label</span>
+        }
+        @foreach (var a in StationAmenities.Of(s.TienIch))
+        {
+            <span class="tag" title="@a.Label"><i class="bi @a.Icon"></i> @a.Label</span>
+        }
+    </div>
+</div>

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using EVStation.Core.Shared;
+using EVStation.Core.Shared.Directory;
 using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Loyalty;
 
@@ -52,6 +53,40 @@ public class StationFormViewModel
 
     [Display(Name = "Đang hoạt động")]
     public bool DangHoatDong { get; set; } = true;
+
+    // ---- Hiện trên trang tìm trạm công khai ----
+    [Display(Name = "Hiện trạm trên trang tìm trạm công khai")]
+    public bool HienThiCongKhai { get; set; } = true;
+
+    [Display(Name = "Tỉnh / thành phố")]
+    public string? TinhThanh { get; set; }
+
+    /// <summary>Tọa độ "vĩ độ, kinh độ" hoặc link Google Maps — đọc bằng GeoPoint.TryParse.</summary>
+    [StringLength(2000)]
+    [Display(Name = "Vị trí trên bản đồ")]
+    public string? ViTri { get; set; }
+
+    [StringLength(100)]
+    [Display(Name = "Giờ mở cửa")]
+    public string? GioMoCua { get; set; }
+
+    [StringLength(20)]
+    [Display(Name = "Số điện thoại của trạm (hiện công khai)")]
+    public string? SoDienThoai { get; set; }
+
+    [StringLength(500)]
+    [Display(Name = "Giới thiệu ngắn")]
+    public string? MoTa { get; set; }
+
+    [Range(1, 500, ErrorMessage = "Số cổng sạc từ 1 đến 500.")]
+    [Display(Name = "Số cổng sạc")]
+    public int? SoCongSac { get; set; }
+
+    [Range(1, 2000, ErrorMessage = "Công suất từ 1 đến 2000 kW.")]
+    [Display(Name = "Công suất tối đa (kW)")]
+    public int? CongSuatToiDaKw { get; set; }
+
+    public List<StationAmenity> TienIch { get; set; } = new();
 }
 
 public class StationListItem

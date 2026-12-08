@@ -14,6 +14,10 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Thương hiệu & tên miền công khai (tramhub.vn) — mục "Site".
+var site = builder.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
+builder.Services.AddSingleton(site);
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 
@@ -106,6 +110,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimits.Login, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(5) }));
+    o.AddPolicy(RateLimits.Public, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     o.OnRejected = async (ctx, ct) =>
     {
         ctx.HttpContext.Response.ContentType = "text/html; charset=utf-8";
@@ -134,6 +141,20 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
+}
+
+// www.tramhub.vn → tramhub.vn (301), giữ nguyên đường dẫn.
+if (site.BoWww && site.Host.Length > 0)
+{
+    app.Use(async (ctx, next) =>
+    {
+        if (ctx.Request.Host.Host.Equals("www." + site.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Response.Redirect(site.Url(ctx.Request.Path + ctx.Request.QueryString), permanent: true);
+            return;
+        }
+        await next();
+    });
 }
 
 app.UseHttpsRedirection();

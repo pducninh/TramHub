@@ -47,6 +47,8 @@ public static class RateLimits
 {
     public const string Upload = "upload";
     public const string Login = "login";
+    /// <summary>Tra cứu công khai (tìm trạm) — chặn quét dữ liệu hàng loạt.</summary>
+    public const string Public = "public";
 }
 
 /// <summary>Bản nháp phiếu giữa bước "gửi ảnh" và bước "xác nhận" — mã hóa, hạn 30 phút, không lưu CSDL.</summary>

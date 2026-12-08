@@ -440,9 +440,7 @@ public sealed class ZaloConversationService
         {
             var name = await c.Db.Tenants.Where(x => x.Id == t).Select(x => x.Ten).FirstOrDefaultAsync(c.Ct) ?? "";
             var balance = cus == null ? 0 : await WalletLedger.AvailableAsync(c.Db, cus.Id, t, c.Ct);
-            var rewards = await c.Db.Rewards.AsNoTracking()
-                .Where(r => r.TenantId == t && r.DangMo && (r.SoLuongCon == null || r.SoLuongCon > 0))
-                .OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem)
+            var rewards = await LoyaltyCatalog.OpenRewards(c.Db, t)
                 .Take(Math.Max(0, ZaloText.MaxRewardChoices - ids.Count))
                 .Select(r => new { r.Id, Line = new RewardLine(r.Ten, r.SoDiem, r.MoTa) }).ToListAsync(c.Ct);
             ids.AddRange(rewards.Select(r => r.Id));

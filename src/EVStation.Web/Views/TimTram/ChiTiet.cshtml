@@ -1,0 +1,144 @@
+@using EVStation.Core.Shared.Directory
+@inject SiteOptions Site
+@model TramCongKhaiViewModel
+@{
+    Layout = "_LayoutSite";
+    var s = Model.Tram;
+    ViewData["Title"] = s.TenTram;
+    ViewData["Description"] = $"{s.TenTram}{(s.DiaChi != null ? " – " + s.DiaChi : "")}. Giờ mở cửa, tiện ích, chỉ đường và tích điểm đổi quà trên {Site.Ten}.";
+    ViewData["CanonicalPath"] = "/tram/" + Uri.EscapeDataString(s.MaTram);
+    var tichDiem = s.DichVu.Contains(StationService.TichDiem);
+    var url = Site.Url("/tram/" + Uri.EscapeDataString(s.MaTram));
+    var ld = new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "AutomotiveBusiness",
+        ["name"] = s.TenTram,
+        ["url"] = url,
+        ["telephone"] = s.SoDienThoai,
+        ["openingHours"] = s.TienIch.HasFlag(StationAmenity.Mo24h) ? "Mo-Su 00:00-23:59" : null,
+        ["address"] = new Dictionary<string, object?> { ["@type"] = "PostalAddress", ["streetAddress"] = s.DiaChi, ["addressRegion"] = s.TinhThanh, ["addressCountry"] = "VN" },
+        ["geo"] = s.ViTri is GeoPoint g ? new Dictionary<string, object> { ["@type"] = "GeoCoordinates", ["latitude"] = g.Lat, ["longitude"] = g.Lng } : null,
+    };
+    var ldJson = System.Text.Json.JsonSerializer.Serialize(ld.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value));
+}
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script type="application/ld+json">@Html.Raw(ldJson)</script>
+}
+
+<section class="section pt-4">
+    <div class="container station-detail">
+        <nav class="small mb-2"><a href="/tram"><i class="bi bi-chevron-left"></i> Tìm trạm</a>@if (s.TinhThanh != null) { <span class="text-secondary"> · </span><a href="/tram?tinh=@Uri.EscapeDataString(s.TinhThanh)">@s.TinhThanh</a> }</nav>
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                <h1 class="h3 fw-bold mb-1">@s.TenTram</h1>
+                <div class="text-secondary mb-3"><i class="bi bi-geo-alt"></i> @(s.DiaChi ?? s.TinhThanh ?? "Đang cập nhật địa chỉ")</div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (s.ViTri is GeoPoint p)
+                    {
+                        <a class="btn btn-ev" target="_blank" rel="noopener" href="@p.DirectionsUrl()"><i class="bi bi-sign-turn-right"></i> Chỉ đường</a>
+                    }
+                    @if (tichDiem)
+                    {
+                        <a class="btn btn-outline-ev" href="/t/@Uri.EscapeDataString(s.MaTram)"><i class="bi bi-camera"></i> Tích điểm tại trạm này</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(s.SoDienThoai))
+                    {
+                        <a class="btn btn-outline-secondary" href="tel:@s.SoDienThoai"><i class="bi bi-telephone"></i> @s.SoDienThoai</a>
+                    }
+                    <button type="button" class="btn btn-outline-secondary" data-share data-title="@s.TenTram" data-url="@url"><i class="bi bi-share"></i> Chia sẻ</button>
+                </div>
+
+                <div class="info-grid mb-3">
+                    <div><div class="l">Giờ mở cửa</div><div class="v">@(s.TienIch.HasFlag(StationAmenity.Mo24h) ? "Mở 24/7" : s.GioMoCua ?? "Đang cập nhật")</div></div>
+                    @if (s.SoCongSac != null)
+                    {
+                        <div><div class="l">Số cổng sạc</div><div class="v">@s.SoCongSac</div></div>
+                    }
+                    @if (s.CongSuatToiDaKw != null)
+                    {
+                        <div><div class="l">Công suất tối đa</div><div class="v">@s.CongSuatToiDaKw kW</div></div>
+                    }
+                    <div><div class="l">Đơn vị vận hành</div><div class="v">@s.ChuDauTu</div></div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(s.MoTa))
+                {
+                    <p class="mb-3" style="white-space:pre-line">@s.MoTa</p>
+                }
+
+                @if (s.DichVu.Count > 0 || s.TienIch != StationAmenity.None)
+                {
+                    <h2 class="h6 fw-semibold mt-4">Dịch vụ &amp; tiện ích</h2>
+                    <div class="station-tags mb-3">
+                        @foreach (var d in s.DichVu)
+                        {
+                            var x = StationDirectoryRules.Describe(d);
+                            <span class="tag tag-service"><i class="bi @x.Icon"></i> @x.Label</span>
+                        }
+                        @foreach (var a in StationAmenities.Of(s.TienIch))
+                        {
+                            <span class="tag"><i class="bi @a.Icon"></i> @a.Label</span>
+                        }
+                    </div>
+                }
+
+                @if (Model.Qua.Count > 0)
+                {
+                    <h2 class="h6 fw-semibold mt-4">Quà đổi điểm</h2>
+                    <div class="list-group mb-2">
+                        @foreach (var q in Model.Qua)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div><div class="fw-semibold">@q.Ten</div>@if (!string.IsNullOrWhiteSpace(q.MoTa)) { <div class="small text-secondary">@q.MoTa</div> }</div>
+                                <span class="badge rounded-pill text-bg-success fs-6">@q.SoDiem.ToString("N0") điểm</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="small text-secondary mb-3">1 kWh sạc = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                }
+            </div>
+
+            <div class="col-12 col-lg-5">
+                @if (s.ViTri is GeoPoint pos)
+                {
+                    <div class="detail-map" data-lat="@pos.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-lng="@pos.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                         data-tile="@Site.MapTileUrl" data-attr="@Site.MapAttribution" data-name="@s.TenTram"></div>
+                }
+                @if (Model.GanDo.Count > 0)
+                {
+                    <h2 class="h6 fw-semibold mt-3">Trạm gần đó</h2>
+                    <div class="finder-list">
+                        @foreach (var h in Model.GanDo)
+                        {
+                            <partial name="Site/_StationCard" model="h" />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script>
+        (function () {
+            var el = document.querySelector('.detail-map');
+            if (el && window.L) {
+                var p = [parseFloat(el.dataset.lat), parseFloat(el.dataset.lng)];
+                var m = L.map(el, { scrollWheelZoom: false }).setView(p, 15);
+                L.tileLayer(el.dataset.tile, { maxZoom: 19, attribution: el.dataset.attr }).addTo(m);
+                L.marker(p, { title: el.dataset.name }).addTo(m);
+            }
+            var b = document.querySelector('[data-share]');
+            if (b) b.addEventListener('click', function () {
+                var d = { title: b.dataset.title, url: b.dataset.url };
+                if (navigator.share) { navigator.share(d).catch(function () { }); return; }
+                navigator.clipboard.writeText(d.url).then(function () { b.innerHTML = '<i class="bi bi-check2"></i> Đã chép link'; });
+            });
+        })();
+    </script>
+}

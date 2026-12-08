@@ -92,11 +92,11 @@ public class TaiKhoanController : Controller
         }
         await _signIn.RefreshSignInAsync(user);
         TempData["Success"] = "Đã đổi mật khẩu.";
-        return Redirect("~/");
+        return Redirect("~/quan-ly");
     }
 
     [AllowAnonymous]
     public IActionResult TuChoi() => View();
 
-    private string SafeReturn(string? url) => !string.IsNullOrEmpty(url) && Url.IsLocalUrl(url) ? url : "~/";
+    private string SafeReturn(string? url) => !string.IsNullOrEmpty(url) && Url.IsLocalUrl(url) ? url : "~/quan-ly";
 }

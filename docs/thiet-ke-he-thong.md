@@ -168,7 +168,7 @@ F:\EVStation\
 | `ChargingSessions` (từ Excel) | **MaPhien** (duy nhất), StationId, Model, BatDau, Dung, KetThuc, Kwh, TongTien, ImportBatchId |
 | `ImportBatches` | Id, TenFile, Sha256, SoDong, SoMoi, SoTrung, NguoiNhap, ThoiGian |
 | `PointClaims` (yêu cầu tích điểm) | Id, CustomerId, **MaPhien** (duy nhất), AnhPath, AnhSha256, AiJson, Kwh/BatDau/TongTien theo ảnh, TrangThai (Chờ đối soát / Đã xác nhận / Cần xem lại / Từ chối / Không tìm thấy), LyDo, SessionId (khi khớp), NguoiDuyet |
-| `PointLedger` | Id, CustomerId, Loai (Cộng/Trừ/Hoàn/HếtHạn/ĐiềuChỉnh), SoDiem, ClaimId/RedemptionId, HetHanLuc, GhiChu |
+| `PointLedger` | Id, TenantId, CustomerId, Loai (Cộng/Trừ/Hoàn/HếtHạn/ĐiềuChỉnh), SoDiem, SourceModule + ReferenceId (duy nhất theo cặp + Loai, không khóa ngoại sang bảng module), HetHanLuc, GhiChu |
 | `Rewards` | Id, Ten, MoTa, Anh, SoDiem, SoLuongCon, SoNgayHieuLuc, DangMo |
 | `Redemptions` | Id, CustomerId, RewardId, **MaKhuyenMai** (duy nhất), HetHan, TrangThai (Chưa dùng/Đã dùng/Hết hạn/Hủy), DungLuc, NhanVienXacNhan |
 | `Settings` | Khóa – giá trị: tỷ lệ điểm, ngưỡng lệch, hạn gửi ảnh, hạn điểm |

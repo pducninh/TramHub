@@ -1,14 +1,15 @@
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
-[Area("Manage"), Authorize(Policy = Policies.ChuDauTu)]
+[Area("Manage"), Authorize(Policy = Policies.ChuDauTu), RequireModule(SourceModule.Loyalty)]
 public class NhapExcelController : Controller
 {
     private const long MaxBytes = 20 * 1024 * 1024;

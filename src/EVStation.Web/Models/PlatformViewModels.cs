@@ -13,6 +13,9 @@ public class TenantListItem
     public int SoTram { get; set; }
     public int SoPhien { get; set; }
     public int SoTaiKhoan { get; set; }
+    public bool EnableLoyalty { get; set; }
+    public bool EnablePos { get; set; }
+    public bool EnableCarWashIoT { get; set; }
 }
 
 public class TenantFormViewModel
@@ -45,4 +48,14 @@ public class TenantFormViewModel
     [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có ít nhất 8 ký tự.")]
     [Display(Name = "Mật khẩu đăng nhập")]
     public string? MatKhau { get; set; }
+
+    // Gói dịch vụ — module bật cho chủ đầu tư
+    [Display(Name = "Tích điểm sạc & đổi quà")]
+    public bool EnableLoyalty { get; set; } = true;
+
+    [Display(Name = "Bán hàng café / đồ ăn (POS)")]
+    public bool EnablePos { get; set; }
+
+    [Display(Name = "Rửa xe tự động (IoT)")]
+    public bool EnableCarWashIoT { get; set; }
 }

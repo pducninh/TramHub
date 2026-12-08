@@ -1,8 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
-using EVStation.Core.Claims;
-using EVStation.Core.Entities;
-using EVStation.Infrastructure.Services;
+using EVStation.Core.Loyalty;
+using EVStation.Core.Shared;
+using EVStation.Infrastructure.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;

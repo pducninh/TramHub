@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
 using EVStation.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;

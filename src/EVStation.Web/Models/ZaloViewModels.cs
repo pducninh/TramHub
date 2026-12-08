@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using EVStation.Core.Entities;
+using EVStation.Core.Channels.Zalo;
 
 namespace EVStation.Web.Models;
 

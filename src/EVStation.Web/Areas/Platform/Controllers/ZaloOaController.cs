@@ -1,6 +1,6 @@
-using EVStation.Core.Entities;
+using EVStation.Core.Channels.Zalo;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Zalo;
+using EVStation.Infrastructure.Channels.Zalo;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;

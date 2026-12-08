@@ -1,7 +1,5 @@
-using EVStation.Core.Claims;
-using EVStation.Core.Entities;
-using EVStation.Core.Points;
-using EVStation.Core.Text;
+using EVStation.Core.Loyalty;
+using EVStation.Core.Shared.Text;
 
 namespace EVStation.Tests;
 

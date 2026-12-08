@@ -1,8 +1,9 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Wallet;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Wallet;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
-using EVStation.Infrastructure.Wallet;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared.Wallet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 

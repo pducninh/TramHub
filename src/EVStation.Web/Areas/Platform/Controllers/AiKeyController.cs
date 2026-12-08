@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using EVStation.Core.Entities;
-using EVStation.Infrastructure.Ai;
+using EVStation.Core.Shared;
+using EVStation.Infrastructure.Shared.Ai;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;

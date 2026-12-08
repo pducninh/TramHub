@@ -1,12 +1,12 @@
-using EVStation.Core.Claims;
-using EVStation.Core.Entities;
-using EVStation.Core.Import;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Loyalty;
+using EVStation.Core.Shared;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using EVStation.Infrastructure.Shared.Wallet;
 
 namespace EVStation.Tests;
 
@@ -85,7 +85,28 @@ public class LoyaltyFlowTests : IDisposable
     private async Task<int> BalanceAsync(int customerId, int tenant)
     {
         await using var db = _dbf.Create();
-        return await PointBook.BalanceAsync(db, customerId, tenant);
+        return await WalletLedger.AvailableAsync(db, customerId, tenant);
+    }
+
+    [Theory]
+    [InlineData(false, true)]  // chủ đầu tư tắt module tích điểm
+    [InlineData(true, false)]  // chủ đầu tư bị tạm ngưng
+    public async Task Claims_are_refused_when_loyalty_is_off_or_tenant_suspended(bool loyalty, bool active)
+    {
+        await using (var db = Db(new FixedTenantContext(null, isSuperAdmin: true)))
+        {
+            var t = await db.Tenants.SingleAsync(x => x.Id == 1);
+            t.EnableLoyalty = loyalty;
+            t.DangHoatDong = active;
+            await db.SaveChangesAsync();
+        }
+        var auto = await Claims().SubmitAsync(Submission());
+        Assert.True(auto.Decision.BiTuChoi);
+        var linked = await Claims().SubmitAsync(Submission(linkStation: 10));
+        Assert.True(linked.Decision.BiTuChoi);
+        Assert.Contains(linked.Decision.LyDoTuChoi, x => x.Contains("không còn tham gia"));
+        await using var check = _dbf.Create();
+        Assert.False(await check.PointClaims.AnyAsync());
     }
 
     [Fact]
@@ -198,7 +219,8 @@ public class LoyaltyFlowTests : IDisposable
         var locked = await accounts.LoginAsync("0912345678", "matkhau1");
         Assert.Contains("10 phút", locked.Error);
 
-        var wallets = await accounts.GetWalletsAsync(id);
+        await using var db = _dbf.Create();
+        var wallets = await LoyaltyWallets.ListAsync(db, id);
         Assert.Equal(47, Assert.Single(wallets).SoDu);
     }
 

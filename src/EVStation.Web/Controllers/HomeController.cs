@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

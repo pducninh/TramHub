@@ -1,5 +1,7 @@
 ﻿@inject Microsoft.Extensions.Configuration.IConfiguration ZaloCfg
-@using EVStation.Core.Tenancy
+@inject ModuleAccess Modules
+@using EVStation.Core.Shared
+@using EVStation.Core.Shared.Wallet
 @using EVStation.Web.Infrastructure
 @{
     var area = ViewContext.RouteData.Values["area"]?.ToString();
@@ -10,6 +12,8 @@
     var isStaff = User.IsInRole(Roles.NhanVien);
     var hoTen = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name;
     var role = isSuper ? Roles.SuperAdmin : isOwner ? Roles.ChuDauTu : isStaff ? Roles.NhanVien : null;
+    // Menu theo gói dịch vụ: module chưa bật thì ẩn trang của module đó.
+    var loyaltyOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -46,16 +50,26 @@
                             @if (isOwner || isStaff)
                             {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Home")" asp-area="Manage" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i> Tổng quan</a></li>
+                                if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "PhienSac")" asp-area="Manage" asp-controller="PhienSac" asp-action="Index"><i class="bi bi-lightning-charge"></i> Phiên sạc</a></li>
+                                }
+                                if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "PhieuTichDiem")" asp-area="Manage" asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai"><i class="bi bi-receipt"></i> Phiếu tích điểm</a></li>
+                                }
+                                if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "MaKhuyenMai")" asp-area="Manage" asp-controller="MaKhuyenMai" asp-action="Index"><i class="bi bi-qr-code-scan"></i> Xác nhận mã</a></li>
+                                }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "KhachHang")" asp-area="Manage" asp-controller="KhachHang" asp-action="Index"><i class="bi bi-person-vcard"></i> Khách hàng</a></li>
+                                if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "QuaTang")" asp-area="Manage" asp-controller="QuaTang" asp-action="Index"><i class="bi bi-gift"></i> Quà</a></li>
+                                }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Tram")" asp-area="Manage" asp-controller="Tram" asp-action="Index"><i class="bi bi-geo-alt"></i> Trạm sạc</a></li>
                             }
                             @if (isOwner)
                             {
+                                if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "NhapExcel")" asp-area="Manage" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-file-earmark-spreadsheet"></i> Nhập Excel</a></li>
+                                }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "NhanVien")" asp-area="Manage" asp-controller="NhanVien" asp-action="Index"><i class="bi bi-people"></i> Nhân viên</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "ZaloOa")" asp-area="Manage" asp-controller="ZaloOa" asp-action="Index"><i class="bi bi-chat-dots"></i> Zalo OA</a></li>
                             }

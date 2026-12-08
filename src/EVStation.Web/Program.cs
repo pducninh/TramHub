@@ -1,16 +1,13 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
-using EVStation.Core.Tenancy;
-using EVStation.Infrastructure.Ai;
+using EVStation.Core.Shared;
+using EVStation.Infrastructure.Channels.Zalo;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
-using EVStation.Infrastructure.Wallet;
-using EVStation.Core.Wallet;
-using EVStation.Infrastructure.Zalo;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.RateLimiting;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared;
 using EVStation.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
@@ -62,8 +59,8 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 });
 
-builder.Services.AddScoped<SessionImportService>();
 builder.Services.AddScoped<StationScope>();
+builder.Services.AddScoped<ModuleAccess>();
 builder.Services.AddScoped<AuditWriter>();
 
 // ---- Lưu trữ ngoài wwwroot & khóa mã hóa (khóa AI, mã nháp phiếu) ----
@@ -77,24 +74,13 @@ builder.Services.AddDataProtection()
     .SetApplicationName("EVStation")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(storage.Root, "dp-keys")));
 
-// ---- GĐ2: AI đọc ảnh, phiếu tích điểm ----
-builder.Services.AddScoped<SystemDbFactory>();
-builder.Services.AddSingleton<AiKeyProtector>();
-builder.Services.AddHttpClient<GeminiVisionProvider>(c => c.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddHttpClient<OpenAiVisionProvider>(c => c.Timeout = TimeSpan.FromSeconds(90));
-builder.Services.AddTransient<IAiVisionProvider>(sp => sp.GetRequiredService<GeminiVisionProvider>());
-builder.Services.AddTransient<IAiVisionProvider>(sp => sp.GetRequiredService<OpenAiVisionProvider>());
-builder.Services.AddSingleton<IAiVisionProvider, AnthropicVisionProvider>();
-builder.Services.AddScoped<IReceiptReader, RotatingReceiptReader>();
-builder.Services.AddScoped<ClaimService>();
+// ---- Modular Monolith: nền tảng dùng chung + từng module (thêm AddPosModule / AddCarWashModule khi làm) ----
+builder.Services.AddSharedPlatform();
+builder.Services.AddLoyaltyModule();
+builder.Services.AddZaloChannel(builder.Configuration);
 builder.Services.AddSingleton<ClaimDraftProtector>();
 
-// ---- GĐ3: tài khoản khách, đổi quà ----
-builder.Services.AddScoped<CustomerAccountService>();
-builder.Services.AddScoped<RedemptionService>();
-// Ví điểm dùng chung cho mọi module (Loyalty, POS, rửa xe IoT)
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<IWalletService, WalletService>();
+// ---- Đăng nhập khách hàng (cookie riêng, tách tài khoản quản trị) ----
 builder.Services.AddAuthentication().AddCookie(CustomerAuth.Scheme, o =>
 {
     o.Cookie.Name = "EVStation_Khach";
@@ -109,22 +95,6 @@ builder.Services.AddAuthorization(o => o.AddPolicy(CustomerAuth.Policy, p => p
     .AddAuthenticationSchemes(CustomerAuth.Scheme)
     .RequireAuthenticatedUser()
     .RequireClaim(CustomerAuth.CustomerIdClaim)));
-
-// ---- GĐ4: Zalo OA (webhook → hàng đợi → tác vụ nền; OTP; thông báo gom 1 tin/người) ----
-var zalo = builder.Configuration.GetSection("Zalo").Get<ZaloOptions>() ?? new ZaloOptions();
-builder.Services.AddSingleton(zalo);
-builder.Services.AddSingleton<ZaloSecretProtector>();
-builder.Services.AddSingleton<ZaloSignal>();
-builder.Services.AddHttpClient<IZaloApi, ZaloApiClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
-builder.Services.AddScoped<ZaloTokenService>();
-builder.Services.AddScoped<ZaloSender>();
-builder.Services.AddScoped<ZaloConversationService>();
-builder.Services.AddScoped<ZaloOutboxProcessor>();
-builder.Services.AddScoped<ZaloDailyJobs>();
-builder.Services.AddScoped<ZaloLinkService>();
-builder.Services.AddScoped<OtpService>();
-builder.Services.AddScoped<ZaloOtpDelivery>();
-builder.Services.AddHostedService<ZaloWorker>();
 
 // Chống lạm dụng trang công khai (mỗi ảnh tốn một lượt gọi AI).
 builder.Services.AddRateLimiter(o =>

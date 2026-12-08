@@ -1,21 +1,22 @@
-using EVStation.Core.Zalo;
-using EVStation.Infrastructure.Zalo;
-using EVStation.Core.Entities;
-using EVStation.Core.Points;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Channels.Zalo;
+using EVStation.Infrastructure.Channels.Zalo;
+using EVStation.Core.Shared;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared;
 using EVStation.Web.Controllers;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
 /// <summary>Phiếu tích điểm khách gửi: xem ảnh, duyệt (theo số kWh trong Excel) hoặc từ chối.</summary>
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram)]
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
 public class PhieuTichDiemController : Controller
 {
     private readonly AppDbContext _db;
@@ -110,7 +111,7 @@ public class PhieuTichDiemController : Controller
         c.NgayXuLy = DateTime.Now;
         c.NguoiXuLyId = _tenant.UserId;
         c.NguoiXuLyTen = _tenant.UserName;
-        PointBook.Credit(_db, c, points, _tenant.UserId, _tenant.UserName);
+        ClaimCredit.Add(_db, c, points, _tenant.UserId, _tenant.UserName);
         ZaloNotify.Customer(_db, c.TenantId, c.CustomerId, ZaloKinds.CongDiem, ZaloText.Credited(points, c.MaPhien, c.Station?.TenTram ?? "trạm"));
         _audit.Add("Duyệt phiếu tích điểm", $"{c.MaPhien}: +{points} điểm cho {c.Customer?.SoDienThoai}");
         await _db.SaveChangesAsync();

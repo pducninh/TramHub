@@ -1,6 +1,5 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Tenancy;
-using EVStation.Core.Text;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Text;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
@@ -41,6 +40,9 @@ public class ChuDauTuController : Controller
                 SoTram = _db.Stations.Count(s => s.TenantId == t.Id),
                 SoPhien = _db.ChargingSessions.Count(s => s.TenantId == t.Id),
                 SoTaiKhoan = _db.Users.Count(u => u.TenantId == t.Id),
+                EnableLoyalty = t.EnableLoyalty,
+                EnablePos = t.EnablePos,
+                EnableCarWashIoT = t.EnableCarWashIoT,
             })
             .ToListAsync();
         return View(items);
@@ -67,6 +69,9 @@ public class ChuDauTuController : Controller
             SoDienThoai = phone,
             Email = vm.Email?.Trim(),
             DiaChi = vm.DiaChi?.Trim(),
+            EnableLoyalty = vm.EnableLoyalty,
+            EnablePos = vm.EnablePos,
+            EnableCarWashIoT = vm.EnableCarWashIoT,
         };
         _db.Tenants.Add(tenant);
         await _db.SaveChangesAsync();
@@ -104,6 +109,7 @@ public class ChuDauTuController : Controller
         {
             Id = t.Id, Ten = t.Ten, NguoiLienHe = t.NguoiLienHe ?? "", SoDienThoai = t.SoDienThoai ?? "",
             Email = t.Email, DiaChi = t.DiaChi,
+            EnableLoyalty = t.EnableLoyalty, EnablePos = t.EnablePos, EnableCarWashIoT = t.EnableCarWashIoT,
         });
     }
 
@@ -118,6 +124,11 @@ public class ChuDauTuController : Controller
         t.NguoiLienHe = vm.NguoiLienHe.Trim();
         t.Email = vm.Email?.Trim();
         t.DiaChi = vm.DiaChi?.Trim();
+        var goiCu = TenantModules.Describe(t);
+        t.EnableLoyalty = vm.EnableLoyalty;
+        t.EnablePos = vm.EnablePos;
+        t.EnableCarWashIoT = vm.EnableCarWashIoT;
+        if (TenantModules.Describe(t) != goiCu) _audit.Add("Đổi gói dịch vụ", $"{t.Ten}: {goiCu} → {TenantModules.Describe(t)}", id);
 
         // Đặt lại mật khẩu tài khoản chủ đầu tư (nếu nhập).
         if (!string.IsNullOrWhiteSpace(vm.MatKhau))

@@ -1,15 +1,16 @@
-using EVStation.Core.Entities;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
 /// <summary>Danh mục quà đổi điểm — chủ đầu tư tự đặt số điểm; nhân viên chỉ xem.</summary>
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram)]
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
 public class QuaTangController : Controller
 {
     private readonly AppDbContext _db;

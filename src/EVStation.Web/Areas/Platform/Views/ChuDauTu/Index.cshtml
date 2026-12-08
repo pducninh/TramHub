@@ -27,7 +27,13 @@ else
             @foreach (var t in Model)
             {
                 <tr class="@(t.DangHoatDong ? "" : "text-secondary")">
-                    <td class="fw-semibold">@t.Ten<div class="small text-secondary">Tạo @t.NgayTao.ToString("dd/MM/yyyy")</div></td>
+                    <td class="fw-semibold">@t.Ten<div class="small text-secondary">Tạo @t.NgayTao.ToString("dd/MM/yyyy")</div>
+                        <div class="small fw-normal">
+                            @if (t.EnableLoyalty) { <span class="badge text-bg-light border">Tích điểm</span> }
+                            @if (t.EnablePos) { <span class="badge text-bg-light border">Bán hàng</span> }
+                            @if (t.EnableCarWashIoT) { <span class="badge text-bg-light border">Rửa xe</span> }
+                        </div>
+                    </td>
                     <td>@t.NguoiLienHe</td>
                     <td class="font-mono">@t.SoDienThoai</td>
                     <td class="text-end">@t.SoTram</td>

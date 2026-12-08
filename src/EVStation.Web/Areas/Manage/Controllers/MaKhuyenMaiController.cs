@@ -1,18 +1,18 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Points;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
 /// <summary>Nhân viên quét / nhập mã khuyến mãi của khách và xác nhận đã dùng (mỗi mã một lần).</summary>
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram)]
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
 public class MaKhuyenMaiController : Controller
 {
     private readonly AppDbContext _db;

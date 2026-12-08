@@ -1,4 +1,4 @@
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

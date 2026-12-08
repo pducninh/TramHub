@@ -1,4 +1,4 @@
-using EVStation.Core.Entities;
+using EVStation.Core.Shared;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;

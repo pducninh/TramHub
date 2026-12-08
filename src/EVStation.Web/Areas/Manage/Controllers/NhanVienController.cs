@@ -1,6 +1,5 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Tenancy;
-using EVStation.Core.Text;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Text;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;

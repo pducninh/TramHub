@@ -4,10 +4,11 @@ using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram)]
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
 public class PhienSacController : Controller
 {
     private readonly AppDbContext _db;

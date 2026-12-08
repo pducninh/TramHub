@@ -1,10 +1,10 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Points;
-using EVStation.Core.Text;
+using EVStation.Core.Shared;
+using EVStation.Core.Loyalty;
+using EVStation.Core.Shared.Text;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
-using EVStation.Infrastructure.Zalo;
-using EVStation.Core.Zalo;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared;
+using EVStation.Infrastructure.Channels.Zalo;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authentication;
@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Infrastructure.Shared.Wallet;
 
 namespace EVStation.Web.Controllers;
 
@@ -161,7 +162,7 @@ public class KhachController : Controller
         {
             SoDienThoai = c.SoDienThoai,
             HoTen = c.HoTen,
-            Vi = await _accounts.GetWalletsAsync(Me),
+            Vi = await LoyaltyWallets.ListAsync(db, Me),
             PhieuGanDay = claims,
             SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == Me && r.TrangThai == RedemptionStatus.ChuaDung),
         };
@@ -208,7 +209,7 @@ public class KhachController : Controller
         {
             TenantId = id,
             TenChuDauTu = tenant.Ten,
-            SoDu = await PointBook.BalanceAsync(db, Me, id),
+            SoDu = await WalletLedger.AvailableAsync(db, Me, id),
             Qua = tenant.DangHoatDong
                 ? await db.Rewards.AsNoTracking().Where(r => r.TenantId == id && r.DangMo && (r.SoLuongCon == null || r.SoLuongCon > 0))
                     .OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync()

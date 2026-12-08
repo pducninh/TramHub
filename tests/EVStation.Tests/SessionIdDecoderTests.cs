@@ -1,4 +1,4 @@
-using EVStation.Core.Sessions;
+using EVStation.Core.Loyalty;
 
 namespace EVStation.Tests;
 

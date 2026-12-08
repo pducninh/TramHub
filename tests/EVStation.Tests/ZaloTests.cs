@@ -1,19 +1,19 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using EVStation.Core.Claims;
-using EVStation.Core.Entities;
-using EVStation.Core.Import;
-using EVStation.Core.Tenancy;
-using EVStation.Core.Zalo;
-using EVStation.Infrastructure.Ai;
+using EVStation.Core.Loyalty;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Wallet;
+using EVStation.Core.Channels.Zalo;
+using EVStation.Infrastructure.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
-using EVStation.Infrastructure.Zalo;
+using EVStation.Infrastructure.Shared;
+using EVStation.Infrastructure.Channels.Zalo;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using EVStation.Infrastructure.Shared.Wallet;
 
 namespace EVStation.Tests;
 
@@ -262,7 +262,7 @@ public class ZaloFlowTests : IDisposable
     private ZaloSender Sender() => new(_api, new ZaloTokenService(_api, _secrets, NullLogger<ZaloTokenService>.Instance), _zo);
 
     private ZaloConversationService Conv() => new(Sender(), _reader, new ClaimService(_dbf, _storage, NullLogger<ClaimService>.Instance),
-        new CustomerAccountService(_dbf), new RedemptionService(_dbf), _zo, _storage, NullLogger<ZaloConversationService>.Instance);
+        new RedemptionService(_dbf), _zo, _storage, NullLogger<ZaloConversationService>.Instance);
 
     private async Task SendAsync(string json, int oa = OaChung)
     {
@@ -372,7 +372,7 @@ public class ZaloFlowTests : IDisposable
     private async Task GivePointsAsync(int customerId, int points)
     {
         await using var db = _dbf.Create();
-        db.PointLedgers.Add(new PointLedger { TenantId = 1, CustomerId = customerId, Loai = LedgerType.DieuChinh, SoDiem = points, GhiChu = "Thử" });
+        WalletLedger.Add(db, 1, customerId, LedgerType.DieuChinh, points, SourceModule.Loyalty, WalletLedger.NewAdjustmentReference(), "Thử", null, DateTime.Now);
         await db.SaveChangesAsync();
     }
 
@@ -401,7 +401,8 @@ public class ZaloFlowTests : IDisposable
         await using var db2 = _dbf.Create();
         var red = await db2.Redemptions.SingleAsync();
         Assert.Equal(cid, red.CustomerId);
-        Assert.Equal(-40, await db2.PointLedgers.Where(l => l.RedemptionId == red.Id).SumAsync(l => l.SoDiem));
+        var refId = red.Id.ToString();
+        Assert.Equal(-40, await db2.PointLedgers.Where(l => l.SourceModule == SourceModule.PartnerRedeem && l.ReferenceId == refId).SumAsync(l => l.SoDiem));
         Assert.Contains(await db2.PointLedgers.Select(l => l.NguoiTaoTen).ToListAsync(), n => n == "Khách hàng (Zalo)");
     }
 

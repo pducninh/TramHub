@@ -1,8 +1,7 @@
 using System.Text;
-using EVStation.Core.Entities;
-using EVStation.Core.Zalo;
+using EVStation.Core.Channels.Zalo;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Zalo;
+using EVStation.Infrastructure.Channels.Zalo;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

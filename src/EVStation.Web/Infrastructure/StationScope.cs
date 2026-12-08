@@ -1,5 +1,4 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
 using EVStation.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 

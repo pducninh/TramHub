@@ -1,4 +1,4 @@
-using EVStation.Core.Text;
+using EVStation.Core.Shared.Text;
 
 namespace EVStation.Tests;
 

@@ -1,5 +1,5 @@
 using ClosedXML.Excel;
-using EVStation.Core.Import;
+using EVStation.Core.Loyalty;
 
 namespace EVStation.Tests;
 

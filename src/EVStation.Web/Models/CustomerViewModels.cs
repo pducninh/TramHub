@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using EVStation.Core.Claims;
-using EVStation.Core.Entities;
-using EVStation.Infrastructure.Services;
+using EVStation.Core.Loyalty;
+using EVStation.Infrastructure.Loyalty;
 
 namespace EVStation.Web.Models;
 

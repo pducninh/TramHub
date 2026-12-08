@@ -1,4 +1,4 @@
-using EVStation.Core.Entities;
+using EVStation.Core.Shared;
 using Microsoft.AspNetCore.Identity;
 
 namespace EVStation.Infrastructure.Data;

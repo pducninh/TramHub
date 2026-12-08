@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using EVStation.Core.Entities;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Wallet;
+using EVStation.Core.Loyalty;
 
 namespace EVStation.Web.Models;
 

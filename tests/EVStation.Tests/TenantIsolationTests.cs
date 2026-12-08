@@ -1,8 +1,7 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Import;
-using EVStation.Core.Tenancy;
+using EVStation.Core.Shared;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
 using Microsoft.EntityFrameworkCore;
 
 namespace EVStation.Tests;

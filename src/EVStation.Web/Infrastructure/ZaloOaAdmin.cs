@@ -1,8 +1,7 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Text;
-using EVStation.Core.Zalo;
+using EVStation.Core.Channels.Zalo;
+using EVStation.Core.Shared.Text;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Zalo;
+using EVStation.Infrastructure.Channels.Zalo;
 using EVStation.Web.Models;
 using Microsoft.EntityFrameworkCore;
 

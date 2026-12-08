@@ -22,67 +22,7 @@ namespace EVStation.Infrastructure.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("EVStation.Core.Entities.AiKey", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("DangBat")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("DuoiKhoa")
-                        .HasMaxLength(8)
-                        .HasColumnType("nvarchar(8)");
-
-                    b.Property<string>("KhoaMaHoa")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<DateTime?>("LanGoiCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("LanLoiCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("LoiCuoi")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("Model")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTime>("NgayTao")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("NhaCungCap")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SoLanGoi")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SoLanLoi")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Ten")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("UuTien")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AiKeys");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.AuditLog", b =>
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloFollower", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -90,35 +30,305 @@ namespace EVStation.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("ChiTiet")
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DangQuanTam")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DuLieuTam")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("HanhDong")
+                    b.Property<DateTime?>("LienKetLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SoDienThoaiTam")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("TenHienThi")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("TrangThai")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("TrangThaiHetHan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("TuongTacCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ZaloOaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ZaloUserId")
                         .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ZaloOaId", "ZaloUserId")
+                        .IsUnique();
+
+                    b.ToTable("ZaloFollowers");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloInbound", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Loi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MsgId")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("NhanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NoiDungJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SoLanThu")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SuKien")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ZaloOaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ZaloUserId")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("XuLyLuc", "Id");
+
+                    b.HasIndex("ZaloOaId", "MsgId")
+                        .IsUnique()
+                        .HasFilter("[MsgId] IS NOT NULL");
+
+                    b.ToTable("ZaloInbounds");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloLinkCode", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DungLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("HetHan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Ma")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ma");
+
+                    b.ToTable("ZaloLinkCodes");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloOa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccessTokenMaHoa")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("AppId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("AppSecretMaHoa")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("BaoCaoCuoiNgay")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("DangBat")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LanGuiCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LanLoiCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LanNhanCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LoiCuoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("NhacNhapExcel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("OaId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("OaSecretMaHoa")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RefreshTokenMaHoa")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<int?>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("ThoiGian")
+                    b.Property<DateTime?>("TokenHetHan")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UserName")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "ThoiGian");
+                    b.HasIndex("AppId");
 
-                    b.ToTable("AuditLogs");
+                    b.HasIndex("OaId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("ZaloOas");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Charger", b =>
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloOutbound", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DoiTuong")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("GuiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Loai")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Loi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("SoLanThu")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ZaloOaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ZaloUserId")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrangThai", "TaoLuc");
+
+                    b.HasIndex("ZaloOaId", "TaoLuc");
+
+                    b.ToTable("ZaloOutbounds");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Loyalty.Charger", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -148,7 +358,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Chargers");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ChargingSession", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.ChargingSession", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -217,106 +427,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("ChargingSessions");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Customer", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("BaoMatStamp")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(32)");
-
-                    b.Property<string>("BienSo")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<bool>("DangHoatDong")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("HoTen")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<DateTime?>("KhoaDen")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("KichHoatHetHan")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("KichHoatLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("KichHoatTokenHash")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<string>("MatKhauHash")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime>("NgayTao")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("SoDienThoai")
-                        .IsRequired()
-                        .HasMaxLength(15)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(15)");
-
-                    b.Property<int>("SoLanSaiMatKhau")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SoDienThoai")
-                        .IsUnique();
-
-                    b.ToTable("Customers");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.CustomerOtp", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("DungLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("HetHan")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("MaHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<int>("SoLanSai")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("TaoLuc")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CustomerId", "TaoLuc");
-
-                    b.ToTable("CustomerOtps");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.ImportBatch", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.ImportBatch", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -380,7 +491,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("ImportBatches");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.PointClaim", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.PointClaim", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -497,124 +608,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("PointClaims");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.PointHold", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("GhiChu")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<DateTime>("HetHanLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<long?>("LedgerId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("ReferenceId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("SoDiem")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SourceModule")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("TaoLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TrangThai")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("XuLyLuc")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SourceModule", "ReferenceId")
-                        .IsUnique();
-
-                    b.HasIndex("CustomerId", "TenantId", "TrangThai");
-
-                    b.ToTable("PointHolds");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.PointLedger", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<long?>("ClaimId")
-                        .HasColumnType("bigint");
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("GhiChu")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<DateTime?>("HetHanLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Loai")
-                        .HasColumnType("int");
-
-                    b.Property<string>("NguoiTaoId")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("NguoiTaoTen")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<long?>("RedemptionId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("ReferenceId")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("SoDiem")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SourceModule")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("ThoiGian")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ClaimId")
-                        .IsUnique()
-                        .HasFilter("[ClaimId] IS NOT NULL AND [Loai] = 1");
-
-                    b.HasIndex("CustomerId", "TenantId");
-
-                    b.HasIndex("SourceModule", "ReferenceId");
-
-                    b.ToTable("PointLedgers");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.Redemption", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.Redemption", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -689,7 +683,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Redemptions");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Reward", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.Reward", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -734,7 +728,202 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Rewards");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ScheduledJobRun", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.AiKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DangBat")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DuoiKhoa")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("KhoaMaHoa")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("LanGoiCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LanLoiCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LoiCuoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("NhaCungCap")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoLanGoi")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoLanLoi")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("UuTien")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AiKeys");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ChiTiet")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HanhDong")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ThoiGian");
+
+                    b.ToTable("AuditLogs");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BaoMatStamp")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("BienSo")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("DangHoatDong")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("HoTen")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("KhoaDen")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("KichHoatHetHan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("KichHoatLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("KichHoatTokenHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("MatKhauHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SoDienThoai")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("SoLanSaiMatKhau")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SoDienThoai")
+                        .IsUnique();
+
+                    b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.CustomerOtp", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DungLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("HetHan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MaHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("SoLanSai")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "TaoLuc");
+
+                    b.ToTable("CustomerOtps");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.ScheduledJobRun", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -766,7 +955,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("ScheduledJobRuns");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.StaffStation", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.StaffStation", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -794,7 +983,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("StaffStations");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Station", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Station", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -843,7 +1032,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Stations");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Tenant", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Tenant", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -866,7 +1055,9 @@ namespace EVStation.Infrastructure.Data.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("EnableLoyalty")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("EnablePos")
                         .HasColumnType("bit");
@@ -892,7 +1083,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Tenants");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloFollower", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Wallet.PointHold", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -900,302 +1091,107 @@ namespace EVStation.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<int?>("CustomerId")
+                    b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
-                    b.Property<bool>("DangQuanTam")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("DuLieuTam")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("LienKetLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("NgayTao")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("SoDienThoaiTam")
-                        .HasMaxLength(15)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(15)");
-
-                    b.Property<string>("TenHienThi")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<string>("TrangThai")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<DateTime?>("TrangThaiHetHan")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("TuongTacCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("UserId")
-                        .HasMaxLength(450)
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("ZaloOaId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ZaloUserId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CustomerId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("ZaloOaId", "ZaloUserId")
-                        .IsUnique();
-
-                    b.ToTable("ZaloFollowers");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloInbound", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("Loi")
+                    b.Property<string>("GhiChu")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("MsgId")
-                        .HasMaxLength(100)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(100)");
-
-                    b.Property<DateTime>("NhanLuc")
+                    b.Property<DateTime>("HetHanLuc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("NoiDungJson")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("SoLanThu")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SuKien")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(60)");
-
-                    b.Property<DateTime?>("XuLyLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("ZaloOaId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ZaloUserId")
-                        .HasMaxLength(50)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("XuLyLuc", "Id");
-
-                    b.HasIndex("ZaloOaId", "MsgId")
-                        .IsUnique()
-                        .HasFilter("[MsgId] IS NOT NULL");
-
-                    b.ToTable("ZaloInbounds");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloLinkCode", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<long?>("LedgerId")
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<int?>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("DungLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("HetHan")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Ma")
+                    b.Property<string>("ReferenceId")
                         .IsRequired()
-                        .HasMaxLength(10)
+                        .HasMaxLength(64)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(10)");
+                        .HasColumnType("varchar(64)");
 
-                    b.Property<DateTime>("TaoLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("UserId")
-                        .HasMaxLength(450)
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Ma");
-
-                    b.ToTable("ZaloLinkCodes");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloOa", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int>("SoDiem")
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AccessTokenMaHoa")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
-                    b.Property<string>("AppId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(50)");
-
-                    b.Property<string>("AppSecretMaHoa")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<bool>("BaoCaoCuoiNgay")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("DangBat")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("LanGuiCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("LanLoiCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("LanNhanCuoi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("LoiCuoi")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<DateTime>("NgayTao")
-                        .HasColumnType("datetime2");
-
-                    b.Property<bool>("NhacNhapExcel")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("OaId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(50)");
-
-                    b.Property<string>("OaSecretMaHoa")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<string>("RefreshTokenMaHoa")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
-                    b.Property<string>("Ten")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<int?>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("TokenHetHan")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AppId");
-
-                    b.HasIndex("OaId")
-                        .IsUnique();
-
-                    b.HasIndex("TenantId")
-                        .IsUnique()
-                        .HasFilter("[TenantId] IS NOT NULL");
-
-                    b.ToTable("ZaloOas");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloOutbound", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<int?>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("DoiTuong")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("GuiLuc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Loai")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(30)");
-
-                    b.Property<string>("Loi")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("NoiDung")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
-                    b.Property<int>("SoLanThu")
+                    b.Property<int>("SourceModule")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("TaoLuc")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("TenantId")
+                    b.Property<int>("TenantId")
                         .HasColumnType("int");
 
                     b.Property<int>("TrangThai")
                         .HasColumnType("int");
 
-                    b.Property<int?>("ZaloOaId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ZaloUserId")
-                        .HasMaxLength(50)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(50)");
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TrangThai", "TaoLuc");
+                    b.HasIndex("SourceModule", "ReferenceId")
+                        .IsUnique();
 
-                    b.HasIndex("ZaloOaId", "TaoLuc");
+                    b.HasIndex("CustomerId", "TenantId", "TrangThai");
 
-                    b.ToTable("ZaloOutbounds");
+                    b.ToTable("PointHolds");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.Wallet.PointLedger", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("HetHanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NguoiTaoId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NguoiTaoTen")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ReferenceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("SoDiem")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SourceModule")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "TenantId");
+
+                    b.HasIndex("SourceModule", "ReferenceId", "Loai")
+                        .IsUnique();
+
+                    b.ToTable("PointLedgers");
                 });
 
             modelBuilder.Entity("EVStation.Infrastructure.Data.ApplicationUser", b =>
@@ -1412,10 +1408,38 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Charger", b =>
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloFollower", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Station", "Station")
-                        .WithMany("Chargers")
+                    b.HasOne("EVStation.Core.Shared.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("EVStation.Core.Channels.Zalo.ZaloOa", "ZaloOa")
+                        .WithMany()
+                        .HasForeignKey("ZaloOaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("ZaloOa");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Channels.Zalo.ZaloOa", b =>
+                {
+                    b.HasOne("EVStation.Core.Shared.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("EVStation.Core.Loyalty.Charger", b =>
+                {
+                    b.HasOne("EVStation.Core.Shared.Station", "Station")
+                        .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1423,15 +1447,15 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ChargingSession", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.ChargingSession", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.ImportBatch", "ImportBatch")
+                    b.HasOne("EVStation.Core.Loyalty.ImportBatch", "ImportBatch")
                         .WithMany()
                         .HasForeignKey("ImportBatchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EVStation.Core.Entities.Station", "Station")
+                    b.HasOne("EVStation.Core.Shared.Station", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1442,20 +1466,20 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.PointClaim", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.PointClaim", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Customer", "Customer")
+                    b.HasOne("EVStation.Core.Shared.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EVStation.Core.Entities.ChargingSession", "Session")
+                    b.HasOne("EVStation.Core.Loyalty.ChargingSession", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("EVStation.Core.Entities.Station", "Station")
+                    b.HasOne("EVStation.Core.Shared.Station", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1468,37 +1492,15 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.PointHold", b =>
+            modelBuilder.Entity("EVStation.Core.Loyalty.Redemption", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Customer", "Customer")
+                    b.HasOne("EVStation.Core.Shared.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Customer");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.PointLedger", b =>
-                {
-                    b.HasOne("EVStation.Core.Entities.Customer", "Customer")
-                        .WithMany()
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Customer");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.Redemption", b =>
-                {
-                    b.HasOne("EVStation.Core.Entities.Customer", "Customer")
-                        .WithMany()
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("EVStation.Core.Entities.Reward", "Reward")
+                    b.HasOne("EVStation.Core.Loyalty.Reward", "Reward")
                         .WithMany()
                         .HasForeignKey("RewardId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1509,9 +1511,9 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Reward");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.StaffStation", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.StaffStation", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Station", "Station")
+                    b.HasOne("EVStation.Core.Shared.Station", "Station")
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1520,9 +1522,9 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Station", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Station", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Tenant", "Tenant")
+                    b.HasOne("EVStation.Core.Shared.Tenant", "Tenant")
                         .WithMany("Stations")
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1531,37 +1533,31 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Tenant");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloFollower", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Wallet.PointHold", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Customer", "Customer")
+                    b.HasOne("EVStation.Core.Shared.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("EVStation.Core.Entities.ZaloOa", "ZaloOa")
-                        .WithMany()
-                        .HasForeignKey("ZaloOaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Customer");
-
-                    b.Navigation("ZaloOa");
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.ZaloOa", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Wallet.PointLedger", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Tenant", "Tenant")
+                    b.HasOne("EVStation.Core.Shared.Customer", "Customer")
                         .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Navigation("Tenant");
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("EVStation.Infrastructure.Data.ApplicationUser", b =>
                 {
-                    b.HasOne("EVStation.Core.Entities.Tenant", "Tenant")
+                    b.HasOne("EVStation.Core.Shared.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -1620,12 +1616,7 @@ namespace EVStation.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("EVStation.Core.Entities.Station", b =>
-                {
-                    b.Navigation("Chargers");
-                });
-
-            modelBuilder.Entity("EVStation.Core.Entities.Tenant", b =>
+            modelBuilder.Entity("EVStation.Core.Shared.Tenant", b =>
                 {
                     b.Navigation("Stations");
                 });

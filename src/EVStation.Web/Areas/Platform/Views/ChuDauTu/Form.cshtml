@@ -41,6 +41,24 @@
                     <div class="form-text">Ít nhất 8 ký tự, có chữ số. Báo cho chủ đầu tư để họ tự đổi sau khi đăng nhập.</div>
                     <span asp-validation-for="MatKhau" class="text-danger small"></span>
                 </div>
+                <div class="col-12">
+                    <div class="fw-semibold mb-2"><i class="bi bi-grid"></i> Gói dịch vụ</div>
+                    <div class="form-check form-switch mb-2">
+                        <input asp-for="EnableLoyalty" class="form-check-input" role="switch" />
+                        <label asp-for="EnableLoyalty" class="form-check-label"></label>
+                        <div class="form-text">Tắt thì khách không gửi phiếu, không đổi quà được; điểm đã có vẫn giữ nguyên.</div>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input asp-for="EnablePos" class="form-check-input" role="switch" />
+                        <label asp-for="EnablePos" class="form-check-label"></label>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Đang xây dựng</span>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input asp-for="EnableCarWashIoT" class="form-check-input" role="switch" />
+                        <label asp-for="EnableCarWashIoT" class="form-check-label"></label>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Đang xây dựng</span>
+                    </div>
+                </div>
             </div>
             <div class="mt-4 d-flex gap-2">
                 <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Lưu</button>

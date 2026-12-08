@@ -1,13 +1,15 @@
-using EVStation.Core.Entities;
-using EVStation.Core.Tenancy;
-using EVStation.Core.Text;
+using EVStation.Core.Shared;
+using EVStation.Core.Shared.Wallet;
+using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Services;
+using EVStation.Infrastructure.Loyalty;
+using EVStation.Infrastructure.Shared;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Infrastructure.Shared.Wallet;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
@@ -97,22 +99,15 @@ public class KhachHangController : Controller
             TempData["Error"] = "Nhập số điểm (khác 0, số âm để trừ) và lý do điều chỉnh.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
-        var balance = await _db.PointLedgers.Where(l => l.CustomerId == id).SumAsync(l => l.SoDiem);
-        if (balance + soDiem < 0)
+        var tenantId = _tenant.TenantId!.Value;
+        var available = await WalletLedger.AvailableAsync(_db, id, tenantId);
+        if (available + soDiem < 0)
         {
-            TempData["Error"] = $"Khách chỉ còn {balance:N0} điểm, không trừ được {-soDiem:N0} điểm.";
+            TempData["Error"] = $"Khách chỉ còn {available:N0} điểm, không trừ được {-soDiem:N0} điểm.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
-        _db.PointLedgers.Add(new PointLedger
-        {
-            CustomerId = id,
-            Loai = LedgerType.DieuChinh,
-            SoDiem = soDiem,
-            HetHanLuc = soDiem > 0 ? DateTime.Now.AddMonths(Core.Points.PointRules.HanDiemThang) : null,
-            GhiChu = "Điều chỉnh: " + lyDo.Trim(),
-            NguoiTaoId = _tenant.UserId,
-            NguoiTaoTen = _tenant.UserName,
-        });
+        WalletLedger.Add(_db, tenantId, id, LedgerType.DieuChinh, soDiem, SourceModule.Loyalty, WalletLedger.NewAdjustmentReference(),
+            "Điều chỉnh: " + lyDo.Trim(), _tenant.UserName, DateTime.Now, _tenant.UserId);
         _audit.Add("Điều chỉnh điểm khách", $"{c.SoDienThoai}: {soDiem:+#;-#} – {lyDo.Trim()}");
         await _db.SaveChangesAsync();
         TempData["Success"] = $"Đã {(soDiem > 0 ? "cộng" : "trừ")} {Math.Abs(soDiem):N0} điểm.";

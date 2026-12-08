@@ -1,4 +1,4 @@
-using EVStation.Core.Text;
+using EVStation.Core.Shared.Text;
 using EVStation.Infrastructure.Data;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;

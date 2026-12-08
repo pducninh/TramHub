@@ -4,6 +4,8 @@ using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EVStation.Core.Shared;
+using EVStation.Core.Loyalty;
 
 namespace EVStation.Web.Areas.Manage.Controllers;
 
@@ -43,7 +45,7 @@ public class HomeController : Controller
             Kwh30Ngay = last30.Sum(s => s.Kwh),
             Tien30Ngay = last30.Sum(s => s.TongTien ?? 0),
             PhienMoiNhat = await sessions.MaxAsync(s => (DateTime?)s.BatDau),
-            LanNhapGanNhat = User.IsInRole(Core.Tenancy.Roles.ChuDauTu)
+            LanNhapGanNhat = User.IsInRole(Roles.ChuDauTu)
                 ? await _db.ImportBatches.AsNoTracking().OrderByDescending(b => b.ThoiGian).FirstOrDefaultAsync()
                 : null,
             TheoNgay = Enumerable.Range(0, 14)
@@ -57,8 +59,8 @@ public class HomeController : Controller
         };
         var claims = _db.PointClaims.AsNoTracking();
         if (allowed != null) claims = claims.Where(c => allowed.Contains(c.StationId));
-        vm.PhieuCanXemLai = await claims.CountAsync(c => c.TrangThai == Core.Entities.ClaimStatus.CanXemLai);
-        vm.PhieuChoDoiSoat = await claims.CountAsync(c => c.TrangThai == Core.Entities.ClaimStatus.ChoDoiSoat);
+        vm.PhieuCanXemLai = await claims.CountAsync(c => c.TrangThai == ClaimStatus.CanXemLai);
+        vm.PhieuChoDoiSoat = await claims.CountAsync(c => c.TrangThai == ClaimStatus.ChoDoiSoat);
         return View(vm);
     }
 }

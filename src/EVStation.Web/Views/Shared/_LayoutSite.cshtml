@@ -28,6 +28,10 @@
     <meta property="og:description" content="@desc" />
     <meta property="og:url" content="@canonical" />
     <meta property="og:locale" content="vi_VN" />
+    @if (ViewData["OgImage"] is string ogImage)
+    {
+        <meta property="og:image" content="@Site.Url(ogImage)" />
+    }
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />

@@ -239,6 +239,7 @@ Tận dụng từ SchoolManager (sao chép & làm gọn, không tham chiếu): c
 | GĐ2 ✅ 08/12 | Gửi phiếu không đăng nhập (`/TichDiem`, `/t/{mã trạm}`), kho khóa AI đa nhà cung cấp (Gemini / OpenAI / Claude, xoay vòng theo ưu tiên), kiểm tra chống gian lận, đối soát tự động sau mỗi lần nhập Excel, sổ cái điểm, trang duyệt phiếu |
 | GĐ3 ✅ 08/12 | Kích hoạt tài khoản tại quầy (QR 10 phút), đăng nhập khách (cookie riêng), ví theo chủ đầu tư, danh mục quà, đổi quà ra mã EV-XXXX-XXXX + QR, nhân viên quét/nhập mã và xác nhận 1 lần, hủy/hết hạn tự hoàn điểm, điều chỉnh điểm |
 | GĐ4 ✅ 09/12 | Zalo OA: OA chung nền tảng + OA riêng từng chủ đầu tư, một webhook `/zalo/webhook` (bắt buộc chữ ký), khách gửi ảnh phiếu qua OA (AI đọc → nhắn SĐT / bấm Chia sẻ → xác nhận 1/0), lệnh `diem` `qua` `ma` (kèm ảnh QR) `otp`, liên kết bằng Zalo chia sẻ SĐT hoặc mã `LK` từ web, đăng nhập / kích hoạt / quên mật khẩu bằng OTP Zalo, thông báo tự động (cộng điểm, từ chối, không tìm thấy phiên, mã sắp hết hạn — gom 1 tin / người, chỉ trong 7 ngày), quản trị liên kết Zalo nhận phiếu cần xem lại, nhắc nhập Excel 8h, báo cáo 21h, lệnh `bc` |
+| Ảnh trạm ✅ 09/12 | Tối đa 8 ảnh/trạm, ảnh bìa, thứ tự, chú thích; xử lý ảnh an toàn (xoay EXIF, thu nhỏ, bỏ GPS); ảnh bìa trên thẻ trạm, bản đồ, og:image |
 | Trang công khai ✅ 09/12 | Thương hiệu **TramHub – tramhub.vn**: trang chào + tìm trạm (từ khóa không dấu, tỉnh/thành, dịch vụ, tiện ích, "Gần tôi"), bản đồ Leaflet, trang từng trạm (chỉ đường Google Maps, quà đổi điểm, trạm gần đó), sitemap/robots; chủ trạm khai vị trí (bấm bản đồ / dán link Google Maps / vị trí hiện tại), giờ mở cửa, tiện ích, ẩn/hiện công khai |
 | GĐ5 | Gói dịch vụ & gia hạn, báo cáo, PWA, triển khai máy chủ |
 
@@ -253,10 +254,12 @@ Tận dụng từ SchoolManager (sao chép & làm gọn, không tham chiếu): c
 | `/` | Trang chào: giới thiệu, số trạm / tỉnh, bộ tìm trạm, cách tích điểm, dịch vụ tại trạm (module chưa phát hành ghi "Sắp ra mắt"), mục dành cho chủ trạm |
 | `/tram?q=&tinh=&dv=&ti=` | Trang tìm trạm đầy đủ — bộ lọc ghi vào địa chỉ để chia sẻ; `/tram?tinh=Đà Nẵng` là trang theo tỉnh (vào sitemap) |
 | `/tram/tim` | JSON cho bản đồ/danh sách (`lat`,`lng` = Gần tôi, `r` = bán kính km, `take` ≤ 200) |
-| `/tram/{mã trạm}` | Trang trạm: địa chỉ, giờ mở cửa, cổng sạc/công suất, tiện ích, dịch vụ, quà đổi điểm, chỉ đường, tích điểm tại trạm (`/t/{mã}`), trạm gần đó trong 50 km, dữ liệu có cấu trúc schema.org |
+| `/tram/{mã trạm}` | Trang trạm: ảnh bìa lớn + dải ảnh + xem cả bộ (vuốt trên điện thoại), địa chỉ, giờ mở cửa, cổng sạc/công suất, tiện ích, dịch vụ, quà đổi điểm, chỉ đường, tích điểm tại trạm (`/t/{mã}`), trạm gần đó trong 50 km, dữ liệu có cấu trúc schema.org |
 | `/robots.txt`, `/sitemap.xml` | Theo `Site:PublicUrl` |
 
 **Dữ liệu trạm công khai** (bảng `Stations`, chủ trạm nhập ở Quản lý → Trạm sạc): `HienThiCongKhai`, `TinhThanh`, `ViDo`/`KinhDo` (WGS84), `GioMoCua`, `SoDienThoai`, `MoTa`, `SoCongSac`, `CongSuatToiDaKw`, `TienIch` (bit: 24/7, Wi-Fi, WC, cà phê, ăn uống, rửa xe, phòng chờ, bãi đỗ, cửa hàng tiện lợi).
+
+**Ảnh giới thiệu trạm** (bảng `StationPhotos`, thêm ở Quản lý → Trạm sạc → Sửa, mục "Ảnh giới thiệu trạm"): tối đa 8 ảnh, 1 ảnh bìa, kéo thả hoặc nút mũi tên đổi thứ tự, chú thích ngắn. Điện thoại thu nhỏ ảnh trước khi gửi; máy chủ xoay đúng chiều, thu nhỏ (1600 px + 640 px), bỏ GPS / thông tin máy chụp, lưu `App_Data/station-photos`. Ảnh bìa hiện trên thẻ kết quả tìm trạm, khung bản đồ và khi chia sẻ link (Zalo/Facebook).
 
 **Kiến trúc:** `IStationDirectory` (nền tảng dùng chung) đọc xuyên chủ đầu tư bằng `SystemDbFactory`, giữ ảnh chụp trong bộ nhớ (5 phút, làm mới ngay khi lưu trạm/chủ đầu tư); tìm kiếm và xếp hạng thuần trong `StationDirectoryRules` (đủ nhanh tới vài nghìn trạm). Trang công khai ghép thêm dữ liệu module ở tầng Web (VD quà đổi điểm qua `LoyaltyCatalog`).
 
@@ -264,6 +267,6 @@ Tận dụng từ SchoolManager (sao chép & làm gọn, không tham chiếu): c
 - Khi > 5.000 trạm: lọc theo khung bản đồ (bbox) trên SQL + gom cụm ghim (marker cluster).
 - Trạng thái trụ sạc trực tuyến (còn trống / đang sạc) khi có nguồn dữ liệu (IoT hoặc API hãng).
 - Zalo: lệnh "tram" + chia sẻ vị trí → trả 3 trạm gần nhất (dùng lại `IStationDirectory`).
-- Ảnh trạm, đánh giá của khách; trang đăng ký chủ trạm tự phục vụ (gắn gói Demo 30 ngày).
+- Đánh giá của khách; trang đăng ký chủ trạm tự phục vụ (gắn gói Demo 30 ngày); chuyển ảnh sang dịch vụ lưu trữ ảnh/CDN khi đông khách (chỉ thay nơi lưu trong `StationPhotoService` + `/anh/tram`).
 - Bản đồ nền trả phí khi lưu lượng lớn (`Site:MapTileUrl`).
 

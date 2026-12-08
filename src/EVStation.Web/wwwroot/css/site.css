@@ -111,3 +111,27 @@ body.site { background: #f6f8f7; color: var(--ink); }
 
 /* Chọn vị trí trạm (trang quản lý) */
 .pick-map { height: 320px; border-radius: 10px; border: 1px solid #dee2e6; z-index: 0; }
+
+/* Ảnh giới thiệu trạm — quản lý */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
+.photo-item { border: 1px solid #dee2e6; border-radius: 10px; padding: .5rem; background: #fff; cursor: grab; }
+.photo-item.dragging { opacity: .4; }
+.photo-thumb { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: #f1f4f3; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-cover { position: absolute; top: .4rem; left: .4rem; }
+
+/* Ảnh trạm — trang công khai */
+.station-hero { position: relative; border-radius: 16px; overflow: hidden; background: #e3ebe7; aspect-ratio: 16 / 9; max-height: 440px; width: 100%; margin-bottom: 1rem; cursor: zoom-in; border: 0; padding: 0; display: block; }
+.station-hero img { width: 100%; height: 100%; object-fit: cover; }
+.station-hero .more { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0,0,0,.6); color: #fff; border-radius: 99px; padding: .3rem .8rem; font-size: .85rem; }
+.station-hero-empty { display: flex; align-items: center; justify-content: center; flex-direction: column; color: #7d968d; cursor: default; background: linear-gradient(135deg, #e8f5ef, #f6f8f7); }
+.station-hero-empty i { font-size: 3rem; }
+.photo-strip { display: flex; gap: .5rem; overflow-x: auto; margin: -.25rem 0 1rem; padding-bottom: .25rem; scroll-snap-type: x mandatory; }
+.photo-strip button { flex: 0 0 auto; width: 96px; aspect-ratio: 4 / 3; border: 0; padding: 0; border-radius: 8px; overflow: hidden; scroll-snap-align: start; background: #e3ebe7; }
+.photo-strip img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-modal .modal-content { background: #000; border: 0; }
+.gallery-modal .carousel-item img { width: 100%; max-height: 82vh; object-fit: contain; }
+.gallery-modal .carousel-caption { background: rgba(0,0,0,.5); border-radius: 8px; padding: .3rem .6rem; bottom: .75rem; }
+.station-card.has-photo { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: .75rem; align-items: start; }
+.station-card .card-photo { width: 84px; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: #e3ebe7; }
+.map-popup img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin-bottom: .4rem; }

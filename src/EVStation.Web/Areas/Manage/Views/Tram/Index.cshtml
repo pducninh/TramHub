@@ -24,6 +24,10 @@ else
         var s = i.Station;
         <div class="col-md-6 col-xl-4">
             <div class="card shadow-sm h-100 @(s.DangHoatDong ? "" : "opacity-75")">
+                @if (i.AnhBia != null)
+                {
+                    <img src="@i.AnhBia" class="card-img-top" style="aspect-ratio:16/9;object-fit:cover" alt="" loading="lazy" />
+                }
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <h5 class="card-title mb-1">@s.TenTram</h5>
@@ -42,6 +46,10 @@ else
                         @if (s.ViTri == null)
                         {
                             <span class="badge text-bg-warning"><i class="bi bi-geo"></i> Chưa đặt vị trí bản đồ</span>
+                        }
+                        @if (i.SoAnh == 0)
+                        {
+                            <span class="badge text-bg-warning"><i class="bi bi-image"></i> Chưa có ảnh</span>
                         }
                     </div>
                     @if (!string.IsNullOrEmpty(s.DiaChi)) { <div class="small text-secondary mb-2"><i class="bi bi-geo-alt"></i> @s.DiaChi</div> }

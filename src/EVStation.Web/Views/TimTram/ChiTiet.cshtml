@@ -1,4 +1,4 @@
-@using EVStation.Core.Shared.Directory
+@using EVStation.Core.Shared.Discovery
 @inject SiteOptions Site
 @model TramCongKhaiViewModel
 @{
@@ -7,6 +7,7 @@
     ViewData["Title"] = s.TenTram;
     ViewData["Description"] = $"{s.TenTram}{(s.DiaChi != null ? " – " + s.DiaChi : "")}. Giờ mở cửa, tiện ích, chỉ đường và tích điểm đổi quà trên {Site.Ten}.";
     ViewData["CanonicalPath"] = "/tram/" + Uri.EscapeDataString(s.MaTram);
+    if (s.AnhBia != null) ViewData["OgImage"] = s.AnhBia.Url;
     var tichDiem = s.DichVu.Contains(StationService.TichDiem);
     var url = Site.Url("/tram/" + Uri.EscapeDataString(s.MaTram));
     var ld = new Dictionary<string, object?>
@@ -18,6 +19,7 @@
         ["telephone"] = s.SoDienThoai,
         ["openingHours"] = s.TienIch.HasFlag(StationAmenity.Mo24h) ? "Mo-Su 00:00-23:59" : null,
         ["address"] = new Dictionary<string, object?> { ["@type"] = "PostalAddress", ["streetAddress"] = s.DiaChi, ["addressRegion"] = s.TinhThanh, ["addressCountry"] = "VN" },
+        ["image"] = s.Anh.Count > 0 ? s.Anh.Select(a => Site.Url(a.Url)).ToList() : null,
         ["geo"] = s.ViTri is GeoPoint g ? new Dictionary<string, object> { ["@type"] = "GeoCoordinates", ["latitude"] = g.Lat, ["longitude"] = g.Lng } : null,
     };
     var ldJson = System.Text.Json.JsonSerializer.Serialize(ld.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value));
@@ -32,6 +34,31 @@
         <nav class="small mb-2"><a href="/tram"><i class="bi bi-chevron-left"></i> Tìm trạm</a>@if (s.TinhThanh != null) { <span class="text-secondary"> · </span><a href="/tram?tinh=@Uri.EscapeDataString(s.TinhThanh)">@s.TinhThanh</a> }</nav>
         <div class="row g-4">
             <div class="col-12 col-lg-7">
+                @if (s.AnhBia is PublicPhoto bia)
+                {
+                    <button type="button" class="station-hero" data-bs-toggle="modal" data-bs-target="#gallery" data-slide="0" aria-label="Xem ảnh trạm">
+                        <img src="@bia.Url" alt="@(bia.ChuThich ?? s.TenTram)" width="@bia.Rong" height="@bia.Cao" fetchpriority="high" />
+                        @if (s.Anh.Count > 1)
+                        {
+                            <span class="more"><i class="bi bi-images"></i> Xem @s.Anh.Count ảnh</span>
+                        }
+                    </button>
+                    @if (s.Anh.Count > 1)
+                    {
+                        <div class="photo-strip">
+                            @for (var i = 1; i < s.Anh.Count; i++)
+                            {
+                                <button type="button" data-bs-toggle="modal" data-bs-target="#gallery" data-slide="@i" aria-label="Xem ảnh @(i + 1)">
+                                    <img src="@s.Anh[i].ThumbUrl" alt="@s.Anh[i].ChuThich" loading="lazy" />
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="station-hero station-hero-empty"><i class="bi bi-ev-station"></i><span class="small">Trạm chưa có ảnh giới thiệu</span></div>
+                }
                 <h1 class="h3 fw-bold mb-1">@s.TenTram</h1>
                 <div class="text-secondary mb-3"><i class="bi bi-geo-alt"></i> @(s.DiaChi ?? s.TinhThanh ?? "Đang cập nhật địa chỉ")</div>
 
@@ -122,10 +149,60 @@
     </div>
 </section>
 
+@if (s.Anh.Count > 0)
+{
+    <div class="modal fade gallery-modal" id="gallery" tabindex="-1" aria-label="Ảnh trạm">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="d-flex justify-content-between align-items-center px-3 pt-2 text-white">
+                    <span class="small">@s.TenTram</span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div id="galleryCarousel" class="carousel slide" data-bs-touch="true" data-bs-interval="false">
+                    <div class="carousel-inner">
+                        @for (var i = 0; i < s.Anh.Count; i++)
+                        {
+                            var a = s.Anh[i];
+                            <div class="carousel-item @(i == 0 ? "active" : "")">
+                                <img src="@(i == 0 ? a.Url : null)" data-src="@a.Url" alt="@(a.ChuThich ?? s.TenTram)" />
+                                <div class="carousel-caption small">@(i + 1)/@s.Anh.Count@(a.ChuThich != null ? " · " + a.ChuThich : "")</div>
+                            </div>
+                        }
+                    </div>
+                    @if (s.Anh.Count > 1)
+                    {
+                        <button class="carousel-control-prev" type="button" data-bs-target="#galleryCarousel" data-bs-slide="prev" aria-label="Ảnh trước"><span class="carousel-control-prev-icon"></span></button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#galleryCarousel" data-bs-slide="next" aria-label="Ảnh sau"><span class="carousel-control-next-icon"></span></button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script src="~/lib/leaflet/leaflet.js"></script>
     <script>
         (function () {
+            // Bộ ảnh: mở đúng ảnh được bấm; ảnh lớn chỉ tải khi mở (trang nhẹ trên 4G).
+            var gallery = document.getElementById("gallery");
+            if (gallery) {
+                var carouselEl = document.getElementById("galleryCarousel");
+                var carousel = bootstrap.Carousel.getOrCreateInstance(carouselEl);
+                var load = function () {
+                    carouselEl.querySelectorAll("img[data-src]").forEach(function (img) { if (!img.getAttribute("src")) img.src = img.dataset.src; });
+                };
+                gallery.addEventListener("show.bs.modal", function (e) {
+                    load();
+                    var i = parseInt((e.relatedTarget && e.relatedTarget.dataset.slide) || "0", 10);
+                    carousel.to(i);
+                });
+                document.addEventListener("keydown", function (e) {
+                    if (!gallery.classList.contains("show")) return;
+                    if (e.key === "ArrowLeft") carousel.prev();
+                    if (e.key === "ArrowRight") carousel.next();
+                });
+            }
             var el = document.querySelector('.detail-map');
             if (el && window.L) {
                 var p = [parseFloat(el.dataset.lat), parseFloat(el.dataset.lng)];

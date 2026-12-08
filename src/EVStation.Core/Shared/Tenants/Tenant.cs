@@ -1,4 +1,4 @@
-using EVStation.Core.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
 
 namespace EVStation.Core.Shared;
 
@@ -66,6 +66,7 @@ public class Station : ITenantOwned
     public GeoPoint? ViTri => GeoPoint.From(ViDo, KinhDo);
 
     public Tenant? Tenant { get; set; }
+    public List<StationPhoto> Anh { get; set; } = new();
 }
 
 /// <summary>Nhân viên được gán trạm nào.</summary>

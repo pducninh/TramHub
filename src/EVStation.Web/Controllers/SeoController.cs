@@ -1,6 +1,6 @@
 using System.Text;
 using System.Xml.Linq;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Infrastructure.Shared.Discovery;
 using EVStation.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1069,6 +1069,58 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.ToTable("Stations");
                 });
 
+            modelBuilder.Entity("EVStation.Core.Shared.StationPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cao")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChuThich")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<long>("KichThuoc")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("LaAnhBia")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Rong")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenTep")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ThuTu")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenTep")
+                        .IsUnique();
+
+                    b.HasIndex("StationId", "ThuTu");
+
+                    b.ToTable("StationPhotos");
+                });
+
             modelBuilder.Entity("EVStation.Core.Shared.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -1570,6 +1622,17 @@ namespace EVStation.Infrastructure.Data.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("EVStation.Core.Shared.StationPhoto", b =>
+                {
+                    b.HasOne("EVStation.Core.Shared.Station", "Station")
+                        .WithMany("Anh")
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
             modelBuilder.Entity("EVStation.Core.Shared.Wallet.PointHold", b =>
                 {
                     b.HasOne("EVStation.Core.Shared.Customer", "Customer")
@@ -1651,6 +1714,11 @@ namespace EVStation.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EVStation.Core.Shared.Station", b =>
+                {
+                    b.Navigation("Anh");
                 });
 
             modelBuilder.Entity("EVStation.Core.Shared.Tenant", b =>

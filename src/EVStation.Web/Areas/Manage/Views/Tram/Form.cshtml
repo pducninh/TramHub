@@ -1,4 +1,5 @@
-@using EVStation.Core.Shared.Directory
+@using EVStation.Core.Shared.Discovery
+@using EVStation.Core.Shared.Media
 @inject SiteOptions Site
 @model StationFormViewModel
 @{
@@ -123,6 +124,67 @@
                 <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
             </div>
         </form>
+
+        <div class="card card-body shadow-sm mt-4" id="anh">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h6 fw-semibold mb-0"><i class="bi bi-images"></i> Ảnh giới thiệu trạm <span class="badge text-bg-light border">@Model.Anh.Count/@StationPhotoRules.MaxPerStation</span></h2>
+            </div>
+            @if (isNew)
+            {
+                <p class="small text-secondary mb-0">Lưu trạm trước, sau đó thêm ảnh tại đây.</p>
+            }
+            else
+            {
+                <p class="small text-secondary">Ảnh hiện trên trang trạm công khai. Nên có: mặt tiền / biển hiệu, khu trụ sạc, chỗ ngồi chờ, dịch vụ (cà phê, rửa xe). Ảnh <b>bìa</b> hiện lớn ở đầu trang và trên kết quả tìm trạm. Kéo thả (máy tính) hoặc dùng nút mũi tên để đổi thứ tự.</p>
+                @if (Model.Anh.Count < StationPhotoRules.MaxPerStation)
+                {
+                    <form asp-action="TaiAnh" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="photo-upload mb-3" data-max="@(StationPhotoRules.MaxPerStation - Model.Anh.Count)">
+                        <label class="drop-zone d-block mb-0">
+                            <input type="file" name="anh" accept="image/*" multiple class="d-none" />
+                            <i class="bi bi-cloud-arrow-up fs-2 text-ev"></i>
+                            <div class="fw-semibold">Chọn ảnh hoặc chụp bằng điện thoại</div>
+                            <div class="small text-secondary">Còn thêm được @(StationPhotoRules.MaxPerStation - Model.Anh.Count) ảnh · JPG, PNG, WebP</div>
+                            <div class="photo-progress small mt-2 d-none"><span class="spinner-border spinner-border-sm"></span> <span class="txt">Đang tải ảnh…</span></div>
+                        </label>
+                        <noscript><button class="btn btn-sm btn-primary mt-2">Tải lên</button></noscript>
+                    </form>
+                }
+                @if (Model.Anh.Count > 0)
+                {
+                    <div class="photo-grid" data-sort-url="@Url.Action("SapXepAnh", new { id = Model.Id })">
+                        @for (var i = 0; i < Model.Anh.Count; i++)
+                        {
+                            var a = Model.Anh[i];
+                            <div class="photo-item" draggable="true" data-id="@a.Id">
+                                <div class="photo-thumb">
+                                    <img src="@StationPhotoRules.Url(a.StationId, a.TenTep, thumb: true)" alt="@a.ChuThich" loading="lazy" />
+                                    @if (a.LaAnhBia)
+                                    {
+                                        <span class="badge text-bg-success photo-cover"><i class="bi bi-star-fill"></i> Ảnh bìa</span>
+                                    }
+                                </div>
+                                <form asp-action="ChuThichAnh" asp-route-id="@Model.Id" method="post" class="mt-2">
+                                    <input type="hidden" name="photoId" value="@a.Id" />
+                                    <div class="input-group input-group-sm">
+                                        <input name="chuThich" class="form-control" value="@a.ChuThich" maxlength="@StationPhotoRules.MaxCaption" placeholder="Chú thích (không bắt buộc)" />
+                                        <button class="btn btn-outline-secondary" title="Lưu chú thích"><i class="bi bi-check-lg"></i></button>
+                                    </div>
+                                </form>
+                                <div class="d-flex gap-1 mt-2 flex-wrap">
+                                    @if (!a.LaAnhBia)
+                                    {
+                                        <form asp-action="AnhBia" asp-route-id="@Model.Id" method="post"><input type="hidden" name="photoId" value="@a.Id" /><button class="btn btn-sm btn-outline-success" title="Đặt làm ảnh bìa"><i class="bi bi-star"></i> Bìa</button></form>
+                                    }
+                                    <form asp-action="DoiThuTuAnh" asp-route-id="@Model.Id" method="post"><input type="hidden" name="photoId" value="@a.Id" /><input type="hidden" name="huong" value="-1" /><button class="btn btn-sm btn-outline-secondary" disabled="@(i == 0)" title="Lên trước"><i class="bi bi-arrow-left"></i></button></form>
+                                    <form asp-action="DoiThuTuAnh" asp-route-id="@Model.Id" method="post"><input type="hidden" name="photoId" value="@a.Id" /><input type="hidden" name="huong" value="1" /><button class="btn btn-sm btn-outline-secondary" disabled="@(i == Model.Anh.Count - 1)" title="Ra sau"><i class="bi bi-arrow-right"></i></button></form>
+                                    <form asp-action="XoaAnh" asp-route-id="@Model.Id" method="post" class="ms-auto"><input type="hidden" name="photoId" value="@a.Id" /><button class="btn btn-sm btn-outline-danger" data-confirm="Xóa ảnh này khỏi trang trạm?" title="Xóa ảnh"><i class="bi bi-trash"></i></button></form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
     </div>
 </div>
 
@@ -131,6 +193,7 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/station-photos.js" asp-append-version="true"></script>
     <script>
         (function () {
             var el = document.getElementById("pickMap"), input = document.getElementById("ViTri");

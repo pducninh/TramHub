@@ -1,7 +1,7 @@
 using EVStation.Core.Shared;
-using EVStation.Core.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
 using EVStation.Infrastructure.Data;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Infrastructure.Shared.Discovery;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 

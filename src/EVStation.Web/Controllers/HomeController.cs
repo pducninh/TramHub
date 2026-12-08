@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using EVStation.Core.Shared;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Infrastructure.Shared.Discovery;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

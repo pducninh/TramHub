@@ -1,4 +1,4 @@
-namespace EVStation.Core.Shared.Directory;
+namespace EVStation.Core.Shared.Discovery;
 
 /// <summary>
 /// Tiện ích chủ trạm tự khai báo (hiện trên tramhub.vn).

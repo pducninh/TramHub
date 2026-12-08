@@ -1,7 +1,7 @@
-using EVStation.Core.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
 using EVStation.Infrastructure.Data;
 using EVStation.Infrastructure.Loyalty;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Infrastructure.Shared.Discovery;
 using EVStation.Web.Infrastructure;
 using EVStation.Web.Models;
 using Microsoft.AspNetCore.Authorization;

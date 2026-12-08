@@ -12,6 +12,7 @@ namespace EVStation.Infrastructure.Shared;
 internal sealed class SharedModel :
     IEntityTypeConfiguration<Tenant>,
     IEntityTypeConfiguration<Station>,
+    IEntityTypeConfiguration<StationPhoto>,
     IEntityTypeConfiguration<StaffStation>,
     IEntityTypeConfiguration<AuditLog>,
     IEntityTypeConfiguration<ScheduledJobRun>,
@@ -48,6 +49,15 @@ internal sealed class SharedModel :
         e.Ignore(x => x.ViTri);
         e.HasIndex(x => x.TenantId);
         e.HasOne(x => x.Tenant).WithMany(t => t.Stations).HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<StationPhoto> e)
+    {
+        e.Property(x => x.TenTep).HasMaxLength(32).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.TenTep).IsUnique();
+        e.Property(x => x.ChuThich).HasMaxLength(150);
+        e.HasIndex(x => new { x.StationId, x.ThuTu });
+        e.HasOne(x => x.Station).WithMany(s => s.Anh).HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Cascade);
     }
 
     public void Configure(EntityTypeBuilder<StaffStation> e)

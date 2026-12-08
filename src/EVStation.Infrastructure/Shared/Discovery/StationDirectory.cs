@@ -1,9 +1,10 @@
 using EVStation.Core.Shared;
-using EVStation.Core.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
+using EVStation.Core.Shared.Media;
 using EVStation.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace EVStation.Infrastructure.Shared.Directory;
+namespace EVStation.Infrastructure.Shared.Discovery;
 
 /// <summary>
 /// Danh bạ trạm công khai của tramhub.vn (xuyên chủ đầu tư, không cần đăng nhập).
@@ -96,7 +97,7 @@ public sealed class StationDirectory : IStationDirectory
     private async Task<IReadOnlyList<PublicStation>> LoadAsync(CancellationToken ct)
     {
         await using var db = _dbf.Create();
-        var rows = await db.Stations.AsNoTracking().Include(s => s.Tenant)
+        var rows = await db.Stations.AsNoTracking().Include(s => s.Tenant).Include(s => s.Anh)
             .Where(s => s.HienThiCongKhai && s.DangHoatDong && s.Tenant!.DangHoatDong)
             .ToListAsync(ct);
         return rows.Select(ToPublic).OrderBy(s => s.TenTram, StringComparer.CurrentCulture).ToList();
@@ -117,6 +118,9 @@ public sealed class StationDirectory : IStationDirectory
         CongSuatToiDaKw = s.CongSuatToiDaKw,
         TienIch = s.TienIch,
         DichVu = StationDirectoryRules.Services(s.Tenant!),
+        Anh = s.Anh.OrderByDescending(p => p.LaAnhBia).ThenBy(p => p.ThuTu).ThenBy(p => p.Id)
+            .Select(p => new PublicPhoto(StationPhotoRules.Url(s.Id, p.TenTep), StationPhotoRules.Url(s.Id, p.TenTep, thumb: true), p.ChuThich, p.Rong, p.Cao))
+            .ToList(),
         TenantId = s.TenantId,
         ChuDauTu = s.Tenant!.Ten,
         SearchKey = StationDirectoryRules.BuildSearchKey(s.TenTram, s.MaTram, s.DiaChi, s.TinhThanh, s.Tenant!.Ten),

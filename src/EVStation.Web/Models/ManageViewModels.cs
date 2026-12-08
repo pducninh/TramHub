@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using EVStation.Core.Shared;
-using EVStation.Core.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
 using EVStation.Core.Loyalty;
 using EVStation.Infrastructure.Loyalty;
 
@@ -87,6 +87,10 @@ public class StationFormViewModel
     public int? CongSuatToiDaKw { get; set; }
 
     public List<StationAmenity> TienIch { get; set; } = new();
+
+    /// <summary>Ảnh giới thiệu (chỉ hiển thị, không nhận từ form).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public List<StationPhoto> Anh { get; set; } = new();
 }
 
 public class StationListItem
@@ -96,6 +100,9 @@ public class StationListItem
     public decimal TongKwh { get; set; }
     public DateTime? PhienCuoi { get; set; }
     public List<string> Models { get; set; } = new();
+    public int SoAnh { get; set; }
+    /// <summary>Đường dẫn ảnh bìa thu nhỏ (null = chưa có ảnh).</summary>
+    public string? AnhBia { get; set; }
 }
 
 public class StaffListItem

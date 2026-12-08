@@ -24,14 +24,15 @@
     }
 
     function card(st) {
-        return '<div class="station-card" data-ma="' + esc(st.ma) + '">' +
-            '<div class="d-flex justify-content-between align-items-start gap-2">' +
+        return '<div class="station-card' + (st.anh ? ' has-photo' : '') + '" data-ma="' + esc(st.ma) + '">' +
+            (st.anh ? '<img class="card-photo" src="' + esc(st.anh) + '" alt="" loading="lazy" />' : '') +
+            '<div><div class="d-flex justify-content-between align-items-start gap-2">' +
             '<a class="station-name stretched-link" href="' + esc(st.url) + '">' + esc(st.ten) + '</a>' +
             (st.km != null ? '<span class="station-km">' + esc(fmtKm(st.km)) + '</span>' : '') +
             '</div>' +
             '<div class="small text-secondary">' + esc(st.diaChi || st.tinh || '') + '</div>' +
             '<div class="station-tags">' + tags(st) + '</div>' +
-            '</div>';
+            '</div></div>';
     }
 
     function fmtKm(km) {
@@ -39,7 +40,8 @@
     }
 
     function popup(st) {
-        return '<div class="map-popup"><div class="fw-semibold">' + esc(st.ten) + '</div>' +
+        return '<div class="map-popup">' + (st.anh ? '<img src="' + esc(st.anh) + '" alt="" />' : '') +
+            '<div class="fw-semibold">' + esc(st.ten) + '</div>' +
             '<div class="small text-secondary mb-2">' + esc(st.diaChi || st.tinh || '') + '</div>' +
             '<a class="btn btn-sm btn-ev" href="' + esc(st.url) + '">Xem trạm</a> ' +
             (st.chiDuong ? '<a class="btn btn-sm btn-outline-ev" target="_blank" rel="noopener" href="' + esc(st.chiDuong) + '"><i class="bi bi-sign-turn-right"></i> Chỉ đường</a>' : '') +

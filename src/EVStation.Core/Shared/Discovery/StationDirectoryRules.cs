@@ -1,7 +1,7 @@
 using EVStation.Core.Shared.Text;
 using EVStation.Core.Shared.Wallet;
 
-namespace EVStation.Core.Shared.Directory;
+namespace EVStation.Core.Shared.Discovery;
 
 /// <summary>Dịch vụ của trạm hiện trên tramhub.vn (suy từ gói của chủ đầu tư).</summary>
 public enum StationService
@@ -10,6 +10,9 @@ public enum StationService
     GoiMon = 2,
     RuaXeTuDong = 3,
 }
+
+/// <summary>Ảnh trạm công khai (đường dẫn đã dựng sẵn).</summary>
+public sealed record PublicPhoto(string Url, string ThumbUrl, string? ChuThich, int Rong, int Cao);
 
 /// <summary>Bản ghi trạm công khai — chỉ thông tin được phép hiện cho người lạ (không đơn giá nhập, không tên nhận diện).</summary>
 public sealed record PublicStation
@@ -27,6 +30,9 @@ public sealed record PublicStation
     public int? CongSuatToiDaKw { get; init; }
     public StationAmenity TienIch { get; init; }
     public IReadOnlyList<StationService> DichVu { get; init; } = [];
+    /// <summary>Ảnh giới thiệu — ảnh bìa đứng đầu, còn lại theo thứ tự chủ trạm xếp.</summary>
+    public IReadOnlyList<PublicPhoto> Anh { get; init; } = [];
+    public PublicPhoto? AnhBia => Anh.Count > 0 ? Anh[0] : null;
     public required int TenantId { get; init; }
     public required string ChuDauTu { get; init; }
 

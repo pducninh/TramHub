@@ -1,4 +1,4 @@
-namespace EVStation.Core.Shared.Directory;
+namespace EVStation.Core.Shared.Discovery;
 
 /// <summary>
 /// 34 tỉnh, thành phố sau sắp xếp đơn vị hành chính (hiệu lực 01/7/2025).

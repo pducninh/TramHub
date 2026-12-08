@@ -1,6 +1,6 @@
 using EVStation.Core.Loyalty;
-using EVStation.Core.Shared.Directory;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Core.Shared.Discovery;
+using EVStation.Infrastructure.Shared.Discovery;
 
 namespace EVStation.Web.Models;
 
@@ -35,7 +35,7 @@ public class TramCongKhaiViewModel
 public sealed record StationJson(
     string Ma, string Ten, string? DiaChi, string? Tinh, double? Lat, double? Lng, double? Km,
     string? Gio, int? SoCong, int? Kw, string ChuDauTu,
-    IReadOnlyList<string[]> DichVu, IReadOnlyList<string[]> TienIch, string Url, string? ChiDuong)
+    IReadOnlyList<string[]> DichVu, IReadOnlyList<string[]> TienIch, string Url, string? ChiDuong, string? Anh)
 {
     public static StationJson From(StationHit h, Func<string, string> url)
     {
@@ -45,7 +45,7 @@ public sealed record StationJson(
             s.GioMoCua, s.SoCongSac, s.CongSuatToiDaKw, s.ChuDauTu,
             s.DichVu.Select(d => { var x = StationDirectoryRules.Describe(d); return new[] { x.Label, x.Icon }; }).ToList(),
             StationAmenities.Of(s.TienIch).Select(a => new[] { a.Label, a.Icon }).ToList(),
-            url(s.MaTram), s.ViTri?.DirectionsUrl());
+            url(s.MaTram), s.ViTri?.DirectionsUrl(), s.AnhBia?.ThumbUrl);
     }
 }
 

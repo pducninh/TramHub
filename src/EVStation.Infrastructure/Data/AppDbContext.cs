@@ -3,7 +3,7 @@ using EVStation.Core.Channels.Zalo;
 using EVStation.Core.Loyalty;
 using EVStation.Core.Shared;
 using EVStation.Core.Shared.Wallet;
-using EVStation.Infrastructure.Shared.Directory;
+using EVStation.Infrastructure.Shared.Discovery;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +29,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     // ---- Nền tảng dùng chung ----
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Station> Stations => Set<Station>();
+    public DbSet<StationPhoto> StationPhotos => Set<StationPhoto>();
     public DbSet<StaffStation> StaffStations => Set<StaffStation>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<CustomerOtp> CustomerOtps => Set<CustomerOtp>();
@@ -101,9 +102,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         return n;
     }
 
-    /// <summary>Đổi trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>
+    /// <summary>Đổi trạm / ảnh trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>
     private bool TouchesDirectory() => ChangeTracker.Entries()
-        .Any(e => e.Entity is Station or Tenant && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+        .Any(e => e.Entity is Station or Tenant or StationPhoto && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
 
     /// <summary>
     /// Bản ghi mới tự nhận chủ đầu tư đang đăng nhập; CẤM ghi dữ liệu sang chủ đầu tư khác.

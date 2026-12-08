@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace EVStation.Core.Shared.Directory;
+namespace EVStation.Core.Shared.Discovery;
 
 /// <summary>Tọa độ WGS84 (như Google Maps / GPS điện thoại).</summary>
 public readonly record struct GeoPoint(double Lat, double Lng)

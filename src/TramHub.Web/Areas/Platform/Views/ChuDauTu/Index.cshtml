@@ -1,16 +1,136 @@
-@model List<TenantListItem>
+@using TramHub.Core.Shared.Discovery
+@model TenantIndexViewModel
 @{
     ViewData["Title"] = "Chủ đầu tư";
+    var hasFilter = !string.IsNullOrEmpty(Model.Tinh) || !string.IsNullOrEmpty(Model.TrangThai) || !string.IsNullOrWhiteSpace(Model.TuKhoa);
+    var maxTram = Model.ThongKeTinh.Count > 0 ? Math.Max(1, Model.ThongKeTinh.Max(x => x.SoTram)) : 1;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0">Chủ đầu tư <span class="badge bg-secondary">@Model.Count</span></h1>
+    <h1 class="h4 mb-0"><i class="bi bi-buildings text-ev"></i> Chủ đầu tư <span class="badge bg-secondary">@Model.TongChuDauTu</span></h1>
     <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm chủ đầu tư</a>
 </div>
 
-@if (Model.Count == 0)
+@* Thẻ thống kê nhanh *@
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="label">Chủ đầu tư @(hasFilter ? "(đang lọc)" : "")</div>
+                <div class="value text-ev">@Model.TongChuDauTu.ToString("N0")</div>
+                <div class="small text-secondary">@Model.DangHoatDong hoạt động · @(Model.TongChuDauTu - Model.DangHoatDong) tạm ngưng</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="label">Tỉnh / thành có trạm</div>
+                <div class="value">@Model.SoTinhCoTram <small class="fs-6 fw-normal text-secondary">/ @Provinces.All.Count</small></div>
+                <div class="small text-secondary">Độ phủ toàn quốc</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="label">Tổng trạm sạc</div>
+                <div class="value">@Model.TongTram.ToString("N0")</div>
+                <div class="small text-secondary">Thuộc nhóm đang hiển thị</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="label">Tổng phiên sạc</div>
+                <div class="value">@Model.TongPhien.ToString("N0")</div>
+                <div class="small text-secondary">Dữ liệu đã nhập Excel</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Thống kê theo tỉnh/thành — bấm trực tiếp để lọc *@
+@if (Model.ThongKeTinh.Count > 0)
 {
-    <div class="alert alert-info">Chưa có chủ đầu tư nào. Bấm <b>Thêm chủ đầu tư</b> để tạo tài khoản đầu tiên.</div>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold"><i class="bi bi-geo-alt-fill text-ev"></i> Thống kê theo tỉnh / thành phố</span>
+            <span class="small text-secondary">Bấm vào tỉnh/thành để lọc danh sách bên dưới</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-2">
+                @foreach (var p in Model.ThongKeTinh)
+                {
+                    var active = Model.Tinh == p.FilterValue;
+                    var pct = (int)Math.Round(100.0 * p.SoTram / maxTram);
+                    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                        <a asp-action="Index"
+                           asp-route-tinh="@(active ? null : p.FilterValue)"
+                           asp-route-trangThai="@Model.TrangThai"
+                           asp-route-q="@Model.TuKhoa"
+                           class="d-block text-decoration-none p-2 rounded-3 border @(active ? "border-success bg-success-subtle text-dark" : "bg-light text-dark")">
+                            <div class="d-flex justify-content-between align-items-center gap-1">
+                                <span class="fw-semibold text-truncate">@p.Ten</span>
+                                <span class="badge @(active ? "bg-success" : "bg-white text-dark border")">@p.SoTram trạm</span>
+                            </div>
+                            <div class="bar-track my-1"><div class="bar-fill" style="width:@Math.Max(pct, p.SoTram > 0 ? 8 : 0)%"></div></div>
+                            <div class="small text-secondary d-flex justify-content-between">
+                                <span>@p.SoChuDauTu chủ đầu tư</span>
+                                <span>@p.SoPhien.ToString("N0") phiên</span>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@* Thanh bộ lọc *@
+<form method="get" class="card card-body shadow-sm mb-3 py-3" data-autosubmit>
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label class="form-label small mb-1" for="fTinh">Tỉnh / thành phố</label>
+            <select class="form-select" id="fTinh" name="tinh">
+                <option value="">Tất cả tỉnh / thành (@Provinces.All.Count)</option>
+                @foreach (var p in Provinces.All)
+                {
+                    <option value="@p" selected="@(Model.Tinh == p)">@p</option>
+                }
+                <option value="@TenantIndexViewModel.ChuaKhaiBao" selected="@(Model.Tinh == TenantIndexViewModel.ChuaKhaiBao)">Chưa khai báo tỉnh/thành</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="fTrangThai">Trạng thái</label>
+            <select class="form-select" id="fTrangThai" name="trangThai">
+                <option value="">Tất cả trạng thái</option>
+                <option value="active" selected="@(Model.TrangThai == "active")">Đang hoạt động</option>
+                <option value="inactive" selected="@(Model.TrangThai == "inactive")">Tạm ngưng</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="fQ">Tìm nhanh</label>
+            <input class="form-control" id="fQ" name="q" value="@Model.TuKhoa" placeholder="Tên, SĐT, slug..." />
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-ev flex-fill"><i class="bi bi-search"></i> Lọc</button>
+            @if (hasFilter)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Index" title="Xóa bộ lọc"><i class="bi bi-x-lg"></i></a>
+            }
+        </div>
+    </div>
+</form>
+
+@if (Model.DanhSach.Count == 0)
+{
+    <div class="alert alert-info">
+        @(hasFilter
+            ? "Không có chủ đầu tư nào khớp bộ lọc đang chọn."
+            : "Chưa có chủ đầu tư nào. Bấm \"Thêm chủ đầu tư\" để tạo tài khoản đầu tiên.")
+    </div>
 }
 else
 {
@@ -18,21 +138,39 @@ else
         <table class="table table-hover mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Tên</th><th>Người đại diện</th><th>Tài khoản</th>
+                    <th>Tên</th><th>Tỉnh / thành</th><th>Người đại diện</th><th>Tài khoản</th>
                     <th class="text-end">Trạm</th><th class="text-end">Phiên sạc</th><th class="text-end">Người dùng</th>
                     <th>Trạng thái</th><th></th>
                 </tr>
             </thead>
             <tbody>
-            @foreach (var t in Model)
+            @foreach (var t in Model.DanhSach)
             {
                 <tr class="@(t.DangHoatDong ? "" : "text-secondary")">
-                    <td class="fw-semibold">@t.Ten<div class="small text-secondary">Tạo @t.NgayTao.ToString("dd/MM/yyyy")</div>
-                        <div class="small fw-normal">
+                    <td class="fw-semibold">
+                        @t.Ten
+                        <div class="small text-secondary fw-normal">
+                            Tạo @t.NgayTao.ToString("dd/MM/yyyy")
+                            @if (!string.IsNullOrEmpty(t.Slug)) { <span>· <code class="font-mono">/s/@t.Slug</code></span> }
+                        </div>
+                        <div class="small fw-normal mt-1">
                             @if (t.EnableLoyalty) { <span class="badge text-bg-light border">Tích điểm</span> }
                             @if (t.EnablePos) { <span class="badge text-bg-light border">Bán hàng</span> }
                             @if (t.EnableCarWashIoT) { <span class="badge text-bg-light border">Rửa xe</span> }
                         </div>
+                    </td>
+                    <td>
+                        @if (t.TinhThanh.Count == 0)
+                        {
+                            <span class="small text-secondary">Chưa khai báo</span>
+                        }
+                        else
+                        {
+                            foreach (var p in t.TinhThanh)
+                            {
+                                <span class="badge bg-success-subtle text-success-emphasis me-1">@p</span>
+                            }
+                        }
                     </td>
                     <td>@t.NguoiLienHe</td>
                     <td class="font-mono">@t.SoDienThoai</td>

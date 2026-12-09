@@ -12,6 +12,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 
+var storageRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "App_Data"));
+try
+{
 var builder = WebApplication.CreateBuilder(args);
 
 // Thương hiệu & tên miền công khai (tramhub.vn) — mục "Site".
@@ -68,11 +71,10 @@ builder.Services.AddScoped<ModuleAccess>();
 builder.Services.AddScoped<AuditWriter>();
 
 // ---- Lưu trữ ngoài wwwroot & khóa mã hóa (khóa AI, mã nháp phiếu) ----
-var storage = new StorageOptions
-{
-    Root = Path.GetFullPath(builder.Configuration["Storage:Root"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data")),
-};
+storageRoot = Path.GetFullPath(builder.Configuration["Storage:Root"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
+var storage = new StorageOptions { Root = storageRoot };
 Directory.CreateDirectory(storage.TempDir);
+Directory.CreateDirectory(Path.Combine(storage.Root, "logs"));
 builder.Services.AddSingleton(storage);
 builder.Services.AddDataProtection()
     .SetApplicationName("TramHub")
@@ -171,5 +173,12 @@ app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").With
 await DbInitializer.InitializeAsync(app.Services);
 
 app.Run();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    FileErrorLog.Write(storageRoot, "startup-error.log", "Lỗi khởi động ứng dụng", ex);
+    Console.Error.WriteLine(ex);
+    throw;
+}
 
 public partial class Program;

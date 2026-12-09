@@ -135,3 +135,21 @@ body.site { background: #f6f8f7; color: var(--ink); }
 .station-card.has-photo { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: .75rem; align-items: start; }
 .station-card .card-photo { width: 84px; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: #e3ebe7; }
 .map-popup img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin-bottom: .4rem; }
+
+/* ================= Zalo In-App Browser (Mobile-First) ================= */
+body.zalo-app { background: #f4f7f5; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+body.zalo-app.has-bottom-nav { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+body.zalo-app input, body.zalo-app select, body.zalo-app textarea { font-size: 16px; }
+.zalo-topbar { position: sticky; top: 0; z-index: 1020; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-bottom: 1px solid #e3ebe7; padding: .5rem 0; }
+.zalo-topbar-title { font-weight: 700; font-size: .98rem; color: var(--ink); display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.zalo-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; background: #fff; border-top: 1px solid #dce6e1; box-shadow: 0 -2px 12px rgba(10, 50, 35, .07); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.zalo-bottom-nav-inner { max-width: 560px; margin: 0 auto; display: flex; align-items: stretch; }
+.zalo-nav-item { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: .35rem .25rem; text-decoration: none; color: #5f756d; font-size: .75rem; font-weight: 500; transition: color .15s; }
+.zalo-nav-item i { font-size: 1.25rem; line-height: 1.1; }
+.zalo-nav-item.active { color: var(--ev); font-weight: 700; }
+/* Ẩn input file an toàn (KHÔNG dùng display:none để Zalo In-App Browser iOS/Android luôn mở được thư viện ảnh) */
+.zalo-file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; opacity: 0; }
+.zalo-drop-zone { position: relative; border: 2px dashed #8cc4ab; border-radius: 14px; padding: 1.35rem 1rem; text-align: center; background: #f6fbf8; cursor: pointer; min-height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.zalo-drop-zone img { max-height: 240px; max-width: 100%; border-radius: 10px; }
+.zalo-card { border: 1px solid #e3ebe7; border-radius: 14px; background: #fff; }
+.zalo-btn-main { min-height: 48px; font-weight: 600; border-radius: 12px; }

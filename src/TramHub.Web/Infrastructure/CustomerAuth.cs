@@ -58,6 +58,7 @@ public sealed class ClaimDraft
     public string TempFile { get; set; } = string.Empty;
     public string Sha256 { get; set; } = string.Empty;
     public int? StationId { get; set; }
+    public string? TenantSlug { get; set; }
     public string? AiJson { get; set; }
     public string? AiProvider { get; set; }
     public string? AiModel { get; set; }

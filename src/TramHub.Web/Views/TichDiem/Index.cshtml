@@ -22,6 +22,7 @@
         <div class="card-body">
             <label class="form-label fw-semibold" for="soDienThoai">Số điện thoại của bạn</label>
             <input class="form-control form-control-lg" id="soDienThoai" name="soDienThoai" value="@Model.SoDienThoai"
+                   data-phone-persist="1"
                    type="tel" inputmode="numeric" autocomplete="tel" placeholder="VD 0912345678" required />
             <div class="form-text">Điểm được cộng vào tài khoản theo số điện thoại này.</div>
         </div>
@@ -30,11 +31,12 @@
     <div class="card shadow-sm mb-3">
         <div class="card-body">
             <label class="form-label fw-semibold">Ảnh chụp màn hình phiên sạc</label>
-            <label class="drop-zone d-block" for="anh">
+            <label class="drop-zone position-relative d-block" for="anh">
                 <img id="preview" class="d-none mb-2" alt="Ảnh đã chọn" />
                 <div id="pickText"><i class="bi bi-image fs-1 text-success"></i><br />Bấm để chọn ảnh</div>
+                <input class="zalo-file-input" type="file" id="anh" name="anh" accept="image/*"
+                       data-receipt-preview="preview" data-receipt-text="pickText" required />
             </label>
-            <input class="d-none" type="file" id="anh" name="anh" accept="image/jpeg,image/png,image/webp" required />
             <div class="form-text">
                 Mở ứng dụng VinFast → <strong>Lịch sử sạc</strong> → chọn phiên → chụp màn hình có đủ <em>Mã dịch vụ</em>, giờ, số kWh và địa chỉ trạm.
             </div>
@@ -49,17 +51,5 @@
 </p>
 
 @section Scripts {
-    <script>
-        (function () {
-            var input = document.getElementById('anh');
-            input.addEventListener('change', function () {
-                var f = input.files && input.files[0];
-                if (!f) return;
-                var img = document.getElementById('preview');
-                img.src = URL.createObjectURL(f);
-                img.classList.remove('d-none');
-                document.getElementById('pickText').innerHTML = '<span class="small text-secondary">Bấm để chọn ảnh khác</span>';
-            });
-        })();
-    </script>
+    <script src="~/js/zalo-app.js" asp-append-version="true"></script>
 }

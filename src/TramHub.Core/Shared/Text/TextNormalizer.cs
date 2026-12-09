@@ -28,4 +28,29 @@ public static class TextNormalizer
         if (digits.Length != 10 || digits[0] != '0') return null;
         return digits;
     }
+
+    /// <summary>Tạo slug URL sạch từ tên tiếng Việt: "Trạm Sạc Hồng Thanh" → "tram-sac-hong-thanh".</summary>
+    public static string Slug(string? raw, int maxLength = 80)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        var d = raw.Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(d.Length);
+        var lastDash = true;
+        foreach (var c in d)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsLetterOrDigit(c))
+            {
+                sb.Append(char.ToLowerInvariant(c));
+                lastDash = false;
+            }
+            else if (!lastDash)
+            {
+                sb.Append('-');
+                lastDash = true;
+            }
+            if (sb.Length >= maxLength) break;
+        }
+        return sb.ToString().Trim('-');
+    }
 }

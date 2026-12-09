@@ -58,12 +58,17 @@ public sealed class RotatingAiVisionGateway : IAiVisionGateway
     public async Task<AiVisionResult> ExtractAsync(AiVisionTask task, byte[] image, string mime, Func<string, bool> accept, CancellationToken ct = default)
     {
         await using var db = _dbf.Create();
-        var keys = await db.AiKeys.Where(k => k.DangBat).OrderBy(k => k.UuTien).ThenBy(k => k.Id).ToListAsync(ct);
-        if (keys.Count == 0) return new AiVisionResult { NoKey = true };
+        var all = await db.AiKeys.Where(k => k.DangBat).OrderBy(k => k.UuTien).ThenBy(k => k.Id).ToListAsync(ct);
+        if (all.Count == 0) return new AiVisionResult { NoKey = true };
+
+        var now = DateTime.Now;
+        // Ưu tiên các khóa không trong thời gian tạm nghỉ (429 / hết hạn mức); nếu tất cả đều đang nghỉ vẫn thử lại.
+        var ready = all.Where(k => k.TamNghiDen == null || k.TamNghiDen <= now).ToList();
+        var keys = ready.Count > 0 ? ready : all;
 
         foreach (var key in keys)
         {
-            var provider = _providers.FirstOrDefault(p => p.Provider == key.NhaCungCap);
+            var provider = _providers.FirstOrDefault(p => p.CanHandle(key.NhaCungCap));
             if (provider == null) continue;
             key.LanGoiCuoi = DateTime.Now;
             key.SoLanGoi++;
@@ -71,8 +76,11 @@ public sealed class RotatingAiVisionGateway : IAiVisionGateway
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(CallTimeout);
-                var json = await provider.ExtractJsonAsync(_protector.Unprotect(key.KhoaMaHoa), key.Model, task, image, mime, cts.Token);
+                var json = await provider.ExtractJsonAsync(
+                    _protector.Unprotect(key.KhoaMaHoa), key.Model, task, image, mime, key.NhaCungCap, key.BaseUrl, cts.Token);
                 if (!accept(json)) throw new AiProviderException("Kết quả không đúng lược đồ JSON.");
+                key.TamNghiDen = null;
+                key.LoiCuoi = null;
                 await db.SaveChangesAsync(CancellationToken.None);
                 return new AiVisionResult { Success = true, Json = json, Provider = key.NhaCungCap.ToString(), Model = key.Model };
             }
@@ -81,6 +89,8 @@ public sealed class RotatingAiVisionGateway : IAiVisionGateway
                 key.SoLanLoi++;
                 key.LanLoiCuoi = DateTime.Now;
                 key.LoiCuoi = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                if (ex is AiProviderException { IsQuotaOrRateLimit: true } aex)
+                    key.TamNghiDen = DateTime.Now.AddMinutes(aex.HttpStatus == 429 ? 5 : 30);
                 _log.LogWarning("Khóa AI #{Id} ({Provider}) lỗi khi đọc {Task}: {Error}", key.Id, key.NhaCungCap, task.Name, key.LoiCuoi);
                 await db.SaveChangesAsync(CancellationToken.None);
             }

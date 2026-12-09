@@ -6,6 +6,7 @@ public class TenantListItem
 {
     public int Id { get; set; }
     public string Ten { get; set; } = string.Empty;
+    public string? Slug { get; set; }
     public string? NguoiLienHe { get; set; }
     public string? SoDienThoai { get; set; }
     public bool DangHoatDong { get; set; }
@@ -16,6 +17,34 @@ public class TenantListItem
     public bool EnableLoyalty { get; set; }
     public bool EnablePos { get; set; }
     public bool EnableCarWashIoT { get; set; }
+    public List<string> TinhThanh { get; set; } = new();
+}
+
+public sealed class ProvinceTenantStat
+{
+    public string Ten { get; set; } = string.Empty;
+    public string FilterValue { get; set; } = string.Empty;
+    public int SoChuDauTu { get; set; }
+    public int SoTram { get; set; }
+    public int SoPhien { get; set; }
+}
+
+public sealed class TenantIndexViewModel
+{
+    public const string ChuaKhaiBao = "__none__";
+
+    public string? Tinh { get; set; }
+    public string? TrangThai { get; set; }
+    public string? TuKhoa { get; set; }
+
+    public int TongChuDauTu { get; set; }
+    public int DangHoatDong { get; set; }
+    public int TongTram { get; set; }
+    public int TongPhien { get; set; }
+    public int SoTinhCoTram { get; set; }
+
+    public List<ProvinceTenantStat> ThongKeTinh { get; set; } = new();
+    public List<TenantListItem> DanhSach { get; set; } = new();
 }
 
 public class TenantFormViewModel
@@ -26,6 +55,10 @@ public class TenantFormViewModel
     [StringLength(200)]
     [Display(Name = "Tên chủ đầu tư / đơn vị")]
     public string Ten { get; set; } = string.Empty;
+
+    [StringLength(80)]
+    [Display(Name = "Đường dẫn ngắn (slug Zalo OA)")]
+    public string? Slug { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập người liên hệ.")]
     [StringLength(150)]

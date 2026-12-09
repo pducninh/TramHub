@@ -5,6 +5,9 @@ public enum AiProvider
     Gemini = 1,
     OpenAi = 2,
     Anthropic = 3,
+    OpenRouter = 4,
+    Groq = 5,
+    CustomOpenAi = 6,
 }
 
 /// <summary>Khóa AI của nền tảng (Super Admin quản lý), dùng chung cho mọi module. Khóa lưu dạng mã hóa.</summary>
@@ -14,6 +17,10 @@ public class AiKey
     public AiProvider NhaCungCap { get; set; }
     public string Ten { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
+
+    /// <summary>Địa chỉ API tùy chỉnh cho nhà cung cấp chuẩn OpenAI-Compatible (Ollama, LiteLLM, vLLM, proxy...).</summary>
+    public string? BaseUrl { get; set; }
+
     public string KhoaMaHoa { get; set; } = string.Empty;
 
     /// <summary>4 ký tự cuối để nhận biết khóa, không lộ khóa.</summary>
@@ -23,6 +30,9 @@ public class AiKey
 
     /// <summary>Số nhỏ dùng trước; khóa lỗi thì chuyển khóa kế tiếp.</summary>
     public int UuTien { get; set; } = 1;
+
+    /// <summary>Thời điểm hết tạm nghỉ (khi bị HTTP 429 / hết hạn mức) — hệ thống bỏ qua khóa này đến hết mốc.</summary>
+    public DateTime? TamNghiDen { get; set; }
 
     public int SoLanGoi { get; set; }
     public int SoLanLoi { get; set; }

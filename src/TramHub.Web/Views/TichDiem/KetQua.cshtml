@@ -1,7 +1,9 @@
 @model KetQuaPhieuViewModel
 @{
     ViewData["Title"] = "Kết quả gửi phiếu";
-    Layout = "_LayoutKhach";
+    Layout = ViewData["ZaloShell"] != null ? "_LayoutZaloApp" : "_LayoutKhach";
+    var backUrl = string.IsNullOrEmpty(Model.TenantSlug) ? "/TichDiem" : $"/s/{Model.TenantSlug}";
+    var rewardsUrl = string.IsNullOrEmpty(Model.TenantSlug) ? Url.Action("Index", "Khach") : $"/s/{Model.TenantSlug}/rewards";
 }
 
 @if (Model.BiTuChoi)
@@ -15,7 +17,7 @@
             </ul>
         </div>
     </div>
-    <a class="btn btn-success w-100" href="/TichDiem"><i class="bi bi-camera"></i> Gửi phiếu khác</a>
+    <a class="btn btn-success w-100" href="@backUrl"><i class="bi bi-camera"></i> Gửi phiếu khác</a>
 }
 else
 {
@@ -57,7 +59,7 @@ else
         </div>
     }
     <div class="d-grid gap-2">
-        <a class="btn btn-success" href="/TichDiem"><i class="bi bi-camera"></i> Gửi thêm phiếu</a>
-        <a class="btn btn-outline-success" asp-controller="Khach" asp-action="Index"><i class="bi bi-wallet2"></i> Xem ví điểm</a>
+        <a class="btn btn-success" href="@backUrl"><i class="bi bi-camera"></i> Gửi thêm phiếu</a>
+        <a class="btn btn-outline-success" href="@rewardsUrl"><i class="bi bi-gift"></i> @(string.IsNullOrEmpty(Model.TenantSlug) ? "Xem ví điểm" : "Xem quà đổi điểm")</a>
     </div>
 }

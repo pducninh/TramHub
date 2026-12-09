@@ -5,77 +5,317 @@
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0"><i class="bi bi-chat-dots"></i> Zalo OA</h1>
+    <h1 class="h4 mb-0"><i class="bi bi-chat-dots text-ev"></i> Zalo OA</h1>
     <a class="btn btn-outline-primary" asp-controller="ZaloCuaToi" asp-action="Index"><i class="bi bi-link-45deg"></i> Liên kết Zalo của tôi</a>
 </div>
 
-@if (oa == null)
-{
-    <div class="card shadow-sm mb-3">
-        <div class="card-body">
-            @if (Model.TenOaChung != null)
-            {
-                <p>Bạn đang dùng <strong>OA chung của nền tảng: @Model.TenOaChung</strong>. Khách nhắn OA này vẫn tích điểm, xem điểm và nhận thông báo của trạm bạn.</p>
-            }
-            else
-            {
-                <p class="text-secondary">Chưa có Zalo OA nào phục vụ khách của bạn — khách chỉ gửi phiếu qua trang web.</p>
-            }
-            <p class="mb-3">Kết nối <strong>Zalo OA riêng</strong> để khách thấy thương hiệu của bạn khi nhắn tin, gửi ảnh phiếu sạc, xem điểm, lấy mã đăng nhập.</p>
-            <a class="btn btn-success" asp-action="Create"><i class="bi bi-plug"></i> Kết nối OA riêng</a>
-            <div class="small text-secondary mt-3">Tài khoản quản trị đã liên kết Zalo: @Model.SoQuanTriLienKet</div>
-        </div>
-    </div>
-}
-else
-{
-    <div class="card shadow-sm mb-3">
-        <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between gap-2">
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="menu-tab" data-bs-toggle="tab" data-bs-target="#tabMenuOa" type="button" role="tab">
+            <i class="bi bi-menu-button-wide"></i> Kết nối Menu Zalo OA
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="api-tab" data-bs-toggle="tab" data-bs-target="#tabApiOa" type="button" role="tab">
+            <i class="bi bi-plug"></i> Kết nối API / Webhook (nâng cao)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    @* ================= TAB 1: KẾT NỐI MENU ZALO OA (KHÔNG CẦN API) ================= *@
+    <div class="tab-pane fade show active" id="tabMenuOa" role="tabpanel">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
-                    <div class="h5 mb-1">@oa.Ten @(oa.DangBat ? Html.Raw("<span class=\"badge bg-success\">Đang bật</span>") : Html.Raw("<span class=\"badge bg-secondary\">Đã tắt</span>"))</div>
-                    <div class="small text-secondary font-mono">OA ID @oa.OaId · App ID @oa.AppId</div>
+                    <span class="fw-semibold"><i class="bi bi-link-45deg text-ev"></i> Bảng 3 đường dẫn gắn vào Menu Zalo OA</span>
+                    <div class="small text-secondary">Không cần tạo Zalo App API — chỉ cần dán 3 link này vào thanh Menu của Zalo OA.</div>
                 </div>
-                <div class="text-nowrap">
-                    <form asp-action="Test" method="post" class="d-inline" data-loading="Đang kiểm tra...">
-                        <button class="btn btn-sm btn-outline-success"><i class="bi bi-plug"></i> Kiểm tra kết nối</button>
-                    </form>
-                    <a class="btn btn-sm btn-outline-primary" asp-action="Edit"><i class="bi bi-pencil"></i> Sửa</a>
-                    <form asp-action="Toggle" method="post" class="d-inline">
-                        <button class="btn btn-sm btn-outline-secondary">@(oa.DangBat ? "Tắt" : "Bật")</button>
-                    </form>
-                    <form asp-action="Delete" method="post" class="d-inline">
-                        <button class="btn btn-sm btn-outline-danger" data-confirm="Gỡ kết nối OA @oa.Ten? Danh sách khách đã liên kết qua OA này sẽ bị xóa."><i class="bi bi-trash"></i></button>
-                    </form>
+                <form asp-action="UpdateSlug" method="post" class="d-flex align-items-center gap-2" data-loading="Đang lưu...">
+                    <div class="input-group input-group-sm" style="max-width: 260px;">
+                        <span class="input-group-text">/s/</span>
+                        <input type="text" name="slug" value="@Model.TenantSlug" class="form-control font-mono" placeholder="VD: hong-thanh" required />
+                        <button type="submit" class="btn btn-outline-primary">Đổi</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 22%;">Nút Menu Zalo OA</th>
+                            <th>Đường dẫn đích (Deep-Link)</th>
+                            <th style="width: 14%;">Trạng thái</th>
+                            <th class="text-end" style="width: 22%;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <div class="fw-semibold"><i class="bi bi-lightning-charge-fill text-ev"></i> Tích điểm sạc</div>
+                                <div class="small text-secondary">Nhập SĐT & gửi ảnh sạc VinFast</div>
+                            </td>
+                            <td><code class="user-select-all">@Model.UrlTichDiem</code></td>
+                            <td>
+                                @if (Model.EnableLoyalty)
+                                {
+                                    <span class="badge bg-success">Đang bật</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Đang tắt</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-ev" data-copy="@Model.UrlTichDiem">
+                                    <i class="bi bi-clipboard"></i> Copy
+                                </button>
+                                <a class="btn btn-sm btn-outline-secondary" href="/s/@Model.TenantSlug" target="_blank" title="Mở thử trên máy này">
+                                    <i class="bi bi-box-arrow-up-right"></i> Mở thử
+                                </a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="fw-semibold"><i class="bi bi-gift-fill text-ev"></i> @(Model.EnablePos ? "Đổi quà / Gọi món" : "Đổi quà")</div>
+                                <div class="small text-secondary">Danh sách quà đổi điểm@(Model.EnablePos ? " & menu đồ uống" : "")</div>
+                            </td>
+                            <td><code class="user-select-all">@Model.UrlRewards</code></td>
+                            <td>
+                                @if (Model.EnableLoyalty || Model.EnablePos)
+                                {
+                                    <span class="badge bg-success">Đang bật</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Đang tắt</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-ev" data-copy="@Model.UrlRewards">
+                                    <i class="bi bi-clipboard"></i> Copy
+                                </button>
+                                <a class="btn btn-sm btn-outline-secondary" href="/s/@Model.TenantSlug/rewards" target="_blank" title="Mở thử trên máy này">
+                                    <i class="bi bi-box-arrow-up-right"></i> Mở thử
+                                </a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="fw-semibold"><i class="bi bi-droplet-fill text-ev"></i> Rửa xe tự động</div>
+                                <div class="small text-secondary">Chọn khoang rửa xe (hoặc báo sắp ra mắt)</div>
+                            </td>
+                            <td><code class="user-select-all">@Model.UrlCarWash</code></td>
+                            <td>
+                                @if (Model.EnableCarWashIoT)
+                                {
+                                    <span class="badge bg-success">Đang bật</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">Sắp ra mắt</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-ev" data-copy="@Model.UrlCarWash">
+                                    <i class="bi bi-clipboard"></i> Copy
+                                </button>
+                                <a class="btn btn-sm btn-outline-secondary" href="/s/@Model.TenantSlug/carwash" target="_blank" title="Mở thử trên máy này">
+                                    <i class="bi bi-box-arrow-up-right"></i> Mở thử
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold"><i class="bi bi-chat-square-text text-ev"></i> Mẫu Tin nhắn chào mừng (Welcome Message)</span>
+                        <button type="button" class="btn btn-sm btn-ev" data-copy-target="#welcomeMsg">
+                            <i class="bi bi-clipboard"></i> Copy mẫu tin
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-secondary mb-2">Sao chép đoạn văn dưới đây dán vào mục <strong>Tin nhắn chào mừng</strong> khi khách lần đầu bấm <em>Quan tâm</em> Zalo OA:</p>
+                        <textarea id="welcomeMsg" class="form-control font-mono" rows="8" readonly>@Model.TinNhanChaoMung</textarea>
+                    </div>
                 </div>
             </div>
-            <div class="row g-3 mt-1 small">
-                <div class="col-6 col-md-3"><div class="text-secondary">Người quan tâm</div><div class="fs-5 fw-semibold">@Model.SoNguoiQuanTam.ToString("N0")</div></div>
-                <div class="col-6 col-md-3"><div class="text-secondary">Khách đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoKhachLienKet.ToString("N0")</div></div>
-                <div class="col-6 col-md-3"><div class="text-secondary">Quản trị đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoQuanTriLienKet</div></div>
-                <div class="col-6 col-md-3"><div class="text-secondary">Thông báo chờ gửi</div><div class="fs-5 fw-semibold">@Model.SoThongBaoCho</div></div>
+
+            <div class="col-12 col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold">
+                        <i class="bi bi-list-ol text-ev"></i> Hướng dẫn nhanh 3 bước
+                    </div>
+                    <div class="card-body">
+                        <ol class="ps-3 mb-3">
+                            <li class="mb-2">
+                                Đăng nhập trang quản trị Zalo OA tại
+                                <a href="https://oa.zalo.me" target="_blank" rel="noopener"><strong>oa.zalo.me</strong></a>
+                                → chọn <strong>Quản lý</strong> → <strong>Thiết lập tương tác</strong>.
+                            </li>
+                            <li class="mb-2">
+                                Chọn <strong>Thiết lập Menu</strong> → tạo 3 nút chính:
+                                <em>Tích điểm sạc</em>, <em>Đổi quà / Gọi món</em>, <em>Rửa xe tự động</em>.
+                            </li>
+                            <li class="mb-0">
+                                Ở mỗi nút, chọn loại hành động <strong>Mở trang web</strong>, bấm <strong>Copy</strong> đường dẫn tương ứng ở bảng trên rồi dán vào và bấm <strong>Lưu</strong>.
+                            </li>
+                        </ol>
+                        <div class="alert alert-light border small mb-0">
+                            <i class="bi bi-phone text-ev"></i> Khi khách bấm nút trên Zalo OA, trang web tự mở gọn gàng trong trình duyệt Zalo, có thanh điều hướng dưới đáy và tự ghi nhớ số điện thoại khách hàng.
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="small mt-3">
-                Tin đến gần nhất: <strong>@(oa.LanNhanCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
-                Gửi thành công gần nhất: <strong>@(oa.LanGuiCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
-                Token hết hạn: <strong>@(oa.TokenHetHan?.ToString("dd/MM HH:mm") ?? "chưa rõ (tự làm mới khi cần)")</strong>
-            </div>
-            @if (oa.LoiCuoi != null)
-            {
-                <div class="alert alert-warning py-2 small mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i> @oa.LanLoiCuoi?.ToString("dd/MM HH:mm"): @oa.LoiCuoi</div>
-            }
-            <div class="small text-secondary mt-2">Địa chỉ webhook: <span class="font-mono">@Model.WebhookUrl</span></div>
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-header bg-white fw-semibold">Nhật ký tin nhắn gần đây</div>
-        <div class="card-body"><partial name="~/Views/Shared/ZaloOa/_NhatKy.cshtml" model="Model.NhatKy" /></div>
-    </div>
-}
+    @* ================= TAB 2: KẾT NỐI ZALO OA API / WEBHOOK (NÂNG CAO) ================= *@
+    <div class="tab-pane fade" id="tabApiOa" role="tabpanel">
+        @if (oa == null)
+        {
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    @if (Model.TenOaChung != null)
+                    {
+                        <p>Bạn đang dùng <strong>OA chung của nền tảng: @Model.TenOaChung</strong>. Khách nhắn OA này vẫn tích điểm, xem điểm và nhận thông báo của trạm bạn.</p>
+                    }
+                    else
+                    {
+                        <p class="text-secondary">Chưa kết nối Zalo OA API riêng — khách vẫn dùng được đầy đủ 3 nút Menu ở tab bên cạnh.</p>
+                    }
+                    <p class="mb-3">Khi muốn nhắn tin tự động qua API (gửi ảnh thẳng trong khung chat, báo cộng điểm tự động), hãy kết nối <strong>Zalo OA API riêng</strong>.</p>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        @if (Model.DaCauHinhAppNenTang)
+                        {
+                            <form asp-action="ConnectOAuth" method="post" class="d-inline" data-loading="Đang chuyển sang Zalo...">
+                                <button type="submit" class="btn btn-ev">
+                                    <i class="bi bi-lightning-charge-fill"></i> Kết nối Zalo OA tự động (1 chạm)
+                                </button>
+                            </form>
+                            <a class="btn btn-outline-secondary" asp-action="Create"><i class="bi bi-sliders"></i> Nhập thông số thủ công</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-success" asp-action="Create"><i class="bi bi-plug"></i> Kết nối OA API thủ công</a>
+                        }
+                    </div>
+                    @if (!Model.DaCauHinhAppNenTang)
+                    {
+                        <div class="alert alert-light border small mt-3 mb-0">
+                            <i class="bi bi-info-circle text-ev"></i> Muốn bật nút <strong>Kết nối 1 chạm (OAuth v4)</strong> cho tất cả chủ trạm, quản trị nền tảng khai báo <code>Zalo:AppId</code>, <code>Zalo:AppSecret</code>, <code>Zalo:OaSecret</code> trong cấu hình máy chủ và thêm Callback URL <code class="user-select-all">@Model.OAuthCallbackUrl</code> trên Zalo Developers.
+                        </div>
+                    }
+                    <div class="small text-secondary mt-3">Tài khoản quản trị đã liên kết Zalo: @Model.SoQuanTriLienKet</div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <div>
+                            <div class="h5 mb-1">@oa.Ten @(oa.DangBat ? Html.Raw("<span class=\"badge bg-success\">Đang bật</span>") : Html.Raw("<span class=\"badge bg-secondary\">Đã tắt</span>"))</div>
+                            <div class="small text-secondary font-mono">OA ID @oa.OaId · App ID @oa.AppId</div>
+                        </div>
+                        <div class="text-nowrap">
+                            @if (Model.DaCauHinhAppNenTang)
+                            {
+                                <form asp-action="ConnectOAuth" method="post" class="d-inline" data-loading="Đang chuyển sang Zalo...">
+                                    <button class="btn btn-sm btn-ev"><i class="bi bi-arrow-repeat"></i> Cấp lại quyền (OAuth)</button>
+                                </form>
+                            }
+                            <form asp-action="Test" method="post" class="d-inline" data-loading="Đang kiểm tra...">
+                                <button class="btn btn-sm btn-outline-success"><i class="bi bi-plug"></i> Kiểm tra kết nối</button>
+                            </form>
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Edit"><i class="bi bi-pencil"></i> Sửa</a>
+                            <form asp-action="Toggle" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-outline-secondary">@(oa.DangBat ? "Tắt" : "Bật")</button>
+                            </form>
+                            <form asp-action="Delete" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-outline-danger" data-confirm="Gỡ kết nối OA @oa.Ten? Danh sách khách đã liên kết qua OA này sẽ bị xóa."><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1 small">
+                        <div class="col-6 col-md-3"><div class="text-secondary">Người quan tâm</div><div class="fs-5 fw-semibold">@Model.SoNguoiQuanTam.ToString("N0")</div></div>
+                        <div class="col-6 col-md-3"><div class="text-secondary">Khách đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoKhachLienKet.ToString("N0")</div></div>
+                        <div class="col-6 col-md-3"><div class="text-secondary">Quản trị đã liên kết</div><div class="fs-5 fw-semibold">@Model.SoQuanTriLienKet</div></div>
+                        <div class="col-6 col-md-3"><div class="text-secondary">Thông báo chờ gửi</div><div class="fs-5 fw-semibold">@Model.SoThongBaoCho</div></div>
+                    </div>
+                    <div class="small mt-3">
+                        Tin đến gần nhất: <strong>@(oa.LanNhanCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
+                        Gửi thành công gần nhất: <strong>@(oa.LanGuiCuoi?.ToString("dd/MM/yyyy HH:mm") ?? "chưa có")</strong> ·
+                        Token hết hạn: <strong>@(oa.TokenHetHan?.ToString("dd/MM HH:mm") ?? "chưa rõ (tự làm mới khi cần)")</strong>
+                    </div>
+                    @if (oa.LoiCuoi != null)
+                    {
+                        <div class="alert alert-warning py-2 small mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i> @oa.LanLoiCuoi?.ToString("dd/MM HH:mm"): @oa.LoiCuoi</div>
+                    }
+                    <div class="small text-secondary mt-2">Địa chỉ webhook: <span class="font-mono">@Model.WebhookUrl</span></div>
+                </div>
+            </div>
 
-<div class="alert alert-light border small mt-3">
-    <strong>Khách nhắn OA:</strong> gửi ảnh phiếu sạc để tích điểm · <code>diem</code> xem điểm · <code>qua</code> xem quà · <code>ma</code> mã khuyến mãi (kèm ảnh QR) · <code>otp</code> mã đăng nhập.
-    <strong>Hệ thống tự báo:</strong> cộng điểm sau đối soát, phiếu bị từ chối, không tìm thấy phiên, mã sắp hết hạn (gom 1 tin / người).
-    <strong>Bạn nhận:</strong> phiếu cần xem lại, nhắc nhập Excel 8h, báo cáo 21h; nhắn <code>bc</code> để xem báo cáo ngay.
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold">Nhật ký tin nhắn gần đây</div>
+                <div class="card-body"><partial name="~/Views/Shared/ZaloOa/_NhatKy.cshtml" model="Model.NhatKy" /></div>
+            </div>
+        }
+
+        <div class="alert alert-light border small mt-3">
+            <strong>Khách nhắn OA:</strong> gửi ảnh phiếu sạc để tích điểm · <code>diem</code> xem điểm · <code>qua</code> xem quà · <code>ma</code> mã khuyến mãi (kèm ảnh QR) · <code>otp</code> mã đăng nhập.
+            <strong>Hệ thống tự báo:</strong> cộng điểm sau đối soát, phiếu bị từ chối, không tìm thấy phiên, mã sắp hết hạn (gom 1 tin / người).
+            <strong>Bạn nhận:</strong> phiếu cần xem lại, nhắc nhập Excel 8h, báo cáo 21h; nhắn <code>bc</code> để xem báo cáo ngay.
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            function copyText(text, btn) {
+                var done = function () {
+                    if (!btn.dataset.orig) btn.dataset.orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="bi bi-check2"></i> Đã copy';
+                    btn.classList.remove('btn-ev');
+                    btn.classList.add('btn-success');
+                    setTimeout(function () {
+                        btn.innerHTML = btn.dataset.orig;
+                        btn.classList.remove('btn-success');
+                        btn.classList.add('btn-ev');
+                    }, 1800);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+                } else {
+                    fallbackCopy(text, done);
+                }
+            }
+            function fallbackCopy(text, done) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); done(); } catch { }
+                document.body.removeChild(ta);
+            }
+            document.querySelectorAll('[data-copy]').forEach(function (btn) {
+                btn.addEventListener('click', function () { copyText(btn.dataset.copy, btn); });
+            });
+            document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var el = document.querySelector(btn.dataset.copyTarget);
+                    if (el) copyText(el.value || el.textContent, btn);
+                });
+            });
+        })();
+    </script>
+}

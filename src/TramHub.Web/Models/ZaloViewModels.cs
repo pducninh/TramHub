@@ -64,6 +64,21 @@ public class ZaloOaStatusViewModel
     public int SoNguoiQuanTam { get; set; }
     public int SoThongBaoCho { get; set; }
     public List<ZaloLogRow> NhatKy { get; set; } = new();
+
+    // Kết nối Menu Zalo OA (không cần Zalo App API)
+    public string TenChuDauTu { get; set; } = string.Empty;
+    public string TenantSlug { get; set; } = string.Empty;
+    public string UrlTichDiem { get; set; } = string.Empty;
+    public string UrlRewards { get; set; } = string.Empty;
+    public string UrlCarWash { get; set; } = string.Empty;
+    public string TinNhanChaoMung { get; set; } = string.Empty;
+    public bool EnableLoyalty { get; set; }
+    public bool EnablePos { get; set; }
+    public bool EnableCarWashIoT { get; set; }
+
+    // Kết nối OAuth v4 tự động (1 chạm) qua ứng dụng Zalo nền tảng
+    public bool DaCauHinhAppNenTang { get; set; }
+    public string OAuthCallbackUrl { get; set; } = string.Empty;
 }
 
 public class ZaloOaListItem

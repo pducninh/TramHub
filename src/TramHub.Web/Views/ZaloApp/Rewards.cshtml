@@ -1,0 +1,142 @@
+@model ZaloAppRewardsViewModel
+@{
+    ViewData["Title"] = Model.Shell.EnablePos ? "Đổi quà & Gọi món" : "Đổi quà";
+    Layout = "_LayoutZaloApp";
+    var returnUrl = Uri.EscapeDataString(Model.Shell.UrlRewards);
+}
+
+@if (Model.DaDangNhap && Model.SoDu != null)
+{
+    <div class="card zalo-card shadow-sm wallet-card mb-3">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center gap-2">
+            <div>
+                <div class="small text-secondary">Điểm khả dụng tại @Model.Shell.TenantName</div>
+                <div class="points mt-1">@Model.SoDu.Value.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+            </div>
+            <a class="btn btn-sm btn-outline-ev rounded-pill text-nowrap" asp-controller="Khach" asp-action="Ma">
+                <i class="bi bi-qr-code"></i> Mã của tôi
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card zalo-card shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <div class="fw-semibold"><i class="bi bi-wallet2 text-ev"></i> Đăng nhập để xem điểm & đổi quà</div>
+            </div>
+            <div class="small text-secondary mb-2 d-none" data-phone-wrap>
+                SĐT đã nhớ: <strong data-phone-display></strong>
+            </div>
+            <div class="d-flex gap-2">
+                <a class="btn btn-ev flex-fill" href="/Khach/DangNhap?returnUrl=@returnUrl">
+                    <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                </a>
+                <a class="btn btn-outline-ev flex-fill" href="/Khach/DangNhapOtp" data-phone-otp-link>
+                    <i class="bi bi-chat-dots"></i> OTP Zalo
+                </a>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.Shell.EnablePos && Model.Shell.EnableLoyalty)
+{
+    <ul class="nav nav-pills nav-fill mb-3 bg-white p-1 rounded-3 border" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabQua" type="button" role="tab">
+                <i class="bi bi-gift"></i> Đổi quà (@Model.Qua.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPos" type="button" role="tab">
+                <i class="bi bi-cup-hot"></i> Gọi món
+            </button>
+        </li>
+    </ul>
+}
+
+<div class="tab-content">
+    @if (Model.Shell.EnableLoyalty)
+    {
+        <div class="tab-pane fade show active" id="tabQua" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h1 class="h5 fw-bold mb-0"><i class="bi bi-gift-fill text-ev"></i> Danh mục quà đổi điểm</h1>
+            </div>
+
+            @if (Model.Qua.Count == 0)
+            {
+                <div class="card zalo-card shadow-sm text-center p-4">
+                    <i class="bi bi-gift text-secondary fs-1"></i>
+                    <div class="fw-semibold mt-2">Chưa có quà đang mở</div>
+                    <p class="small text-secondary mb-0">Trạm đang cập nhật danh mục quà tặng. Hãy tiếp tục tích điểm sạc nhé!</p>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var q in Model.Qua)
+                    {
+                        var du = Model.DaDangNhap && (Model.SoDu ?? 0) >= q.SoDiem;
+                        <div class="card zalo-card shadow-sm">
+                            <div class="card-body py-3 d-flex justify-content-between align-items-center gap-3">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold">@q.Ten</div>
+                                    @if (!string.IsNullOrEmpty(q.MoTa))
+                                    {
+                                        <div class="small text-secondary">@q.MoTa</div>
+                                    }
+                                    <div class="small mt-1 d-flex flex-wrap align-items-center gap-1">
+                                        <span class="badge bg-warning text-dark">@q.SoDiem.ToString("N0") điểm</span>
+                                        <span class="text-secondary">· hạn @q.SoNgayHieuLuc ngày</span>
+                                        @if (q.SoLuongCon != null)
+                                        {
+                                            <span class="text-secondary">· còn @q.SoLuongCon</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="flex-shrink-0">
+                                    @if (Model.DaDangNhap)
+                                    {
+                                        <form asp-controller="Khach" asp-action="DoiQua" method="post" data-loading="Đang đổi...">
+                                            <input type="hidden" name="rewardId" value="@q.Id" />
+                                            <input type="hidden" name="tenantId" value="@Model.Shell.TenantId" />
+                                            <button class="btn @(du ? "btn-ev" : "btn-outline-secondary") text-nowrap" disabled="@(!du)"
+                                                    data-confirm="Đổi @q.SoDiem.ToString("N0") điểm lấy &quot;@q.Ten&quot;?">
+                                                @(du ? "Đổi ngay" : "Chưa đủ")
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <a class="btn btn-outline-ev text-nowrap" href="/Khach/DangNhap?returnUrl=@returnUrl">Đổi</a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (Model.Shell.EnablePos)
+    {
+        <div class="tab-pane fade @(!Model.Shell.EnableLoyalty ? "show active" : "")" id="tabPos" role="tabpanel">
+            <div class="card zalo-card shadow-sm text-center p-4">
+                <i class="bi bi-cup-hot-fill text-ev display-5"></i>
+                <h2 class="h5 fw-bold mt-2">Menu đồ uống & Gọi món tại xe</h2>
+                <p class="small text-secondary mb-3">
+                    Thực đơn café và đồ ăn nhanh của <strong>@Model.Shell.TenantName</strong> đang được cập nhật. Bạn có thể gọi trực tiếp tại quầy hoặc thanh toán bằng điểm tích lũy khi thực đơn mở bán.
+                </p>
+                @if (Model.Shell.EnableLoyalty)
+                {
+                    <a class="btn btn-ev zalo-btn-main w-100" href="@Model.Shell.UrlTichDiem">
+                        <i class="bi bi-lightning-charge-fill"></i> Quay lại tích điểm sạc
+                    </a>
+                }
+            </div>
+        </div>
+    }
+</div>

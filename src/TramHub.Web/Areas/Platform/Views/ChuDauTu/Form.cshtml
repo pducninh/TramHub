@@ -16,6 +16,14 @@
                     <span asp-validation-for="Ten" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
+                    <label asp-for="Slug" class="form-label"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">/s/</span>
+                        <input asp-for="Slug" class="form-control font-mono" placeholder="VD: hong-thanh (để trống tự tạo)" />
+                    </div>
+                    <span asp-validation-for="Slug" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
                     <label asp-for="NguoiLienHe" class="form-label"></label>
                     <input asp-for="NguoiLienHe" class="form-control" />
                     <span asp-validation-for="NguoiLienHe" class="text-danger small"></span>

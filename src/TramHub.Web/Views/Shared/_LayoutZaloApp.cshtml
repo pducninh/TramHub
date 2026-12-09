@@ -1,0 +1,96 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration ZaloCfg
+@inject TramHub.Web.Infrastructure.SiteOptions Site
+@using TramHub.Web.Models
+@{
+    var shell = ViewData["ZaloShell"] as ZaloAppShell;
+    var title = ViewData["Title"] as string ?? (shell?.TenantName ?? Site.Ten);
+    var showLoyalty = shell?.EnableLoyalty == true;
+    var showRewards = shell != null && (shell.EnableLoyalty || shell.EnablePos);
+    var showCarWash = shell?.EnableCarWashIoT == true;
+    var navCount = (showLoyalty ? 1 : 0) + (showRewards ? 1 : 0) + (showCarWash ? 1 : 0);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    @if (!string.IsNullOrWhiteSpace(ZaloCfg["Zalo:XacThucTenMien"]))
+    {
+        <meta name="zalo-platform-site-verification" content="@ZaloCfg["Zalo:XacThucTenMien"]" />
+    }
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b6e4f" />
+    <title>@title - @(shell?.TenantName ?? Site.Ten)</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="zalo-app @(navCount > 0 ? "has-bottom-nav" : "")">
+    @if (shell != null)
+    {
+        <header class="zalo-topbar">
+            <div class="container khach-wrap d-flex align-items-center justify-content-between gap-2">
+                <div class="zalo-topbar-title text-truncate">
+                    <i class="bi bi-ev-station-fill text-ev"></i>
+                    <span>@shell.TenantName</span>
+                </div>
+                <a class="btn btn-sm @(shell.DaDangNhap ? "btn-ev" : "btn-outline-ev") rounded-pill px-3 text-nowrap"
+                   href="@(shell.DaDangNhap ? "/Khach" : $"/Khach/DangNhap?returnUrl={Uri.EscapeDataString(Context.Request.Path)}")">
+                    <i class="bi bi-wallet2"></i> @(shell.DaDangNhap ? "Ví của tôi" : "Đăng nhập")
+                </a>
+            </div>
+        </header>
+    }
+
+    <main class="container khach-wrap py-3">
+        <partial name="_Flash" />
+        @RenderBody()
+    </main>
+
+    @if (shell != null && navCount > 0)
+    {
+        <nav class="zalo-bottom-nav" aria-label="Điều hướng trạm">
+            <div class="zalo-bottom-nav-inner">
+                @if (showLoyalty)
+                {
+                    <a class="zalo-nav-item @(shell.ActiveTab == "tich-diem" ? "active" : "")" href="@shell.UrlTichDiem">
+                        <i class="bi @(shell.ActiveTab == "tich-diem" ? "bi-lightning-charge-fill" : "bi-lightning-charge")"></i>
+                        <span>Tích điểm</span>
+                    </a>
+                }
+                @if (showRewards)
+                {
+                    <a class="zalo-nav-item @(shell.ActiveTab == "rewards" ? "active" : "")" href="@shell.UrlRewards">
+                        <i class="bi @(shell.ActiveTab == "rewards" ? "bi-gift-fill" : "bi-gift")"></i>
+                        <span>@(shell.EnablePos ? "Quà & Món" : "Đổi quà")</span>
+                    </a>
+                }
+                @if (showCarWash)
+                {
+                    <a class="zalo-nav-item @(shell.ActiveTab == "carwash" ? "active" : "")" href="@shell.UrlCarWash">
+                        <i class="bi @(shell.ActiveTab == "carwash" ? "bi-droplet-fill" : "bi-droplet")"></i>
+                        <span>Rửa xe</span>
+                    </a>
+                }
+            </div>
+        </nav>
+    }
+
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Xác nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body" id="confirmModalText"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-ev" id="confirmModalOk">Đồng ý</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/zalo-app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

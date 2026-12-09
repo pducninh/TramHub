@@ -21,4 +21,13 @@ public class TextNormalizerTests
     [Fact]
     public void Header_key_strips_accents_and_symbols() =>
         Assert.Equal("tongdientieuthukwh", TextNormalizer.Key("Tổng Điện Tiêu Thụ (kWh)"));
+
+    [Theory]
+    [InlineData("Trạm Sạc Hồng Thanh", "tram-sac-hong-thanh")]
+    [InlineData("Hồng Thanh", "hong-thanh")]
+    [InlineData("  hong-thanh  ", "hong-thanh")]
+    [InlineData("Trạm Đắk Lắk #1", "tram-dak-lak-1")]
+    [InlineData("   ", "")]
+    public void Slug_creates_clean_url_segment(string raw, string expected) =>
+        Assert.Equal(expected, TextNormalizer.Slug(raw));
 }

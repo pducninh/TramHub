@@ -17,6 +17,7 @@ public static class ZaloChannel
         services.AddSingleton<ZaloSignal>();
         services.AddHttpClient<IZaloApi, ZaloApiClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<ZaloTokenService>();
+        services.AddScoped<ZaloOAuthService>();
         services.AddScoped<ZaloSender>();
         services.AddScoped<ZaloConversationService>();
         services.AddScoped<ZaloOutboxProcessor>();

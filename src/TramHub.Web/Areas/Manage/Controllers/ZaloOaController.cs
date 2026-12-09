@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Text;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Channels.Zalo;
@@ -22,19 +24,23 @@ public class ZaloOaController : Controller
     private readonly ITenantContext _tenant;
     private readonly ZaloSecretProtector _secrets;
     private readonly ZaloTokenService _tokens;
+    private readonly ZaloOAuthService _oauth;
     private readonly IZaloApi _api;
     private readonly ZaloOptions _options;
+    private readonly SiteOptions _site;
     private readonly AuditWriter _audit;
 
     public ZaloOaController(AppDbContext db, ITenantContext tenant, ZaloSecretProtector secrets, ZaloTokenService tokens,
-        IZaloApi api, ZaloOptions options, AuditWriter audit)
+        ZaloOAuthService oauth, IZaloApi api, ZaloOptions options, SiteOptions site, AuditWriter audit)
     {
         _db = db;
         _tenant = tenant;
         _secrets = secrets;
         _tokens = tokens;
+        _oauth = oauth;
         _api = api;
         _options = options;
+        _site = site;
         _audit = audit;
     }
 
@@ -42,10 +48,43 @@ public class ZaloOaController : Controller
 
     private Task<ZaloOa?> MineAsync() => _db.ZaloOas.FirstOrDefaultAsync(o => o.TenantId == Me);
 
+    [HttpGet("/Admin/ZaloOa")]
+    public IActionResult AdminAlias() => RedirectToAction(nameof(Index));
+
     public async Task<IActionResult> Index()
     {
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == Me);
+        var slug = string.IsNullOrWhiteSpace(tenant.Slug) ? TextNormalizer.Slug(tenant.Ten) : tenant.Slug;
+        if (string.IsNullOrEmpty(slug)) slug = $"tram-{tenant.Id}";
+
+        var urlTichDiem = _site.Url($"s/{slug}");
+        var urlRewards = _site.Url($"s/{slug}/rewards");
+        var urlCarWash = _site.Url($"s/{slug}/carwash");
+
         var oa = await MineAsync();
-        var vm = new ZaloOaStatusViewModel { Oa = oa, WebhookUrl = ZaloOaAdmin.WebhookUrl(_options) };
+        var vm = new ZaloOaStatusViewModel
+        {
+            Oa = oa,
+            WebhookUrl = ZaloOaAdmin.WebhookUrl(_options),
+            TenChuDauTu = tenant.Ten,
+            TenantSlug = slug,
+            UrlTichDiem = urlTichDiem,
+            UrlRewards = urlRewards,
+            UrlCarWash = urlCarWash,
+            EnableLoyalty = tenant.EnableLoyalty,
+            EnablePos = tenant.EnablePos,
+            EnableCarWashIoT = tenant.EnableCarWashIoT,
+            DaCauHinhAppNenTang = _options.HasPlatformApp,
+            OAuthCallbackUrl = _options.OAuthCallbackUrl,
+            TinNhanChaoMung =
+                $"Chào mừng Quý khách đến với {tenant.Ten}!\n" +
+                $"⚡ Sạc xe tích điểm (1 kWh = 1 điểm) và đổi ngay nhiều ưu đãi hấp dẫn tại trạm.\n\n" +
+                $"👉 Chọn nút Menu bên dưới hoặc bấm nhanh:\n" +
+                $"• Tích điểm sạc: {urlTichDiem}\n" +
+                $"• {(tenant.EnablePos ? "Đổi quà & Gọi món" : "Đổi quà")}: {urlRewards}\n" +
+                $"• Rửa xe tự động: {urlCarWash}\n\n" +
+                $"Chúc Quý khách vạn dặm bình an!",
+        };
         if (oa == null)
             vm.TenOaChung = await _db.ZaloOas.Where(o => o.TenantId == null && o.DangBat).Select(o => o.Ten).FirstOrDefaultAsync();
         var shown = oa ?? await _db.ZaloOas.FirstOrDefaultAsync(o => o.TenantId == null && o.DangBat);
@@ -61,6 +100,44 @@ public class ZaloOaController : Controller
         }
         vm.SoThongBaoCho = await _db.ZaloOutbounds.CountAsync(o => o.TenantId == Me && o.TrangThai == ZaloOutboundStatus.ChoGui);
         return View(vm);
+    }
+
+    /// <summary>Cập nhật đường dẫn ngắn (slug) dùng cho 3 nút Menu Zalo OA.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSlug(string? slug)
+    {
+        var normalized = TextNormalizer.Slug(slug);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            TempData["Error"] = "Đường dẫn ngắn chỉ gồm chữ thường không dấu, số và dấu gạch ngang (VD: hong-thanh).";
+            return RedirectToAction(nameof(Index));
+        }
+        if (await _db.Tenants.AnyAsync(t => t.Id != Me && t.Slug == normalized))
+        {
+            TempData["Error"] = $"Đường dẫn \"{normalized}\" đã được trạm khác sử dụng. Vui lòng chọn tên khác.";
+            return RedirectToAction(nameof(Index));
+        }
+        var tenant = await _db.Tenants.FirstAsync(t => t.Id == Me);
+        var cu = tenant.Slug;
+        tenant.Slug = normalized;
+        _audit.Add("Đổi đường dẫn Menu Zalo OA", $"{cu} → {normalized}");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"Đã cập nhật đường dẫn Menu Zalo OA thành /s/{normalized}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Bắt đầu luồng OAuth v4 (1 chạm) — chuyển chủ trạm sang trang cấp quyền của Zalo.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult ConnectOAuth()
+    {
+        if (!_options.HasPlatformApp)
+        {
+            TempData["Error"] = "Nền tảng chưa cấu hình Zalo:AppId và Zalo:AppSecret để kết nối tự động.";
+            return RedirectToAction(nameof(Index));
+        }
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var url = _oauth.BuildAuthorizeUrl(Me, userId, Url.Action(nameof(Index)) ?? "/Manage/ZaloOa");
+        return Redirect(url);
     }
 
     [HttpGet]

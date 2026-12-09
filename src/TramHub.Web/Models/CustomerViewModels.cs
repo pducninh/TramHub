@@ -16,6 +16,7 @@ public class GuiPhieuViewModel
 public class XacNhanPhieuViewModel
 {
     public string Token { get; set; } = string.Empty;
+    public string? TenantSlug { get; set; }
     public string SoDienThoai { get; set; } = string.Empty;
     public bool KhachMoi { get; set; }
     public string? TenKhachChe { get; set; }
@@ -66,6 +67,7 @@ public class KetQuaPhieuViewModel
     public bool KhachMoi { get; set; }
     public bool DaKichHoat { get; set; }
     public string? SoDienThoaiChe { get; set; }
+    public string? TenantSlug { get; set; }
 }
 
 public class KhachDangNhapViewModel

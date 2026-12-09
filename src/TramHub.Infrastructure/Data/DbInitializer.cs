@@ -1,4 +1,5 @@
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +21,7 @@ public static class DbInitializer
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
         var db = sp.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
+        await BackfillTenantSlugsAsync(db);
 
         var roleManager = sp.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in Roles.All)
@@ -53,5 +55,26 @@ public static class DbInitializer
         }
         await userManager.AddToRoleAsync(user, Roles.SuperAdmin);
         log.LogInformation("Đã tạo tài khoản Super Admin {Phone}.", phone);
+    }
+
+    private static async Task BackfillTenantSlugsAsync(AppDbContext db)
+    {
+        var missing = await db.Tenants.Where(t => t.Slug == null || t.Slug == "").ToListAsync();
+        if (missing.Count == 0) return;
+
+        var used = new HashSet<string>(
+            await db.Tenants.Where(t => t.Slug != null && t.Slug != "").Select(t => t.Slug!).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var t in missing)
+        {
+            var baseSlug = TextNormalizer.Slug(t.Ten);
+            if (string.IsNullOrEmpty(baseSlug)) baseSlug = $"tram-{t.Id}";
+            var candidate = baseSlug;
+            var n = 2;
+            while (!used.Add(candidate)) candidate = $"{baseSlug}-{n++}";
+            t.Slug = candidate;
+        }
+        await db.SaveChangesAsync();
     }
 }

@@ -31,20 +31,21 @@ src/TramHub.Core/                     quy tắc thuần + bảng (entity), KHÔN
   Channels/Zalo/ kênh Zalo OA          ZaloEntities · ZaloEvent · ZaloRules (lệnh, menu, chữ ký, ZaloText)
   Pos/ · CarWash/                      (tạo khi làm module)
 src/TramHub.Infrastructure/
-  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai, AnhTram)
-  Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa, 3 nhà cung cấp)
+  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai, AnhTram, TenantSlug, AiKeyGatewayUpgrade)
+  Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa + tạm nghỉ 429/quota, 6 nhà cung cấp gồm OpenAI-Compatible)
                  Customers/CustomerAccountService · Storage/StorageOptions · Persistence/SharedModel · Discovery (IStationDirectory + StationDirectoryCache)
                  Media (ImageProcessor — SkiaSharp: xoay EXIF, thu nhỏ, bỏ EXIF; StationPhotoService)
   Loyalty/       LoyaltyModule.AddLoyaltyModule() · Claims (ClaimService + ClaimCredit, ClaimReconciler, ReceiptReader) · Import/SessionImportService
                  Rewards (RedemptionService, LoyaltyWallets, LoyaltyCatalog) · Persistence/LoyaltyModel
-  Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
+  Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloOAuthService (OAuth v4 PKCE 1 chạm) · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
                  ZaloConversationService (hội thoại menu số) · ZaloReports · ZaloWorker (+ ZaloOutboxProcessor, ZaloDailyJobs 8h/9h/21h) · Persistence/ZaloModel
 src/TramHub.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
-  Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI, OA chung) · Areas/Manage (chủ đầu tư/nhân viên)
+  Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI + thử đọc ảnh phiếu sạc, OA chung) · Areas/Manage (chủ đầu tư/nhân viên)
   Controllers: Home (trang chào tramhub.vn, /quan-ly chuyển theo vai trò), TimTram (/tram, /tram/tim JSON, /tram/{mã}), Anh (/anh/tram/{trạm}/{tệp}.jpg), Seo (robots.txt, sitemap.xml),
-               TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), Khach (ví, đổi quà, mã — cookie TramHub_Khach), ZaloWebhook (/zalo/webhook)
-  Infrastructure/ModuleAccess (+ [RequireModule]) · StationScope · Tenancy · CustomerAuth · SiteOptions
-  Views/Shared/_LayoutSite (trang công khai) · Site/_TramFinder + _StationCard (bộ tìm trạm) · wwwroot/js/tram-finder.js · wwwroot/lib/leaflet 1.9.4
+               TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), ZaloApp (Deep-Link Menu Zalo OA: /s/{slug}, /s/{slug}/rewards, /s/{slug}/carwash), Khach (ví, đổi quà, mã — cookie TramHub_Khach),
+               ZaloWebhook (/webhook/oa, /zalo/webhook), ZaloOAuth (/oa/callback, /zalo/oauth/callback)
+  Infrastructure/ModuleAccess (+ [RequireModule]) · StationScope · Tenancy · CustomerAuth · SiteOptions · FileErrorLog (ghi lỗi khởi động & 500 vào App_Data/logs/)
+  Views/Shared/_LayoutSite (trang công khai) · _LayoutZaloApp (Zalo In-App Browser + Bottom Nav) · Site/_TramFinder + _StationCard (bộ tìm trạm) · wwwroot/js/tram-finder.js · wwwroot/js/zalo-app.js · wwwroot/lib/leaflet 1.9.4
 tests/TramHub.Tests/                  xUnit + EF InMemory; ArchitectureTests bảo vệ ranh giới module
 ```
 **Luật phụ thuộc (ArchitectureTests — hỏng là phải sửa mã, KHÔNG nới test):**
@@ -84,6 +85,14 @@ tests/TramHub.Tests/                  xUnit + EF InMemory; ArchitectureTests b�
     - Menu chọn bằng MỘT chữ số (1 Xem điểm · 2 Quà · 3 Mã · 4 OTP · 5 Hướng dẫn chụp ảnh · 6 Báo cáo — chỉ quản trị); lệnh chữ (`diem`, `qua`…) vẫn dùng được. Khi đang chờ xác nhận phiếu, "1" = XÁC NHẬN (không phải mục 1). Thêm / đổi mục menu chỉ sửa `ZaloMenu.Items` (câu chào tự theo) và cập nhật test `ZaloTests`.
     - **Đổi quà trên Zalo** (`ZaloConversationService.RewardsAsync` → `PickRewardAsync` → `RedeemPickedAsync`): chỉ khi `ZaloFollower.CustomerId` đã liên kết (nguồn xác minh ở quy tắc 12) — Zalo đó coi như đã đăng nhập, gọi `RedemptionService.RedeemAsync(..., quaZaloDaXacMinh: true)`; CẤM truyền cờ này cho SĐT tự gõ. Trạng thái `chon-qua` / `xac-nhan-qua` (10 phút) tách khỏi trạng thái gửi phiếu (`ZaloStates.IsClaim` / `IsReward`); trong bước đổi quà, số là số món quà, nhắn việc khác thì thôi đổi quà; xóa trạng thái TRƯỚC khi đổi để "1" nhắn lặp không đổi món thứ hai.
     - Tin gửi khách ngắn (đọc trọn trên một màn hình điện thoại), mở đầu bằng biểu tượng cảm xúc chỉ loại tin, link đặt cuối tin.
+    - **Menu Zalo OA Deep-Links (không cần API) & OAuth v4 1 chạm**: mỗi chủ đầu tư có `Tenants.Slug` duy nhất (chuẩn hóa qua `TextNormalizer.Slug`) và 3 đường dẫn đích `/s/{slug}` (Tích điểm), `/s/{slug}/rewards` (Đổi quà / Gọi món), `/s/{slug}/carwash` (Rửa xe tự động hoặc báo sắp ra mắt). Khung `_LayoutZaloApp` + `wwwroot/js/zalo-app.js` cung cấp Bottom Nav theo Feature Flags, lưu SĐT bằng `localStorage`, và dùng `<input type="file" accept="image/*">` ẩn bằng `.zalo-file-input` (KHÔNG dùng `d-none` để Zalo WebView iOS/Android mở thư viện ảnh ổn định). Cấu hình Webhook dùng `/webhook/oa` và OAuth Callback dùng `/oa/callback` (tránh chứa chữ `"zalo"` vì Zalo Developers chặn từ khóa này).
+19. **Bộ gọi AI Vision đa nhà cung cấp (`Infrastructure/Shared/Ai`)**:
+    - Độc lập 100% với SchoolManager (chỉ học theo mô hình `OpenAiCompatibleProviderAdapter` & kiểm tra khóa của `SchoolManager/Areas/AiHub`).
+    - Hỗ trợ 6 nhà cung cấp: `Gemini`, `OpenAi`, `Anthropic`, `OpenRouter`, `Groq`, `CustomOpenAi` (có `AiKeys.BaseUrl` tùy chỉnh cho Ollama/LiteLLM/vLLM/Proxy).
+    - `RotatingAiVisionGateway` xoay vòng theo `UuTien`; khi khóa gặp HTTP 429 / hết hạn mức (`AiProviderException.IsQuotaOrRateLimit`), tự đặt `AiKeys.TamNghiDen` (5–30 phút) để các lượt sau bỏ qua ngay sang khóa dự phòng; thành công thì xóa `TamNghiDen` & `LoiCuoi`.
+    - Super Admin quản trị tại `/Platform/AiKey`: hỗ trợ kiểm tra khóa nhanh trước khi lưu (`Probe`), đặt lại trạng thái tạm nghỉ (`ResetCooldown`), và **thử đọc ảnh phiếu sạc thật** (`TestReceipt` qua `IReceiptReader`).
+20. **Ghi lỗi trên hosting IIS (`FileErrorLog` + `web.config`)**:
+    - Lỗi khởi động (`500.30`) ghi vào `App_Data/logs/startup-error.log` và `App_Data/logs/stdout_*.log` (`web.config` bật `stdoutLogEnabled="true"`). Lỗi 500 khi chạy ghi vào `App_Data/logs/error-yyyyMMdd.log`. `appsettings.Production.json` luôn nằm trong `.gitignore`.
 
 ## Định hướng hệ sinh thái All-in-One (Mục 8 — chốt 09/12/2026)
 Nền tảng vận hành trạm sạc đa dịch vụ gồm 3 module liên thông: **(1) Tích điểm sạc (Loyalty — lõi)**, **(2) POS café / đồ ăn nhanh** (kiểu KiotViet), **(3) Rửa xe tự động IoT (ESP32)**. Hiện CHƯA làm giao diện POS / IoT, nhưng mọi thiết kế mới phải theo 4 nguyên tắc:

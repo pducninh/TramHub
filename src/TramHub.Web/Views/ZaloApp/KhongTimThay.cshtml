@@ -1,0 +1,16 @@
+@model string
+@{
+    ViewData["Title"] = "Không tìm thấy trạm";
+    Layout = "_LayoutZaloApp";
+}
+
+<div class="card zalo-card shadow-sm text-center p-4 mt-3">
+    <i class="bi bi-exclamation-circle text-warning display-5"></i>
+    <h1 class="h5 fw-bold mt-2">Không tìm thấy trạm</h1>
+    <p class="small text-secondary mb-3">
+        Đường dẫn <code>/s/@Model</code> không tồn tại hoặc trạm đang tạm ngưng hoạt động.
+    </p>
+    <a class="btn btn-ev w-100 zalo-btn-main" href="/tram">
+        <i class="bi bi-geo-alt"></i> Tìm trạm sạc khác
+    </a>
+</div>

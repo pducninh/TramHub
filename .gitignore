@@ -481,5 +481,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Dữ liệu chạy (khóa mã hóa, ảnh phiếu) — không đưa vào git
+# Dữ liệu chạy (khóa mã hóa, ảnh phiếu) và cấu hình máy chủ thật — không đưa vào git
 **/App_Data/
+**/appsettings.Production.json

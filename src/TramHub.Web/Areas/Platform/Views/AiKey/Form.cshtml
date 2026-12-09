@@ -1,5 +1,4 @@
 @using TramHub.Infrastructure.Shared.Ai
-@using TramHub.Infrastructure.Loyalty
 @using TramHub.Web.Areas.Platform.Controllers
 @model AiKeyFormViewModel
 @{
@@ -9,22 +8,25 @@
 }
 
 <h1 class="h4 mb-3">@ViewData["Title"]</h1>
-<div class="card shadow-sm" style="max-width:640px">
+<div class="card shadow-sm" style="max-width:680px">
     <div class="card-body">
-        <form method="post" data-loading="Đang lưu...">
+        <form method="post" id="aiKeyForm" data-loading="Đang lưu...">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
             <div class="mb-3">
                 <label class="form-label" asp-for="NhaCungCap"></label>
                 <select class="form-select" asp-for="NhaCungCap" id="provider">
                     @foreach (var p in providers)
                     {
-                        <option value="@p" data-model="@AiDefaults.Model(p)">@AiDefaults.Label(p)</option>
+                        <option value="@p"
+                                data-model="@AiDefaults.Model(p)"
+                                data-base="@(AiDefaults.BaseUrl(p) ?? "")"
+                                data-uses-base="@(AiDefaults.UsesBaseUrl(p) ? "1" : "0")">@AiDefaults.Label(p)</option>
                     }
                 </select>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Ten"></label>
-                <input class="form-control" asp-for="Ten" placeholder="VD Gemini chính" />
+                <input class="form-control" asp-for="Ten" placeholder="VD: Gemini chính / OpenRouter dự phòng" />
                 <span class="text-danger small" asp-validation-for="Ten"></span>
             </div>
             <div class="mb-3">
@@ -32,11 +34,22 @@
                 <input class="form-control font-mono" asp-for="Model" id="model" />
                 <div class="form-text">Mặc định: <span class="font-mono" id="defaultModel"></span></div>
             </div>
+            <div class="mb-3 d-none" id="baseUrlWrap">
+                <label class="form-label" asp-for="BaseUrl"></label>
+                <input class="form-control font-mono" asp-for="BaseUrl" id="baseUrl" />
+                <div class="form-text">Mặc định: <span class="font-mono" id="defaultBase"></span></div>
+            </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Khoa"></label>
-                <input class="form-control font-mono" asp-for="Khoa" type="password" autocomplete="off"
-                       placeholder="@(isEdit ? $"Đang lưu khóa …{Model.DuoiKhoa} – để trống nếu không đổi" : "Dán khóa API")" />
+                <div class="input-group">
+                    <input class="form-control font-mono" asp-for="Khoa" id="apiKeyInput" type="password" autocomplete="off"
+                           placeholder="@(isEdit ? $"Đang lưu khóa …{Model.DuoiKhoa} – để trống nếu không đổi" : "Dán khóa API")" />
+                    <button type="button" class="btn btn-outline-success" id="btnProbe">
+                        <i class="bi bi-plug"></i> Thử kết nối
+                    </button>
+                </div>
                 <span class="text-danger small" asp-validation-for="Khoa"></span>
+                <div id="probeResult" class="small mt-1 d-none"></div>
             </div>
             <div class="row g-3 mb-3">
                 <div class="col-6">
@@ -51,11 +64,11 @@
                     </div>
                 </div>
             </div>
-            <div class="alert alert-light border small" id="anthropicNote">
+            <div class="alert alert-light border small d-none" id="anthropicNote">
                 Với Claude Opus 5.5 / Sonnet 5.5 / Fable, hệ thống bật sẵn chế độ <em>dự phòng phía máy chủ</em>:
                 nếu model chính từ chối trả lời, Anthropic tự chuyển sang model dự phòng trong cùng lượt gọi.
             </div>
-            <button class="btn btn-success">Lưu</button>
+            <button class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu</button>
             <a class="btn btn-link" asp-action="Index">Quay lại</a>
         </form>
     </div>
@@ -65,14 +78,54 @@
     <script>
         (function () {
             var sel = document.getElementById('provider');
+            var baseWrap = document.getElementById('baseUrlWrap');
             function sync() {
                 var opt = sel.options[sel.selectedIndex];
                 document.getElementById('defaultModel').textContent = opt.dataset.model;
                 document.getElementById('model').placeholder = opt.dataset.model;
+                var usesBase = opt.dataset.usesBase === '1';
+                baseWrap.classList.toggle('d-none', !usesBase);
+                document.getElementById('defaultBase').textContent = opt.dataset.base || '';
+                document.getElementById('baseUrl').placeholder = opt.dataset.base || '';
                 document.getElementById('anthropicNote').classList.toggle('d-none', sel.value !== 'Anthropic');
             }
             sel.addEventListener('change', sync);
             sync();
+
+            var btn = document.getElementById('btnProbe');
+            var out = document.getElementById('probeResult');
+            btn.addEventListener('click', function () {
+                btn.disabled = true;
+                var orig = btn.innerHTML;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Đang thử...';
+                out.className = 'small mt-1 text-secondary';
+                out.textContent = 'Đang gửi yêu cầu kiểm tra tới nhà cung cấp AI...';
+
+                var form = document.getElementById('aiKeyForm');
+                var fd = new FormData();
+                fd.append('nhaCungCap', sel.value);
+                fd.append('model', document.getElementById('model').value);
+                fd.append('baseUrl', document.getElementById('baseUrl').value);
+                fd.append('khoa', document.getElementById('apiKeyInput').value);
+                @if (Model.Id != null) { <text>fd.append('id', '@Model.Id');</text> }
+                var token = form.querySelector('input[name="__RequestVerificationToken"]');
+                if (token) fd.append('__RequestVerificationToken', token.value);
+
+                fetch('@Url.Action("Probe")', { method: 'POST', body: fd })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        out.className = 'small mt-1 ' + (d.ok ? 'text-success fw-semibold' : 'text-danger');
+                        out.textContent = d.message;
+                    })
+                    .catch(function () {
+                        out.className = 'small mt-1 text-danger';
+                        out.textContent = 'Không gọi được máy chủ kiểm tra.';
+                    })
+                    .finally(function () {
+                        btn.disabled = false;
+                        btn.innerHTML = orig;
+                    });
+            });
         })();
     </script>
 }

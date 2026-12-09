@@ -195,11 +195,20 @@ public sealed class FakeZaloApi : IZaloApi
         return Task.FromResult(ZaloApiResult.Success());
     }
 
+    public Func<string, ZaloTokenResult>? ExchangeResult { get; set; }
+    public ZaloOaProfileResult ProfileResult { get; set; } = new(true, "999888777", "Trạm Sạc Hồng Thanh", 0, null);
+
     public Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct)
     {
         Refreshes++;
         return Task.FromResult(new ZaloTokenResult(true, "token-moi-" + Refreshes, "refresh-moi", 90000, null));
     }
+
+    public Task<ZaloTokenResult> ExchangeAuthCodeAsync(string appId, string appSecret, string code, string codeVerifier, CancellationToken ct) =>
+        Task.FromResult(ExchangeResult?.Invoke(code) ?? new ZaloTokenResult(true, "oauth-access", "oauth-refresh", 90000, null));
+
+    public Task<ZaloOaProfileResult> GetOaProfileAsync(string accessToken, CancellationToken ct) =>
+        Task.FromResult(ProfileResult);
 
     public Task<ZaloApiResult> GetOaInfoAsync(string accessToken, CancellationToken ct) => Task.FromResult(ZaloApiResult.Success("OA"));
 
@@ -840,5 +849,55 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal(2, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.NhacExcel)); // cả 2 chủ đầu tư chưa nhập hôm qua
         Assert.True((await db2.Redemptions.SingleAsync()).DaNhacHetHan);
         Assert.Equal(2, await db2.ScheduledJobRuns.CountAsync());
+    }
+
+    [Fact]
+    public async Task OAuth_pkce_connects_tenant_oa_and_blocks_wrong_user_or_duplicate_oa()
+    {
+        var opts = new ZaloOptions
+        {
+            PublicUrl = "https://tramhub.vn",
+            AppId = "2491946577951111185",
+            AppSecret = "app-secret-test",
+            OaSecret = "oa-webhook-secret",
+        };
+        var dp = DataProtectionProvider.Create("test-oauth-" + Guid.NewGuid());
+        var svc = new ZaloOAuthService(dp, opts, _secrets, _api, _dbf);
+
+        var url = svc.BuildAuthorizeUrl(tenantId: 1, userId: "owner-1", returnUrl: "/Manage/ZaloOa");
+        Assert.StartsWith("https://oauth.zaloapp.com/v4/oa/permission?app_id=2491946577951111185", url);
+        Assert.Contains("redirect_uri=https%3A%2F%2Ftramhub.vn%2Foa%2Fcallback", url);
+        Assert.Contains("code_challenge=", url);
+
+        // Lấy state từ URL
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query);
+        var state = query["state"]!;
+
+        // Sai người dùng → từ chối (chống CSRF)
+        var badUser = await svc.CompleteAsync("auth-code-1", state, null, "owner-khac", 1, false);
+        Assert.False(badUser.Ok);
+
+        // Đúng người dùng → lưu OA riêng cho Tenant 1
+        var ok = await svc.CompleteAsync("auth-code-1", state, null, "owner-1", 1, false);
+        Assert.True(ok.Ok, ok.Message);
+        Assert.Equal("/Manage/ZaloOa", ok.ReturnUrl);
+
+        await using (var db = _dbf.Create())
+        {
+            var saved = await db.ZaloOas.SingleAsync(o => o.TenantId == 1);
+            Assert.Equal("999888777", saved.OaId);
+            Assert.Equal("Trạm Sạc Hồng Thanh", saved.Ten);
+            Assert.Equal("2491946577951111185", saved.AppId);
+            Assert.Equal("oauth-access", _secrets.Unprotect(saved.AccessTokenMaHoa));
+            Assert.Equal("oauth-refresh", _secrets.Unprotect(saved.RefreshTokenMaHoa));
+            Assert.Equal("oa-webhook-secret", _secrets.Unprotect(saved.OaSecretMaHoa));
+        }
+
+        // Chủ đầu tư 2 cố gắn trùng OA ID 999888777 → bị chặn
+        var url2 = svc.BuildAuthorizeUrl(tenantId: 2, userId: "owner-2", returnUrl: "/Manage/ZaloOa");
+        var state2 = System.Web.HttpUtility.ParseQueryString(new Uri(url2).Query)["state"]!;
+        var dup = await svc.CompleteAsync("auth-code-2", state2, null, "owner-2", 2, false);
+        Assert.False(dup.Ok);
+        Assert.Contains("chủ đầu tư khác", dup.Message);
     }
 }

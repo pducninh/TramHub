@@ -27,7 +27,7 @@ public static class ZaloOaAdmin
         WebhookUrl = WebhookUrl(options),
     };
 
-    public static string WebhookUrl(ZaloOptions options) => options.Url("/zalo/webhook");
+    public static string WebhookUrl(ZaloOptions options) => options.Url("/webhook/oa");
 
     /// <summary>Ghi form vào OA. Khóa bí mật / token để trống = giữ nguyên.</summary>
     public static void Apply(ZaloOaFormViewModel vm, ZaloOa oa, ZaloSecretProtector p)

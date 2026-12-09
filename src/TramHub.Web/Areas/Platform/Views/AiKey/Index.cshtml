@@ -1,28 +1,29 @@
 @using TramHub.Infrastructure.Shared.Ai
-@using TramHub.Infrastructure.Loyalty
+@using TramHub.Web.Areas.Platform.Controllers
 @model List<AiKey>
 @{
     ViewData["Title"] = "Khóa AI";
+    var now = DateTime.Now;
+    var testRes = ViewBag.ReceiptTest as AiReceiptTestViewModel;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0">Khóa AI đọc ảnh phiếu sạc</h1>
+    <h1 class="h4 mb-0"><i class="bi bi-cpu text-ev"></i> Khóa AI đọc ảnh phiếu sạc</h1>
     <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm khóa</a>
 </div>
 
 <div class="alert alert-light border small">
-    Hệ thống thử lần lượt các khóa <strong>đang bật</strong> theo độ ưu tiên (số nhỏ trước); khóa lỗi (hết hạn mức, sai khóa, mạng)
-    tự chuyển sang khóa kế tiếp. Không có khóa nào hoạt động thì khách vẫn gửi được phiếu bằng cách tự nhập, phiếu chuyển nhân viên kiểm tra.
-    Khóa lưu mã hóa, chỉ hiện 4 ký tự cuối.
+    Hệ thống thử lần lượt các khóa <strong>đang bật</strong> theo độ ưu tiên (số nhỏ trước); khóa bị <strong>HTTP 429 / hết hạn mức</strong>
+    tự động tạm nghỉ 5–30 phút để các lượt sau bỏ qua ngay sang khóa dự phòng. Hỗ trợ <strong>Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq</strong> và <strong>OpenAI-Compatible</strong> (Ollama / LiteLLM / Proxy).
 </div>
 
 @if (Model.Count == 0)
 {
-    <div class="alert alert-warning">Chưa có khóa AI nào. Bấm <b>Thêm khóa</b> (Google Gemini, OpenAI hoặc Anthropic Claude).</div>
+    <div class="alert alert-warning">Chưa có khóa AI nào. Bấm <b>Thêm khóa</b> để bật tính năng AI đọc ảnh phiếu sạc tự động (khuyên dùng <b>Google Gemini 2.5 Flash</b>).</div>
 }
 else
 {
-    <div class="table-responsive card shadow-sm">
+    <div class="table-responsive card shadow-sm mb-4">
         <table class="table table-hover mb-0">
             <thead class="table-light">
                 <tr><th>Ưu tiên</th><th>Tên</th><th>Nhà cung cấp / model</th><th class="text-end">Lượt gọi</th><th class="text-end">Lỗi</th><th>Lỗi gần nhất</th><th>Trạng thái</th><th></th></tr>
@@ -30,17 +31,44 @@ else
             <tbody>
             @foreach (var k in Model)
             {
+                var cooling = k.DangBat && k.TamNghiDen != null && k.TamNghiDen > now;
                 <tr class="@(k.DangBat ? "" : "text-secondary")">
                     <td>@k.UuTien</td>
                     <td class="fw-semibold">@k.Ten<div class="small text-secondary font-mono">…@k.DuoiKhoa</div></td>
-                    <td>@AiDefaults.Label(k.NhaCungCap)<div class="small text-secondary font-mono">@k.Model</div></td>
+                    <td>
+                        @AiDefaults.Label(k.NhaCungCap)
+                        <div class="small text-secondary font-mono">@k.Model</div>
+                        @if (!string.IsNullOrEmpty(k.BaseUrl))
+                        {
+                            <div class="small text-secondary font-mono text-truncate" style="max-width:220px" title="@k.BaseUrl">@k.BaseUrl</div>
+                        }
+                    </td>
                     <td class="text-end">@k.SoLanGoi.ToString("N0")<div class="small text-secondary">@k.LanGoiCuoi?.ToString("dd/MM HH:mm")</div></td>
                     <td class="text-end">@k.SoLanLoi.ToString("N0")</td>
                     <td class="small" style="max-width:280px">
                         @if (k.LoiCuoi != null) { <span class="text-danger">@k.LanLoiCuoi?.ToString("dd/MM HH:mm"): @k.LoiCuoi</span> }
                     </td>
-                    <td>@(k.DangBat ? Html.Raw("<span class=\"badge bg-success\">Bật</span>") : Html.Raw("<span class=\"badge bg-secondary\">Tắt</span>"))</td>
+                    <td>
+                        @if (!k.DangBat)
+                        {
+                            <span class="badge bg-secondary">Tắt</span>
+                        }
+                        else if (cooling)
+                        {
+                            <span class="badge bg-warning text-dark">Tạm nghỉ đến @k.TamNghiDen?.ToString("HH:mm")</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Sẵn sàng</span>
+                        }
+                    </td>
                     <td class="text-end text-nowrap">
+                        @if (cooling)
+                        {
+                            <form asp-action="ResetCooldown" asp-route-id="@k.Id" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-outline-warning" title="Mở lại ngay"><i class="bi bi-arrow-clockwise"></i></button>
+                            </form>
+                        }
                         <form asp-action="Test" asp-route-id="@k.Id" method="post" class="d-inline" data-loading="Đang thử...">
                             <button class="btn btn-sm btn-outline-success"><i class="bi bi-plug"></i> Kiểm tra</button>
                         </form>
@@ -58,3 +86,43 @@ else
         </table>
     </div>
 }
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-image text-ev"></i> Thử đọc ảnh phiếu sạc thật (kiểm tra luồng AI Vision)
+    </div>
+    <div class="card-body">
+        <form asp-action="TestReceipt" method="post" enctype="multipart/form-data" class="row g-2 align-items-center" data-loading="Đang gọi AI đọc ảnh...">
+            <div class="col-12 col-md-8">
+                <input type="file" name="anh" accept="image/*" class="form-control" required />
+            </div>
+            <div class="col-12 col-md-4">
+                <button type="submit" class="btn btn-ev w-100"><i class="bi bi-magic"></i> Đọc thử ảnh phiếu sạc</button>
+            </div>
+        </form>
+
+        @if (testRes != null)
+        {
+            <hr />
+            @if (!testRes.Ok)
+            {
+                <div class="alert alert-danger mb-0"><i class="bi bi-exclamation-triangle"></i> @testRes.Error</div>
+            }
+            else if (testRes.Data != null)
+            {
+                <div class="alert alert-success py-2 small">
+                    <i class="bi bi-check-circle-fill"></i> Đọc thành công qua <strong>@testRes.Provider</strong> (<code class="font-mono">@testRes.Model</code>)
+                </div>
+                <div class="row g-2 small">
+                    <div class="col-6 col-md-4"><span class="text-secondary">Là phiếu sạc:</span> <strong>@(testRes.Data.LaPhieuSac == true ? "Đúng" : "Không")</strong></div>
+                    <div class="col-6 col-md-4"><span class="text-secondary">Mã phiên:</span> <strong class="font-mono">@testRes.Data.MaPhien</strong></div>
+                    <div class="col-6 col-md-4"><span class="text-secondary">Số kWh:</span> <strong>@testRes.Data.Kwh</strong></div>
+                    <div class="col-6 col-md-4"><span class="text-secondary">Tổng tiền:</span> <strong>@testRes.Data.TongTien?.ToString("N0") đ</strong></div>
+                    <div class="col-6 col-md-4"><span class="text-secondary">Bắt đầu:</span> <strong>@testRes.Data.BatDau?.ToString("dd/MM/yyyy HH:mm")</strong></div>
+                    <div class="col-6 col-md-4"><span class="text-secondary">Kết thúc:</span> <strong>@testRes.Data.KetThuc?.ToString("dd/MM/yyyy HH:mm")</strong></div>
+                    <div class="col-12"><span class="text-secondary">Địa chỉ trạm:</span> <strong>@testRes.Data.DiaChi</strong></div>
+                </div>
+            }
+        }
+    </div>
+</div>

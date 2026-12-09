@@ -63,8 +63,9 @@ public class TichDiemController : Controller
 
     [HttpPost("/TichDiem/Gui"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Upload)]
     [RequestSizeLimit(MaxImageBytes + 64 * 1024)]
-    public async Task<IActionResult> Gui(string? soDienThoai, string? maTram, IFormFile? anh, CancellationToken ct)
+    public async Task<IActionResult> Gui(string? soDienThoai, string? maTram, string? tenantSlug, IFormFile? anh, CancellationToken ct)
     {
+        var slug = string.IsNullOrWhiteSpace(tenantSlug) ? null : TextNormalizer.Slug(tenantSlug);
         var form = new GuiPhieuViewModel { SoDienThoai = soDienThoai, MaTram = maTram };
         Station? station = null;
         if (!string.IsNullOrWhiteSpace(maTram))
@@ -74,9 +75,9 @@ public class TichDiemController : Controller
         }
 
         var phone = TextNormalizer.Phone(soDienThoai);
-        if (phone == null) return GuiLoi(form, "Số điện thoại chưa đúng. Vui lòng nhập số di động 10 chữ số (VD 0912345678).");
-        if (anh == null || anh.Length == 0) return GuiLoi(form, "Vui lòng chọn ảnh chụp màn hình chi tiết phiên sạc.");
-        if (anh.Length > MaxImageBytes) return GuiLoi(form, "Ảnh quá lớn (tối đa 8 MB).");
+        if (phone == null) return GuiLoi(form, "Số điện thoại chưa đúng. Vui lòng nhập số di động 10 chữ số (VD 0912345678).", slug);
+        if (anh == null || anh.Length == 0) return GuiLoi(form, "Vui lòng chọn ảnh chụp màn hình chi tiết phiên sạc.", slug);
+        if (anh.Length > MaxImageBytes) return GuiLoi(form, "Ảnh quá lớn (tối đa 8 MB).", slug);
 
         byte[] bytes;
         using (var ms = new MemoryStream())
@@ -85,13 +86,13 @@ public class TichDiemController : Controller
             bytes = ms.ToArray();
         }
         var kind = ImageKinds.Detect(bytes);
-        if (kind == null) return GuiLoi(form, "Tệp không phải ảnh JPG, PNG hoặc WEBP.");
+        if (kind == null) return GuiLoi(form, "Tệp không phải ảnh JPG, PNG hoặc WEBP.", slug);
 
         var sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         await using (var db = _dbf.Create())
         {
             if (await db.PointClaims.AnyAsync(c => c.AnhSha256 == sha, ct))
-                return GuiLoi(form, "Ảnh này đã được gửi tích điểm trước đó.");
+                return GuiLoi(form, "Ảnh này đã được gửi tích điểm trước đó.", slug);
         }
 
         CleanupTemp();
@@ -112,12 +113,12 @@ public class TichDiemController : Controller
         if (ai.Success && ai.Data!.LaPhieuSac == false)
         {
             TryDelete(temp);
-            return GuiLoi(form, "Ảnh không phải màn hình chi tiết phiên sạc. Vui lòng mở ứng dụng VinFast → Lịch sử sạc → chọn phiên → chụp màn hình chi tiết.");
+            return GuiLoi(form, "Ảnh không phải màn hình chi tiết phiên sạc. Vui lòng mở ứng dụng VinFast → Lịch sử sạc → chọn phiên → chụp màn hình chi tiết.", slug);
         }
         if (ai.Success && await _claims.IsClaimedAsync(ai.Data!.MaPhien))
         {
             TryDelete(temp);
-            return GuiLoi(form, $"Phiên sạc {SessionIdDecoder.Normalize(ai.Data.MaPhien)} đã được tích điểm trước đó.");
+            return GuiLoi(form, $"Phiên sạc {SessionIdDecoder.Normalize(ai.Data.MaPhien)} đã được tích điểm trước đó.", slug);
         }
 
         var draft = new ClaimDraft
@@ -126,6 +127,7 @@ public class TichDiemController : Controller
             TempFile = Path.GetFileName(temp),
             Sha256 = sha,
             StationId = station?.Id,
+            TenantSlug = slug,
             AiOk = ai.Success,
             AiJson = ai.Json,
             AiProvider = ai.Provider,
@@ -201,16 +203,19 @@ public class TichDiemController : Controller
             KhachMoi = result.KhachMoi,
             DaKichHoat = result.Customer?.DaKichHoat == true,
             SoDienThoaiChe = Masking.Phone(draft.Phone),
+            TenantSlug = draft.TenantSlug,
         };
         TempData["KetQuaPhieu"] = JsonSerializer.Serialize(kq);
         return RedirectToAction(nameof(KetQua));
     }
 
     [HttpGet("/TichDiem/KetQua")]
-    public IActionResult KetQua()
+    public async Task<IActionResult> KetQua()
     {
         if (TempData["KetQuaPhieu"] is not string json) return RedirectToAction(nameof(Index));
-        return View(JsonSerializer.Deserialize<KetQuaPhieuViewModel>(json));
+        var kq = JsonSerializer.Deserialize<KetQuaPhieuViewModel>(json)!;
+        await AttachZaloShellAsync(kq.TenantSlug);
+        return View(kq);
     }
 
     // ---------------------------------------------------------------
@@ -218,6 +223,7 @@ public class TichDiemController : Controller
     private async Task FillConfirmAsync(XacNhanPhieuViewModel vm, ClaimDraft draft)
     {
         vm.Token = _drafts.Protect(draft);
+        vm.TenantSlug = draft.TenantSlug;
         vm.SoDienThoai = draft.Phone;
         vm.AiDocDuoc = draft.AiOk;
         var c = await _claims.FindCustomerAsync(draft.Phone);
@@ -225,6 +231,16 @@ public class TichDiemController : Controller
         vm.TenKhachChe = c?.HoTen == null ? null : Masking.Name(c.HoTen);
         if (draft.StationId is int sid) vm.TenTram = (await _claims.GetStationAsync(sid))?.TenTram;
         vm.DiemUocTinh = PointRules.FromKwh(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0);
+        await AttachZaloShellAsync(draft.TenantSlug);
+    }
+
+    private async Task AttachZaloShellAsync(string? tenantSlug)
+    {
+        if (string.IsNullOrWhiteSpace(tenantSlug)) return;
+        await using var db = _dbf.Create();
+        var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Slug == tenantSlug && t.DangHoatDong);
+        if (tenant != null)
+            ViewData["ZaloShell"] = ZaloAppShell.From(tenant, "tich-diem", false);
     }
 
     private static ReceiptData Build(XacNhanPhieuViewModel p, ReceiptData ai, out string? error)
@@ -272,8 +288,14 @@ public class TichDiemController : Controller
         return await db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.MaTram == c && s.DangHoatDong);
     }
 
-    private IActionResult GuiLoi(GuiPhieuViewModel vm, string message)
+    private IActionResult GuiLoi(GuiPhieuViewModel vm, string message, string? tenantSlug = null)
     {
+        if (!string.IsNullOrWhiteSpace(tenantSlug))
+        {
+            TempData["ZaloAppError"] = message;
+            TempData["ZaloAppPhone"] = vm.SoDienThoai;
+            return Redirect($"/s/{tenantSlug}");
+        }
         vm.Loi = message;
         return View("Index", vm);
     }

@@ -2,7 +2,8 @@
 @model XacNhanPhieuViewModel
 @{
     ViewData["Title"] = "Xác nhận phiếu";
-    Layout = "_LayoutKhach";
+    Layout = ViewData["ZaloShell"] != null ? "_LayoutZaloApp" : "_LayoutKhach";
+    var backUrl = string.IsNullOrEmpty(Model.TenantSlug) ? "/TichDiem" : $"/s/{Model.TenantSlug}";
 }
 
 <h1 class="h4 mb-3">Xác nhận phiếu tích điểm</h1>
@@ -114,5 +115,5 @@
     <button type="submit" formaction="/TichDiem/XacNhan" class="btn btn-success btn-lg w-100">
         <i class="bi bi-check2-circle"></i> @(Model.KhachMoi ? "Tạo tài khoản & gửi phiếu" : "Đúng là tôi – gửi phiếu")
     </button>
-    <a class="btn btn-link w-100 mt-2" href="/TichDiem">Hủy, gửi ảnh khác</a>
+    <a class="btn btn-link w-100 mt-2" href="@backUrl">Hủy, gửi ảnh khác</a>
 </form>

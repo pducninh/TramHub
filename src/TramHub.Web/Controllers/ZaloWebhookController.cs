@@ -28,10 +28,10 @@ public class ZaloWebhookController : Controller
         _log = log;
     }
 
-    [HttpGet("/zalo/webhook")]
+    [HttpGet("/zalo/webhook"), HttpGet("/webhook/oa")]
     public IActionResult Ping() => Content("TramHub Zalo webhook");
 
-    [HttpPost("/zalo/webhook"), RequestSizeLimit(512 * 1024)]
+    [HttpPost("/zalo/webhook"), HttpPost("/webhook/oa"), RequestSizeLimit(512 * 1024)]
     public async Task<IActionResult> Receive()
     {
         string body;

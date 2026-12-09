@@ -16,6 +16,8 @@ public sealed record ZaloApiResult(bool Ok, int Error, string? Message)
 
 public sealed record ZaloTokenResult(bool Ok, string? AccessToken, string? RefreshToken, int ExpiresIn, string? Error);
 
+public sealed record ZaloOaProfileResult(bool Ok, string? OaId, string? Name, int Error, string? Message);
+
 /// <summary>Các lệnh gọi Zalo OA Open API (tách interface để kiểm thử không cần mạng).</summary>
 public interface IZaloApi
 {
@@ -26,6 +28,12 @@ public interface IZaloApi
     Task<ZaloApiResult> RequestUserInfoAsync(string accessToken, string userId, string title, string subtitle, string imageUrl, CancellationToken ct);
 
     Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct);
+
+    /// <summary>Đổi authorization_code (OAuth v4 PKCE) lấy access_token + refresh_token của OA.</summary>
+    Task<ZaloTokenResult> ExchangeAuthCodeAsync(string appId, string appSecret, string code, string codeVerifier, CancellationToken ct);
+
+    /// <summary>Lấy OA ID và tên OA từ access_token (dùng sau khi cấp quyền OAuth v4).</summary>
+    Task<ZaloOaProfileResult> GetOaProfileAsync(string accessToken, CancellationToken ct);
 
     /// <summary>Thông tin OA (kiểm tra kết nối). Message = tên OA, kèm OA ID.</summary>
     Task<ZaloApiResult> GetOaInfoAsync(string accessToken, CancellationToken ct);
@@ -109,18 +117,30 @@ public sealed class ZaloApiClient : IZaloApi
             },
         }, ct);
 
-    public async Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct)
+    public Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct) =>
+        RequestOAuthTokenAsync(appSecret, new Dictionary<string, string>
+        {
+            ["refresh_token"] = refreshToken,
+            ["app_id"] = appId,
+            ["grant_type"] = "refresh_token",
+        }, "Làm mới token Zalo lỗi", ct);
+
+    public Task<ZaloTokenResult> ExchangeAuthCodeAsync(string appId, string appSecret, string code, string codeVerifier, CancellationToken ct) =>
+        RequestOAuthTokenAsync(appSecret, new Dictionary<string, string>
+        {
+            ["code"] = code,
+            ["app_id"] = appId,
+            ["grant_type"] = "authorization_code",
+            ["code_verifier"] = codeVerifier,
+        }, "Đổi mã OAuth Zalo lỗi", ct);
+
+    private async Task<ZaloTokenResult> RequestOAuthTokenAsync(string appSecret, Dictionary<string, string> form, string logMsg, CancellationToken ct)
     {
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, "https://oauth.zaloapp.com/v4/oa/access_token")
             {
-                Content = new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["refresh_token"] = refreshToken,
-                    ["app_id"] = appId,
-                    ["grant_type"] = "refresh_token",
-                }),
+                Content = new FormUrlEncodedContent(form),
             };
             req.Headers.Add("secret_key", appSecret);
             using var resp = await _http.SendAsync(req, ct);
@@ -130,17 +150,17 @@ public sealed class ZaloApiClient : IZaloApi
             var access = ReadString(r, "access_token");
             if (string.IsNullOrEmpty(access))
                 return new ZaloTokenResult(false, null, null, 0,
-                    $"{ReadString(r, "error_description") ?? ReadString(r, "error_name") ?? "Zalo từ chối làm mới token"} (mã {ReadInt(r, "error")})");
+                    $"{ReadString(r, "error_description") ?? ReadString(r, "error_name") ?? "Zalo từ chối cấp token"} (mã {ReadInt(r, "error")})");
             return new ZaloTokenResult(true, access, ReadString(r, "refresh_token"), ReadInt(r, "expires_in") is > 0 and var e ? e : 3600, null);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
-            _log.LogWarning(ex, "Làm mới token Zalo lỗi");
+            _log.LogWarning(ex, "{Msg}", logMsg);
             return new ZaloTokenResult(false, null, null, 0, "Không kết nối được máy chủ Zalo.");
         }
     }
 
-    public async Task<ZaloApiResult> GetOaInfoAsync(string accessToken, CancellationToken ct)
+    public async Task<ZaloOaProfileResult> GetOaProfileAsync(string accessToken, CancellationToken ct)
     {
         try
         {
@@ -149,15 +169,27 @@ public sealed class ZaloApiClient : IZaloApi
             using var resp = await _http.SendAsync(req, ct);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
             var err = ReadInt(doc.RootElement, "error");
-            if (err != 0) return ZaloApiResult.Fail(err, ReadString(doc.RootElement, "message"));
+            if (err != 0) return new ZaloOaProfileResult(false, null, null, err, ReadString(doc.RootElement, "message"));
             var data = doc.RootElement.GetProperty("data");
-            return ZaloApiResult.Success($"{ReadString(data, "name")} (OA ID {ReadString(data, "oa_id")})");
+            var oaId = ReadString(data, "oa_id");
+            var name = ReadString(data, "name");
+            if (string.IsNullOrEmpty(oaId))
+                return new ZaloOaProfileResult(false, null, null, -1, "Zalo không trả về OA ID.");
+            return new ZaloOaProfileResult(true, oaId, name, 0, null);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or KeyNotFoundException)
         {
             _log.LogWarning(ex, "Lấy thông tin OA lỗi");
-            return ZaloApiResult.Fail(-1, "Không kết nối được máy chủ Zalo.");
+            return new ZaloOaProfileResult(false, null, null, -1, "Không kết nối được máy chủ Zalo.");
         }
+    }
+
+    public async Task<ZaloApiResult> GetOaInfoAsync(string accessToken, CancellationToken ct)
+    {
+        var p = await GetOaProfileAsync(accessToken, ct);
+        return p.Ok
+            ? ZaloApiResult.Success($"{p.Name} (OA ID {p.OaId})")
+            : ZaloApiResult.Fail(p.Error, p.Message);
     }
 
     public async Task<byte[]?> DownloadAsync(string url, long maxBytes, CancellationToken ct)

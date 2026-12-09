@@ -7,6 +7,8 @@ public class Tenant
 {
     public int Id { get; set; }
     public string Ten { get; set; } = string.Empty;
+    /// <summary>Đường dẫn ngắn dùng cho Menu Zalo OA (/s/{slug}), duy nhất toàn nền tảng.</summary>
+    public string? Slug { get; set; }
     public string? NguoiLienHe { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Email { get; set; }

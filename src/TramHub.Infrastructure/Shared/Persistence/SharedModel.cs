@@ -25,6 +25,8 @@ internal sealed class SharedModel :
     public void Configure(EntityTypeBuilder<Tenant> e)
     {
         e.Property(x => x.Ten).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Slug).HasMaxLength(80).IsUnicode(false);
+        e.HasIndex(x => x.Slug).IsUnique().HasFilter("[Slug] IS NOT NULL");
         e.Property(x => x.NguoiLienHe).HasMaxLength(150);
         e.Property(x => x.SoDienThoai).HasMaxLength(20);
         e.Property(x => x.Email).HasMaxLength(150);
@@ -103,6 +105,7 @@ internal sealed class SharedModel :
     {
         e.Property(x => x.Ten).HasMaxLength(100).IsRequired();
         e.Property(x => x.Model).HasMaxLength(100).IsRequired();
+        e.Property(x => x.BaseUrl).HasMaxLength(300).IsUnicode(false);
         e.Property(x => x.KhoaMaHoa).HasMaxLength(2000).IsRequired();
         e.Property(x => x.DuoiKhoa).HasMaxLength(8);
         e.Property(x => x.LoiCuoi).HasMaxLength(500);

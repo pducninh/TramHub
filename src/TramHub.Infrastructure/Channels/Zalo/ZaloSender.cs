@@ -9,11 +9,24 @@ namespace TramHub.Infrastructure.Channels.Zalo;
 
 public sealed class ZaloOptions
 {
-    /// <summary>Địa chỉ công khai của trang (VD https://tichdiem.vn) — dùng cho link trong tin Zalo.</summary>
+    /// <summary>Địa chỉ công khai của trang (VD https://tramhub.vn) — dùng cho link trong tin Zalo và OAuth callback.</summary>
     public string PublicUrl { get; set; } = "http://localhost:5062";
+
+    /// <summary>ID ứng dụng Zalo của nền tảng (dùng cho kết nối 1 chạm OAuth v4 nhiều OA).</summary>
+    public string? AppId { get; set; }
+
+    /// <summary>Khóa bí mật của ứng dụng Zalo nền tảng (lưu ở cấu hình máy chủ / biến môi trường).</summary>
+    public string? AppSecret { get; set; }
+
+    /// <summary>OA Secret Key (mục Webhook của ứng dụng Zalo nền tảng) — tự gắn cho các OA nối qua OAuth.</summary>
+    public string? OaSecret { get; set; }
 
     /// <summary>Tác vụ nền xử lý Zalo (tắt khi kiểm thử).</summary>
     public bool WorkerEnabled { get; set; } = true;
+
+    public bool HasPlatformApp => !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrWhiteSpace(AppSecret);
+
+    public string OAuthCallbackUrl => Url("/oa/callback");
 
     public string Url(string path) => PublicUrl.TrimEnd('/') + "/" + path.TrimStart('/');
 }

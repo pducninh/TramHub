@@ -1,0 +1,61 @@
+using TramHub.Core.Loyalty;
+using TramHub.Core.Shared;
+
+namespace TramHub.Web.Models;
+
+/// <summary>Thông tin khung giao diện Zalo In-App Browser (dùng cho _LayoutZaloApp + Bottom Nav).</summary>
+public sealed class ZaloAppShell
+{
+    public int TenantId { get; set; }
+    public string TenantSlug { get; set; } = string.Empty;
+    public string TenantName { get; set; } = string.Empty;
+    public bool EnableLoyalty { get; set; }
+    public bool EnablePos { get; set; }
+    public bool EnableCarWashIoT { get; set; }
+    /// <summary>Tab đang chọn: "tich-diem" | "rewards" | "carwash".</summary>
+    public string ActiveTab { get; set; } = "tich-diem";
+    public bool DaDangNhap { get; set; }
+
+    public string UrlTichDiem => $"/s/{TenantSlug}";
+    public string UrlRewards => $"/s/{TenantSlug}/rewards";
+    public string UrlCarWash => $"/s/{TenantSlug}/carwash";
+
+    public static ZaloAppShell From(Tenant t, string activeTab, bool daDangNhap) => new()
+    {
+        TenantId = t.Id,
+        TenantSlug = t.Slug ?? string.Empty,
+        TenantName = t.Ten,
+        EnableLoyalty = t.EnableLoyalty,
+        EnablePos = t.EnablePos,
+        EnableCarWashIoT = t.EnableCarWashIoT,
+        ActiveTab = activeTab,
+        DaDangNhap = daDangNhap,
+    };
+}
+
+public sealed class ZaloAppTichDiemViewModel
+{
+    public ZaloAppShell Shell { get; set; } = null!;
+    public string? MaTram { get; set; }
+    public string? TenTram { get; set; }
+    public List<Station> TramHoatDong { get; set; } = new();
+    public string? SoDienThoai { get; set; }
+    public string? Loi { get; set; }
+}
+
+public sealed class ZaloAppRewardsViewModel
+{
+    public ZaloAppShell Shell { get; set; } = null!;
+    public bool DaDangNhap { get; set; }
+    public int? SoDu { get; set; }
+    public string? SoDienThoai { get; set; }
+    public List<Reward> Qua { get; set; } = new();
+}
+
+public sealed class ZaloAppCarWashViewModel
+{
+    public ZaloAppShell Shell { get; set; } = null!;
+    public bool DaDangNhap { get; set; }
+    public int? SoDu { get; set; }
+    public List<Station> TramHoatDong { get; set; } = new();
+}

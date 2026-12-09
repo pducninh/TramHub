@@ -1,0 +1,87 @@
+@model ZaloAppTichDiemViewModel
+@{
+    ViewData["Title"] = "Tích điểm sạc";
+    Layout = "_LayoutZaloApp";
+}
+
+@if (!Model.Shell.EnableLoyalty)
+{
+    <div class="card zalo-card shadow-sm text-center p-4 mt-2">
+        <div class="mb-2"><i class="bi bi-pause-circle text-secondary display-5"></i></div>
+        <h1 class="h5 fw-bold">Tích điểm đang tạm ngưng</h1>
+        <p class="text-secondary small mb-0">Trạm hiện chưa bật tính năng tích điểm sạc. Vui lòng liên hệ nhân viên trạm để được hỗ trợ.</p>
+    </div>
+}
+else
+{
+    <div class="mb-3">
+        <h1 class="h5 fw-bold mb-1"><i class="bi bi-lightning-charge-fill text-ev"></i> Tích điểm phiên sạc</h1>
+        <p class="text-secondary small mb-0">1 kWh = 1 điểm · Gửi ảnh chụp màn hình sạc VinFast trong 7 ngày.</p>
+    </div>
+
+    @if (Model.Loi != null)
+    {
+        <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle-fill"></i> @Model.Loi</div>
+    }
+
+    <form asp-controller="TichDiem" asp-action="Gui" method="post" enctype="multipart/form-data" data-loading="Đang đọc ảnh, vui lòng chờ...">
+        <input type="hidden" name="tenantSlug" value="@Model.Shell.TenantSlug" />
+
+        @if (Model.TramHoatDong.Count == 1)
+        {
+            <input type="hidden" name="maTram" value="@Model.MaTram" />
+            <div class="alert alert-success py-2 small mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-geo-alt-fill"></i>
+                <span>Trạm: <strong>@Model.TenTram</strong></span>
+            </div>
+        }
+        else if (Model.TramHoatDong.Count > 1)
+        {
+            <div class="card zalo-card shadow-sm mb-3">
+                <div class="card-body py-3">
+                    <label class="form-label fw-semibold small mb-1" for="maTram">Chọn trạm sạc (không bắt buộc)</label>
+                    <select class="form-select form-select-lg" id="maTram" name="maTram">
+                        <option value="">Tự nhận diện theo ảnh</option>
+                        @foreach (var s in Model.TramHoatDong)
+                        {
+                            <option value="@s.MaTram" selected="@(s.MaTram == Model.MaTram)">@s.TenTram</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        }
+
+        <div class="card zalo-card shadow-sm mb-3">
+            <div class="card-body py-3">
+                <label class="form-label fw-semibold mb-1" for="soDienThoai">Số điện thoại của bạn</label>
+                <input class="form-control form-control-lg" id="soDienThoai" name="soDienThoai" value="@Model.SoDienThoai"
+                       data-phone-persist="1"
+                       type="tel" inputmode="numeric" autocomplete="tel" placeholder="VD: 0912345678" required />
+                <div class="form-text">Hệ thống tự ghi nhớ số cho lần gửi sau.</div>
+            </div>
+        </div>
+
+        <div class="card zalo-card shadow-sm mb-3">
+            <div class="card-body py-3">
+                <label class="form-label fw-semibold mb-2">Ảnh chụp màn hình phiên sạc</label>
+                <label class="zalo-drop-zone d-flex" for="anh">
+                    <img id="preview" class="d-none mb-2" alt="Ảnh đã chọn" />
+                    <div id="pickText">
+                        <i class="bi bi-images fs-1 text-ev"></i>
+                        <div class="fw-semibold mt-1">Bấm để chọn ảnh từ thư viện</div>
+                        <div class="small text-secondary">Chụp màn hình chi tiết phiên sạc trên app VinFast</div>
+                    </div>
+                    <input class="zalo-file-input" type="file" id="anh" name="anh" accept="image/*"
+                           data-receipt-preview="preview" data-receipt-text="pickText" required />
+                </label>
+                <div class="form-text mt-2">
+                    Mở app VinFast → <strong>Lịch sử sạc</strong> → chọn phiên → chụp rõ <em>Mã dịch vụ</em>, giờ sạc và số kWh.
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-ev btn-lg w-100 zalo-btn-main">
+            <i class="bi bi-send-fill"></i> Gửi phiếu tích điểm
+        </button>
+    </form>
+}

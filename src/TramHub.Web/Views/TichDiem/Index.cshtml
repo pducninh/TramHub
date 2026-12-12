@@ -6,6 +6,11 @@
 
 <h1 class="h4 mb-1"><i class="bi bi-lightning-charge-fill text-success"></i> Tích điểm phiên sạc</h1>
 <p class="text-secondary mb-3">1 kWh = 1 điểm. Gửi ảnh chụp màn hình chi tiết phiên sạc trong ứng dụng VinFast trong vòng 7 ngày.</p>
+<div class="claim-wizard-head mb-3" aria-label="Các bước gửi phiếu">
+    <span class="claim-wizard-step active"><b>1</b> Số điện thoại</span>
+    <span class="claim-wizard-step"><b>2</b> Chọn ảnh</span>
+    <span class="claim-wizard-step"><b>3</b> Gửi phiếu</span>
+</div>
 
 @if (Model.TenTram != null)
 {
@@ -33,13 +38,17 @@
             <label class="form-label fw-semibold">Ảnh chụp màn hình phiên sạc</label>
             <label class="drop-zone position-relative d-block" for="anh">
                 <img id="preview" class="d-none mb-2" alt="Ảnh đã chọn" />
-                <div id="pickText"><i class="bi bi-image fs-1 text-success"></i><br />Bấm để chọn ảnh</div>
+                <div id="pickText">
+                    <i class="bi bi-image fs-1 text-success"></i><br />Bấm để chọn ảnh
+                    <div class="small fw-semibold text-secondary mt-2" id="claimImageStatus" role="status" aria-live="polite">Chưa chọn ảnh</div>
+                </div>
                 <input class="zalo-file-input" type="file" id="anh" name="anh" accept="image/*"
                        data-receipt-preview="preview" data-receipt-text="pickText" required />
             </label>
-            <div class="form-text">
-                Mở ứng dụng VinFast → <strong>Lịch sử sạc</strong> → chọn phiên → chụp màn hình có đủ <em>Mã dịch vụ</em>, giờ, số kWh và địa chỉ trạm.
+            <div class="form-text mb-2">
+                App VinFast → <strong>Pin và Sạc</strong> → <strong>Lịch sử sạc</strong> → chọn phiên → chụp màn hình.
             </div>
+            <partial name="Site/_HuongDanChupAnh" model="@(new GuideBlockModel("hd-tichdiem", true))" />
         </div>
     </div>
 

@@ -20,6 +20,25 @@ public class DashboardViewModel
     public List<StationStat> TheoTram { get; set; } = new();
     public int PhieuCanXemLai { get; set; }
     public int PhieuChoDoiSoat { get; set; }
+
+    /// <summary>Tóm tắt Rửa xe IoT — chỉ có khi chủ đầu tư bật module CarWash.</summary>
+    public CarWashDashboardSummary? RuaXe { get; set; }
+}
+
+public sealed class CarWashDashboardSummary
+{
+    public int TongKhoang { get; set; }
+    public int KhoangOnline { get; set; }
+    public int KhoangDangRua { get; set; }
+    public int YeuCauChoThanhToan { get; set; }
+    public int LuotHomNay { get; set; }
+    public decimal DoanhThuHomNay { get; set; }
+    public int DiemHomNay { get; set; }
+    public int Luot30Ngay { get; set; }
+    public decimal DoanhThu30Ngay { get; set; }
+    public decimal ChiPhi30Ngay { get; set; }
+    public decimal LoiNhuan30Ngay => DoanhThu30Ngay - ChiPhi30Ngay;
+    public int Diem30Ngay { get; set; }
 }
 
 public record DayStat(DateTime Ngay, int SoPhien, decimal Kwh);
@@ -73,6 +92,13 @@ public class StationFormViewModel
     [StringLength(20)]
     [Display(Name = "Số điện thoại của trạm (hiện công khai)")]
     public string? SoDienThoai { get; set; }
+
+    [StringLength(300)]
+    [Display(Name = "Link hoặc OA ID Zalo OA riêng của trạm")]
+    public string? ZaloOaUrl { get; set; }
+
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public string? ZaloOaUrlChuDauTu { get; set; }
 
     [StringLength(500)]
     [Display(Name = "Giới thiệu ngắn")]

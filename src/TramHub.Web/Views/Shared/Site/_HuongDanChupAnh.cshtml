@@ -1,0 +1,58 @@
+@model GuideBlockModel
+@{
+    // Vị trí khung khoanh (theo % ảnh 472×1024) khớp với ảnh mẫu trong wwwroot/img/huong-dan/.
+    var steps = new[]
+    {
+        new { Img = "buoc-1.jpg", Title = "Mở app VinFast → bấm “Pin và Sạc”", Caption = "Ô có biểu tượng viên pin, ngay dưới mục Hệ thống điều hòa.",
+              Box = "left:3%;top:64.6%;width:46.2%;height:9.2%", Tag = "left:5%;top:59.4%", TagText = "▼ Bấm vào đây", Ok = false },
+        new { Img = "buoc-2.jpg", Title = "Bấm “Lịch sử sạc”", Caption = "Ô bên phải, hàng đầu tiên.",
+              Box = "left:49.2%;top:51.8%;width:48.2%;height:10.6%", Tag = "right:4%;top:46.6%", TagText = "▼ Bấm vào đây", Ok = false },
+        new { Img = "buoc-3.jpg", Title = "Chọn phiên “Đã sạc xong” vừa rồi", Caption = "Phiên mới nhất, đúng tên trạm bạn vừa sạc.",
+              Box = "left:2%;top:14.4%;width:96%;height:13.4%", Tag = "right:4%;top:28.6%", TagText = "▲ Chọn phiên này", Ok = false },
+        new { Img = "buoc-4.jpg", Title = "Chụp màn hình trang chi tiết", Caption = "Thấy rõ: ngày giờ, tên trạm, mã dịch vụ và số kWh.",
+              Box = "left:3%;top:11%;width:94%;height:28%", Tag = "left:4%;right:4%;top:39.8%", TagText = "✓ Chụp đủ phần này", Ok = true },
+    };
+    var bodyId = Model.Id + "-body";
+}
+
+<div class="guide-block" id="@Model.Id">
+    @if (Model.Collapsible)
+    {
+        <button type="button" class="guide-toggle" data-bs-toggle="collapse" data-bs-target="#@bodyId" aria-expanded="false" aria-controls="@bodyId">
+            <i class="bi bi-question-circle-fill"></i>
+            <span>Chưa biết lấy ảnh? <strong>Xem 4 bước (30 giây)</strong></span>
+            <i class="bi bi-chevron-down ms-auto"></i>
+        </button>
+    }
+
+    <div class="@(Model.Collapsible ? "collapse" : "")" id="@bodyId">
+        <div class="guide-steps" tabindex="0" aria-label="Các bước lấy ảnh phiên sạc, vuốt ngang để xem tiếp">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                var s = steps[i];
+                <figure class="guide-step">
+                    <div class="guide-step-head">
+                        <span class="guide-num">@(i + 1)</span>
+                        <span class="guide-title">@s.Title</span>
+                    </div>
+                    <div class="guide-phone">
+                        <img src="~/img/huong-dan/@s.Img" asp-append-version="true" width="472" height="1024" loading="lazy" alt="Bước @(i + 1): @s.Title" />
+                        <span class="guide-box @(s.Ok ? "ok" : "")" style="@s.Box"></span>
+                        <span class="guide-tag @(s.Ok ? "ok" : "")" style="@s.Tag">@s.TagText</span>
+                    </div>
+                    <figcaption>
+                        @s.Caption
+                        <span class="guide-demo">Ảnh minh họa</span>
+                    </figcaption>
+                </figure>
+            }
+        </div>
+        <div class="guide-swipe-hint"><i class="bi bi-arrow-left-right"></i> Vuốt ngang để xem các bước</div>
+
+        <ul class="guide-tips">
+            <li><i class="bi bi-check-circle-fill"></i> Chụp <strong>thẳng màn hình điện thoại</strong>, không chụp qua máy khác.</li>
+            <li><i class="bi bi-check-circle-fill"></i> Gửi trong vòng <strong>7 ngày</strong> sau khi sạc xong.</li>
+            <li><i class="bi bi-check-circle-fill"></i> Được miễn phí sạc (0 đ) <strong>vẫn tích điểm</strong> theo số kWh.</li>
+        </ul>
+    </div>
+</div>

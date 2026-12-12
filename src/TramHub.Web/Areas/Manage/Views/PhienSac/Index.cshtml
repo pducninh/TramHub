@@ -5,7 +5,15 @@
     object Route(int page) => new { TuNgay = l.TuNgay?.ToString("yyyy-MM-dd"), DenNgay = l.DenNgay?.ToString("yyyy-MM-dd"), l.TramId, l.Tim, Trang = page };
 }
 
-<h1 class="h4 mb-3">Phiên sạc</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Phiên sạc</h1>
+    <a class="btn btn-outline-ev btn-sm" asp-controller="ThongKeSac" asp-action="Index"
+       asp-route-tuNgay="@l.TuNgay?.ToString("yyyy-MM-dd")"
+       asp-route-denNgay="@l.DenNgay?.ToString("yyyy-MM-dd")"
+       asp-route-stationId="@l.TramId">
+        <i class="bi bi-graph-up-arrow"></i> Thống kê &amp; Phân tích sạc
+    </a>
+</div>
 
 <form method="get" class="card card-body shadow-sm mb-3" data-autosubmit>
     <div class="row g-2 align-items-end">
@@ -47,7 +55,32 @@
 }
 else
 {
-    <div class="table-responsive card shadow-sm">
+    <div class="d-md-none">
+        @foreach (var s in Model.Items)
+        {
+            <article class="staff-mobile-card">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="font-mono small text-break">@s.MaPhien</div>
+                    @if (s.MaPhienKhopGio)
+                    {
+                        <i class="bi bi-check-circle-fill text-success" title="Giờ trong mã khớp"></i>
+                    }
+                    else
+                    {
+                        <i class="bi bi-exclamation-triangle-fill text-warning" title="Giờ trong mã lệch"></i>
+                    }
+                </div>
+                <div class="staff-card-grid">
+                    <div><span class="staff-card-label">Trạm</span><strong>@s.Station?.TenTram</strong></div>
+                    <div><span class="staff-card-label">Model trụ</span><strong>@s.Model</strong></div>
+                    <div><span class="staff-card-label">Bắt đầu</span><strong>@s.BatDau.ToString("dd/MM HH:mm")</strong></div>
+                    <div><span class="staff-card-label">kWh</span><strong>@s.Kwh.ToString("N2")</strong></div>
+                </div>
+            </article>
+        }
+    </div>
+
+    <div class="table-responsive card shadow-sm table-mobile-hidden d-md-block">
         <table class="table table-sm table-hover mb-0">
             <thead class="table-light">
                 <tr><th>Mã phiên</th><th>Trạm</th><th>Model trụ</th><th>Bắt đầu</th><th>Dừng</th><th class="text-end">kWh</th><th class="text-end">Tiền (đ)</th><th title="Giờ trong mã phiên khớp giờ bắt đầu">Mã</th></tr>

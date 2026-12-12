@@ -42,17 +42,21 @@ public static class ClaimReconciler
         var stationNames = await db.Stations.Where(x => stationIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.TenTram, ct);
         string Name(int id) => stationNames.GetValueOrDefault(id, "trạm");
 
+        var rateRules = await db.PointRateRules.AsNoTracking()
+            .Where(r => r.TenantId == tenantId && r.DangBat)
+            .ToListAsync(ct);
+
         var now = DateTime.Now;
         foreach (var c in pending)
         {
             if (byId.TryGetValue(c.MaPhien, out var s) && s.StationId == c.StationId)
             {
                 c.SessionId = s.Id;
-                var issues = ClaimRules.CompareWithSession(c.AnhKwh, c.AnhBatDau, new SessionFacts(s.Id, s.BatDau, s.Kwh));
+                var issues = ClaimRules.CompareWithSession(c.AnhKwh, c.AnhBatDau, new SessionFacts(s.Id, s.BatDau, s.Kwh, s.KetThuc));
                 if (c.TrangThai != ClaimStatus.CanXemLai && issues.Count == 0)
                 {
                     c.TrangThai = ClaimStatus.DaXacNhan;
-                    c.DiemCong = PointRules.FromKwh(s.Kwh);
+                    c.DiemCong = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rateRules, s.StationId);
                     c.NgayXuLy = now;
                     c.NguoiXuLyTen = "Tự động (đối soát Excel)";
                     ClaimCredit.Add(db, c, c.DiemCong.Value);

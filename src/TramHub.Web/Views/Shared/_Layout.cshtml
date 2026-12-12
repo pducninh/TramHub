@@ -15,6 +15,7 @@
     var role = isSuper ? Roles.SuperAdmin : isOwner ? Roles.ChuDauTu : isStaff ? Roles.NhanVien : null;
     // Menu theo gói dịch vụ: module chưa bật thì ẩn trang của module đó.
     var loyaltyOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
+    var carWashOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.CarWash);
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -26,12 +27,14 @@
     }
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - @Site.Ten</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
+    <a class="skip-link" href="#noiDungChinh">Bỏ qua điều hướng</a>
     <header>
         <nav class="navbar navbar-expand-lg navbar-dark bg-ev mb-3">
             <div class="container-fluid">
@@ -53,7 +56,20 @@
                             {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Home")" asp-area="Manage" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i> Tổng quan</a></li>
                                 if (loyaltyOn) {
-                                <li class="nav-item"><a class="nav-link @Active("Manage", "PhienSac")" asp-area="Manage" asp-controller="PhienSac" asp-action="Index"><i class="bi bi-lightning-charge"></i> Phiên sạc</a></li>
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(ctrl is "ThongKeSac" or "PhienSac" or "KhungGioDiem" or "NhapExcel" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-lightning-charge"></i> Sạc điện
+                                    </a>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="ThongKeSac" asp-action="Index"><i class="bi bi-graph-up-arrow"></i> Thống kê &amp; Phân tích sạc</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="PhienSac" asp-action="Index"><i class="bi bi-lightning-charge"></i> Danh sách phiên sạc</a></li>
+                                        @if (isOwner)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="Manage" asp-controller="KhungGioDiem" asp-action="Index"><i class="bi bi-clock-history"></i> Khung giờ tính điểm</a></li>
+                                            <li><a class="dropdown-item" asp-area="Manage" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-file-earmark-spreadsheet"></i> Nhập Excel phiên sạc</a></li>
+                                        }
+                                    </ul>
+                                </li>
                                 }
                                 if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "PhieuTichDiem")" asp-area="Manage" asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai"><i class="bi bi-receipt"></i> Phiếu tích điểm</a></li>
@@ -65,13 +81,24 @@
                                 if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "QuaTang")" asp-area="Manage" asp-controller="QuaTang" asp-action="Index"><i class="bi bi-gift"></i> Quà</a></li>
                                 }
+                                if (carWashOn) {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(ctrl is "KhoangRuaXe" or "GoiRuaXe" or "LuotRuaXe" or "ThongKeRuaXe" or "KhuyenMaiRuaXe" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-droplet-half"></i> Rửa xe IoT
+                                    </a>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="ThongKeRuaXe" asp-action="Index"><i class="bi bi-bar-chart-line"></i> Thống kê rửa xe</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-cpu"></i> Khoang &amp; Thiết bị</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="GoiRuaXe" asp-action="Index"><i class="bi bi-tags"></i> Gói rửa &amp; VietQR</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="KhuyenMaiRuaXe" asp-action="Index"><i class="bi bi-percent"></i> Khuyến mãi rửa xe</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="LuotRuaXe" asp-action="Index"><i class="bi bi-clock-history"></i> Lịch sử lượt rửa</a></li>
+                                    </ul>
+                                </li>
+                                }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Tram")" asp-area="Manage" asp-controller="Tram" asp-action="Index"><i class="bi bi-geo-alt"></i> Trạm sạc</a></li>
                             }
                             @if (isOwner)
                             {
-                                if (loyaltyOn) {
-                                <li class="nav-item"><a class="nav-link @Active("Manage", "NhapExcel")" asp-area="Manage" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-file-earmark-spreadsheet"></i> Nhập Excel</a></li>
-                                }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "NhanVien")" asp-area="Manage" asp-controller="NhanVien" asp-action="Index"><i class="bi bi-people"></i> Nhân viên</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "ZaloOa")" asp-area="Manage" asp-controller="ZaloOa" asp-action="Index"><i class="bi bi-chat-dots"></i> Zalo OA</a></li>
                             }
@@ -103,7 +130,7 @@
     </header>
 
     <div class="container-xl">
-        <main role="main" class="pb-4">
+        <main role="main" id="noiDungChinh" class="pb-4" tabindex="-1">
             <partial name="_Flash" />
             @RenderBody()
         </main>
@@ -117,7 +144,7 @@
     <div class="modal fade" id="confirmModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title">Xác nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-header"><h5 class="modal-title">Xác nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
                 <div class="modal-body" id="confirmModalText"></div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>

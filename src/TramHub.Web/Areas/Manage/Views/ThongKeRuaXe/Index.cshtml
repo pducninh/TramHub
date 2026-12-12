@@ -1,0 +1,396 @@
+@model CarWashStatsViewModel
+@{
+    ViewData["Title"] = "Thống kê doanh thu & lợi nhuận rửa xe";
+    var r = Model.Report;
+    var maxLuot = r.TheoNgay.Count == 0 ? 0 : r.TheoNgay.Max(d => d.SoLuot);
+    var maxTien = r.TheoNgay.Count == 0 ? 0m : r.TheoNgay.Max(d => d.DoanhThu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0"><i class="bi bi-bar-chart-line text-ev"></i> Thống kê doanh thu &amp; lợi nhuận rửa xe</h1>
+        <div class="small text-secondary mt-1">
+            Kỳ: <strong>@Model.TuNgay.ToString("dd/MM/yyyy") – @Model.DenNgay.ToString("dd/MM/yyyy")</strong>
+            · Thời lượng chạy máy: <strong>@CarWashStats.FormatTotalRunTime(r.TongThoiLuongGiay)</strong>
+            · Điện dự kiến: <strong>@r.TongDienKwh.ToString("N2") kWh</strong>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-success"
+           asp-action="XuatExcel"
+           asp-route-tuNgay="@Model.TuNgay.ToString("yyyy-MM-dd")"
+           asp-route-denNgay="@Model.DenNgay.ToString("yyyy-MM-dd")"
+           asp-route-stationId="@Model.StationId">
+            <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+        </a>
+        <a class="btn btn-outline-secondary" asp-controller="GoiRuaXe" asp-action="Index"><i class="bi bi-tags"></i> Gói &amp; Giá vốn</a>
+        <a class="btn btn-outline-secondary" asp-controller="KhuyenMaiRuaXe" asp-action="Index"><i class="bi bi-percent"></i> Khuyến mãi</a>
+        <a class="btn btn-outline-secondary" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-cpu"></i> Khoang</a>
+        <a class="btn btn-outline-secondary" asp-controller="LuotRuaXe" asp-action="Index"><i class="bi bi-clock-history"></i> Lịch sử</a>
+    </div>
+</div>
+
+@* Bộ lọc nhanh & tùy chọn *@
+<div class="card shadow-sm p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group">
+            <a class="btn @(Model.Preset == "today" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="today" asp-route-stationId="@Model.StationId">Hôm nay</a>
+            <a class="btn @(Model.Preset == "7d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="7d" asp-route-stationId="@Model.StationId">7 ngày</a>
+            <a class="btn @(Model.Preset == "30d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="30d" asp-route-stationId="@Model.StationId">30 ngày</a>
+            <a class="btn @(Model.Preset == "month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="month" asp-route-stationId="@Model.StationId">Tháng này</a>
+        </div>
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+            @if (Model.Stations.Count > 1)
+            {
+                <select class="form-select form-select-sm" name="stationId" style="width:auto">
+                    <option value="">Tất cả trạm</option>
+                    @foreach (var s in Model.Stations)
+                    {
+                        <option value="@s.Id" selected="@(Model.StationId == s.Id)">@s.TenTram</option>
+                    }
+                </select>
+            }
+            <input class="form-control form-control-sm" type="date" name="tuNgay" value="@Model.TuNgay.ToString("yyyy-MM-dd")" style="width:auto" />
+            <span class="small text-secondary">→</span>
+            <input class="form-control form-control-sm" type="date" name="denNgay" value="@Model.DenNgay.ToString("yyyy-MM-dd")" style="width:auto" />
+            <button class="btn btn-sm btn-ev"><i class="bi bi-funnel"></i> Xem</button>
+        </form>
+    </div>
+</div>
+
+@* 6 chỉ số KPI chính: Lượt · Doanh thu · Chi phí · Lợi nhuận gộp · Điểm · Lỗi *@
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="label">Doanh thu tiền thực thu</div>
+                <div class="value text-ev">@r.TongDoanhThu.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">
+                    Tiền mặt: @r.DoanhThuTienMat.ToString("N0")đ · VietQR: @r.DoanhThuVietQr.ToString("N0")đ
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="label">Chi phí ước tính</div>
+                <div class="value text-secondary-emphasis">@r.TongChiPhi.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">
+                    Điện (@r.TongDienKwh.ToString("N2") kWh): @r.TongChiPhiDien.ToString("N0")đ · Vật tư: @r.TongChiPhiVatTu.ToString("N0")đ
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-4">
+        <div class="card stat-card shadow-sm h-100 @(r.LoiNhuanGop >= 0 ? "border-success-subtle" : "border-danger-subtle")">
+            <div class="card-body">
+                <div class="label">Lợi nhuận gộp ước tính</div>
+                <div class="value @(r.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@r.LoiNhuanGop.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">
+                    Biên lãi gộp: <strong>@r.BienLoiNhuanPhanTram.ToString("0.#")%</strong>
+                    @if (r.ChiPhiLuotDoiDiem > 0)
+                    {
+                        <span> · Vốn tài trợ đổi điểm: @CarWashRules.FormatMoney(r.ChiPhiLuotDoiDiem)</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label">Lượt khách hoàn thành</div>
+                <div class="fs-4 fw-bold">@r.TongLuotKhach.ToString("N0")</div>
+                <div class="small text-secondary">@(r.TongLuotBatThu > 0 ? $"+ {r.TongLuotBatThu} bật thử" : CarWashStats.FormatTotalRunTime(r.TongThoiLuongGiay))</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label">Điểm đã trừ</div>
+                <div class="fs-4 fw-bold text-warning-emphasis">@r.TongDiemDaTru.ToString("N0")</div>
+                <div class="small text-secondary">Đổi trọn gói &amp; hỗn hợp</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label">Lỗi / Quá hạn máy</div>
+                <div class="fs-4 fw-bold @(r.SoLuotLoiHoacQuaHan > 0 ? "text-danger" : "text-success")">@r.SoLuotLoiHoacQuaHan.ToString("N0")</div>
+                <div class="small text-secondary">Tỷ lệ lỗi: @r.TyLeLoiPhanTram.ToString("0.#")%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    @* Biểu đồ theo ngày *@
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span>Doanh thu &amp; Lợi nhuận theo ngày</span>
+                <span class="small text-secondary fw-normal">Bấm vào ngày để xem chi tiết</span>
+            </div>
+            <div class="card-body" style="max-height:420px;overflow-y:auto">
+                @if (r.TongLuotKhach == 0 && r.SoLuotLoiHoacQuaHan == 0)
+                {
+                    <div class="text-secondary text-center py-4">Chưa có lượt rửa nào trong khoảng thời gian này.</div>
+                }
+                else
+                {
+                    @foreach (var d in r.TheoNgay.AsEnumerable().Reverse())
+                    {
+                        var pct = maxTien > 0
+                            ? (int)Math.Round(100m * d.DoanhThu / maxTien)
+                            : (maxLuot > 0 ? (int)Math.Round(100.0 * d.SoLuot / maxLuot) : 0);
+                        if (d.SoLuot > 0 && pct < 6) pct = 6;
+                        <a class="d-flex align-items-center gap-2 mb-2 text-decoration-none text-body"
+                           asp-controller="LuotRuaXe" asp-action="Index"
+                           asp-route-tuNgay="@d.Ngay.ToString("yyyy-MM-dd")"
+                           asp-route-denNgay="@d.Ngay.ToString("yyyy-MM-dd")"
+                           asp-route-stationId="@Model.StationId">
+                            <span class="small text-secondary text-nowrap" style="width:74px">@d.Ngay.ToString("ddd dd/MM")</span>
+                            <div class="bar-track flex-grow-1"><div class="bar-fill" style="width:@pct%"></div></div>
+                            <span class="small text-end text-nowrap" style="min-width:210px">
+                                <strong>@d.SoLuot</strong> lượt · <span class="text-ev">@d.DoanhThu.ToString("N0")đ</span>
+                                @if (d.ChiPhi > 0 || d.DoanhThu > 0)
+                                {
+                                    <span class="@(d.LoiNhuanGop >= 0 ? "text-success" : "text-danger")"> (lãi @d.LoiNhuanGop.ToString("N0")đ)</span>
+                                }
+                                @if (d.SoLoi > 0) { <span class="badge bg-danger ms-1">@d.SoLoi lỗi</span> }
+                            </span>
+                        </a>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    @* Cơ cấu hình thức thanh toán *@
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Cơ cấu hình thức thanh toán</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Hình thức</th>
+                            <th class="text-end">Lượt</th>
+                            <th class="text-end">Doanh thu</th>
+                            <th class="text-end">Chi phí</th>
+                            <th class="text-end">Lãi gộp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TheoHinhThuc.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-secondary text-center py-4">Chưa có dữ liệu.</td></tr>
+                        }
+                        @foreach (var p in r.TheoHinhThuc)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">@p.Nhan</div>
+                                    <div class="small text-secondary">@p.TyTrongPhanTram.ToString("0.#")%@(p.SoDiem > 0 ? $" · {p.SoDiem:N0} điểm" : "")</div>
+                                </td>
+                                <td class="text-end">@p.SoLuot.ToString("N0")</td>
+                                <td class="text-end text-ev text-nowrap">@(p.DoanhThu > 0 ? CarWashRules.FormatMoney(p.DoanhThu) : "0 đ")</td>
+                                <td class="text-end text-secondary text-nowrap">@CarWashRules.FormatMoney(p.ChiPhi)</td>
+                                <td class="text-end fw-semibold text-nowrap @(p.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">
+                                    @CarWashRules.FormatMoney(p.LoiNhuanGop)
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    @* Hiệu suất theo khoang *@
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Hiệu suất &amp; lợi nhuận theo khoang rửa</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Khoang</th>
+                            <th class="text-end">Lượt</th>
+                            <th class="text-end">Doanh thu</th>
+                            <th class="text-end">Chi phí</th>
+                            <th class="text-end">Lãi gộp</th>
+                            <th class="text-end">Ổn định</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TheoKhoang.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-secondary text-center py-4">Chưa có dữ liệu khoang.</td></tr>
+                        }
+                        @foreach (var b in r.TheoKhoang)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">@b.TenKhoang</div>
+                                    <div class="small text-secondary">@b.TenTram · @b.DienKwh.ToString("N2") kWh</div>
+                                </td>
+                                <td class="text-end">@b.SoLuotThanhCong.ToString("N0")</td>
+                                <td class="text-end text-ev text-nowrap">@CarWashRules.FormatMoney(b.DoanhThu)</td>
+                                <td class="text-end text-secondary text-nowrap">@CarWashRules.FormatMoney(b.ChiPhi)</td>
+                                <td class="text-end fw-semibold text-nowrap @(b.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@CarWashRules.FormatMoney(b.LoiNhuanGop)</td>
+                                <td class="text-end text-nowrap">
+                                    <span class="badge @(b.SoLoi == 0 ? "bg-success-subtle text-success-emphasis" : "bg-warning text-dark")">
+                                        @b.TyLeThanhCongPhanTram.ToString("0.#")%
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* Phân tích theo gói rửa *@
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Phân tích lợi nhuận theo gói rửa</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tên gói</th>
+                            <th class="text-end">Lượt</th>
+                            <th class="text-end">Doanh thu</th>
+                            <th class="text-end">Chi phí</th>
+                            <th class="text-end">Lãi gộp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TheoGoi.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-secondary text-center py-4">Chưa có dữ liệu gói rửa.</td></tr>
+                        }
+                        @foreach (var g in r.TheoGoi)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">@g.TenGoi</div>
+                                    <div class="small text-secondary">@g.TyTrongPhanTram.ToString("0.#")% · @g.DienKwh.ToString("N2") kWh</div>
+                                </td>
+                                <td class="text-end">@g.SoLuot.ToString("N0")</td>
+                                <td class="text-end text-ev text-nowrap">@CarWashRules.FormatMoney(g.DoanhThu)</td>
+                                <td class="text-end text-secondary text-nowrap">@CarWashRules.FormatMoney(g.ChiPhi)</td>
+                                <td class="text-end fw-semibold text-nowrap @(g.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@CarWashRules.FormatMoney(g.LoiNhuanGop)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    @* Top 10 khách hàng rửa xe thường xuyên *@
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-trophy-fill text-warning"></i> Top 10 khách hàng rửa xe thường xuyên</span>
+                <span class="small text-secondary fw-normal">Theo số lượt trong kỳ lọc</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Khách hàng</th>
+                            <th class="text-end">Lượt rửa</th>
+                            <th class="text-end">Tiền chi</th>
+                            <th class="text-end">Điểm</th>
+                            <th>Lần gần nhất</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TopKhachHang.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-secondary text-center py-4">Chưa có khách hàng đăng nhập rửa xe trong kỳ này.</td></tr>
+                        }
+                        @for (var i = 0; i < r.TopKhachHang.Count; i++)
+                        {
+                            var k = r.TopKhachHang[i];
+                            <tr>
+                                <td class="fw-bold @(i < 3 ? "text-warning-emphasis" : "text-secondary")">@(i + 1)</td>
+                                <td>
+                                    <a class="fw-semibold text-decoration-none" asp-controller="KhachHang" asp-action="ChiTiet" asp-route-id="@k.CustomerId">
+                                        @k.SoDienThoai
+                                    </a>
+                                    @if (!string.IsNullOrEmpty(k.HoTen) || !string.IsNullOrEmpty(k.BienSo))
+                                    {
+                                        <div class="small text-secondary">@k.HoTen @(!string.IsNullOrEmpty(k.BienSo) ? $"· {k.BienSo}" : "")</div>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold">
+                                    @k.SoLuot
+                                    @if (k.SoLuotMienPhi > 0)
+                                    {
+                                        <span class="badge bg-success-subtle text-success-emphasis ms-1" title="Lượt miễn phí khuyến mãi">+@k.SoLuotMienPhi KM</span>
+                                    }
+                                </td>
+                                <td class="text-end text-ev text-nowrap">@CarWashRules.FormatMoney(k.TongTienChi)</td>
+                                <td class="text-end">@k.TongDiemDung.ToString("N0")</td>
+                                <td class="small text-secondary text-nowrap">@k.LanCuoiLuc.ToString("dd/MM HH:mm")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @* Hiệu quả các chương trình khuyến mãi *@
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-percent text-ev"></i> Hiệu quả chương trình khuyến mãi</span>
+                @if (r.TongTienGiamKhuyenMai > 0)
+                {
+                    <span class="badge bg-info-subtle text-info-emphasis">Đã giảm @CarWashRules.FormatMoney(r.TongTienGiamKhuyenMai)</span>
+                }
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Chương trình</th>
+                            <th class="text-end">Lượt áp dụng</th>
+                            <th class="text-end">Tiền giảm</th>
+                            <th class="text-end">Chi phí vốn</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TheoKhuyenMai.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-secondary text-center py-4">Chưa có lượt nào áp dụng khuyến mãi trong kỳ này.</td></tr>
+                        }
+                        @foreach (var pm in r.TheoKhuyenMai)
+                        {
+                            <tr>
+                                <td class="fw-semibold small">@pm.TenKhuyenMai</td>
+                                <td class="text-end">@pm.SoLuotApDung.ToString("N0")</td>
+                                <td class="text-end text-ev text-nowrap">@CarWashRules.FormatMoney(pm.TongTienGiam)</td>
+                                <td class="text-end text-secondary text-nowrap">@CarWashRules.FormatMoney(pm.TongChiPhiVon)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

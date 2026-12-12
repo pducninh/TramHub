@@ -72,12 +72,13 @@ public class PhieuTichDiemController : Controller
         var c = await LoadAsync(id, track: false);
         if (c == null) return NotFound();
         var session = await FindSessionAsync(c);
+        var rateRules = session == null ? null : await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync();
         return View(new ClaimDetailViewModel
         {
             Claim = c,
             Session = session,
             CoTheDuyet = session != null && IsOpen(c.TrangThai),
-            DiemNeuDuyet = session == null ? null : PointRules.FromKwh(session.Kwh),
+            DiemNeuDuyet = session == null ? null : PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId),
         });
     }
 
@@ -104,7 +105,8 @@ public class PhieuTichDiemController : Controller
             TempData["Error"] = "Chưa có phiên này trong dữ liệu Excel của trạm. Vui lòng nhập file Excel mới nhất rồi duyệt.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
-        var points = PointRules.FromKwh(session.Kwh);
+        var rateRules = await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync();
+        var points = PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId);
         c.SessionId = session.Id;
         c.TrangThai = ClaimStatus.DaXacNhan;
         c.DiemCong = points;

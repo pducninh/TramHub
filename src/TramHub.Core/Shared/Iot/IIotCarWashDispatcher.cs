@@ -1,0 +1,61 @@
+namespace TramHub.Core.Shared.Iot;
+
+/// <summary>Lệnh kích hoạt máy rửa xe gửi tới thiết bị ESP32.</summary>
+public sealed record IotWashStartCommand(
+    string MaThietBi,
+    string MaLuot,
+    int ThoiLuongGiay,
+    DateTime HetHanLenhLuc);
+
+/// <summary>Lệnh dừng khẩn cấp máy rửa xe gửi tới thiết bị ESP32.</summary>
+public sealed record IotWashStopCommand(
+    string MaThietBi,
+    string MaLuot);
+
+/// <summary>Kết quả đẩy lệnh qua kênh giao tiếp IoT.</summary>
+public sealed record IotDispatchResult(bool Ok, string? Error = null)
+{
+    public static IotDispatchResult Success() => new(true);
+    public static IotDispatchResult Fail(string error) => new(false, error);
+}
+
+public enum IotPollCommandKind
+{
+    Idle = 0,
+    Start = 1,
+    Stop = 2,
+}
+
+/// <summary>Phản hồi khi ESP32 hỏi lệnh định kỳ (HTTP Polling).</summary>
+public sealed record IotPollResponse(
+    IotPollCommandKind Kind,
+    string? SessionCode = null,
+    int? DurationSec = null,
+    int? ExpiresInSec = null,
+    int PollMs = 2000)
+{
+    public static IotPollResponse Idle(int pollMs = 2000) =>
+        new(IotPollCommandKind.Idle, PollMs: pollMs);
+
+    public static IotPollResponse Start(string sessionCode, int durationSec, int expiresInSec, int pollMs = 2000) =>
+        new(IotPollCommandKind.Start, sessionCode, durationSec, expiresInSec, pollMs);
+
+    public static IotPollResponse Stop(string sessionCode, int pollMs = 2000) =>
+        new(IotPollCommandKind.Stop, sessionCode, PollMs: pollMs);
+}
+
+/// <summary>
+/// Hợp đồng giao tiếp thiết bị rửa xe IoT (ESP32).
+/// Giai đoạn đầu (shared hosting) dùng HTTP Polling; khi lên VPS chỉ thay bản cài đặt sang MQTT mà không sửa nghiệp vụ.
+/// </summary>
+public interface IIotCarWashDispatcher
+{
+    /// <summary>Đẩy lệnh bật máy tới thiết bị (lệnh mang hạn ngắn hơn hạn giữ điểm).</summary>
+    Task<IotDispatchResult> DispatchStartAsync(IotWashStartCommand command, CancellationToken ct = default);
+
+    /// <summary>Đẩy lệnh dừng khẩn cấp tới thiết bị đang chạy.</summary>
+    Task<IotDispatchResult> DispatchStopAsync(IotWashStopCommand command, CancellationToken ct = default);
+
+    /// <summary>Thiết bị hỏi lệnh kế tiếp (dùng cho chế độ HTTP Polling).</summary>
+    Task<IotPollResponse> PollNextAsync(string maThietBi, CancellationToken ct = default);
+}

@@ -68,6 +68,8 @@ public class ZaloOaStatusViewModel
     // Kết nối Menu Zalo OA (không cần Zalo App API)
     public string TenChuDauTu { get; set; } = string.Empty;
     public string TenantSlug { get; set; } = string.Empty;
+    public string? ZaloOaUrl { get; set; }
+    public string? ZaloOaQrDataUri { get; set; }
     public string UrlTichDiem { get; set; } = string.Empty;
     public string UrlRewards { get; set; } = string.Empty;
     public string UrlCarWash { get; set; } = string.Empty;

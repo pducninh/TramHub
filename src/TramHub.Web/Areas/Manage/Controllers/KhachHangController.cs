@@ -1,3 +1,4 @@
+using TramHub.Core.CarWash;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Core.Loyalty;
@@ -31,9 +32,12 @@ public class KhachHangController : Controller
         _tenant = tenant;
     }
 
-    /// <summary>Khách có liên hệ với chủ đầu tư (lọc chủ đầu tư áp lên phiếu & sổ cái).</summary>
+    /// <summary>Khách có liên hệ với chủ đầu tư (phiếu sạc, sổ cái điểm hoặc lượt rửa xe).</summary>
     private IQueryable<Customer> MyCustomers() =>
-        _db.Customers.Where(c => _db.PointClaims.Any(p => p.CustomerId == c.Id) || _db.PointLedgers.Any(l => l.CustomerId == c.Id));
+        _db.Customers.Where(c =>
+            _db.PointClaims.Any(p => p.CustomerId == c.Id)
+            || _db.PointLedgers.Any(l => l.CustomerId == c.Id)
+            || _db.CarWashSessions.Any(w => w.CustomerId == c.Id));
 
     public async Task<IActionResult> Index(string? tim, int trang = 1)
     {
@@ -50,16 +54,93 @@ public class KhachHangController : Controller
         vm.SoTrang = Math.Max(1, (int)Math.Ceiling(vm.TongSo / (double)CustomerListViewModel.PageSize));
         vm.Trang = Math.Clamp(trang, 1, vm.SoTrang);
         var page = await q.OrderByDescending(c => _db.PointClaims.Where(p => p.CustomerId == c.Id).Max(p => (DateTime?)p.NgayGui))
+            .ThenByDescending(c => _db.CarWashSessions.Where(w => w.CustomerId == c.Id).Max(w => (DateTime?)w.TaoLuc))
             .Skip((vm.Trang - 1) * CustomerListViewModel.PageSize).Take(CustomerListViewModel.PageSize)
             .Select(c => new CustomerListItem
             {
                 Customer = c,
                 SoDu = _db.PointLedgers.Where(l => l.CustomerId == c.Id).Sum(l => (int?)l.SoDiem) ?? 0,
                 SoPhieu = _db.PointClaims.Count(p => p.CustomerId == c.Id),
+                SoLuotRua = _db.CarWashSessions.Count(w => w.CustomerId == c.Id && w.TrangThai == CarWashSessionStatus.HoanThanh),
                 PhieuCuoi = _db.PointClaims.Where(p => p.CustomerId == c.Id).Max(p => (DateTime?)p.NgayGui),
             })
             .ToListAsync();
         vm.Items = page;
+
+        // Top 10 khách hàng sử dụng dịch vụ thường xuyên nhất trong 30 ngày gần nhất (Sạc + Rửa xe)
+        if (string.IsNullOrWhiteSpace(tim) && vm.Trang == 1)
+        {
+            var since30 = DateTime.Today.AddDays(-29);
+            var chargeStats = await _db.PointClaims.AsNoTracking()
+                .Where(c => c.NgayGui >= since30 && (c.TrangThai == ClaimStatus.DaXacNhan || c.TrangThai == ClaimStatus.ChoDoiSoat))
+                .GroupBy(c => c.CustomerId)
+                .Select(g => new
+                {
+                    CustomerId = g.Key,
+                    Luot = g.Count(),
+                    Kwh = g.Sum(x => x.Session != null ? x.Session.Kwh : (x.AnhKwh ?? 0m)),
+                })
+                .ToListAsync();
+
+            var washStats = await _db.CarWashSessions.AsNoTracking()
+                .Where(w => w.CustomerId != null && w.TaoLuc >= since30
+                            && (w.TrangThai == CarWashSessionStatus.HoanThanh || w.TrangThai == CarWashSessionStatus.DangRua)
+                            && w.HinhThucThanhToan != CarWashPaymentMethod.BatThu)
+                .GroupBy(w => w.CustomerId!.Value)
+                .Select(g => new
+                {
+                    CustomerId = g.Key,
+                    Luot = g.Count(),
+                    Tien = g.Sum(x => x.SoTien),
+                })
+                .ToListAsync();
+
+            var chargeMap = chargeStats.ToDictionary(x => x.CustomerId);
+            var washMap = washStats.ToDictionary(x => x.CustomerId);
+            var activeIds = chargeMap.Keys.Union(washMap.Keys).ToList();
+
+            if (activeIds.Count > 0)
+            {
+                var rankedIds = activeIds
+                    .Select(id => new
+                    {
+                        Id = id,
+                        LuotSac = chargeMap.TryGetValue(id, out var c) ? c.Luot : 0,
+                        Kwh = chargeMap.TryGetValue(id, out var c2) ? c2.Kwh : 0m,
+                        LuotRua = washMap.TryGetValue(id, out var w) ? w.Luot : 0,
+                        TienRua = washMap.TryGetValue(id, out var w2) ? w2.Tien : 0m,
+                    })
+                    .OrderByDescending(x => x.LuotSac + x.LuotRua)
+                    .ThenByDescending(x => x.Kwh)
+                    .ThenByDescending(x => x.TienRua)
+                    .Take(10)
+                    .ToList();
+
+                var topIds = rankedIds.Select(x => x.Id).ToList();
+                var custInfo = await _db.Customers.AsNoTracking()
+                    .Where(c => topIds.Contains(c.Id))
+                    .ToDictionaryAsync(c => c.Id);
+                var balances = await _db.PointLedgers.AsNoTracking()
+                    .Where(l => topIds.Contains(l.CustomerId))
+                    .GroupBy(l => l.CustomerId)
+                    .Select(g => new { g.Key, Sum = g.Sum(x => x.SoDiem) })
+                    .ToDictionaryAsync(x => x.Key, x => x.Sum);
+
+                vm.Top10Thang = rankedIds
+                    .Where(x => custInfo.ContainsKey(x.Id))
+                    .Select(x =>
+                    {
+                        var cu = custInfo[x.Id];
+                        return new TopStationCustomerItem(
+                            cu.Id, cu.SoDienThoai, cu.HoTen, cu.BienSo,
+                            x.LuotSac, x.Kwh, x.LuotRua, x.TienRua,
+                            x.LuotSac + x.LuotRua,
+                            balances.GetValueOrDefault(cu.Id));
+                    })
+                    .ToList();
+            }
+        }
+
         return View(vm);
     }
 

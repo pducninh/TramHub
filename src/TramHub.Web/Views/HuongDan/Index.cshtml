@@ -1,0 +1,72 @@
+@model HuongDanViewModel
+@{
+    ViewData["Title"] = "Hướng dẫn lấy ảnh phiên sạc để tích điểm";
+    ViewData["Description"] = "4 bước lấy ảnh chi tiết phiên sạc trên ứng dụng VinFast để tích điểm, đổi quà tại trạm sạc.";
+    Layout = "_LayoutSite";
+}
+
+<section class="section pt-4">
+    <div class="container" style="max-width: 1040px">
+        <div class="mb-3">
+            <h1 class="h3 fw-bold mb-1"><i class="bi bi-camera-fill text-ev"></i> Lấy ảnh phiên sạc để tích điểm</h1>
+            <p class="text-secondary mb-0">Chỉ 4 bước trên ứng dụng VinFast, khoảng 30 giây.@(Model.TenChuDauTu != null ? $" Áp dụng tại {Model.TenChuDauTu}." : "")</p>
+        </div>
+
+        @if (Model.KhungGioUuDai.Count > 0 || Model.Qua.Count > 0)
+        {
+            <div class="row g-3 mb-3">
+                @if (Model.KhungGioUuDai.Count > 0)
+                {
+                    <div class="col-md-6">
+                        <div class="card shadow-sm h-100 border-warning-subtle">
+                            <div class="card-body">
+                                <div class="fw-semibold mb-1"><i class="bi bi-sun-fill text-warning"></i> Tích điểm</div>
+                                <div class="guide-offer"><span>Mặc định</span><strong>1 kWh = 1 điểm</strong></div>
+                                @foreach (var r in Model.KhungGioUuDai)
+                                {
+                                    <div class="guide-offer">
+                                        <span>@r.Ten <span class="text-secondary small">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span></span>
+                                        <span class="badge bg-warning text-dark fs-6">@r.DiemMoiKwh.ToString("0.##") điểm/kWh</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+                @if (Model.Qua.Count > 0)
+                {
+                    <div class="col-md-6">
+                        <div class="card shadow-sm h-100 border-success-subtle">
+                            <div class="card-body">
+                                <div class="fw-semibold mb-1"><i class="bi bi-gift-fill text-ev"></i> Đổi điểm lấy quà</div>
+                                @foreach (var q in Model.Qua)
+                                {
+                                    <div class="guide-offer">
+                                        <span>@q.Ten</span>
+                                        <span class="badge bg-success fs-6">@q.SoDiem.ToString("N0") điểm</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <partial name="Site/_HuongDanChupAnh" model="@(new GuideBlockModel("hd-trang", false))" />
+
+        <div class="card shadow-sm mt-3">
+            <div class="card-body">
+                <div class="fw-semibold mb-2"><span class="guide-num me-1">5</span> Gửi ảnh để nhận điểm</div>
+                <a class="btn btn-ev btn-lg w-100 mb-2" href="@Model.UrlGuiPhieu"><i class="bi bi-send-fill"></i> Gửi ảnh tích điểm ngay</a>
+                <p class="small text-secondary mb-0">
+                    Nhập số điện thoại → chọn ảnh vừa chụp → kiểm tra và xác nhận. Điểm được cộng sau khi trạm đối soát dữ liệu sạc.
+                    @if (!string.IsNullOrEmpty(Model.ZaloOaUrl))
+                    {
+                        <span>Bấm <a href="@Model.ZaloOaUrl" target="_blank" rel="noopener">Quan tâm Zalo OA</a> để nhận thông báo cộng điểm và đổi quà ngay trên Zalo.</span>
+                    }
+                </p>
+            </div>
+        </div>
+    </div>
+</section>

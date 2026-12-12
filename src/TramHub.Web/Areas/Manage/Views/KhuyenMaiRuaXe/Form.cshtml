@@ -1,0 +1,193 @@
+@model CarWashPromotionFormViewModel
+@{
+    ViewData["Title"] = Model.Id == null ? "Tạo chương trình khuyến mãi rửa xe" : "Sửa khuyến mãi rửa xe";
+}
+
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+<div class="card shadow-sm" style="max-width:740px">
+    <div class="card-body">
+        <form method="post" data-loading="Đang lưu..." id="promoForm">
+            <div class="mb-3">
+                <label class="form-label" asp-for="Ten"></label>
+                <input class="form-control" asp-for="Ten" placeholder="VD: Rửa 5 lần tặng 1 lần miễn phí" />
+                <span class="text-danger small" asp-validation-for="Ten"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MoTa"></label>
+                <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="Mô tả ngắn hiện trên điện thoại khách hàng"></textarea>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="Loai"></label>
+                    <select class="form-select" asp-for="Loai" id="promoType">
+                        <option value="@CarWashPromoType.TichLuotMienPhi">Tích lượt tặng miễn phí (VD: 5 tặng 1)</option>
+                        <option value="@CarWashPromoType.KhungGioVang">Khung giờ vàng / Thấp điểm</option>
+                        <option value="@CarWashPromoType.KhachLanDau">Ưu đãi khách rửa lần đầu</option>
+                        <option value="@CarWashPromoType.ComboSacRua">Combo Sạc xe + Rửa xe</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="KieuGiam"></label>
+                    <select class="form-select" asp-for="KieuGiam" id="discountType">
+                        <option value="@CarWashDiscountType.MienPhi">Miễn phí 100% (0 đ / 0 điểm)</option>
+                        <option value="@CarWashDiscountType.PhanTram">Giảm theo phần trăm (%)</option>
+                        <option value="@CarWashDiscountType.SoTienCoDinh">Giảm số tiền cố định (VNĐ)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3" id="discountValueRow">
+                <div class="col-6">
+                    <label class="form-label" asp-for="GiaTriGiam" id="discountValueLabel"></label>
+                    <input class="form-control" asp-for="GiaTriGiam" type="number" step="any" min="0" />
+                    <span class="text-danger small" asp-validation-for="GiaTriGiam"></span>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" asp-for="GiamToiDaVnd"></label>
+                    <div class="input-group">
+                        <input class="form-control" asp-for="GiamToiDaVnd" type="number" step="1000" min="0" placeholder="Để trống = không giới hạn" />
+                        <span class="input-group-text">đ</span>
+                    </div>
+                    <span class="text-danger small" asp-validation-for="GiamToiDaVnd"></span>
+                </div>
+            </div>
+
+            @* Điều kiện theo từng loại khuyến mãi *@
+            <div class="border rounded p-3 bg-light mb-3" id="boxTichLuot">
+                <div class="fw-semibold small mb-2"><i class="bi bi-gift text-ev"></i> Điều kiện tích lượt tặng miễn phí</div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" asp-for="SoLuotYeuCau"></label>
+                        <input class="form-control" asp-for="SoLuotYeuCau" type="number" min="1" max="100" />
+                        <div class="form-text">VD: 5 → hoàn thành 5 lượt sẽ được tặng lượt thứ 6.</div>
+                        <span class="text-danger small" asp-validation-for="SoLuotYeuCau"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="ChuKyTichLuot"></label>
+                        <select class="form-select" asp-for="ChuKyTichLuot">
+                            <option value="@CarWashPromoCycle.ThangDuongLich">Tháng dương lịch (ngày 1 → cuối tháng)</option>
+                            <option value="@CarWashPromoCycle.BaMuoiNgayGanNhat">30 ngày gần nhất (tính trượt)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border rounded p-3 bg-light mb-3 d-none" id="boxGioVang">
+                <div class="fw-semibold small mb-2"><i class="bi bi-clock text-ev"></i> Khung giờ vàng áp dụng (hỗ trợ xuyên nửa đêm, VD 21:00 → 06:00)</div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" asp-for="TuGio"></label>
+                        <input class="form-control" asp-for="TuGio" type="time" />
+                        <span class="text-danger small" asp-validation-for="TuGio"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="DenGio"></label>
+                        <input class="form-control" asp-for="DenGio" type="time" />
+                        <span class="text-danger small" asp-validation-for="DenGio"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border rounded p-3 bg-light mb-3 d-none" id="boxComboSac">
+                <div class="fw-semibold small mb-2"><i class="bi bi-ev-station text-ev"></i> Điều kiện Combo Sạc + Rửa xe</div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" asp-for="SacToiThieuKwh"></label>
+                        <div class="input-group">
+                            <input class="form-control" asp-for="SacToiThieuKwh" type="number" step="0.5" min="0.1" />
+                            <span class="input-group-text">kWh</span>
+                        </div>
+                        <span class="text-danger small" asp-validation-for="SacToiThieuKwh"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="SacTrongSoGio"></label>
+                        <div class="input-group">
+                            <input class="form-control" asp-for="SacTrongSoGio" type="number" min="1" max="168" />
+                            <span class="input-group-text">giờ</span>
+                        </div>
+                        <span class="text-danger small" asp-validation-for="SacTrongSoGio"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="StationId"></label>
+                    <select class="form-select" asp-for="StationId">
+                        <option value="">Tất cả trạm</option>
+                        @foreach (var s in Model.Stations)
+                        {
+                            <option value="@s.Id">@s.TenTram</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="PackageId"></label>
+                    <select class="form-select" asp-for="PackageId">
+                        <option value="">Tất cả gói rửa</option>
+                        @foreach (var p in Model.Packages)
+                        {
+                            <option value="@p.Id">@p.TenGoi</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="TuNgay"></label>
+                    <input class="form-control" asp-for="TuNgay" type="date" />
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="DenNgay"></label>
+                    <input class="form-control" asp-for="DenNgay" type="date" />
+                    <span class="text-danger small" asp-validation-for="DenNgay"></span>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" asp-for="UuTien"></label>
+                    <input class="form-control" asp-for="UuTien" type="number" />
+                </div>
+            </div>
+
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" asp-for="DangBat" />
+                <label class="form-check-label" asp-for="DangBat"></label>
+            </div>
+
+            <button class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu khuyến mãi</button>
+            <a class="btn btn-link" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const typeSel = document.getElementById('promoType');
+            const discSel = document.getElementById('discountType');
+            const boxTich = document.getElementById('boxTichLuot');
+            const boxGio = document.getElementById('boxGioVang');
+            const boxCombo = document.getElementById('boxComboSac');
+            const discRow = document.getElementById('discountValueRow');
+            const discLbl = document.getElementById('discountValueLabel');
+
+            function sync() {
+                const t = typeSel.value;
+                boxTich.classList.toggle('d-none', t !== 'TichLuotMienPhi' && t !== '1');
+                boxGio.classList.toggle('d-none', t !== 'KhungGioVang' && t !== '2');
+                boxCombo.classList.toggle('d-none', t !== 'ComboSacRua' && t !== '4');
+
+                const d = discSel.value;
+                const isFree = d === 'MienPhi' || d === '0';
+                discRow.classList.toggle('d-none', isFree);
+                if (discLbl) {
+                    discLbl.textContent = (d === 'PhanTram' || d === '1') ? 'Phần trăm giảm (%)' : 'Số tiền giảm (VNĐ)';
+                }
+            }
+            typeSel.addEventListener('change', sync);
+            discSel.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+}

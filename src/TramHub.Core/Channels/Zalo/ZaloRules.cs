@@ -226,6 +226,25 @@ public sealed record DailyReport
     public decimal KwhNgayMoiNhat { get; init; }
 }
 
+/// <summary>Tóm tắt kết quả nhập file Excel V-Green qua Zalo để trả lời chủ trạm.</summary>
+public sealed record ExcelImportSummary
+{
+    public required string TenFile { get; init; }
+    public int SoMoi { get; init; }
+    public int SoTrung { get; init; }
+    public int SoLoi { get; init; }
+    public decimal TongKwhMoi { get; init; }
+    public DateTime? TuNgay { get; init; }
+    public DateTime? DenNgay { get; init; }
+    public int DoiSoatXacNhan { get; init; }
+    public int DoiSoatDiemCong { get; init; }
+    public int DoiSoatCanXemLai { get; init; }
+    public int DoiSoatKhongTimThay { get; init; }
+    public IReadOnlyDictionary<string, int> TramChuaKhaiBao { get; init; } = new Dictionary<string, int>();
+    public string? LoiDauTien { get; init; }
+    public string? LinkChiTiet { get; init; }
+}
+
 /// <summary>Soạn nội dung tin nhắn Zalo (thuần — kiểm thử được).</summary>
 public static class ZaloText
 {
@@ -252,6 +271,11 @@ public static class ZaloText
             if (lenh == ZaloCommandKind.BaoCao && !laQuanTri) continue;
             sb.AppendLine($"{so}️⃣ {nhan}");
         }
+        if (laQuanTri)
+        {
+            sb.AppendLine();
+            sb.AppendLine("📊 Chủ trạm: gửi thẳng file Excel (.xlsx) từ V-Green vào đây để nhập & đối soát.");
+        }
         if (!daLienKet)
         {
             sb.AppendLine();
@@ -261,13 +285,19 @@ public static class ZaloText
     }
 
     /// <summary>Mục 5 — hướng dẫn chụp ảnh đúng trang để AI đọc được.</summary>
-    public static string Guide(string tenOa) =>
-        "📸 Cách tích điểm:\n" +
-        "1. Mở ứng dụng VinFast → Lịch sử sạc → bấm vào phiên sạc.\n" +
-        "2. Chụp màn hình trang CHI TIẾT phiên sạc (thấy rõ mã phiên, thời gian, số kWh và địa chỉ trạm).\n" +
-        $"3. Gửi ảnh vào {tenOa}. Lần đầu sẽ được hỏi số điện thoại.\n\n" +
-        "⏳ Điểm được cộng sau khi trạm đối soát dữ liệu sạc — bạn sẽ nhận tin báo ngay trên Zalo.\n" +
-        "Mỗi phiên sạc chỉ tích điểm 1 lần. Nhắn \"menu\" để xem các lựa chọn khác.";
+    public static string Guide(string tenOa, string? linkHuongDan = null)
+    {
+        var msg =
+            "📸 Cách tích điểm:\n" +
+            "1. Mở ứng dụng VinFast → Pin và Sạc → Lịch sử sạc → chọn phiên đã sạc xong.\n" +
+            "2. Chụp màn hình trang CHI TIẾT phiên sạc (thấy rõ mã dịch vụ, ngày giờ, số kWh và địa chỉ trạm).\n" +
+            $"3. Gửi ảnh vào {tenOa}. Lần đầu sẽ được hỏi số điện thoại.\n\n" +
+            "⏳ Điểm được cộng sau khi trạm đối soát dữ liệu sạc — bạn sẽ nhận tin báo ngay trên Zalo.\n" +
+            "Mỗi phiên sạc chỉ tích điểm 1 lần. Nhắn \"menu\" để xem các lựa chọn khác.";
+        if (!string.IsNullOrWhiteSpace(linkHuongDan))
+            msg += "\n\n👉 Xem ảnh minh họa 4 bước: " + linkHuongDan;
+        return msg;
+    }
 
     public static string NeedLink(string tenOa) =>
         "🔒 Zalo của bạn chưa liên kết với số điện thoại tích điểm.\n" +
@@ -421,7 +451,47 @@ public static class ZaloText
         $"📝 Phiếu …{maPhien[^6..]} tại {tenTram} cần xem lại{(string.IsNullOrWhiteSpace(vanDe) ? "" : ": " + vanDe)}";
 
     public static string ImportReminder(string tenChuDauTu, DateTime ngay, string link) =>
-        $"📊 {tenChuDauTu}: chưa có dữ liệu phiên sạc ngày {ngay:dd/MM/yyyy}. Nhập file Excel để khách được cộng điểm: {link}";
+        $"📊 {tenChuDauTu}: chưa có dữ liệu phiên sạc ngày {ngay:dd/MM/yyyy}. Gửi thẳng file Excel (.xlsx) vào đây hoặc nhập trên web: {link}";
+
+    public static string ExcelImportResult(ExcelImportSummary s)
+    {
+        var sb = new StringBuilder($"📊 Đã nhập file {s.TenFile}:\n");
+        sb.AppendLine($"• Phiên mới: {s.SoMoi:N0} ({s.TongKwhMoi:0.##} kWh)");
+        if (s.TuNgay != null && s.DenNgay != null)
+        {
+            var khoang = s.TuNgay.Value.Date == s.DenNgay.Value.Date
+                ? $"{s.TuNgay:dd/MM/yyyy}"
+                : $"{s.TuNgay:dd/MM} – {s.DenNgay:dd/MM/yyyy}";
+            sb.AppendLine($"• Ngày dữ liệu: {khoang}");
+        }
+        if (s.SoTrung > 0) sb.AppendLine($"• Đã có sẵn (bỏ qua): {s.SoTrung:N0}");
+        if (s.SoLoi > 0) sb.AppendLine($"• Dòng lỗi / bỏ qua: {s.SoLoi:N0}");
+
+        if (s.DoiSoatXacNhan > 0 || s.DoiSoatCanXemLai > 0 || s.DoiSoatKhongTimThay > 0)
+        {
+            sb.AppendLine();
+            if (s.DoiSoatXacNhan > 0)
+                sb.AppendLine($"✅ Đối soát xong: {s.DoiSoatXacNhan:N0} phiếu (+{s.DoiSoatDiemCong:N0} điểm cho khách).");
+            if (s.DoiSoatCanXemLai > 0)
+                sb.AppendLine($"📝 Cần xem lại: {s.DoiSoatCanXemLai:N0} phiếu.");
+            if (s.DoiSoatKhongTimThay > 0)
+                sb.AppendLine($"⚠️ Không tìm thấy phiên: {s.DoiSoatKhongTimThay:N0} phiếu.");
+        }
+
+        if (s.TramChuaKhaiBao.Count > 0)
+        {
+            var list = string.Join(", ", s.TramChuaKhaiBao.Take(3).Select(x => $"{x.Key} ({x.Value} phiên)"));
+            sb.AppendLine($"⚠️ Mã trạm chưa khai báo: {list}. Vào mục Trạm sạc thêm rồi gửi lại file.");
+        }
+        else if (s.SoLoi > 0 && !string.IsNullOrWhiteSpace(s.LoiDauTien))
+        {
+            sb.AppendLine($"⚠️ {s.LoiDauTien}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(s.LinkChiTiet))
+            sb.Append($"Chi tiết: {s.LinkChiTiet}");
+        return Truncate(sb.ToString().TrimEnd());
+    }
 
     public static string Report(DailyReport r)
     {

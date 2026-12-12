@@ -1,0 +1,91 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TramHub.Core.CarWash;
+
+namespace TramHub.Infrastructure.CarWash;
+
+/// <summary>Cấu hình bảng cho module Rửa xe tự động IoT (bộ lọc đa chủ đầu tư được AppDbContext tự gắn).</summary>
+internal sealed class CarWashModel :
+    IEntityTypeConfiguration<CarWashBay>,
+    IEntityTypeConfiguration<CarWashPackage>,
+    IEntityTypeConfiguration<CarWashSession>,
+    IEntityTypeConfiguration<CarWashSetting>,
+    IEntityTypeConfiguration<CarWashPromotion>
+{
+    public void Configure(EntityTypeBuilder<CarWashBay> e)
+    {
+        e.Property(x => x.MaThietBi).HasMaxLength(32).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.MaThietBi).IsUnique();
+        e.Property(x => x.TenKhoang).HasMaxLength(100).IsRequired();
+        e.Property(x => x.MoTa).HasMaxLength(300);
+        e.Property(x => x.DeviceSecretHash).HasMaxLength(64).IsUnicode(false).IsRequired();
+        e.Property(x => x.IpGanNhat).HasMaxLength(45).IsUnicode(false);
+        e.Property(x => x.FirmwareVersion).HasMaxLength(32);
+        e.HasIndex(x => new { x.TenantId, x.StationId, x.DangHoatDong });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<CarWashPackage> e)
+    {
+        e.Property(x => x.TenGoi).HasMaxLength(100).IsRequired();
+        e.Property(x => x.MoTa).HasMaxLength(300);
+        e.Property(x => x.GiaTien).HasPrecision(18, 0);
+        e.Property(x => x.DienDuKienKwh).HasPrecision(8, 3);
+        e.Property(x => x.ChiPhiVatTuVnd).HasPrecision(18, 0);
+        e.HasIndex(x => new { x.TenantId, x.DangMo, x.ThuTu });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<CarWashSession> e)
+    {
+        e.Property(x => x.MaLuot).HasMaxLength(40).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.MaLuot).IsUnique();
+        e.Property(x => x.TenGoi).HasMaxLength(100).IsRequired();
+        e.Property(x => x.SoTien).HasPrecision(18, 0);
+        e.Property(x => x.DienDuKienKwh).HasPrecision(8, 3);
+        e.Property(x => x.DonGiaDienVnd).HasPrecision(18, 0);
+        e.Property(x => x.ChiPhiDienVnd).HasPrecision(18, 0);
+        e.Property(x => x.ChiPhiVatTuVnd).HasPrecision(18, 0);
+        e.Property(x => x.LyDoLoi).HasMaxLength(300);
+        e.Property(x => x.NguoiKichHoat).HasMaxLength(100);
+        e.Property(x => x.NguoiXacNhanThanhToan).HasMaxLength(100);
+        e.Property(x => x.TenKhuyenMai).HasMaxLength(120);
+        e.Property(x => x.SoTienGiam).HasPrecision(18, 0);
+        e.HasIndex(x => new { x.BayId, x.TrangThai, x.HetHanLenhLuc });
+        e.HasIndex(x => new { x.TenantId, x.TrangThai, x.TaoLuc });
+        e.HasIndex(x => new { x.TenantId, x.CustomerId, x.TrangThai, x.TaoLuc });
+        // Chỉ cho phép tối đa 1 lượt đang chờ thiết bị (0) hoặc đang rửa (1) trên cùng 1 khoang.
+        // Trạng thái ChoThanhToan (6) KHÔNG khóa khoang để khách mở QR rồi bỏ đi không làm kẹt máy.
+        e.HasIndex(x => x.BayId)
+            .HasDatabaseName("UX_CarWashSessions_BayId_Active")
+            .IsUnique()
+            .HasFilter("[TrangThai] IN (0, 1)");
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Bay).WithMany().HasForeignKey(x => x.BayId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Package).WithMany().HasForeignKey(x => x.PackageId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Promotion).WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.SetNull);
+    }
+
+    public void Configure(EntityTypeBuilder<CarWashPromotion> e)
+    {
+        e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
+        e.Property(x => x.MoTa).HasMaxLength(300);
+        e.Property(x => x.GiaTriGiam).HasPrecision(18, 2);
+        e.Property(x => x.GiamToiDaVnd).HasPrecision(18, 0);
+        e.Property(x => x.SacToiThieuKwh).HasPrecision(10, 2);
+        e.HasIndex(x => new { x.TenantId, x.DangBat, x.UuTien });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Package).WithMany().HasForeignKey(x => x.PackageId).OnDelete(DeleteBehavior.SetNull);
+    }
+
+    public void Configure(EntityTypeBuilder<CarWashSetting> e)
+    {
+        e.HasIndex(x => x.TenantId).IsUnique();
+        e.Property(x => x.BankBin).HasMaxLength(12).IsUnicode(false);
+        e.Property(x => x.BankName).HasMaxLength(80);
+        e.Property(x => x.BankAccountNo).HasMaxLength(32).IsUnicode(false);
+        e.Property(x => x.BankAccountName).HasMaxLength(120);
+        e.Property(x => x.DonGiaDienVnd).HasPrecision(18, 0);
+    }
+}

@@ -27,6 +27,7 @@ internal sealed class SharedModel :
         e.Property(x => x.Ten).HasMaxLength(200).IsRequired();
         e.Property(x => x.Slug).HasMaxLength(80).IsUnicode(false);
         e.HasIndex(x => x.Slug).IsUnique().HasFilter("[Slug] IS NOT NULL");
+        e.Property(x => x.ZaloOaUrl).HasMaxLength(300).IsUnicode(false);
         e.Property(x => x.NguoiLienHe).HasMaxLength(150);
         e.Property(x => x.SoDienThoai).HasMaxLength(20);
         e.Property(x => x.Email).HasMaxLength(150);
@@ -46,6 +47,7 @@ internal sealed class SharedModel :
         e.Property(x => x.TinhThanh).HasMaxLength(50);
         e.Property(x => x.GioMoCua).HasMaxLength(100);
         e.Property(x => x.SoDienThoai).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.ZaloOaUrl).HasMaxLength(300).IsUnicode(false);
         e.Property(x => x.MoTa).HasMaxLength(500);
         e.Property(x => x.HienThiCongKhai).HasDefaultValue(true).HasSentinel(true);
         e.Ignore(x => x.ViTri);

@@ -109,4 +109,14 @@ public class ArchitectureTests
             Assert.NotEqual(m.ToString(), SourceModules.Label(m)); // có nhãn tiếng Việt
         }
     }
+
+    [Fact]
+    public void Released_modules_are_not_advertised_before_release()
+    {
+        var tenant = new Tenant { EnableLoyalty = true, EnablePos = true, EnableCarWashIoT = true };
+
+        Assert.True(TenantModules.IsAvailable(tenant, SourceModule.Loyalty));
+        Assert.True(TenantModules.IsAvailable(tenant, SourceModule.CarWash));
+        Assert.False(TenantModules.IsAvailable(tenant, SourceModule.Pos));
+    }
 }

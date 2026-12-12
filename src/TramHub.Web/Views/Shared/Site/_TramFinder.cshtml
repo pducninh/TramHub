@@ -31,6 +31,7 @@
             {
                 <label class="chip"><input type="checkbox" name="ti" value="@((int)a.Value)" checked="@Model.TienIch.HasFlag(a.Value)" /><span><i class="bi @a.Icon"></i> @a.Label</span></label>
             }
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" data-clear-filters><i class="bi bi-x-circle"></i> Xóa lọc</button>
             <noscript><button class="btn btn-sm btn-ev">Tìm</button></noscript>
         </div>
     </form>

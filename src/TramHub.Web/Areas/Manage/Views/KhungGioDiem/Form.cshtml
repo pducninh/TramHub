@@ -1,0 +1,76 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model PointRateRuleFormViewModel
+@{
+    var isNew = Model.Id == null;
+    ViewData["Title"] = isNew ? "Thêm khung giờ tính điểm" : "Sửa khung giờ tính điểm";
+    var stations = ViewBag.Stations as List<Station> ?? new();
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-7">
+        <h1 class="h4 mb-3">@ViewData["Title"]</h1>
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" data-loading class="card card-body shadow-sm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+            <div class="mb-3">
+                <label asp-for="Ten" class="form-label"></label>
+                <input asp-for="Ten" class="form-control" placeholder="VD: Giờ điện mặt trời, Giờ thấp điểm đêm..." />
+                <span asp-validation-for="Ten" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="StationId" class="form-label"></label>
+                <select asp-for="StationId" class="form-select">
+                    <option value="">Tất cả trạm của chủ đầu tư</option>
+                    @foreach (var s in stations)
+                    {
+                        <option value="@s.Id">@s.TenTram (@s.MaTram)</option>
+                    }
+                </select>
+                <div class="form-text">Khung giờ chọn riêng cho 1 trạm sẽ được ưu tiên hơn khung giờ chung.</div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label asp-for="TuGio" class="form-label"></label>
+                    <input asp-for="TuGio" type="time" class="form-control" value="@Model.TuGio.ToString(@"hh\:mm")" />
+                    <span asp-validation-for="TuGio" class="text-danger small"></span>
+                </div>
+                <div class="col-6">
+                    <label asp-for="DenGio" class="form-label"></label>
+                    <input asp-for="DenGio" type="time" class="form-control" value="@Model.DenGio.ToString(@"hh\:mm")" />
+                    <span asp-validation-for="DenGio" class="text-danger small"></span>
+                </div>
+                <div class="col-12 mt-1">
+                    <div class="form-text">Nếu <em>Từ giờ</em> lớn hơn <em>Đến giờ</em> (VD <code>22:00 → 06:00</code>), hệ thống tự hiểu là khung giờ xuyên nửa đêm.</div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label asp-for="DiemMoiKwh" class="form-label"></label>
+                    <input asp-for="DiemMoiKwh" type="number" step="0.1" min="0.1" max="100" class="form-control" inputmode="decimal" />
+                    <div class="form-text">VD: <code>1.5</code> (tặng thêm 50%), <code>2</code> (nhân đôi), <code>0.5</code> (giảm nửa giờ cao điểm).</div>
+                    <span asp-validation-for="DiemMoiKwh" class="text-danger small"></span>
+                </div>
+                <div class="col-6">
+                    <label asp-for="UuTien" class="form-label"></label>
+                    <input asp-for="UuTien" type="number" min="1" max="99" class="form-control" />
+                    <span asp-validation-for="UuTien" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="form-check form-switch mb-3">
+                <input asp-for="DangBat" class="form-check-input" role="switch" />
+                <label asp-for="DangBat" class="form-check-label"></label>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

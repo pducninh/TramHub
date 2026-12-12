@@ -113,6 +113,7 @@ public sealed class StationDirectory : IStationDirectory
         ViTri = s.ViTri,
         GioMoCua = s.GioMoCua,
         SoDienThoai = s.SoDienThoai,
+        ZaloOaUrl = !string.IsNullOrWhiteSpace(s.ZaloOaUrl) ? s.ZaloOaUrl : s.Tenant?.ZaloOaUrl,
         MoTa = s.MoTa,
         SoCongSac = s.SoCongSac,
         CongSuatToiDaKw = s.CongSuatToiDaKw,

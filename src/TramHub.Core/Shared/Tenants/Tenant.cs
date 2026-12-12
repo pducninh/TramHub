@@ -9,6 +9,8 @@ public class Tenant
     public string Ten { get; set; } = string.Empty;
     /// <summary>Đường dẫn ngắn dùng cho Menu Zalo OA (/s/{slug}), duy nhất toàn nền tảng.</summary>
     public string? Slug { get; set; }
+    /// <summary>Link Zalo OA công khai của chủ đầu tư (VD https://zalo.me/...), dùng để tạo QR và cho khách tương tác.</summary>
+    public string? ZaloOaUrl { get; set; }
     public string? NguoiLienHe { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Email { get; set; }
@@ -60,6 +62,8 @@ public class Station : ITenantOwned
     public string? GioMoCua { get; set; }
     /// <summary>Số điện thoại trạm hiện công khai (khác SĐT chủ đầu tư).</summary>
     public string? SoDienThoai { get; set; }
+    /// <summary>Link Zalo OA riêng của trạm (để trống sẽ tự dùng Zalo OA của chủ đầu tư).</summary>
+    public string? ZaloOaUrl { get; set; }
     public string? MoTa { get; set; }
     public int? SoCongSac { get; set; }
     public int? CongSuatToiDaKw { get; set; }

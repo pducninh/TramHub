@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Core.Shared.Text;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Infrastructure.Data;
@@ -68,12 +69,14 @@ public class ZaloOaController : Controller
             WebhookUrl = ZaloOaAdmin.WebhookUrl(_options),
             TenChuDauTu = tenant.Ten,
             TenantSlug = slug,
+            ZaloOaUrl = tenant.ZaloOaUrl,
+            ZaloOaQrDataUri = string.IsNullOrWhiteSpace(tenant.ZaloOaUrl) ? null : QrImage.DataUri(tenant.ZaloOaUrl, 7),
             UrlTichDiem = urlTichDiem,
             UrlRewards = urlRewards,
             UrlCarWash = urlCarWash,
-            EnableLoyalty = tenant.EnableLoyalty,
-            EnablePos = tenant.EnablePos,
-            EnableCarWashIoT = tenant.EnableCarWashIoT,
+            EnableLoyalty = TenantModules.IsAvailable(tenant, SourceModule.Loyalty),
+            EnablePos = TenantModules.IsAvailable(tenant, SourceModule.Pos),
+            EnableCarWashIoT = TenantModules.IsAvailable(tenant, SourceModule.CarWash),
             DaCauHinhAppNenTang = _options.HasPlatformApp,
             OAuthCallbackUrl = _options.OAuthCallbackUrl,
             TinNhanChaoMung =
@@ -81,7 +84,7 @@ public class ZaloOaController : Controller
                 $"⚡ Sạc xe tích điểm (1 kWh = 1 điểm) và đổi ngay nhiều ưu đãi hấp dẫn tại trạm.\n\n" +
                 $"👉 Chọn nút Menu bên dưới hoặc bấm nhanh:\n" +
                 $"• Tích điểm sạc: {urlTichDiem}\n" +
-                $"• {(tenant.EnablePos ? "Đổi quà & Gọi món" : "Đổi quà")}: {urlRewards}\n" +
+                $"• {(TenantModules.IsAvailable(tenant, SourceModule.Pos) ? "Đổi quà & Gọi món" : "Đổi quà")}: {urlRewards}\n" +
                 $"• Rửa xe tự động: {urlCarWash}\n\n" +
                 $"Chúc Quý khách vạn dặm bình an!",
         };
@@ -123,6 +126,26 @@ public class ZaloOaController : Controller
         _audit.Add("Đổi đường dẫn Menu Zalo OA", $"{cu} → {normalized}");
         await _db.SaveChangesAsync();
         TempData["Success"] = $"Đã cập nhật đường dẫn Menu Zalo OA thành /s/{normalized}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Lưu link / OA ID Zalo OA của chủ đầu tư để tạo mã QR và hiển thị cho khách.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateZaloOaUrl(string? zaloOaUrl)
+    {
+        var normalized = TextNormalizer.ZaloOaUrl(zaloOaUrl);
+        if (!string.IsNullOrWhiteSpace(zaloOaUrl) && normalized == null)
+        {
+            TempData["Error"] = "Link Zalo OA không hợp lệ. Nhập OA ID (chỉ gồm chữ số) hoặc link https://zalo.me/...";
+            return RedirectToAction(nameof(Index));
+        }
+        var tenant = await _db.Tenants.FirstAsync(t => t.Id == Me);
+        tenant.ZaloOaUrl = normalized;
+        _audit.Add("Cập nhật link Zalo OA chủ đầu tư", normalized ?? "(xóa)");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = normalized != null
+            ? "Đã lưu link & tạo mã QR Zalo OA của chủ đầu tư."
+            : "Đã xóa link Zalo OA của chủ đầu tư.";
         return RedirectToAction(nameof(Index));
     }
 

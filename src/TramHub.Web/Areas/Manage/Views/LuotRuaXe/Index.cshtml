@@ -1,0 +1,225 @@
+@model CarWashSessionFilterViewModel
+@{
+    ViewData["Title"] = "Lịch sử lượt rửa xe IoT";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-clock-history text-ev"></i> Lịch sử lượt rửa xe</h1>
+    <a class="btn btn-outline-secondary" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-cpu"></i> Khoang &amp; Thiết bị</a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center p-2">
+            <div class="small text-secondary">Hoàn thành</div>
+            <div class="fs-5 fw-bold text-success">@Model.TongHoanThanh.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center p-2">
+            <div class="small text-secondary">Doanh thu tiền</div>
+            <div class="fs-5 fw-bold text-ev">@CarWashRules.FormatMoney(Model.TongDoanhThu)</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center p-2">
+            <div class="small text-secondary">Điểm đã trừ</div>
+            <div class="fs-5 fw-bold text-warning-emphasis">@Model.TongDiemDaTru.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center p-2">
+            <div class="small text-secondary">Lỗi / Quá hạn</div>
+            <div class="fs-5 fw-bold text-danger">@Model.TongLoiHoacQuaHan.ToString("N0")</div>
+        </div>
+    </div>
+</div>
+
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Trạm</label>
+            <select class="form-select form-select-sm" name="stationId">
+                <option value="">Tất cả trạm</option>
+                @foreach (var s in Model.Stations)
+                {
+                    <option value="@s.Id" selected="@(Model.StationId == s.Id)">@s.TenTram</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Khoang</label>
+            <select class="form-select form-select-sm" name="bayId">
+                <option value="">Tất cả khoang</option>
+                @foreach (var b in Model.Bays)
+                {
+                    <option value="@b.Id" selected="@(Model.BayId == b.Id)">@b.TenKhoang</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Thanh toán</label>
+            <select class="form-select form-select-sm" name="hinhThuc">
+                <option value="">Tất cả</option>
+                @foreach (var m in Enum.GetValues<CarWashPaymentMethod>())
+                {
+                    <option value="@m" selected="@(Model.HinhThuc == m)">@CarWashRules.PaymentMethodLabel(m)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Trạng thái</label>
+            <select class="form-select form-select-sm" name="trangThai">
+                <option value="">Tất cả</option>
+                @foreach (var st in Enum.GetValues<CarWashSessionStatus>())
+                {
+                    <option value="@st" selected="@(Model.TrangThai == st)">@CarWashRules.StatusLabel(st)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Từ ngày</label>
+            <input class="form-control form-control-sm" type="date" name="tuNgay" value="@Model.TuNgay?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-1">
+            <button class="btn btn-sm btn-ev flex-fill"><i class="bi bi-funnel"></i> Lọc</button>
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index">Xóa</a>
+        </div>
+    </div>
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="alert alert-info">Chưa có lượt rửa nào khớp bộ lọc.</div>
+}
+else
+{
+    <div class="table-responsive card shadow-sm table-mobile-hidden">
+        <table class="table table-hover table-sm mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Mã lượt</th>
+                    <th>Khoang / Trạm</th>
+                    <th>Khách / Người bật</th>
+                    <th>Gói &amp; Thanh toán</th>
+                    <th class="text-end">Tiền thu</th>
+                    <th class="text-end">Điểm</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Items)
+                {
+                    var badge = s.TrangThai switch
+                    {
+                        CarWashSessionStatus.HoanThanh => "bg-success",
+                        CarWashSessionStatus.DangRua => "bg-warning text-dark",
+                        CarWashSessionStatus.ChoThanhToan => "bg-primary",
+                        CarWashSessionStatus.ChoThietBi => "bg-info text-dark",
+                        CarWashSessionStatus.ThatBai or CarWashSessionStatus.QuaHan => "bg-danger",
+                        _ => "bg-secondary",
+                    };
+                    <tr>
+                        <td class="text-nowrap small">@s.TaoLuc.ToString("dd/MM HH:mm:ss")</td>
+                        <td class="font-mono small">@s.MaLuot</td>
+                        <td>
+                            <div class="fw-semibold small">@s.Bay?.TenKhoang</div>
+                            <div class="small text-secondary">@s.Station?.TenTram</div>
+                        </td>
+                        <td class="small">
+                            @if (s.Customer != null)
+                            {
+                                <div>@s.Customer.SoDienThoai</div>
+                                <div class="text-secondary">@s.Customer.HoTen</div>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">@s.NguoiKichHoat</span>
+                            }
+                            @if (!string.IsNullOrEmpty(s.NguoiXacNhanThanhToan))
+                            {
+                                <div class="text-secondary">Duyệt: @s.NguoiXacNhanThanhToan</div>
+                            }
+                        </td>
+                        <td class="small">
+                            <div>@s.TenGoi · @CarWashRules.FormatDuration(s.ThoiLuongGiay)</div>
+                            <span class="badge text-bg-light border">@CarWashRules.PaymentMethodLabel(s.HinhThucThanhToan)</span>
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap">
+                            @if (s.SoTien > 0)
+                            {
+                                <span class="text-ev">@CarWashRules.FormatMoney(s.SoTien)</span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">0</span>
+                            }
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap">
+                            @if (s.SoDiem == 0)
+                            {
+                                <span class="text-secondary">0</span>
+                            }
+                            else if (s.LedgerId != null)
+                            {
+                                <span class="text-danger">-@s.SoDiem.ToString("N0")</span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary" title="Chưa trừ điểm">@s.SoDiem.ToString("N0")</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @badge">@CarWashRules.StatusLabel(s.TrangThai)</span>
+                            @if (!string.IsNullOrEmpty(s.LyDoLoi))
+                            {
+                                <div class="small text-danger">@s.LyDoLoi</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-md-none">
+        @foreach (var s in Model.Items)
+        {
+            var badge = s.TrangThai switch
+            {
+                CarWashSessionStatus.HoanThanh => "bg-success",
+                CarWashSessionStatus.DangRua => "bg-warning text-dark",
+                CarWashSessionStatus.ChoThanhToan => "bg-primary",
+                CarWashSessionStatus.ChoThietBi => "bg-info text-dark",
+                CarWashSessionStatus.ThatBai or CarWashSessionStatus.QuaHan => "bg-danger",
+                _ => "bg-secondary",
+            };
+            <article class="staff-mobile-card">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <div class="fw-bold">@s.Bay?.TenKhoang</div>
+                        <div class="small text-secondary">@s.Station?.TenTram · @s.TaoLuc.ToString("dd/MM HH:mm")</div>
+                    </div>
+                    <span class="badge @badge">@CarWashRules.StatusLabel(s.TrangThai)</span>
+                </div>
+                <div class="staff-card-grid">
+                    <div><span class="staff-card-label">Mã lượt</span><strong class="font-mono small">@s.MaLuot</strong></div>
+                    <div><span class="staff-card-label">Gói</span><strong class="small">@s.TenGoi</strong></div>
+                    <div><span class="staff-card-label">Tiền thu</span><strong class="text-ev">@CarWashRules.FormatMoney(s.SoTien)</strong></div>
+                    <div><span class="staff-card-label">Điểm</span><strong>@(s.SoDiem > 0 ? "-" + s.SoDiem.ToString("N0") : "0")</strong></div>
+                </div>
+                <div class="small text-secondary mt-2">
+                    @CarWashRules.PaymentMethodLabel(s.HinhThucThanhToan)
+                    @if (s.Customer != null)
+                    {
+                        <span> · @s.Customer.SoDienThoai</span>
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(s.LyDoLoi))
+                {
+                    <div class="small text-danger mt-2">@s.LyDoLoi</div>
+                }
+            </article>
+        }
+    </div>
+}

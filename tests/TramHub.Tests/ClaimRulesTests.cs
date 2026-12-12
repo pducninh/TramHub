@@ -222,4 +222,28 @@ public class LoyaltyHelperTests
         Assert.Equal(0, PointRules.FromKwh(0.5m));
         Assert.Equal(0, PointRules.FromKwh(-3m));
     }
+
+    [Fact]
+    public void Point_rate_rules_split_minutes_across_windows_and_prioritize_station()
+    {
+        var rules = new List<PointRateRule>
+        {
+            new() { Id = 1, Ten = "Điện mặt trời", TuGio = new(9, 0, 0), DenGio = new(16, 0, 0), DiemMoiKwh = 1.5m, UuTien = 1, DangBat = true },
+            new() { Id = 2, Ten = "Thấp điểm đêm", TuGio = new(22, 0, 0), DenGio = new(6, 0, 0), DiemMoiKwh = 2.0m, UuTien = 2, DangBat = true },
+            new() { Id = 3, StationId = 10, Ten = "Ưu đãi riêng trạm 10", TuGio = new(9, 0, 0), DenGio = new(16, 0, 0), DiemMoiKwh = 2.0m, UuTien = 5, DangBat = true },
+            new() { Id = 4, Ten = "Đã tắt", TuGio = new(0, 0, 0), DenGio = new(23, 59, 0), DiemMoiKwh = 5.0m, UuTien = 1, DangBat = false },
+        };
+
+        var day = new DateTime(2026, 12, 9, 0, 0, 0);
+        // Sạc trọn trong khung điện mặt trời 10:00–11:00 (40 kWh × 1.5 = 60 điểm)
+        Assert.Equal(60, PointRules.Calculate(40m, day.AddHours(10), day.AddHours(11), rules, stationId: 1));
+        // Sạc giao khung 08:30–09:30: 30 phút thường (1.0) + 30 phút mặt trời (1.5) → hệ số TB 1.25 × 40 = 50 điểm
+        Assert.Equal(50, PointRules.Calculate(40m, day.AddHours(8).AddMinutes(30), day.AddHours(9).AddMinutes(30), rules, stationId: 1));
+        // Khung xuyên nửa đêm 23:00 → 01:00 hôm sau (20 kWh × 2.0 = 40 điểm)
+        Assert.Equal(40, PointRules.Calculate(20m, day.AddHours(23), day.AddDays(1).AddHours(1), rules, stationId: 1));
+        // Trạm 10 có khung riêng (2.0) ưu tiên hơn khung chung (1.5): 40 × 2.0 = 80 điểm
+        Assert.Equal(80, PointRules.Calculate(40m, day.AddHours(10), day.AddHours(11), rules, stationId: 10));
+        // Ngoài mọi khung giờ (17:00–18:00): mặc định 1 kWh = 1 điểm
+        Assert.Equal(40, PointRules.Calculate(40m, day.AddHours(17), day.AddHours(18), rules, stationId: 1));
+    }
 }

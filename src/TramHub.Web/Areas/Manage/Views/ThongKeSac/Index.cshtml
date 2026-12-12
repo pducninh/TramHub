@@ -1,0 +1,1242 @@
+@using System.Text.Json
+@using TramHub.Core.Loyalty
+@using TramHub.Core.Shared
+@model ChargingStatsViewModel
+@{
+    ViewData["Title"] = "Thống kê & Phân tích sạc điện";
+    var r = Model.Report;
+    var cfg = r.CauHinh;
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+    var isVinMode = cfg.CheDoTinh == ChargingProfitMode.NhuongQuyenVin;
+    var cmp = r.SoSanhKyTruoc;
+
+    string GrowthBadge(double? pct, bool invertGood = false)
+    {
+        if (pct == null) return "";
+        var up = pct.Value > 0;
+        var flat = Math.Abs(pct.Value) < 0.1;
+        var good = invertGood ? !up : up;
+        var cls = flat ? "bg-secondary-subtle text-secondary-emphasis"
+            : good ? "bg-success-subtle text-success-emphasis"
+            : "bg-danger-subtle text-danger-emphasis";
+        var arrow = flat ? "→" : up ? "↑" : "↓";
+        return $"<span class=\"badge {cls} ms-1\">{arrow} {pct.Value:+0.#;-0.#;0}%</span>";
+    }
+
+    string HeatBg(int intensity)
+    {
+        if (intensity <= 0) return "#f4f7f5";
+        var alpha = Math.Clamp(0.14 + intensity * 0.0086, 0.14, 1.0);
+        return $"rgba(11, 110, 79, {alpha.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)})";
+    }
+
+    var hmLookup = r.BanDoNhiet.ToDictionary(c => (c.Thu, c.Gio));
+
+    var dailyLabels = r.TheoNgay.Select(d => d.Ngay.ToString("dd/MM")).ToList();
+    var dailyKwh = r.TheoNgay.Select(d => Math.Round(d.Kwh, 1)).ToList();
+    var dailyMa7 = r.TheoNgay.Select(d => d.KwhTrungBinhTruot7Ngay).ToList();
+    var dailyProfit = r.TheoNgay.Select(d => d.LoiNhuanGop).ToList();
+
+    var hourLabels = r.TheoGio.Select(h => h.NhanGio).ToList();
+    var hourKwh = r.TheoGio.Select(h => h.Kwh).ToList();
+    var hourProfitKwh = r.TheoGio.Select(h => h.LoiNhuanMoiKwh).ToList();
+    var hourColors = r.TheoGio.Select(h => h.MucLuuLuong switch
+    {
+        TrafficLevel.CaoDiem => "rgba(220, 53, 69, 0.78)",
+        TrafficLevel.ThapDiem => "rgba(25, 135, 84, 0.72)",
+        _ => "rgba(13, 110, 253, 0.65)",
+    }).ToList();
+
+    var dowLabels = r.TheoThuTrongTuan.Select(w => w.NhanNgan).ToList();
+    var dowAvgKwh = r.TheoThuTrongTuan.Select(w => w.KwhTrungBinhNgay).ToList();
+    var dowColors = r.TheoThuTrongTuan.Select(w => w.MucLuuLuong switch
+    {
+        TrafficLevel.CaoDiem => "rgba(220, 53, 69, 0.78)",
+        TrafficLevel.ThapDiem => "rgba(25, 135, 84, 0.72)",
+        _ => "rgba(15, 138, 99, 0.65)",
+    }).ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0"><i class="bi bi-graph-up-arrow text-ev"></i> Thống kê &amp; Phân tích sạc điện</h1>
+        <div class="small text-secondary mt-1">
+            Kỳ: <strong>@Model.TuNgay.ToString("dd/MM/yyyy") – @Model.DenNgay.ToString("dd/MM/yyyy")</strong> (@r.SoNgayTrongKy ngày)
+            · Xu hướng: <strong>@r.NhanXuHuong</strong>
+            · Tổng giờ trụ chạy: <strong>@r.TongGioSac.ToString("N1") giờ</strong>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-success"
+           asp-action="XuatExcel"
+           asp-route-tuNgay="@Model.TuNgay.ToString("yyyy-MM-dd")"
+           asp-route-denNgay="@Model.DenNgay.ToString("yyyy-MM-dd")"
+           asp-route-stationId="@Model.StationId">
+            <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+        </a>
+        @if (isOwner)
+        {
+            <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#profitConfigBox" aria-expanded="false">
+                <i class="bi bi-sliders"></i> Cấu hình chia sẻ &amp; điện mặt trời
+            </button>
+            <a class="btn btn-outline-secondary" asp-controller="KhungGioDiem" asp-action="Index">
+                <i class="bi bi-clock-history"></i> Khung giờ điểm
+                @if (Model.SoKhungGioDiemDangBat > 0)
+                {
+                    <span class="badge bg-ev ms-1">@Model.SoKhungGioDiemDangBat</span>
+                }
+            </a>
+        }
+        <a class="btn btn-outline-secondary" asp-controller="PhienSac" asp-action="Index"
+           asp-route-TuNgay="@Model.TuNgay.ToString("yyyy-MM-dd")"
+           asp-route-DenNgay="@Model.DenNgay.ToString("yyyy-MM-dd")"
+           asp-route-TramId="@Model.StationId">
+            <i class="bi bi-lightning-charge"></i> Phiên sạc
+        </a>
+    </div>
+</div>
+
+@* Bộ lọc nhanh & tùy chọn *@
+<div class="card shadow-sm p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group">
+            <a class="btn @(Model.Preset == "7d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="7d" asp-route-stationId="@Model.StationId">7 ngày</a>
+            <a class="btn @(Model.Preset == "30d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="30d" asp-route-stationId="@Model.StationId">30 ngày</a>
+            <a class="btn @(Model.Preset == "90d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="90d" asp-route-stationId="@Model.StationId">90 ngày</a>
+            <a class="btn @(Model.Preset == "month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="month" asp-route-stationId="@Model.StationId">Tháng này</a>
+            <a class="btn @(Model.Preset == "prev-month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="prev-month" asp-route-stationId="@Model.StationId">Tháng trước</a>
+        </div>
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+            @if (Model.Stations.Count > 1)
+            {
+                <select class="form-select form-select-sm" name="stationId" style="width:auto">
+                    <option value="">Tất cả trạm (@Model.Stations.Count)</option>
+                    @foreach (var s in Model.Stations)
+                    {
+                        <option value="@s.Id" selected="@(Model.StationId == s.Id)">@s.TenTram</option>
+                    }
+                </select>
+            }
+            <input class="form-control form-control-sm" type="date" name="tuNgay" value="@Model.TuNgay.ToString("yyyy-MM-dd")" style="width:auto" />
+            <span class="small text-secondary">→</span>
+            <input class="form-control form-control-sm" type="date" name="denNgay" value="@Model.DenNgay.ToString("yyyy-MM-dd")" style="width:auto" />
+            <button class="btn btn-sm btn-ev"><i class="bi bi-funnel"></i> Xem</button>
+        </form>
+    </div>
+</div>
+
+@* Cấu hình chia sẻ VinFast/V-Green theo công suất trụ + Điện mặt trời theo khung giờ EVN + Lịch sử theo ngày hiệu lực *@
+@if (isOwner)
+{
+    var f = Model.CauHinhForm;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var openConfig = TempData["OpenProfitConfig"] != null;
+    <div class="collapse @(openConfig ? "show" : "") mb-3" id="profitConfigBox">
+        <div class="card shadow-sm border-primary-subtle">
+            <div class="card-header bg-primary-subtle text-primary-emphasis fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-sliders"></i> Lịch sử mốc chia sẻ trụ sạc &amp; giá điện theo ngày hiệu lực</span>
+                <button type="button" class="btn btn-sm btn-ev" id="btnNewSchedule">
+                    <i class="bi bi-plus-circle"></i> Thêm mốc hiệu lực mới
+                </button>
+            </div>
+            <div class="card-body">
+                @if (Model.LichSuCauHinh.Count > 0)
+                {
+                    <div class="table-responsive mb-3 border rounded">
+                        <table class="table table-sm table-hover mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Áp dụng từ ngày</th>
+                                    <th>Mô hình &amp; Mức chia sẻ</th>
+                                    <th>Điện mặt trời &amp; EVN</th>
+                                    <th>Ghi chú</th>
+                                    <th class="text-end">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sc in Model.LichSuCauHinh)
+                                {
+                                    var scJson = JsonSerializer.Serialize(new
+                                    {
+                                        id = sc.Id,
+                                        apDungTuNgay = sc.ApDungTuNgay.ToString("yyyy-MM-dd"),
+                                        ghiChu = sc.GhiChu ?? "",
+                                        cheDoTinh = (int)sc.CheDoTinh,
+                                        nguongCongSuatTruLonKw = sc.NguongCongSuatTruLonKw,
+                                        tienChiaSeTruLon = sc.TienChiaSeTruLon,
+                                        tienChiaSeTruNho = sc.TienChiaSeTruNho,
+                                        donGiaBanMacDinh = sc.DonGiaBanMacDinh,
+                                        tyLeChiaSeDoanhThu = sc.TyLeChiaSeDoanhThu,
+                                        giaDienCaoDiem = sc.GiaDienCaoDiem,
+                                        giaDienBinhThuong = sc.GiaDienBinhThuong,
+                                        giaDienThapDiem = sc.GiaDienThapDiem,
+                                        coDienMatTroi = sc.CoDienMatTroi,
+                                        matTroiTuGio = sc.MatTroiTuGio.ToString(@"hh\:mm"),
+                                        matTroiDenGio = sc.MatTroiDenGio.ToString(@"hh\:mm"),
+                                        tyLeDienMatTroiPhanTram = sc.TyLeDienMatTroiPhanTram,
+                                        giaDienMatTroi = sc.GiaDienMatTroi,
+                                        chiPhiKhacMoiKwh = sc.ChiPhiKhacMoiKwh,
+                                        chiPhiCoDinhThang = sc.ChiPhiCoDinhThang,
+                                    });
+                                    <tr>
+                                        <td class="fw-semibold text-nowrap">
+                                            <span class="badge bg-ev">@sc.ApDungTuNgay.ToString("dd/MM/yyyy")</span>
+                                        </td>
+                                        <td class="small">
+                                            @if (sc.CheDoTinh == ChargingProfitMode.NhuongQuyenVin)
+                                            {
+                                                <span>Vin: <strong>≥@sc.NguongCongSuatTruLonKw.ToString("0.#")kW = @sc.TienChiaSeTruLon.ToString("N0")đ</strong> · Nhỏ hơn = <strong>@sc.TienChiaSeTruNho.ToString("N0")đ</strong></span>
+                                            }
+                                            else
+                                            {
+                                                <span>Tự doanh EVN · Hưởng <strong>@sc.TyLeChiaSeDoanhThu.ToString("0.#")%</strong></span>
+                                            }
+                                        </td>
+                                        <td class="small text-secondary">
+                                            @if (sc.CoDienMatTroi)
+                                            {
+                                                <span>ĐMT @sc.MatTroiTuGio.ToString(@"hh\:mm")–@sc.MatTroiDenGio.ToString(@"hh\:mm") (@sc.TyLeDienMatTroiPhanTram.ToString("0.#")%) · </span>
+                                            }
+                                            <span>EVN: @sc.GiaDienCaoDiem.ToString("N0") / @sc.GiaDienBinhThuong.ToString("N0") / @sc.GiaDienThapDiem.ToString("N0")đ</span>
+                                        </td>
+                                        <td class="small text-secondary">@(sc.GhiChu ?? "—")</td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="button" class="btn btn-sm btn-outline-primary btn-edit-schedule" data-schedule="@scJson">
+                                                <i class="bi bi-pencil"></i> Sửa
+                                            </button>
+                                            <form asp-action="XoaMocCauHinh" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@sc.Id" />
+                                                <input type="hidden" name="preset" value="@f.Preset" />
+                                                <input type="hidden" name="tuNgay" value="@f.TuNgay?.ToString("yyyy-MM-dd")" />
+                                                <input type="hidden" name="denNgay" value="@f.DenNgay?.ToString("yyyy-MM-dd")" />
+                                                <input type="hidden" name="stationId" value="@f.StationId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Xóa mốc chia sẻ áp dụng từ ngày @sc.ApDungTuNgay.ToString("dd/MM/yyyy")?">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info py-2 small mb-3">
+                        <i class="bi bi-info-circle"></i>
+                        Chưa lưu mốc tùy chỉnh nào (đang dùng mặc định Vin <strong>850đ / 750đ</strong> + ĐMT theo giờ EVN).
+                        Hãy lưu mốc đầu tiên bên dưới; sau này khi Vin đổi mức chia sẻ hoặc EVN đổi giá điện, chỉ cần bấm <strong>Thêm mốc hiệu lực mới</strong> để tháng cũ giữ nguyên số liệu cũ.
+                    </div>
+                }
+
+                <form asp-action="LuuCauHinhLoiNhuan" method="post" data-loading id="profitConfigForm">
+                    <input type="hidden" id="ScheduleId" name="Id" value="@f.Id" />
+                    <input type="hidden" name="Preset" value="@f.Preset" />
+                    <input type="hidden" name="TuNgay" value="@f.TuNgay?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="DenNgay" value="@f.DenNgay?.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="StationId" value="@f.StationId" />
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="small fw-bold text-primary-emphasis" id="scheduleFormTitle">
+                            @(f.Id != null ? $"Đang chỉnh sửa mốc áp dụng từ {f.ApDungTuNgay:dd/MM/yyyy}" : "Thêm mốc chia sẻ & giá điện mới")
+                        </div>
+                        <span class="small text-secondary">Các phiên sạc từ ngày này trở đi sẽ áp dụng mức mới</span>
+                    </div>
+
+                    <div class="row g-3 mb-2">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold" for="ApDungTuNgay">Áp dụng từ ngày</label>
+                            <input class="form-control form-control-sm" type="date" id="ApDungTuNgay" name="ApDungTuNgay" value="@f.ApDungTuNgay.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-6 col-md-8">
+                            <label class="form-label small fw-semibold" for="GhiChu">Ghi chú mốc chính sách (tùy chọn)</label>
+                            <input class="form-control form-control-sm" type="text" maxlength="200" id="GhiChu" name="GhiChu" value="@f.GhiChu" placeholder="VD: Hợp đồng Vin 2026, Vin điều chỉnh chia sẻ 01/2027..." />
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold" for="CheDoTinh">Mô hình kinh doanh trạm</label>
+                            <select class="form-select form-select-sm" id="CheDoTinh" name="CheDoTinh">
+                                <option value="@((int)ChargingProfitMode.NhuongQuyenVin)" selected="@(f.CheDoTinh == ChargingProfitMode.NhuongQuyenVin)">
+                                    Nhượng quyền Vin (trả theo trụ 850đ / 750đ + bán ĐMT theo giờ)
+                                </option>
+                                <option value="@((int)ChargingProfitMode.GiaBanTruDienEvn)" selected="@(f.CheDoTinh == ChargingProfitMode.GiaBanTruDienEvn)">
+                                    Trạm tự doanh (Tiền bán điện − Chi phí điện EVN 3 khung giờ)
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="col-4 col-md-2 mode-vin @(!isVinMode ? "d-none" : "")">
+                            <label class="form-label small fw-semibold" for="NguongCongSuatTruLonKw">Ngưỡng trụ lớn (kW)</label>
+                            <input class="form-control form-control-sm" type="number" step="any" min="1" id="NguongCongSuatTruLonKw" name="NguongCongSuatTruLonKw" value="@f.NguongCongSuatTruLonKw.ToString("0.##", inv)" />
+                        </div>
+                        <div class="col-4 col-md-2 mode-vin @(!isVinMode ? "d-none" : "")">
+                            <label class="form-label small fw-semibold" for="TienChiaSeTruLon">Từ ≥@f.NguongCongSuatTruLonKw.ToString("0.#")kW (đ/kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="TienChiaSeTruLon" name="TienChiaSeTruLon" value="@f.TienChiaSeTruLon.ToString("0", inv)" />
+                        </div>
+                        <div class="col-4 col-md-3 mode-vin @(!isVinMode ? "d-none" : "")">
+                            <label class="form-label small fw-semibold" for="TienChiaSeTruNho">Dưới &lt;@f.NguongCongSuatTruLonKw.ToString("0.#")kW (đ/kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="TienChiaSeTruNho" name="TienChiaSeTruNho" value="@f.TienChiaSeTruNho.ToString("0", inv)" />
+                        </div>
+
+                        <div class="col-6 col-md-3 mode-self @(isVinMode ? "d-none" : "")">
+                            <label class="form-label small fw-semibold" for="TyLeChiaSeDoanhThu">Tỷ lệ doanh thu hưởng (%)</label>
+                            <input class="form-control form-control-sm" type="number" step="any" min="0" max="100" id="TyLeChiaSeDoanhThu" name="TyLeChiaSeDoanhThu" value="@f.TyLeChiaSeDoanhThu.ToString("0.##", inv)" />
+                        </div>
+                        <div class="col-6 col-md-4 mode-self @(isVinMode ? "d-none" : "")">
+                            <label class="form-label small fw-semibold" for="DonGiaBanMacDinh">Đơn giá bán mặc định (đ/kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="DonGiaBanMacDinh" name="DonGiaBanMacDinh" value="@f.DonGiaBanMacDinh.ToString("0", inv)" />
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-12">
+                            <hr class="my-1" />
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="CoDienMatTroi" name="CoDienMatTroi" value="true" checked="@f.CoDienMatTroi" />
+                                <input type="hidden" name="CoDienMatTroi" value="false" />
+                                <label class="form-check-label small fw-semibold text-ev" for="CoDienMatTroi">
+                                    Trạm có điện mặt trời mái nhà bán cho Vin trong ngày (tính theo khung giờ EVN)
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 solar-fields @(!f.CoDienMatTroi ? "d-none" : "")">
+                            <label class="form-label small" for="MatTroiTuGio">Có nắng từ giờ</label>
+                            <input class="form-control form-control-sm" type="time" id="MatTroiTuGio" name="MatTroiTuGio" value="@f.MatTroiTuGio.ToString(@"hh\:mm")" />
+                        </div>
+                        <div class="col-6 col-md-3 solar-fields @(!f.CoDienMatTroi ? "d-none" : "")">
+                            <label class="form-label small" for="MatTroiDenGio">Đến giờ</label>
+                            <input class="form-control form-control-sm" type="time" id="MatTroiDenGio" name="MatTroiDenGio" value="@f.MatTroiDenGio.ToString(@"hh\:mm")" />
+                        </div>
+                        <div class="col-6 col-md-3 solar-fields @(!f.CoDienMatTroi ? "d-none" : "")">
+                            <label class="form-label small" for="TyLeDienMatTroiPhanTram">Tỷ lệ tải cấp từ ĐMT (%)</label>
+                            <input class="form-control form-control-sm" type="number" step="any" min="0" max="100" id="TyLeDienMatTroiPhanTram" name="TyLeDienMatTroiPhanTram" value="@f.TyLeDienMatTroiPhanTram.ToString("0.##", inv)" />
+                            <div class="form-text">VD 70% hoặc 100% tải giờ nắng.</div>
+                        </div>
+                        <div class="col-6 col-md-3 solar-fields @(!f.CoDienMatTroi ? "d-none" : "")">
+                            <label class="form-label small" for="GiaDienMatTroi">Giá vốn / khấu hao ĐMT (đ/kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="GiaDienMatTroi" name="GiaDienMatTroi" value="@f.GiaDienMatTroi.ToString("0", inv)" />
+                            <div class="form-text">Để 0 nếu tính dòng tiền ròng.</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-12">
+                            <hr class="my-1" />
+                            <div class="small fw-semibold text-secondary">
+                                Biểu giá điện EVN 3 khung giờ (đ/kWh) — Chủ nhật tự động không tính giờ cao điểm
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="GiaDienCaoDiem">Cao điểm (09h30–11h30, 17h–20h T2–T7)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="GiaDienCaoDiem" name="GiaDienCaoDiem" value="@f.GiaDienCaoDiem.ToString("0", inv)" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="GiaDienBinhThuong">Bình thường</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="GiaDienBinhThuong" name="GiaDienBinhThuong" value="@f.GiaDienBinhThuong.ToString("0", inv)" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="GiaDienThapDiem">Thấp điểm (22h–04h)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="GiaDienThapDiem" name="GiaDienThapDiem" value="@f.GiaDienThapDiem.ToString("0", inv)" />
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-12"><hr class="my-1" /><div class="small fw-semibold text-secondary">Chi phí vận hành bổ sung (không bắt buộc)</div></div>
+                        <div class="col-md-6">
+                            <label class="form-label small" for="ChiPhiKhacMoiKwh">Chi phí biến đổi khác (bảo trì, vệ sinh..., đ/kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="ChiPhiKhacMoiKwh" name="ChiPhiKhacMoiKwh" value="@f.ChiPhiKhacMoiKwh.ToString("0", inv)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small" for="ChiPhiCoDinhThang">Chi phí cố định / tháng (mặt bằng, nhân sự..., VNĐ)</label>
+                            <input class="form-control form-control-sm" type="number" step="1" min="0" id="ChiPhiCoDinhThang" name="ChiPhiCoDinhThang" value="@f.ChiPhiCoDinhThang.ToString("0", inv)" />
+                        </div>
+                    </div>
+
+                    <div class="mt-3 d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#profitConfigBox">Đóng</button>
+                        <button type="submit" class="btn btn-sm btn-ev"><i class="bi bi-check-lg"></i> Lưu mốc cấu hình &amp; tính lại</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@* 6 thẻ KPI chính kèm so sánh kỳ trước *@
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="label d-flex justify-content-between align-items-center">
+                    <span>Sản lượng điện sạc</span>
+                    @Html.Raw(GrowthBadge(cmp?.TangTruongKwhPhanTram))
+                </div>
+                <div class="value text-ev">@r.TongKwh.ToString("N1") <small class="fs-6">kWh</small></div>
+                <div class="small text-secondary">
+                    @if (isVinMode)
+                    {
+                        <span>Trụ ≥@cfg.NguongCongSuatTruLonKw.ToString("0.#")kW (@cfg.TienChiaSeTruLon.ToString("N0")đ): <strong>@r.KwhTruLon.ToString("N1")</strong> · Dưới @cfg.NguongCongSuatTruLonKw.ToString("0.#")kW (@cfg.TienChiaSeTruNho.ToString("N0")đ): <strong>@r.KwhTruNho.ToString("N1")</strong> kWh</span>
+                    }
+                    else
+                    {
+                        <span>TB <strong>@r.KwhTrungBinhMoiNgay.ToString("N1")</strong> kWh/ngày · <strong>@r.KwhTrungBinhMoiPhien.ToString("N1")</strong> kWh/phiên</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="label d-flex justify-content-between align-items-center">
+                    <span>@(isVinMode ? "Tổng thu nhập chủ trạm" : "Doanh thu thực nhận")</span>
+                    @Html.Raw(GrowthBadge(cmp?.TangTruongDoanhThuPhanTram))
+                </div>
+                <div class="value">@r.DoanhThuThucNhan.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">
+                    @if (isVinMode)
+                    {
+                        <span>Chia sẻ Vin: <strong>@r.DoanhThuChiaSeVin.ToString("N0")đ</strong></span>
+                        @if (cfg.CoDienMatTroi)
+                        {
+                            <span> · Bán ĐMT (@r.KwhDienMatTroi.ToString("N1") kWh): <strong class="text-warning-emphasis">@r.DoanhThuDienMatTroi.ToString("N0")đ</strong></span>
+                        }
+                    }
+                    else
+                    {
+                        <span>Tiền khách trả: @r.TongDoanhThuKhachTra.ToString("N0")đ (hưởng @cfg.TyLeChiaSeDoanhThu.ToString("0.#")%)</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+        <div class="card stat-card shadow-sm h-100 @(r.LoiNhuanGop >= 0 ? "border-success-subtle" : "border-danger-subtle")">
+            <div class="card-body">
+                <div class="label d-flex justify-content-between align-items-center">
+                    <span>Lợi nhuận gộp ước tính</span>
+                    @Html.Raw(GrowthBadge(cmp?.TangTruongLoiNhuanPhanTram))
+                </div>
+                <div class="value @(r.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@r.LoiNhuanGop.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">
+                    Lãi bình quân: <strong>@r.LoiNhuanMoiKwh.ToString("N0") đ/kWh</strong> · Biên lãi: <strong>@r.BienLoiNhuanGopPhanTram.ToString("0.#")%</strong>
+                    @if (r.ChiPhiCoDinhPhanBo > 0)
+                    {
+                        <br /><span>Sau chi phí cố định (@r.ChiPhiCoDinhPhanBo.ToString("N0")đ): <strong class="@(r.LoiNhuanRong >= 0 ? "text-success" : "text-danger")">@r.LoiNhuanRong.ToString("N0") đ</strong></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label d-flex justify-content-between align-items-center">
+                    <span>Tổng số phiên sạc</span>
+                    @Html.Raw(GrowthBadge(cmp?.TangTruongPhienPhanTram))
+                </div>
+                <div class="fs-4 fw-bold">@r.TongPhien.ToString("N0")</div>
+                <div class="small text-secondary">
+                    TB @r.KwhTrungBinhMoiPhien.ToString("N1") kWh/phiên · @ChargingStats.FormatMinutes(r.ThoiLuongSacTrungBinhPhut)
+                    @if (r.ThoiGianCamChoTrungBinhPhut > 0)
+                    {
+                        <span> · Cắm chờ: <span class="@(r.ThoiGianCamChoTrungBinhPhut >= 12 ? "text-warning-emphasis fw-semibold" : "")">@r.ThoiGianCamChoTrungBinhPhut.ToString("0.#")p</span></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label">@(isVinMode ? "Tiền sạc khách trả (app Vin)" : "Chi phí điện & trực tiếp")</div>
+                @if (isVinMode)
+                {
+                    <div class="fs-4 fw-bold text-secondary-emphasis">@r.TongDoanhThuKhachTra.ToString("N0") <small class="fs-6 fw-normal">đ</small></div>
+                    <div class="small text-secondary">
+                        Chi phí trực tiếp chủ trạm: <strong>@r.TongChiPhiTrucTiep.ToString("N0")đ</strong> (điện lưới Vin hoàn)
+                    </div>
+                }
+                else
+                {
+                    <div class="fs-4 fw-bold text-secondary-emphasis">@r.TongChiPhiTrucTiep.ToString("N0") <small class="fs-6 fw-normal">đ</small></div>
+                    <div class="small text-secondary">
+                        Giá điện TB: <strong>@r.DonGiaDienBinhQuan.ToString("N0") đ/kWh</strong>@(cfg.CoDienMatTroi ? " (có ĐMT)" : "")
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body py-2">
+                <div class="label">Thời điểm nổi bật trong kỳ</div>
+                <div class="small mt-1">
+                    <div><i class="bi bi-fire text-danger"></i> Đông nhất: <strong>@(r.KhungGioCaoDiemNhat ?? "—")</strong> · @(r.ThuDongNhat?.NhanThu ?? "—")</div>
+                    <div><i class="bi bi-moon-stars text-success"></i> Vắng nhất: <strong>@(r.KhungGioThapDiemNhat ?? "—")</strong> · @(r.ThuThapNhat?.NhanThu ?? "—")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (cmp != null && cmp.PhienKyTruoc > 0)
+{
+    <div class="small text-secondary mb-3">
+        <i class="bi bi-info-circle"></i>
+        Tỷ lệ tăng/giảm so sánh với kỳ trước liền kề (<strong>@cmp.KyTruocTuNgay.ToString("dd/MM/yyyy") – @cmp.KyTruocDenNgay.ToString("dd/MM/yyyy")</strong>:
+        @cmp.PhienKyTruoc.ToString("N0") phiên · @cmp.KwhKyTruoc.ToString("N1") kWh · lãi @cmp.LoiNhuanGopKyTruoc.ToString("N0") đ).
+    </div>
+}
+
+@* Phân tích lợi nhuận theo nguồn điện / khung giờ EVN + Đề xuất chương trình khuyến mãi *@
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-sun-fill text-warning"></i>
+                    @(isVinMode ? "Lợi nhuận theo nguồn điện (ĐMT theo giờ EVN & Điện lưới)" : "Lợi nhuận theo khung giá điện EVN")
+                </span>
+                <span class="small text-secondary fw-normal">Chia chuẩn theo từng phút</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nguồn / Khung giờ</th>
+                            <th class="text-end">kWh</th>
+                            <th class="text-end">@(isVinMode ? "Giá bán ĐMT" : "Giá điện")</th>
+                            <th class="text-end">Lãi gộp</th>
+                            <th class="text-end">Lãi/kWh</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TongPhien == 0)
+                        {
+                            <tr><td colspan="5" class="text-secondary text-center py-4">Chưa có phiên sạc trong kỳ lọc.</td></tr>
+                        }
+                        @foreach (var t in r.TheoKhungGiaEvn)
+                        {
+                            var tierBadge = t.Khung switch
+                            {
+                                EvnTariffTier.DienMatTroiCaoDiem => "bg-warning text-dark",
+                                EvnTariffTier.DienMatTroiBinhThuong => "bg-warning-subtle text-warning-emphasis",
+                                EvnTariffTier.CaoDiem => "bg-danger-subtle text-danger-emphasis",
+                                EvnTariffTier.ThapDiem => "bg-success-subtle text-success-emphasis",
+                                _ => "bg-primary-subtle text-primary-emphasis",
+                            };
+                            <tr>
+                                <td>
+                                    <span class="badge @tierBadge">@t.NhanNgan</span>
+                                    <div class="small text-secondary">@t.TyTrongKwhPhanTram.ToString("0.#")% sản lượng</div>
+                                </td>
+                                <td class="text-end text-nowrap">@t.Kwh.ToString("N1")</td>
+                                <td class="text-end text-secondary text-nowrap">
+                                    @(t.DonGiaDienApDung > 0 ? $"{t.DonGiaDienApDung:N0}đ" : (isVinMode ? "Vin hoàn" : "0đ"))
+                                </td>
+                                <td class="text-end fw-semibold text-nowrap @(t.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">
+                                    @t.LoiNhuanGop.ToString("N0")đ
+                                </td>
+                                <td class="text-end fw-bold text-nowrap @(t.LoiNhuanMoiKwh >= 0 ? "text-success" : "text-danger")">
+                                    @t.LoiNhuanMoiKwh.ToString("+0;-0;0")đ
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-light small text-secondary">
+                @if (r.SoMocApDungTrongKy > 1)
+                {
+                    <div class="mb-1">
+                        <span class="badge bg-primary-subtle text-primary-emphasis">
+                            <i class="bi bi-calendar-range"></i> Kỳ lọc này tự động áp dụng @r.SoMocApDungTrongKy mốc chia sẻ theo ngày hiệu lực
+                        </span>
+                    </div>
+                }
+                @if (isVinMode)
+                {
+                    <span>
+                        Mức hiện hành: Vin trả <strong>@cfg.TienChiaSeTruLon.ToString("N0")đ/kWh</strong> (trụ ≥@cfg.NguongCongSuatTruLonKw.ToString("0.#")kW) &amp;
+                        <strong>@cfg.TienChiaSeTruNho.ToString("N0")đ/kWh</strong> (trụ nhỏ hơn).
+                        @if (cfg.CoDienMatTroi)
+                        {
+                            <span>ĐMT (@cfg.MatTroiTuGio.ToString(@"hh\:mm")–@cfg.MatTroiDenGio.ToString(@"hh\:mm"), @cfg.TyLeDienMatTroiPhanTram.ToString("0.#")% tải) bán theo khung giờ EVN.</span>
+                        }
+                    </span>
+                }
+                else
+                {
+                    <span>EVN 3 giá: Thấp điểm 22h–04h · Cao điểm 09h30–11h30 &amp; 17h–20h (T2–T7; CN không tính cao điểm).</span>
+                }
+                @if (isOwner)
+                {
+                    <a href="#profitConfigBox" data-bs-toggle="collapse" class="ms-1">Quản lý mốc hiệu lực</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100 border-success-subtle">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-stars text-ev"></i> Gợi ý chương trình khuyến mãi theo thời điểm</span>
+                <span class="badge bg-success-subtle text-success-emphasis">@r.DeXuatKhuyenMai.Count gợi ý</span>
+            </div>
+            <div class="card-body d-flex flex-column gap-2" style="max-height:420px;overflow-y:auto">
+                @foreach (var rec in r.DeXuatKhuyenMai)
+                {
+                    var badgeCls = rec.MucDo switch
+                    {
+                        PromoPriority.Cao => "bg-danger-subtle text-danger-emphasis",
+                        PromoPriority.TrungBinh => "bg-warning-subtle text-warning-emphasis",
+                        _ => "bg-info-subtle text-info-emphasis",
+                    };
+                    var badgeTxt = rec.MucDo switch
+                    {
+                        PromoPriority.Cao => "Ưu tiên cao",
+                        PromoPriority.TrungBinh => "Nên áp dụng",
+                        _ => "Gợi ý tối ưu",
+                    };
+                    <div class="border rounded-3 p-2 bg-light-subtle">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-1 mb-1">
+                            <div class="fw-semibold small">@rec.TieuDe</div>
+                            <div class="d-flex gap-1">
+                                @if (rec.DaCoKhungGio)
+                                {
+                                    <span class="badge bg-success"><i class="bi bi-check-lg"></i> Đã bật khung giờ</span>
+                                }
+                                <span class="badge @badgeCls">@badgeTxt</span>
+                            </div>
+                        </div>
+                        <div class="small text-secondary mb-1">@rec.LyDo</div>
+                        <div class="small"><strong>Đề xuất:</strong> @rec.DeXuatHanhDong</div>
+                        @if (!string.IsNullOrEmpty(rec.UocTinhTacDong))
+                        {
+                            <div class="small text-ev mt-1"><i class="bi bi-graph-up"></i> @rec.UocTinhTacDong</div>
+                        }
+                        @if (isOwner && rec.GoiYTuGio != null && rec.GoiYDenGio != null && rec.GoiYDiemMoiKwh != null)
+                        {
+                            <div class="mt-2">
+                                <a class="btn btn-sm @(rec.DaCoKhungGio ? "btn-outline-secondary" : "btn-ev")"
+                                   asp-controller="KhungGioDiem" asp-action="Create"
+                                   asp-route-ten="@rec.GoiYTenKhungGio"
+                                   asp-route-tuGio="@rec.GoiYTuGio.Value.ToString(@"hh\:mm")"
+                                   asp-route-denGio="@rec.GoiYDenGio.Value.ToString(@"hh\:mm")"
+                                   asp-route-diemMoiKwh="@rec.GoiYDiemMoiKwh.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                   asp-route-stationId="@Model.StationId">
+                                    <i class="bi bi-plus-circle"></i>
+                                    @(rec.DaCoKhungGio ? "Tạo thêm khung giờ này" : $"Tạo ngay khung giờ ({rec.GoiYTuGio.Value:hh\\:mm}–{rec.GoiYDenGio.Value:hh\\:mm} · ×{rec.GoiYDiemMoiKwh.Value:0.##} điểm)")
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Biểu đồ Xu hướng sạc & lợi nhuận theo ngày + Tổng hợp theo tuần *@
+<div class="row g-3 mb-3">
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-activity text-ev"></i> Xu hướng sạc &amp; lợi nhuận theo ngày</span>
+                <span class="small text-secondary fw-normal">Cột: kWh · Đường xanh đậm: TB trượt 7 ngày · Đường cam: Lợi nhuận gộp</span>
+            </div>
+            <div class="card-body">
+                @if (r.TongPhien == 0)
+                {
+                    <div class="text-secondary text-center py-5">Chưa có dữ liệu phiên sạc trong khoảng thời gian này.</div>
+                }
+                else
+                {
+                    <div class="chart-box">
+                        <canvas id="dailyTrendChart"></canvas>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span>Xu hướng theo tuần</span>
+                <span class="small text-secondary fw-normal">@r.TheoTuan.Count tuần</span>
+            </div>
+            <div class="table-responsive" style="max-height:330px;overflow-y:auto">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tuần</th>
+                            <th class="text-end">Phiên</th>
+                            <th class="text-end">kWh</th>
+                            <th class="text-end">Lãi gộp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (r.TongPhien == 0)
+                        {
+                            <tr><td colspan="4" class="text-secondary text-center py-4">Chưa có dữ liệu.</td></tr>
+                        }
+                        @foreach (var w in r.TheoTuan.AsEnumerable().Reverse())
+                        {
+                            <tr>
+                                <td class="small text-nowrap">
+                                    <a class="text-decoration-none" asp-controller="PhienSac" asp-action="Index"
+                                       asp-route-TuNgay="@w.TuanBatDau.ToString("yyyy-MM-dd")"
+                                       asp-route-DenNgay="@w.TuanKetThuc.ToString("yyyy-MM-dd")"
+                                       asp-route-TramId="@Model.StationId">@w.NhanTuan</a>
+                                </td>
+                                <td class="text-end">@w.SoPhien</td>
+                                <td class="text-end fw-semibold">@w.Kwh.ToString("N1")</td>
+                                <td class="text-end text-nowrap @(w.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@w.LoiNhuanGop.ToString("N0")đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Thời điểm Cao điểm / Thấp điểm 24h & Thống kê Thứ trong tuần *@
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-clock text-ev"></i> Phân bố 24 khung giờ (Cao điểm / Thấp điểm)</span>
+                <div class="small fw-normal d-flex gap-2">
+                    <span class="badge bg-danger-subtle text-danger-emphasis">Cao điểm</span>
+                    <span class="badge bg-primary-subtle text-primary-emphasis">Bình thường</span>
+                    <span class="badge bg-success-subtle text-success-emphasis">Thấp điểm</span>
+                </div>
+            </div>
+            <div class="card-body">
+                @if (r.TongPhien == 0)
+                {
+                    <div class="text-secondary text-center py-5">Chưa có dữ liệu theo giờ.</div>
+                }
+                else
+                {
+                    <div class="chart-box-sm mb-3">
+                        <canvas id="hourlyChart"></canvas>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 small border-top pt-2">
+                        @if (r.KhungGioCaoDiemNhat != null)
+                        {
+                            <span><i class="bi bi-fire text-danger"></i> Cụm 3h đông nhất: <strong>@r.KhungGioCaoDiemNhat</strong></span>
+                        }
+                        @if (r.KhungGioThapDiemNhat != null)
+                        {
+                            <span><i class="bi bi-moon-stars text-success"></i> Cụm 3h vắng nhất: <strong>@r.KhungGioThapDiemNhat</strong></span>
+                        }
+                        @if (r.GioLoiNhuanCaoNhat != null)
+                        {
+                            <span><i class="bi bi-cash-coin text-ev"></i> Giờ lãi cao nhất: <strong>@r.GioLoiNhuanCaoNhat.NhanGio</strong> (@r.GioLoiNhuanCaoNhat.LoiNhuanGop.ToString("N0")đ)</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-1">
+                <span><i class="bi bi-calendar-week text-ev"></i> Ngày đông / Ngày thấp trong tuần</span>
+                @if (r.ChenhLechCuoiTuanPhanTram != null)
+                {
+                    var weDiff = r.ChenhLechCuoiTuanPhanTram.Value;
+                    <span class="badge @(weDiff >= 0 ? "bg-info-subtle text-info-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">
+                        Cuối tuần @(weDiff >= 0 ? "+" : "")@weDiff.ToString("0.#")% vs ngày thường
+                    </span>
+                }
+            </div>
+            <div class="card-body pb-2">
+                @if (r.TongPhien > 0)
+                {
+                    <div class="chart-box-sm mb-2" style="height:175px">
+                        <canvas id="weekdayChart"></canvas>
+                    </div>
+                }
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thứ</th>
+                            <th class="text-end">TB phiên/ngày</th>
+                            <th class="text-end">TB kWh/ngày</th>
+                            <th class="text-end">TB lãi/ngày</th>
+                            <th class="text-end">Mức</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var w in r.TheoThuTrongTuan)
+                        {
+                            var lvlBadge = w.MucLuuLuong switch
+                            {
+                                TrafficLevel.CaoDiem => ("bg-danger-subtle text-danger-emphasis", "Đông"),
+                                TrafficLevel.ThapDiem => ("bg-success-subtle text-success-emphasis", "Thấp"),
+                                _ => ("bg-light text-secondary border", "TB"),
+                            };
+                            <tr>
+                                <td class="small fw-semibold">
+                                    @w.NhanThu <span class="text-secondary fw-normal">(@w.SoNgayTrongKy)</span>
+                                </td>
+                                <td class="text-end small">@w.PhienTrungBinhNgay.ToString("0.#")</td>
+                                <td class="text-end fw-semibold small">@w.KwhTrungBinhNgay.ToString("N1")</td>
+                                <td class="text-end small text-nowrap @(w.LoiNhuanTrungBinhNgay >= 0 ? "text-success" : "text-danger")">@w.LoiNhuanTrungBinhNgay.ToString("N0")đ</td>
+                                <td class="text-end"><span class="badge @lvlBadge.Item1">@lvlBadge.Item2</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Bản đồ nhiệt 7 × 24 (Thứ trong tuần × Giờ trong ngày) *@
+<div class="card shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-grid-3x3-gap-fill text-ev"></i> Bản đồ nhiệt lưu lượng sạc (Thứ × 24 giờ)</span>
+        <span class="small text-secondary fw-normal">Màu càng đậm = sản lượng kWh càng cao · Di chuột vào ô để xem chi tiết</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="heatmap-table">
+                <thead>
+                    <tr>
+                        <th class="hm-dow">Thứ \ Giờ</th>
+                        @for (var h = 0; h < 24; h++)
+                        {
+                            var isSolarPeak = isVinMode && cfg.CoDienMatTroi && h is 10 or 11;
+                            var isEvnPeak = h is 10 or 17 or 18 or 19;
+                            var thCls = isSolarPeak ? "text-warning-emphasis" : isEvnPeak ? "text-danger" : "";
+                            var thTitle = isSolarPeak ? "Giờ vàng ĐMT cao điểm EVN (09h30–11h30 T2–T7)" : isEvnPeak ? "Giờ cao điểm EVN (T2–T7)" : "";
+                            <th class="@thCls" title="@thTitle">@($"{h:00}")</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var dow in ChargingStats.WeekdaysOrder)
+                    {
+                        <tr>
+                            <th class="hm-dow">@ChargingStats.WeekdayLabel(dow)</th>
+                            @for (var h = 0; h < 24; h++)
+                            {
+                                var cell = hmLookup[(dow, h)];
+                                var bg = HeatBg(cell.CuongDoPhanTram);
+                                var txtColor = cell.CuongDoPhanTram >= 55 ? "#fff" : "#1f3a31";
+                                <td class="heatmap-cell"
+                                    style="background:@bg;color:@txtColor"
+                                    title="@ChargingStats.WeekdayLabel(dow) · @($"{h:00}:00–{(h + 1) % 24:00}:00"): @cell.Kwh.ToString("N1") kWh (@cell.SoPhien phiên)">
+                                    @(cell.Kwh > 0 ? cell.Kwh.ToString("0") : "")
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small text-secondary">
+            <span>Ô số hiển thị tổng kWh trong kỳ. Khung 09h30–11h30 (T2–T7) bán điện mặt trời được giá cao điểm EVN.</span>
+            <div class="d-flex align-items-center gap-1">
+                <span>Thấp</span>
+                <span style="display:inline-block;width:16px;height:12px;border-radius:3px;background:#f4f7f5;border:1px solid #dee2e6"></span>
+                <span style="display:inline-block;width:16px;height:12px;border-radius:3px;background:rgba(11,110,79,0.28)"></span>
+                <span style="display:inline-block;width:16px;height:12px;border-radius:3px;background:rgba(11,110,79,0.58)"></span>
+                <span style="display:inline-block;width:16px;height:12px;border-radius:3px;background:rgba(11,110,79,0.95)"></span>
+                <span>Cao</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Hiệu suất theo Model Trụ sạc *@
+<div class="card shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-ev-station-fill text-ev"></i> Hiệu suất &amp; lợi nhuận theo Trụ sạc</span>
+        <span class="small text-secondary fw-normal">Công suất thực tế = kWh / giờ sạc · Cắm chờ = thời gian từ lúc dừng sạc đến rút súng</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Model trụ / Trạm</th>
+                    <th class="text-end">Phiên</th>
+                    <th class="text-end">Tổng kWh</th>
+                    <th class="text-end">TB/phiên</th>
+                    <th class="text-end">Giờ chạy</th>
+                    <th class="text-end">CS thực tế</th>
+                    <th class="text-end">Cắm chờ TB</th>
+                    <th class="text-end">Lãi gộp</th>
+                    <th class="text-end">Lãi/giờ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (r.TheoTruSac.Count == 0)
+                {
+                    <tr><td colspan="9" class="text-secondary text-center py-4">Chưa có dữ liệu trụ sạc.</td></tr>
+                }
+                @foreach (var c in r.TheoTruSac)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold small">
+                                <span class="font-mono">@c.Model</span>
+                                @if (c.CongSuatDanhDinhKw != null)
+                                {
+                                    <span class="badge bg-light text-dark border ms-1">@c.CongSuatDanhDinhKw.Value.ToString("0.#") kW</span>
+                                }
+                                @if (isVinMode && c.DonGiaChiaSeApDung > 0)
+                                {
+                                    <span class="badge bg-success-subtle text-success-emphasis ms-1">@c.DonGiaChiaSeApDung.ToString("N0")đ/kWh</span>
+                                }
+                            </div>
+                            <div class="small text-secondary">@c.TenTram · Tỷ trọng @c.TyTrongKwhPhanTram.ToString("0.#")%</div>
+                        </td>
+                        <td class="text-end">@c.SoPhien.ToString("N0")</td>
+                        <td class="text-end fw-semibold text-ev text-nowrap">@c.TongKwh.ToString("N1")</td>
+                        <td class="text-end small text-nowrap">
+                            @c.KwhTrungBinhPhien.ToString("N1") kWh
+                            <div class="text-secondary">@ChargingStats.FormatMinutes(c.ThoiLuongSacTrungBinhPhut)</div>
+                        </td>
+                        <td class="text-end small text-nowrap">
+                            @c.TongGioSac.ToString("N1")h
+                            <div class="text-secondary">KT @c.TyLeSuDungThoiGianPhanTram.ToString("0.#")%</div>
+                        </td>
+                        <td class="text-end small text-nowrap">
+                            @if (c.CongSuatThucTeTrungBinhKw != null)
+                            {
+                                <div class="fw-semibold">@c.CongSuatThucTeTrungBinhKw.Value.ToString("0.#") kW</div>
+                                @if (c.HieuSuatCongSuatPhanTram != null)
+                                {
+                                    var eff = c.HieuSuatCongSuatPhanTram.Value;
+                                    <span class="badge @(eff >= 45 ? "bg-success-subtle text-success-emphasis" : eff >= 25 ? "bg-warning-subtle text-warning-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">
+                                        @eff.ToString("0.#")% CS
+                                    </span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-secondary">—</span>
+                            }
+                        </td>
+                        <td class="text-end small text-nowrap">
+                            @if (c.ThoiGianCamChoTrungBinhPhut > 0)
+                            {
+                                <span class="@(c.ThoiGianCamChoTrungBinhPhut >= 12 ? "badge bg-warning text-dark" : "text-secondary")">
+                                    @c.ThoiGianCamChoTrungBinhPhut.ToString("0.#") phút
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-secondary">—</span>
+                            }
+                        </td>
+                        <td class="text-end fw-semibold text-nowrap @(c.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">
+                            @c.LoiNhuanGop.ToString("N0")đ
+                        </td>
+                        <td class="text-end small text-nowrap @(c.LoiNhuanMoiGioSac >= 0 ? "text-ev fw-semibold" : "text-danger")">
+                            @c.LoiNhuanMoiGioSac.ToString("N0")đ/h
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* Tổng hợp theo Trạm sạc *@
+@if (r.TheoTram.Count > 0)
+{
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-geo-alt-fill text-ev"></i> So sánh hiệu quả theo Trạm sạc</span>
+            <span class="small text-secondary fw-normal">@r.TheoTram.Count trạm có phiên sạc</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Trạm</th>
+                        <th class="text-end">Phiên</th>
+                        <th class="text-end">Tổng kWh</th>
+                        <th class="text-end">kWh/ngày</th>
+                        <th class="text-end">kWh/cổng/ngày</th>
+                        <th class="text-end">Thu nhập</th>
+                        <th class="text-end">@(isVinMode ? "Giá vốn ĐMT" : "Chi phí điện")</th>
+                        <th class="text-end">Lãi gộp</th>
+                        <th class="text-end">Biên lãi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in r.TheoTram)
+                    {
+                        <tr>
+                            <td>
+                                <a class="fw-semibold text-decoration-none" asp-action="Index"
+                                   asp-route-tuNgay="@Model.TuNgay.ToString("yyyy-MM-dd")"
+                                   asp-route-denNgay="@Model.DenNgay.ToString("yyyy-MM-dd")"
+                                   asp-route-stationId="@s.StationId">@s.TenTram</a>
+                                <div class="small text-secondary">Tỷ trọng @s.TyTrongKwhPhanTram.ToString("0.#")%@(s.SoCongSac != null ? $" · {s.SoCongSac} cổng" : "")</div>
+                            </td>
+                            <td class="text-end">@s.SoPhien.ToString("N0")</td>
+                            <td class="text-end fw-semibold text-ev">@s.TongKwh.ToString("N1")</td>
+                            <td class="text-end">@s.KwhMoiNgay.ToString("N1")</td>
+                            <td class="text-end">@(s.KwhMoiCongNgay != null ? s.KwhMoiCongNgay.Value.ToString("N1") : "—")</td>
+                            <td class="text-end text-nowrap">@s.DoanhThuThucNhan.ToString("N0")đ</td>
+                            <td class="text-end text-secondary text-nowrap">@s.ChiPhiDien.ToString("N0")đ</td>
+                            <td class="text-end fw-semibold text-nowrap @(s.LoiNhuanGop >= 0 ? "text-success" : "text-danger")">@s.LoiNhuanGop.ToString("N0")đ</td>
+                            <td class="text-end">@s.BienLoiNhuanPhanTram.ToString("0.#")%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            var modeSel = document.getElementById("CheDoTinh");
+            var solarChk = document.getElementById("CoDienMatTroi");
+            function syncConfigVisibility() {
+                if (modeSel) {
+                    var isVin = modeSel.value === "@((int)ChargingProfitMode.NhuongQuyenVin)";
+                    document.querySelectorAll(".mode-vin").forEach(function (el) { el.classList.toggle("d-none", !isVin); });
+                    document.querySelectorAll(".mode-self").forEach(function (el) { el.classList.toggle("d-none", isVin); });
+                }
+                if (solarChk) {
+                    var on = solarChk.checked;
+                    document.querySelectorAll(".solar-fields").forEach(function (el) { el.classList.toggle("d-none", !on); });
+                }
+            }
+            if (modeSel) modeSel.addEventListener("change", syncConfigVisibility);
+            if (solarChk) solarChk.addEventListener("change", syncConfigVisibility);
+
+            // Chuyển form giữa Thêm mốc hiệu lực mới & Sửa mốc đã lưu
+            var idInput = document.getElementById("ScheduleId");
+            var titleEl = document.getElementById("scheduleFormTitle");
+            var btnNew = document.getElementById("btnNewSchedule");
+            if (btnNew && idInput) {
+                btnNew.addEventListener("click", function () {
+                    idInput.value = "";
+                    var dateEl = document.getElementById("ApDungTuNgay");
+                    if (dateEl) dateEl.value = "@DateTime.Today.ToString("yyyy-MM-dd")";
+                    var noteEl = document.getElementById("GhiChu");
+                    if (noteEl) { noteEl.value = ""; noteEl.focus(); }
+                    if (titleEl) titleEl.textContent = "Thêm mốc hiệu lực mới (chỉ cần sửa các mức thay đổi rồi bấm Lưu)";
+                });
+            }
+            document.querySelectorAll(".btn-edit-schedule").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    try {
+                        var sc = JSON.parse(btn.getAttribute("data-schedule") || "{}");
+                        var setVal = function (id, v) { var el = document.getElementById(id); if (el) el.value = v ?? ""; };
+                        setVal("ScheduleId", sc.id);
+                        setVal("ApDungTuNgay", sc.apDungTuNgay);
+                        setVal("GhiChu", sc.ghiChu);
+                        setVal("CheDoTinh", sc.cheDoTinh);
+                        setVal("NguongCongSuatTruLonKw", sc.nguongCongSuatTruLonKw);
+                        setVal("TienChiaSeTruLon", sc.tienChiaSeTruLon);
+                        setVal("TienChiaSeTruNho", sc.tienChiaSeTruNho);
+                        setVal("DonGiaBanMacDinh", sc.donGiaBanMacDinh);
+                        setVal("TyLeChiaSeDoanhThu", sc.tyLeChiaSeDoanhThu);
+                        setVal("GiaDienCaoDiem", sc.giaDienCaoDiem);
+                        setVal("GiaDienBinhThuong", sc.giaDienBinhThuong);
+                        setVal("GiaDienThapDiem", sc.giaDienThapDiem);
+                        if (solarChk) solarChk.checked = !!sc.coDienMatTroi;
+                        setVal("MatTroiTuGio", sc.matTroiTuGio);
+                        setVal("MatTroiDenGio", sc.matTroiDenGio);
+                        setVal("TyLeDienMatTroiPhanTram", sc.tyLeDienMatTroiPhanTram);
+                        setVal("GiaDienMatTroi", sc.giaDienMatTroi);
+                        setVal("ChiPhiKhacMoiKwh", sc.chiPhiKhacMoiKwh);
+                        setVal("ChiPhiCoDinhThang", sc.chiPhiCoDinhThang);
+                        syncConfigVisibility();
+                        if (titleEl && sc.apDungTuNgay) {
+                            var p = sc.apDungTuNgay.split("-");
+                            titleEl.textContent = "Đang chỉnh sửa mốc áp dụng từ " + p[2] + "/" + p[1] + "/" + p[0];
+                        }
+                        var formEl = document.getElementById("profitConfigForm");
+                        if (formEl) formEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    } catch (e) { }
+                });
+            });
+
+            if (!window.Chart) return;
+            var fmtNum = function (v) { return new Intl.NumberFormat("vi-VN").format(v); };
+
+            var dailyEl = document.getElementById("dailyTrendChart");
+            if (dailyEl) {
+                new Chart(dailyEl, {
+                    type: "bar",
+                    data: {
+                        labels: @Html.Raw(JsonSerializer.Serialize(dailyLabels)),
+                        datasets: [
+                            {
+                                type: "bar",
+                                label: "Sản lượng (kWh)",
+                                data: @Html.Raw(JsonSerializer.Serialize(dailyKwh)),
+                                backgroundColor: "rgba(15, 138, 99, 0.35)",
+                                borderColor: "rgba(11, 110, 79, 0.85)",
+                                borderWidth: 1,
+                                borderRadius: 4,
+                                yAxisID: "y"
+                            },
+                            {
+                                type: "line",
+                                label: "TB trượt 7 ngày (kWh)",
+                                data: @Html.Raw(JsonSerializer.Serialize(dailyMa7)),
+                                borderColor: "#0b6e4f",
+                                backgroundColor: "#0b6e4f",
+                                borderWidth: 2.5,
+                                pointRadius: 2,
+                                tension: 0.3,
+                                yAxisID: "y"
+                            },
+                            {
+                                type: "line",
+                                label: "Lợi nhuận gộp (đ)",
+                                data: @Html.Raw(JsonSerializer.Serialize(dailyProfit)),
+                                borderColor: "#fd7e14",
+                                backgroundColor: "#fd7e14",
+                                borderWidth: 2,
+                                borderDash: [5, 3],
+                                pointRadius: 2,
+                                tension: 0.25,
+                                yAxisID: "y1"
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: {
+                            legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        var unit = ctx.dataset.yAxisID === "y1" ? " đ" : " kWh";
+                                        return ctx.dataset.label + ": " + fmtNum(ctx.parsed.y) + unit;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: "kWh" } },
+                            y1: {
+                                position: "right",
+                                grid: { drawOnChartArea: false },
+                                title: { display: true, text: "Lợi nhuận (đ)" },
+                                ticks: { callback: function (v) { return fmtNum(v); } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            var hourEl = document.getElementById("hourlyChart");
+            if (hourEl) {
+                new Chart(hourEl, {
+                    type: "bar",
+                    data: {
+                        labels: @Html.Raw(JsonSerializer.Serialize(hourLabels)),
+                        datasets: [
+                            {
+                                type: "bar",
+                                label: "Sản lượng (kWh)",
+                                data: @Html.Raw(JsonSerializer.Serialize(hourKwh)),
+                                backgroundColor: @Html.Raw(JsonSerializer.Serialize(hourColors)),
+                                borderRadius: 4,
+                                yAxisID: "y"
+                            },
+                            {
+                                type: "line",
+                                label: "Lãi/kWh (đ)",
+                                data: @Html.Raw(JsonSerializer.Serialize(hourProfitKwh)),
+                                borderColor: "#212529",
+                                backgroundColor: "#212529",
+                                borderWidth: 2,
+                                pointRadius: 2,
+                                tension: 0.25,
+                                yAxisID: "y1"
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: {
+                            legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        var unit = ctx.dataset.yAxisID === "y1" ? " đ/kWh" : " kWh";
+                                        return ctx.dataset.label + ": " + fmtNum(ctx.parsed.y) + unit;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: "kWh" } },
+                            y1: {
+                                position: "right",
+                                grid: { drawOnChartArea: false },
+                                title: { display: true, text: "Lãi/kWh (đ)" },
+                                ticks: { callback: function (v) { return fmtNum(v); } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            var dowEl = document.getElementById("weekdayChart");
+            if (dowEl) {
+                new Chart(dowEl, {
+                    type: "bar",
+                    data: {
+                        labels: @Html.Raw(JsonSerializer.Serialize(dowLabels)),
+                        datasets: [{
+                            label: "TB kWh / ngày",
+                            data: @Html.Raw(JsonSerializer.Serialize(dowAvgKwh)),
+                            backgroundColor: @Html.Raw(JsonSerializer.Serialize(dowColors)),
+                            borderRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) { return "TB " + fmtNum(ctx.parsed.y) + " kWh / ngày"; }
+                                }
+                            }
+                        },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+        })();
+    </script>
+}

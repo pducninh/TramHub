@@ -7,18 +7,84 @@
     <h1 class="h4 mb-0">Khách hàng <span class="badge bg-secondary">@Model.TongSo.ToString("N0")</span></h1>
 </div>
 
+@if (Model.Top10Thang.Count > 0)
+{
+    <div class="card shadow-sm mb-3 border-warning-subtle">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-trophy-fill text-warning"></i> Top 10 khách hàng sử dụng dịch vụ thường xuyên nhất (30 ngày)</span>
+            <span class="small text-secondary fw-normal">Tổng hợp Sạc xe &amp; Rửa xe</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle table-mobile-hidden">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Khách hàng</th>
+                        <th class="text-end">Tổng lượt</th>
+                        <th class="text-end">Sạc xe (kWh)</th>
+                        <th class="text-end">Rửa xe (tiền)</th>
+                        <th class="text-end">Điểm hiện có</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var idx = 0; idx < Model.Top10Thang.Count; idx++)
+                    {
+                        var top = Model.Top10Thang[idx];
+                        <tr>
+                            <td class="fw-bold @(idx < 3 ? "text-warning-emphasis" : "text-secondary")">@(idx + 1)</td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none font-mono" asp-action="ChiTiet" asp-route-id="@top.CustomerId">@top.SoDienThoai</a>
+                                @if (!string.IsNullOrEmpty(top.HoTen) || !string.IsNullOrEmpty(top.BienSo))
+                                {
+                                    <span class="small text-secondary ms-1">@top.HoTen @(!string.IsNullOrEmpty(top.BienSo) ? $"· {top.BienSo}" : "")</span>
+                                }
+                            </td>
+                            <td class="text-end fw-bold">@top.TongLuotDichVu</td>
+                            <td class="text-end text-nowrap">@top.LuotSac30Ngay lượt · @top.Kwh30Ngay.ToString("N1") kWh</td>
+                            <td class="text-end text-nowrap">@top.LuotRua30Ngay lượt · <span class="text-ev">@CarWashRules.FormatMoney(top.TienRua30Ngay)</span></td>
+                            <td class="text-end fw-semibold">@top.SoDu.ToString("N0")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-md-none p-2">
+            @for (var idx = 0; idx < Model.Top10Thang.Count; idx++)
+            {
+                var top = Model.Top10Thang[idx];
+                <article class="staff-mobile-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <a class="fw-semibold text-decoration-none font-mono" asp-action="ChiTiet" asp-route-id="@top.CustomerId">@top.SoDienThoai</a>
+                        <span class="badge @(idx < 3 ? "bg-warning text-dark" : "bg-light text-dark border")">#@(idx + 1)</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(top.HoTen) || !string.IsNullOrEmpty(top.BienSo))
+                    {
+                        <div class="small text-secondary mt-1">@top.HoTen @(!string.IsNullOrEmpty(top.BienSo) ? $"· {top.BienSo}" : "")</div>
+                    }
+                    <div class="staff-card-grid mt-2">
+                        <div><span class="staff-card-label">Tổng lượt</span><strong>@top.TongLuotDichVu</strong></div>
+                        <div><span class="staff-card-label">Điểm hiện có</span><strong>@top.SoDu.ToString("N0")</strong></div>
+                        <div><span class="staff-card-label">Sạc xe</span><strong>@top.LuotSac30Ngay lượt · @top.Kwh30Ngay.ToString("N1") kWh</strong></div>
+                        <div><span class="staff-card-label">Rửa xe</span><strong>@top.LuotRua30Ngay lượt · @CarWashRules.FormatMoney(top.TienRua30Ngay)</strong></div>
+                    </div>
+                </article>
+            }
+        </div>
+    </div>
+}
+
 <form method="get" class="row g-2 mb-3">
     <div class="col-8 col-md-5"><input class="form-control" name="tim" value="@Model.Tim" placeholder="Số điện thoại, tên hoặc biển số" autofocus /></div>
     <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Tìm</button></div>
 </form>
 
-<div class="table-responsive card shadow-sm">
+<div class="table-responsive card shadow-sm table-mobile-hidden">
     <table class="table table-hover mb-0">
-        <thead class="table-light"><tr><th>Số điện thoại</th><th>Họ tên</th><th>Biển số</th><th class="text-end">Điểm</th><th class="text-end">Phiếu</th><th>Phiếu gần nhất</th><th>Tài khoản</th><th></th></tr></thead>
+        <thead class="table-light"><tr><th>Số điện thoại</th><th>Họ tên</th><th>Biển số</th><th class="text-end">Điểm</th><th class="text-end">Phiếu sạc</th><th class="text-end">Lượt rửa</th><th>Gần nhất</th><th>Tài khoản</th><th></th></tr></thead>
         <tbody>
         @if (Model.Items.Count == 0)
         {
-            <tr><td colspan="8" class="text-center text-secondary py-4">Không có khách hàng nào.</td></tr>
+            <tr><td colspan="9" class="text-center text-secondary py-4">Không có khách hàng nào.</td></tr>
         }
         @foreach (var i in Model.Items)
         {
@@ -29,6 +95,7 @@
                 <td>@c.BienSo</td>
                 <td class="text-end fw-semibold">@i.SoDu.ToString("N0")</td>
                 <td class="text-end">@i.SoPhieu</td>
+                <td class="text-end">@i.SoLuotRua</td>
                 <td class="small">@i.PhieuCuoi?.ToString("dd/MM/yyyy HH:mm")</td>
                 <td>@(c.DaKichHoat ? Html.Raw("<span class=\"badge bg-success\">Đã kích hoạt</span>") : Html.Raw("<span class=\"badge bg-light text-dark border\">Chưa kích hoạt</span>"))</td>
                 <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="ChiTiet" asp-route-id="@c.Id">Xem</a></td>
@@ -36,6 +103,46 @@
         }
         </tbody>
     </table>
+</div>
+
+<div class="d-md-none">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="staff-mobile-card text-center text-secondary py-4">Không có khách hàng nào.</div>
+    }
+    @foreach (var i in Model.Items)
+    {
+        var c = i.Customer;
+        <article class="staff-mobile-card @(c.DangHoatDong ? "" : "opacity-75")">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <a class="fw-bold font-mono text-decoration-none" asp-action="ChiTiet" asp-route-id="@c.Id">@c.SoDienThoai</a>
+                    <div class="small text-secondary">@(!string.IsNullOrWhiteSpace(c.HoTen) ? c.HoTen : "Chưa cập nhật họ tên")</div>
+                </div>
+                @if (c.DaKichHoat)
+                {
+                    <span class="badge bg-success">Đã kích hoạt</span>
+                }
+                else
+                {
+                    <span class="badge bg-light text-dark border">Chưa kích hoạt</span>
+                }
+            </div>
+            <div class="staff-card-grid">
+                <div><span class="staff-card-label">Điểm</span><strong>@i.SoDu.ToString("N0")</strong></div>
+                <div><span class="staff-card-label">Phiếu sạc</span><strong>@i.SoPhieu</strong></div>
+                <div><span class="staff-card-label">Lượt rửa</span><strong>@i.SoLuotRua</strong></div>
+                <div><span class="staff-card-label">Gần nhất</span><strong class="small">@(i.PhieuCuoi?.ToString("dd/MM HH:mm") ?? "Chưa có")</strong></div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(c.BienSo))
+            {
+                <div class="small text-secondary mt-2"><i class="bi bi-car-front"></i> Biển số: <strong>@c.BienSo</strong></div>
+            }
+            <a class="btn btn-outline-primary w-100 mt-3" asp-action="ChiTiet" asp-route-id="@c.Id">
+                Xem chi tiết <i class="bi bi-chevron-right"></i>
+            </a>
+        </article>
+    }
 </div>
 
 @if (Model.SoTrang > 1)

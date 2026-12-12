@@ -12,7 +12,11 @@ public static class TenantModules
     /// Module đã phát hành (có chức năng thật). Module bật trong gói nhưng chưa phát hành thì KHÔNG quảng cáo
     /// trên tramhub.vn. Làm xong POS / rửa xe thì thêm vào đây.
     /// </summary>
-    public static readonly IReadOnlySet<SourceModule> Released = new HashSet<SourceModule> { SourceModule.Loyalty };
+    public static readonly IReadOnlySet<SourceModule> Released = new HashSet<SourceModule>
+    {
+        SourceModule.Loyalty,
+        SourceModule.CarWash,
+    };
 
     public static bool IsEnabled(Tenant t, SourceModule module) => module switch
     {
@@ -21,6 +25,9 @@ public static class TenantModules
         SourceModule.CarWash => t.EnableCarWashIoT,
         _ => false,
     };
+
+    public static bool IsAvailable(Tenant t, SourceModule module) =>
+        Released.Contains(module) && IsEnabled(t, module);
 
     public static string DisabledMessage(SourceModule module) =>
         $"Trạm chưa bật dịch vụ \"{SourceModules.Label(module)}\".";

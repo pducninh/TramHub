@@ -1,11 +1,14 @@
+using TramHub.Core.CarWash;
+using TramHub.Core.Loyalty;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.CarWash;
 using TramHub.Infrastructure.Data;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using TramHub.Core.Shared;
-using TramHub.Core.Loyalty;
 
 namespace TramHub.Web.Areas.Manage.Controllers;
 
@@ -14,14 +17,20 @@ public class HomeController : Controller
 {
     private readonly AppDbContext _db;
     private readonly StationScope _scope;
+    private readonly ModuleAccess _modules;
+    private readonly CarWashOptions _cwOptions;
+    private readonly TimeProvider _clock;
 
-    public HomeController(AppDbContext db, StationScope scope)
+    public HomeController(AppDbContext db, StationScope scope, ModuleAccess modules, CarWashOptions cwOptions, TimeProvider clock)
     {
         _db = db;
         _scope = scope;
+        _modules = modules;
+        _cwOptions = cwOptions;
+        _clock = clock;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
         var allowed = await _scope.AllowedStationIdsAsync();
         var sessions = _db.ChargingSessions.AsNoTracking();
@@ -31,7 +40,7 @@ public class HomeController : Controller
         var from30 = today.AddDays(-29);
         var last30 = await sessions.Where(s => s.BatDau >= from30)
             .Select(s => new { s.BatDau, s.Kwh, s.TongTien, s.StationId })
-            .ToListAsync();
+            .ToListAsync(ct);
 
         var stations = await _scope.StationsAsync();
         var names = stations.ToDictionary(s => s.Id, s => s.TenTram);
@@ -44,9 +53,9 @@ public class HomeController : Controller
             Phien30Ngay = last30.Count,
             Kwh30Ngay = last30.Sum(s => s.Kwh),
             Tien30Ngay = last30.Sum(s => s.TongTien ?? 0),
-            PhienMoiNhat = await sessions.MaxAsync(s => (DateTime?)s.BatDau),
+            PhienMoiNhat = await sessions.MaxAsync(s => (DateTime?)s.BatDau, ct),
             LanNhapGanNhat = User.IsInRole(Roles.ChuDauTu)
-                ? await _db.ImportBatches.AsNoTracking().OrderByDescending(b => b.ThoiGian).FirstOrDefaultAsync()
+                ? await _db.ImportBatches.AsNoTracking().OrderByDescending(b => b.ThoiGian).FirstOrDefaultAsync(ct)
                 : null,
             TheoNgay = Enumerable.Range(0, 14)
                 .Select(i => today.AddDays(-13 + i))
@@ -59,8 +68,46 @@ public class HomeController : Controller
         };
         var claims = _db.PointClaims.AsNoTracking();
         if (allowed != null) claims = claims.Where(c => allowed.Contains(c.StationId));
-        vm.PhieuCanXemLai = await claims.CountAsync(c => c.TrangThai == ClaimStatus.CanXemLai);
-        vm.PhieuChoDoiSoat = await claims.CountAsync(c => c.TrangThai == ClaimStatus.ChoDoiSoat);
+        vm.PhieuCanXemLai = await claims.CountAsync(c => c.TrangThai == ClaimStatus.CanXemLai, ct);
+        vm.PhieuChoDoiSoat = await claims.CountAsync(c => c.TrangThai == ClaimStatus.ChoDoiSoat, ct);
+
+        if (await _modules.IsEnabledAsync(SourceModule.CarWash))
+        {
+            var now = _clock.GetLocalNow().DateTime;
+            var baysQ = _db.CarWashBays.AsNoTracking().Where(b => b.DangHoatDong);
+            var cwQ = _db.CarWashSessions.AsNoTracking();
+            if (allowed != null)
+            {
+                baysQ = baysQ.Where(b => allowed.Contains(b.StationId));
+                cwQ = cwQ.Where(s => allowed.Contains(s.StationId));
+            }
+
+            var bays = await baysQ.Select(b => new { b.Id, b.LanCuoiOnline }).ToListAsync(ct);
+            var cw30 = await cwQ.Where(s => s.TaoLuc >= from30)
+                .Select(s => new { s.BayId, s.TaoLuc, s.TrangThai, s.HinhThucThanhToan, s.SoTien, s.SoDiem, s.LedgerId, s.ChiPhiDienVnd, s.ChiPhiVatTuVnd })
+                .ToListAsync(ct);
+
+            var unpaidCutoff = now.Subtract(CarWashService.UnpaidRequestTimeout);
+            var okAll30 = cw30.Where(s => s.TrangThai is CarWashSessionStatus.HoanThanh or CarWashSessionStatus.DangRua).ToList();
+            var ok30 = okAll30.Where(s => s.HinhThucThanhToan != CarWashPaymentMethod.BatThu).ToList();
+            var okToday = ok30.Where(s => s.TaoLuc.Date == today).ToList();
+
+            vm.RuaXe = new CarWashDashboardSummary
+            {
+                TongKhoang = bays.Count,
+                KhoangOnline = bays.Count(b => CarWashRules.IsOnline(b.LanCuoiOnline, now, _cwOptions.DeviceOnlineThreshold)),
+                KhoangDangRua = cw30.Where(s => s.TrangThai == CarWashSessionStatus.DangRua).Select(s => s.BayId).Distinct().Count(),
+                YeuCauChoThanhToan = cw30.Count(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.TaoLuc > unpaidCutoff),
+                LuotHomNay = okToday.Count,
+                DoanhThuHomNay = okToday.Sum(s => s.SoTien),
+                DiemHomNay = cw30.Where(s => s.TaoLuc.Date == today && s.LedgerId != null).Sum(s => s.SoDiem),
+                Luot30Ngay = ok30.Count,
+                DoanhThu30Ngay = ok30.Sum(s => s.SoTien),
+                ChiPhi30Ngay = okAll30.Sum(s => s.ChiPhiDienVnd + s.ChiPhiVatTuVnd),
+                Diem30Ngay = cw30.Where(s => s.LedgerId != null).Sum(s => s.SoDiem),
+            };
+        }
+
         return View(vm);
     }
 }

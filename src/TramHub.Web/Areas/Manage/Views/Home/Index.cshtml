@@ -7,10 +7,13 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0">Tổng quan</h1>
-    @if (isOwner)
-    {
-        <a class="btn btn-success" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-upload"></i> Nhập Excel phiên sạc</a>
-    }
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-ev" asp-controller="ThongKeSac" asp-action="Index"><i class="bi bi-graph-up-arrow"></i> Thống kê &amp; Phân tích sạc</a>
+        @if (isOwner)
+        {
+            <a class="btn btn-success" asp-controller="NhapExcel" asp-action="Index"><i class="bi bi-upload"></i> Nhập Excel phiên sạc</a>
+        }
+    </div>
 </div>
 
 @if (Model.SoTram == 0)
@@ -32,6 +35,12 @@
     <div class="alert alert-info"><i class="bi bi-clock-history"></i> Lần nhập Excel gần nhất: @last.ThoiGian.ToString("dd/MM/yyyy HH:mm"). Nhớ nhập file hằng ngày để khách được cộng điểm kịp thời.</div>
 }
 
+@if (Model.RuaXe is { YeuCauChoThanhToan: > 0 } cwAlert)
+{
+    <a class="alert alert-warning d-flex justify-content-between align-items-center text-decoration-none" asp-controller="KhoangRuaXe" asp-action="Index">
+        <span><i class="bi bi-cash-coin"></i> Có <b>@cwAlert.YeuCauChoThanhToan</b> yêu cầu rửa xe chờ xác nhận thanh toán</span><i class="bi bi-chevron-right"></i>
+    </a>
+}
 @if (Model.PhieuCanXemLai > 0)
 {
     <a class="alert alert-warning d-flex justify-content-between align-items-center text-decoration-none" asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai">
@@ -57,10 +66,50 @@
         <div class="small text-secondary">Phiên mới nhất: @(Model.PhienMoiNhat?.ToString("dd/MM HH:mm") ?? "—")</div></div></div></div>
 </div>
 
+@if (Model.RuaXe is { } cw)
+{
+    <div class="card shadow-sm mb-4 border-success-subtle">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold"><i class="bi bi-droplet-half text-ev"></i> Rửa xe tự động IoT</span>
+            <div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-ev" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-cpu"></i> Khoang (@cw.KhoangOnline/@cw.TongKhoang online)</a>
+                <a class="btn btn-sm btn-ev" asp-controller="ThongKeRuaXe" asp-action="Index"><i class="bi bi-bar-chart-line"></i> Xem thống kê rửa xe</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-6 col-lg-3">
+                    <div class="small text-secondary">Thiết bị trực tuyến</div>
+                    <div class="fs-4 fw-bold @(cw.KhoangOnline > 0 ? "text-success" : "text-secondary")">@cw.KhoangOnline / @cw.TongKhoang</div>
+                    <div class="small text-secondary">@(cw.KhoangDangRua > 0 ? $"{cw.KhoangDangRua} khoang đang rửa" : "Đang sẵn sàng")</div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="small text-secondary">Hôm nay</div>
+                    <div class="fs-4 fw-bold">@cw.LuotHomNay.ToString("N0") <small class="fs-6 fw-normal">lượt</small></div>
+                    <div class="small text-secondary">@CarWashRules.FormatMoney(cw.DoanhThuHomNay) · @cw.DiemHomNay.ToString("N0") điểm</div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="small text-secondary">Doanh thu 30 ngày</div>
+                    <div class="fs-4 fw-bold text-ev">@CarWashRules.FormatMoney(cw.DoanhThu30Ngay)</div>
+                    <div class="small text-secondary">@cw.Luot30Ngay.ToString("N0") lượt · @cw.Diem30Ngay.ToString("N0") điểm</div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="small text-secondary">Lợi nhuận gộp (30 ngày)</div>
+                    <div class="fs-4 fw-bold @(cw.LoiNhuan30Ngay >= 0 ? "text-success" : "text-danger")">@CarWashRules.FormatMoney(cw.LoiNhuan30Ngay)</div>
+                    <div class="small text-secondary">Chi phí ước tính: @CarWashRules.FormatMoney(cw.ChiPhi30Ngay)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">kWh theo ngày (14 ngày)</div>
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span>kWh theo ngày (14 ngày)</span>
+                <a class="btn btn-sm btn-outline-ev" asp-controller="ThongKeSac" asp-action="Index"><i class="bi bi-graph-up-arrow"></i> Phân tích xu hướng &amp; lợi nhuận</a>
+            </div>
             <div class="card-body">
                 @foreach (var d in Model.TheoNgay)
                 {

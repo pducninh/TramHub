@@ -1,0 +1,154 @@
+@model CarWashPackageFormViewModel
+@{
+    ViewData["Title"] = Model.Id == null ? "Thêm gói rửa xe" : "Sửa gói rửa xe";
+}
+
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+<div class="card shadow-sm" style="max-width:720px">
+    <div class="card-body">
+        <form method="post" data-loading="Đang lưu..." id="pkgForm" data-elec-price="@((long)Model.DonGiaDienHienHanh)">
+            <div class="mb-3">
+                <label class="form-label" asp-for="StationId"></label>
+                <select class="form-select" asp-for="StationId">
+                    <option value="">Tất cả trạm của chủ đầu tư</option>
+                    @foreach (var s in Model.Stations)
+                    {
+                        <option value="@s.Id">@s.TenTram (@s.MaTram)</option>
+                    }
+                </select>
+                <span class="text-danger small" asp-validation-for="StationId"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="TenGoi"></label>
+                <input class="form-control" asp-for="TenGoi" placeholder="VD: Rửa bọt tuyết 5 phút" />
+                <span class="text-danger small" asp-validation-for="TenGoi"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MoTa"></label>
+                <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD: Phun nước áp lực cao + xà phòng bọt tuyết"></textarea>
+            </div>
+
+            <div class="alert alert-light border small py-2 mb-3">
+                <i class="bi bi-info-circle text-ev"></i> Linh động định giá: nhập <strong>Giá tiền (VNĐ)</strong>, <strong>Số điểm</strong>, hoặc <strong>cả hai</strong> (để trống mục không áp dụng).
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label" asp-for="GiaTien"></label>
+                    <div class="input-group">
+                        <input class="form-control" asp-for="GiaTien" type="number" min="1000" step="1000" placeholder="VD: 30000" />
+                        <span class="input-group-text">đ</span>
+                    </div>
+                    <span class="text-danger small" asp-validation-for="GiaTien"></span>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="SoDiem"></label>
+                    <div class="input-group">
+                        <input class="form-control" asp-for="SoDiem" type="number" min="1" placeholder="VD: 50" />
+                        <span class="input-group-text">điểm</span>
+                    </div>
+                    <span class="text-danger small" asp-validation-for="SoDiem"></span>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="ThoiLuongGiay"></label>
+                    <div class="input-group">
+                        <input class="form-control" asp-for="ThoiLuongGiay" type="number" min="10" max="3600" />
+                        <span class="input-group-text">giây</span>
+                    </div>
+                    <div class="form-text">VD: 180 = 3 phút</div>
+                    <span class="text-danger small" asp-validation-for="ThoiLuongGiay"></span>
+                </div>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+                <div class="fw-semibold small text-uppercase text-secondary mb-2"><i class="bi bi-calculator"></i> Giá vốn &amp; Điện dự kiến mỗi lượt</div>
+                <div class="row g-3 mb-2">
+                    <div class="col-6">
+                        <label class="form-label" asp-for="DienDuKienKwh"></label>
+                        <div class="input-group">
+                            <input class="form-control" asp-for="DienDuKienKwh" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="VD: 0.35" />
+                            <span class="input-group-text">kWh</span>
+                        </div>
+                        <div class="form-text">VD: Bơm 3 kW chạy 5 phút ≈ 0,25 kWh</div>
+                        <span class="text-danger small" asp-validation-for="DienDuKienKwh"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="ChiPhiVatTuVnd"></label>
+                        <div class="input-group">
+                            <input class="form-control" asp-for="ChiPhiVatTuVnd" type="number" min="0" max="1000000" step="500" placeholder="VD: 4000" />
+                            <span class="input-group-text">đ</span>
+                        </div>
+                        <div class="form-text">Để 0 nếu chỉ muốn tính tiền điện</div>
+                        <span class="text-danger small" asp-validation-for="ChiPhiVatTuVnd"></span>
+                    </div>
+                </div>
+                <div class="alert alert-success-subtle bg-light border small py-2 mb-0" id="costPreview">
+                    Đơn giá điện hiện hành: <strong>@Model.DonGiaDienHienHanh.ToString("N0") đ/kWh</strong> ·
+                    Giá vốn dự kiến: <strong id="cpTotalCost">0 đ</strong> (<span id="cpDetail"></span>)
+                    <span id="cpProfitWrap"> · Lãi gộp: <strong id="cpProfit">0 đ</strong></span>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3 align-items-center">
+                <div class="col-6 col-md-4">
+                    <label class="form-label" asp-for="ThuTu"></label>
+                    <input class="form-control" asp-for="ThuTu" type="number" />
+                </div>
+                <div class="col-6 col-md-8 pt-md-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="DangMo" />
+                        <label class="form-check-label" asp-for="DangMo"></label>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu gói rửa</button>
+            <a class="btn btn-link" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('pkgForm');
+            if (!form) return;
+            const elecPrice = Number(form.dataset.elecPrice || 0);
+            const giaEl = document.getElementById('GiaTien');
+            const kwhEl = document.getElementById('DienDuKienKwh');
+            const vatTuEl = document.getElementById('ChiPhiVatTuVnd');
+            const totalEl = document.getElementById('cpTotalCost');
+            const detailEl = document.getElementById('cpDetail');
+            const profitWrap = document.getElementById('cpProfitWrap');
+            const profitEl = document.getElementById('cpProfit');
+
+            function fmt(v) { return Math.round(v).toLocaleString('vi-VN') + ' đ'; }
+
+            function recalc() {
+                const gia = Number(giaEl?.value || 0);
+                const kwh = Math.max(0, Number(kwhEl?.value || 0));
+                const vatTu = Math.max(0, Number(vatTuEl?.value || 0));
+                const tienDien = Math.round(kwh * elecPrice);
+                const tongVon = tienDien + vatTu;
+
+                if (totalEl) totalEl.textContent = fmt(tongVon);
+                if (detailEl) detailEl.textContent = `điện ${fmt(tienDien)} + vật tư ${fmt(vatTu)}`;
+
+                if (profitWrap && profitEl) {
+                    if (gia > 0) {
+                        const lai = gia - tongVon;
+                        const bien = Math.round((100 * lai) / gia);
+                        profitWrap.classList.remove('d-none');
+                        profitEl.textContent = `${fmt(lai)} (${bien}%)`;
+                        profitEl.className = lai >= 0 ? 'text-success' : 'text-danger';
+                    } else {
+                        profitWrap.classList.add('d-none');
+                    }
+                }
+            }
+
+            [giaEl, kwhEl, vatTuEl].forEach(el => el && el.addEventListener('input', recalc));
+            recalc();
+        })();
+    </script>
+}

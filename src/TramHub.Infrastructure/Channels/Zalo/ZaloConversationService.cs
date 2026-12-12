@@ -4,6 +4,7 @@ using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Shared.Text;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Shared;
@@ -41,8 +42,10 @@ public sealed class ZaloConversationService
 {
     public static readonly TimeSpan DraftLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan RewardPickLifetime = TimeSpan.FromMinutes(10);
+    public const long MaxExcelBytes = 20 * 1024 * 1024;
     private const int MaxWrongLinkPerHour = 5;
 
+    private readonly SystemDbFactory _dbf;
     private readonly ZaloSender _sender;
     private readonly IReceiptReader _reader;
     private readonly ClaimService _claims;
@@ -51,9 +54,10 @@ public sealed class ZaloConversationService
     private readonly StorageOptions _storage;
     private readonly ILogger<ZaloConversationService> _log;
 
-    public ZaloConversationService(ZaloSender sender, IReceiptReader reader, ClaimService claims,
+    public ZaloConversationService(SystemDbFactory dbf, ZaloSender sender, IReceiptReader reader, ClaimService claims,
         RedemptionService redemptions, ZaloOptions options, StorageOptions storage, ILogger<ZaloConversationService> log)
     {
+        _dbf = dbf;
         _sender = sender;
         _reader = reader;
         _claims = claims;
@@ -105,6 +109,8 @@ public sealed class ZaloConversationService
                 if (ev.ImageUrl != null) await ImageAsync(ctx, ev.ImageUrl);
                 break;
             case "user_send_file":
+                await FileAsync(ctx, ev);
+                break;
             case "user_send_gif":
             case "user_send_sticker":
                 await ReplyAsync(ctx, "Vui lòng gửi ẢNH chụp màn hình chi tiết phiên sạc (dạng ảnh, không gửi tệp) để tích điểm.");
@@ -179,7 +185,16 @@ public sealed class ZaloConversationService
                 await ReportAsync(c);
                 return;
             case ZaloCommandKind.CachTichDiem:
-                await ReplyAsync(c, ZaloText.Guide(c.Oa.Ten));
+                var guidePath = "/huong-dan";
+                if (c.Oa.TenantId is int guideTid)
+                {
+                    var slug = await c.Db.Tenants.AsNoTracking()
+                        .Where(t => t.Id == guideTid && t.Slug != null)
+                        .Select(t => t.Slug)
+                        .FirstOrDefaultAsync(c.Ct);
+                    if (!string.IsNullOrEmpty(slug)) guidePath = $"/huong-dan?t={slug}";
+                }
+                await ReplyAsync(c, ZaloText.Guide(c.Oa.Ten, _options.Url(guidePath)));
                 return;
         }
 
@@ -202,6 +217,124 @@ public sealed class ZaloConversationService
     /// <summary>Tên gọi trong câu chào: tên Zalo chia sẻ (cắt gọn), không có thì "bạn".</summary>
     private static string? TenGoi(string? ten) =>
         string.IsNullOrWhiteSpace(ten) ? null : ten.Trim().Length <= 30 ? ten.Trim() : null;
+
+    // ---------------------------------------------------------------- nhập Excel (chủ trạm)
+
+    private async Task FileAsync(Ctx c, ZaloEvent ev)
+    {
+        // Khách thường (chưa liên kết tài khoản quản trị) → giữ nhắc gửi ảnh phiếu sạc.
+        if (c.F.UserId == null)
+        {
+            await ReplyAsync(c, "Vui lòng gửi ẢNH chụp màn hình chi tiết phiên sạc (dạng ảnh, không gửi tệp) để tích điểm.");
+            return;
+        }
+
+        var user = await c.Db.Users.AsNoTracking()
+            .Where(u => u.Id == c.F.UserId && u.DangHoatDong)
+            .Select(u => new { u.Id, u.HoTen, u.TenantId })
+            .FirstOrDefaultAsync(c.Ct);
+        if (user?.TenantId is not int tid)
+        {
+            await ReplyAsync(c, "Tài khoản quản trị liên kết không còn hoạt động hoặc chưa thuộc chủ đầu tư nào.");
+            return;
+        }
+        if (c.Oa.TenantId != null && c.Oa.TenantId != tid)
+        {
+            await ReplyAsync(c, "Tài khoản của bạn không thuộc chủ đầu tư của Zalo OA này. Vui lòng gửi qua đúng Zalo OA của đơn vị mình.");
+            return;
+        }
+        var owners = await ZaloReports.OwnerUserIdsAsync(c.Db, tid, c.Ct);
+        if (!owners.Contains(user.Id))
+        {
+            await ReplyAsync(c, "Nhập file Excel qua Zalo chỉ dành cho tài khoản chủ đầu tư (chủ trạm).");
+            return;
+        }
+
+        var tenant = await c.Db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tid, c.Ct);
+        if (tenant == null || !tenant.DangHoatDong)
+        {
+            await ReplyAsync(c, "Tài khoản chủ đầu tư đang tạm ngưng hoạt động, không thể nhập dữ liệu.");
+            return;
+        }
+        if (!TenantModules.IsEnabled(tenant, SourceModule.Loyalty))
+        {
+            await ReplyAsync(c, "Gói dịch vụ hiện tại chưa bật tính năng tích điểm sạc.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ev.FileUrl))
+        {
+            await ReplyAsync(c, "Không nhận được đường dẫn tải tệp từ Zalo. Vui lòng gửi lại file Excel (.xlsx) hoặc nhập trên web: " + _options.Url("/Manage/NhapExcel"));
+            return;
+        }
+
+        var fileName = string.IsNullOrWhiteSpace(ev.FileName) ? "phien-sac-zalo.xlsx" : Path.GetFileName(ev.FileName.Trim());
+        var isXlsx = fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(ev.FileType?.Trim().TrimStart('.'), "xlsx", StringComparison.OrdinalIgnoreCase);
+        if (!isXlsx)
+        {
+            await ReplyAsync(c, "Chỉ nhận file Excel (.xlsx) xuất từ V-Green. Nếu file là .xls hoặc .csv, hãy mở bằng Excel lưu lại dạng .xlsx rồi gửi lại.");
+            return;
+        }
+        if (!fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) fileName += ".xlsx";
+
+        if (ev.FileSize is > MaxExcelBytes)
+        {
+            await ReplyAsync(c, "File vượt quá dung lượng tối đa 20 MB. Vui lòng chia nhỏ file hoặc nhập trên web: " + _options.Url("/Manage/NhapExcel"));
+            return;
+        }
+
+        var bytes = await _sender.Api.DownloadAsync(ev.FileUrl, MaxExcelBytes, c.Ct);
+        if (bytes == null || bytes.Length == 0)
+        {
+            await ReplyAsync(c, "Không tải được file từ Zalo (có thể file quá 20 MB hoặc đường dẫn đã hết hạn). Vui lòng gửi lại hoặc nhập trên web: " + _options.Url("/Manage/NhapExcel"));
+            return;
+        }
+
+        await ReplyAsync(c, $"⏳ Đã nhận file {fileName}, đang nhập dữ liệu và đối soát...");
+
+        ImportOutcome outcome;
+        try
+        {
+            var actorName = string.IsNullOrWhiteSpace(user.HoTen) ? "Chủ trạm (Zalo)" : $"{user.HoTen} (Zalo)";
+            var tenantCtx = new FixedTenantContext(tid, userId: user.Id, userName: actorName);
+            await using var tenantDb = _dbf.CreateForTenant(tenantCtx);
+            using var ms = new MemoryStream(bytes, writable: false);
+            outcome = await new SessionImportService(tenantDb, tenantCtx).ImportExcelAsync(ms, fileName, c.Ct);
+        }
+        catch (Exception ex) when (!c.Ct.IsCancellationRequested)
+        {
+            _log.LogError(ex, "Nhập Excel qua Zalo thất bại: {File} (Tenant {TenantId})", fileName, tid);
+            await ReplyAsync(c, "Không nhập được file Excel. Vui lòng kiểm tra lại file hoặc nhập trên web: " + _options.Url("/Manage/NhapExcel"));
+            return;
+        }
+
+        if (outcome.FatalError != null)
+        {
+            await ReplyAsync(c, "❌ " + outcome.FatalError);
+            return;
+        }
+
+        var batch = outcome.Batch!;
+        var summary = new ExcelImportSummary
+        {
+            TenFile = batch.TenFile,
+            SoMoi = batch.SoMoi,
+            SoTrung = batch.SoTrung,
+            SoLoi = batch.SoLoi,
+            TongKwhMoi = batch.TongKwhMoi,
+            TuNgay = batch.TuNgay,
+            DenNgay = batch.DenNgay,
+            DoiSoatXacNhan = outcome.DoiSoat.XacNhan,
+            DoiSoatDiemCong = outcome.DoiSoat.DiemCong,
+            DoiSoatCanXemLai = outcome.DoiSoat.CanXemLai,
+            DoiSoatKhongTimThay = outcome.DoiSoat.KhongTimThay,
+            TramChuaKhaiBao = outcome.UnknownStations,
+            LoiDauTien = outcome.Errors.FirstOrDefault(),
+            LinkChiTiet = _options.Url($"/Manage/NhapExcel/ChiTiet/{batch.Id}"),
+        };
+        await ReplyAsync(c, ZaloText.ExcelImportResult(summary));
+    }
 
     // ---------------------------------------------------------------- ảnh phiếu
 
@@ -252,6 +385,11 @@ public sealed class ZaloConversationService
         if (await _claims.IsClaimedAsync(ma))
         {
             await ReplyAsync(c, $"Phiên sạc …{ma[^6..]} đã được tích điểm trước đó.");
+            return;
+        }
+        if (ClaimRules.ValidateSessionTime(ma, DateTime.Now) is { } timeErr)
+        {
+            await ReplyAsync(c, "⛔ " + timeErr);
             return;
         }
 
@@ -640,7 +778,7 @@ public sealed class ZaloConversationService
             }
             await ZaloLinkService.LinkUserAsync(c.Db, c.F, link.UserId, c.Ct);
             await c.Db.SaveChangesAsync(c.Ct);
-            await ReplyAsync(c, $"🔗 Đã liên kết Zalo với tài khoản quản trị {user.HoTen}. Bạn sẽ nhận báo cáo và nhắc việc tại đây; nhắn \"bc\" để xem báo cáo trong ngày.");
+            await ReplyAsync(c, $"🔗 Đã liên kết Zalo với tài khoản quản trị {user.HoTen}. Bạn có thể gửi thẳng file Excel (.xlsx) từ V-Green vào đây để nhập & đối soát, nhận báo cáo và nhắc việc; nhắn \"bc\" để xem báo cáo trong ngày.");
         }
     }
 

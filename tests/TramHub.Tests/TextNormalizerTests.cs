@@ -30,4 +30,20 @@ public class TextNormalizerTests
     [InlineData("   ", "")]
     public void Slug_creates_clean_url_segment(string raw, string expected) =>
         Assert.Equal(expected, TextNormalizer.Slug(raw));
+
+    [Theory]
+    [InlineData("382910482910", "https://zalo.me/382910482910")]
+    [InlineData("zalo.me/hongthanh", "https://zalo.me/hongthanh")]
+    [InlineData("https://oa.zalo.me/382910482910/", "https://oa.zalo.me/382910482910")]
+    public void ZaloOaUrl_normalizes_valid_inputs(string raw, string expected) =>
+        Assert.Equal(expected, TextNormalizer.ZaloOaUrl(raw));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("123")]
+    [InlineData("https://evil.example.com/phish")]
+    [InlineData("javascript:alert(1)")]
+    public void ZaloOaUrl_rejects_invalid_or_external_links(string? raw) =>
+        Assert.Null(TextNormalizer.ZaloOaUrl(raw));
 }

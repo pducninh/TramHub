@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using TramHub.Core.Shared;
 
 namespace TramHub.Infrastructure.Loyalty;
 
@@ -11,6 +12,7 @@ public static class LoyaltyModule
         services.AddScoped<IReceiptReader, ReceiptReader>();
         services.AddScoped<ClaimService>();
         services.AddScoped<RedemptionService>();
+        services.AddScoped<ICustomerChargingStats, LoyaltyChargingStats>();
         return services;
     }
 }

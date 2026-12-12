@@ -53,4 +53,28 @@ public static class TextNormalizer
         }
         return sb.ToString().Trim('-');
     }
+
+    /// <summary>
+    /// Chuẩn hóa link hoặc OA ID Zalo OA:
+    /// - Chỉ nhập chữ số OA ID (VD "382910482910") → "https://zalo.me/382910482910"
+    /// - Dán link zalo.me / oa.zalo.me / zaloapp.com → chuẩn hóa https://...
+    /// Trả null nếu không hợp lệ (chặn link ngoài Zalo / javascript:).
+    /// </summary>
+    public static string? ZaloOaUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var s = raw.Trim();
+        if (s.All(char.IsDigit) && s.Length is >= 5 and <= 30)
+            return $"https://zalo.me/{s}";
+        if (!s.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !s.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            s = "https://" + s;
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var uri)) return null;
+        if (uri.Scheme is not ("https" or "http")) return null;
+        var host = uri.Host.ToLowerInvariant();
+        if (host is not ("zalo.me" or "oa.zalo.me" or "zaloapp.com") && !host.EndsWith(".zalo.me") && !host.EndsWith(".zaloapp.com"))
+            return null;
+        var builder = new UriBuilder(uri) { Scheme = "https", Port = -1 };
+        var result = builder.Uri.ToString().TrimEnd('/');
+        return result.Length <= 300 ? result : null;
+    }
 }

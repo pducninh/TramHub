@@ -25,6 +25,8 @@ public sealed record PublicStation
     public GeoPoint? ViTri { get; init; }
     public string? GioMoCua { get; init; }
     public string? SoDienThoai { get; init; }
+    /// <summary>Link Zalo OA hiệu lực (ưu tiên OA riêng của trạm, nếu chưa có thì dùng OA của chủ đầu tư).</summary>
+    public string? ZaloOaUrl { get; init; }
     public string? MoTa { get; init; }
     public int? SoCongSac { get; init; }
     public int? CongSuatToiDaKw { get; init; }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using TramHub.Core.Shared;
+using TramHub.Infrastructure.CarWash;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
@@ -80,9 +81,10 @@ builder.Services.AddDataProtection()
     .SetApplicationName("TramHub")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(storage.Root, "dp-keys")));
 
-// ---- Modular Monolith: nền tảng dùng chung + từng module (thêm AddPosModule / AddCarWashModule khi làm) ----
+// ---- Modular Monolith: nền tảng dùng chung + từng module (thêm AddPosModule khi làm) ----
 builder.Services.AddSharedPlatform();
 builder.Services.AddLoyaltyModule();
+builder.Services.AddCarWashModule(builder.Configuration);
 builder.Services.AddZaloChannel(builder.Configuration);
 builder.Services.AddSingleton<ClaimDraftProtector>();
 
@@ -115,8 +117,17 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimits.Public, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(RateLimits.Iot, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Request.Headers["X-Device-Id"].FirstOrDefault() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 90, Window = TimeSpan.FromMinutes(1) }));
     o.OnRejected = async (ctx, ct) =>
     {
+        if (ctx.HttpContext.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+            await ctx.HttpContext.Response.WriteAsync("{\"ok\":false,\"error\":\"Quá giới hạn yêu cầu.\"}", ct);
+            return;
+        }
         ctx.HttpContext.Response.ContentType = "text/html; charset=utf-8";
         await ctx.HttpContext.Response.WriteAsync(
             "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
@@ -160,6 +171,7 @@ if (site.BoWww && site.Host.Length > 0)
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

@@ -120,6 +120,11 @@ public class TichDiemController : Controller
             TryDelete(temp);
             return GuiLoi(form, $"Phiên sạc {SessionIdDecoder.Normalize(ai.Data.MaPhien)} đã được tích điểm trước đó.", slug);
         }
+        if (ai.Success && ClaimRules.ValidateSessionTime(SessionIdDecoder.Normalize(ai.Data!.MaPhien), DateTime.Now) is { } timeErr)
+        {
+            TryDelete(temp);
+            return GuiLoi(form, timeErr, slug);
+        }
 
         var draft = new ClaimDraft
         {
@@ -229,8 +234,17 @@ public class TichDiemController : Controller
         var c = await _claims.FindCustomerAsync(draft.Phone);
         vm.KhachMoi = c == null;
         vm.TenKhachChe = c?.HoTen == null ? null : Masking.Name(c.HoTen);
-        if (draft.StationId is int sid) vm.TenTram = (await _claims.GetStationAsync(sid))?.TenTram;
-        vm.DiemUocTinh = PointRules.FromKwh(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0);
+        StationCandidate? st = draft.StationId is int sid ? await _claims.GetStationAsync(sid) : null;
+        if (st != null) vm.TenTram = st.TenTram;
+        List<PointRateRule>? rateRules = null;
+        if (st != null)
+        {
+            await using var db = _dbf.Create();
+            rateRules = await db.PointRateRules.AsNoTracking().Where(r => r.TenantId == st.TenantId && r.DangBat).ToListAsync();
+        }
+        var start = Combine(vm.Ngay, vm.GioCam) ?? draft.Receipt.BatDau;
+        var end = Combine(vm.Ngay, vm.GioRut) ?? draft.Receipt.KetThuc;
+        vm.DiemUocTinh = PointRules.Calculate(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0, start, end, rateRules, st?.Id);
         await AttachZaloShellAsync(draft.TenantSlug);
     }
 

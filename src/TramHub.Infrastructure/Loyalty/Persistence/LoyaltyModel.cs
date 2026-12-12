@@ -11,7 +11,9 @@ internal sealed class LoyaltyModel :
     IEntityTypeConfiguration<ImportBatch>,
     IEntityTypeConfiguration<PointClaim>,
     IEntityTypeConfiguration<Reward>,
-    IEntityTypeConfiguration<Redemption>
+    IEntityTypeConfiguration<Redemption>,
+    IEntityTypeConfiguration<PointRateRule>,
+    IEntityTypeConfiguration<ChargingProfitSetting>
 {
     public void Configure(EntityTypeBuilder<Charger> e)
     {
@@ -82,5 +84,32 @@ internal sealed class LoyaltyModel :
         e.HasIndex(x => new { x.TenantId, x.NgayDoi });
         e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Reward).WithMany().HasForeignKey(x => x.RewardId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<PointRateRule> e)
+    {
+        e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
+        e.Property(x => x.DiemMoiKwh).HasPrecision(6, 2);
+        e.HasIndex(x => new { x.TenantId, x.StationId, x.UuTien });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<ChargingProfitSetting> e)
+    {
+        e.Property(x => x.GhiChu).HasMaxLength(200);
+        e.Property(x => x.NguongCongSuatTruLonKw).HasPrecision(8, 2);
+        e.Property(x => x.TienChiaSeTruLon).HasPrecision(18, 0);
+        e.Property(x => x.TienChiaSeTruNho).HasPrecision(18, 0);
+        e.Property(x => x.DonGiaBanMacDinh).HasPrecision(18, 0);
+        e.Property(x => x.TyLeChiaSeDoanhThu).HasPrecision(5, 2);
+        e.Property(x => x.TienChiaSeMoiKwh).HasPrecision(18, 0);
+        e.Property(x => x.GiaDienThapDiem).HasPrecision(18, 0);
+        e.Property(x => x.GiaDienBinhThuong).HasPrecision(18, 0);
+        e.Property(x => x.GiaDienCaoDiem).HasPrecision(18, 0);
+        e.Property(x => x.TyLeDienMatTroiPhanTram).HasPrecision(5, 2);
+        e.Property(x => x.GiaDienMatTroi).HasPrecision(18, 0);
+        e.Property(x => x.ChiPhiKhacMoiKwh).HasPrecision(18, 0);
+        e.Property(x => x.ChiPhiCoDinhThang).HasPrecision(18, 0);
+        e.HasIndex(x => new { x.TenantId, x.ApDungTuNgay }).IsUnique();
     }
 }

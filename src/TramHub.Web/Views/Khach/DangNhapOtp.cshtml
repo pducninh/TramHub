@@ -37,17 +37,67 @@
                 <input type="hidden" asp-for="DatLai" />
                 <div class="mb-3">
                     <label class="form-label" for="MaOtp">Mã 6 số trong Zalo</label>
-                    <input class="form-control form-control-lg font-mono text-center" asp-for="MaOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                    <input class="form-control form-control-lg font-mono otp-input" asp-for="MaOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-describedby="otpHelp" required />
+                    <div class="form-text text-center" id="otpHelp">Chỉ nhập 6 chữ số trong tin nhắn Zalo.</div>
                 </div>
                 <button class="btn btn-success btn-lg w-100">@(Model.DatLai ? "Tiếp tục đặt mật khẩu" : "Đăng nhập")</button>
             </form>
-            <form asp-action="GuiOtp" method="post" class="mt-2 text-center" data-loading="Đang gửi...">
+            <form asp-action="GuiOtp" method="post" class="mt-2 text-center" data-loading="Đang gửi..." id="otpResendForm">
                 <input type="hidden" asp-for="SoDienThoai" />
                 <input type="hidden" asp-for="DatLai" />
-                <button class="btn btn-link btn-sm">Gửi lại mã</button>
+                <button class="btn btn-link btn-sm" id="otpResendButton" type="submit">Gửi lại mã sau <span id="otpCountdown">60</span> giây</button>
             </form>
         }
     </div>
+
+    @section Scripts {
+        <script>
+            (function () {
+                var otp = document.getElementById('MaOtp');
+                if (otp) {
+                    otp.addEventListener('input', function () {
+                        otp.value = otp.value.replace(/\D/g, '').slice(0, 6);
+                    });
+                    otp.addEventListener('paste', function (e) {
+                        e.preventDefault();
+                        var digits = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+                        otp.value = digits;
+                        otp.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    otp.focus();
+                }
+
+                var resend = document.getElementById('otpResendButton');
+                var countdown = document.getElementById('otpCountdown');
+                if (resend && countdown) {
+                    var resendForm = document.getElementById('otpResendForm');
+                    var phone = resendForm ? resendForm.querySelector('[name="SoDienThoai"]') : null;
+                    var key = 'otp-resend-until-' + (phone ? phone.value : 'all');
+                    var until = Number(sessionStorage.getItem(key) || 0);
+                    if (!until) {
+                        until = Date.now() + 60000;
+                        sessionStorage.setItem(key, String(until));
+                    }
+                    resend.disabled = true;
+                    var timer = window.setInterval(function () {
+                        var remain = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+                        countdown.textContent = remain;
+                        if (remain <= 0) {
+                            window.clearInterval(timer);
+                            sessionStorage.removeItem(key);
+                            resend.disabled = false;
+                            resend.innerHTML = 'Gửi lại mã';
+                        }
+                    }, 250);
+                    if (resendForm) {
+                        resendForm.addEventListener('submit', function () {
+                            sessionStorage.setItem(key, String(Date.now() + 60000));
+                        });
+                    }
+                }
+            })();
+        </script>
+    }
 </div>
 
 <div class="alert alert-light border mt-3 small">

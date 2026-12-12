@@ -80,6 +80,17 @@
             if (e.target.name !== 'q') self.search();
         });
         this.nearBtn.addEventListener('click', function () { self.locate(); });
+        var clear = this.root.querySelector('[data-clear-filters]');
+        if (clear) clear.addEventListener('click', function () {
+            self.form.querySelector('[name=q]').value = '';
+            self.form.querySelector('[name=tinh]').value = '';
+            self.form.querySelectorAll('[name=dv], [name=ti]').forEach(function (x) { x.checked = false; });
+            self.near = null;
+            self.nearBtn.classList.remove('active');
+            if (self.me && self.map) { self.map.removeLayer(self.me); self.me = null; }
+            self.search();
+            self.form.querySelector('[name=q]').focus();
+        });
         this.root.querySelectorAll('[data-tab]').forEach(function (b) {
             b.addEventListener('click', function () { self.showTab(b.dataset.tab); });
         });
@@ -120,6 +131,7 @@
         p.set('take', '200');
         var id = ++this.reqId;
         this.root.classList.add('is-loading');
+        this.status.innerHTML = '<span class="is-loading-status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Đang tìm trạm…</span>';
         fetch(this.api + '?' + p.toString(), { headers: { 'Accept': 'application/json' } })
             .then(function (r) {
                 if (r.status === 429) throw new Error('Bạn tìm hơi nhanh, vui lòng đợi giây lát.');

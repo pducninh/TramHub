@@ -28,6 +28,7 @@
     <meta property="og:description" content="@desc" />
     <meta property="og:url" content="@canonical" />
     <meta property="og:locale" content="vi_VN" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     @if (ViewData["OgImage"] is string ogImage)
     {
         <meta property="og:image" content="@Site.Url(ogImage)" />
@@ -38,6 +39,7 @@
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="site">
+    <a class="skip-link" href="#noiDungChinh">Bỏ qua điều hướng</a>
     <nav class="navbar navbar-expand-md site-nav sticky-top">
         <div class="container">
             <a class="navbar-brand site-brand" href="/"><span class="site-logo"><i class="bi bi-ev-station-fill"></i></span> @Site.Ten</a>
@@ -63,7 +65,7 @@
         </div>
     </nav>
 
-    <main>
+    <main id="noiDungChinh" tabindex="-1">
         @RenderBody()
     </main>
 
@@ -79,6 +81,7 @@
                     <ul class="list-unstyled small mb-0">
                         <li><a href="/tram">Tìm trạm</a></li>
                         <li><a href="/TichDiem">Gửi phiếu tích điểm</a></li>
+                    <li><a href="/huong-dan">Hướng dẫn lấy ảnh phiên sạc</a></li>
                         <li><a href="/Khach">Ví điểm &amp; đổi quà</a></li>
                     </ul>
                 </div>

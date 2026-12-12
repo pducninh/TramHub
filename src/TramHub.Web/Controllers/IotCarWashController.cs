@@ -1,0 +1,128 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using TramHub.Core.CarWash;
+using TramHub.Core.Shared.Iot;
+using TramHub.Infrastructure.CarWash;
+using TramHub.Web.Infrastructure;
+
+namespace TramHub.Web.Controllers;
+
+/// <summary>
+/// API cho bộ điều khiển rửa xe tự động ESP32 (HTTP Polling giai đoạn đầu).
+/// Xác thực độc lập bằng cặp header <c>X-Device-Id</c> và <c>X-Device-Key</c>.
+/// </summary>
+[AllowAnonymous]
+[ApiController]
+[Route("api/v1/iot")]
+[EnableRateLimiting(RateLimits.Iot)]
+public class IotCarWashController : ControllerBase
+{
+    private readonly CarWashService _service;
+
+    public IotCarWashController(CarWashService service) => _service = service;
+
+    /// <summary>ESP32 gọi định kỳ 2–3 giây/lần để gửi nhịp sống (heartbeat) và nhận lệnh START/STOP/IDLE.</summary>
+    [HttpGet("poll")]
+    public async Task<IActionResult> Poll(CancellationToken ct)
+    {
+        var bay = await AuthenticateAsync(ct);
+        if (bay == null) return UnauthorizedDevice();
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var fw = Request.Headers["X-Firmware-Version"].FirstOrDefault();
+        var res = await _service.HandlePollAsync(bay.Id, bay.MaThietBi, ip, fw, ct);
+
+        return res.Kind switch
+        {
+            IotPollCommandKind.Start => Ok(new
+            {
+                cmd = "START",
+                session_code = res.SessionCode,
+                duration_sec = res.DurationSec,
+                expires_in_sec = res.ExpiresInSec,
+                poll_ms = res.PollMs,
+            }),
+            IotPollCommandKind.Stop => Ok(new
+            {
+                cmd = "STOP",
+                session_code = res.SessionCode,
+                poll_ms = res.PollMs,
+            }),
+            _ => Ok(new
+            {
+                cmd = "IDLE",
+                poll_ms = res.PollMs,
+            }),
+        };
+    }
+
+    /// <summary>ESP32 xác nhận đã đóng điện (hoặc báo lỗi) ngay sau khi thực thi lệnh START.</summary>
+    [HttpPost("ack")]
+    public async Task<IActionResult> Ack([FromBody] IotAckRequest? req, CancellationToken ct)
+    {
+        var bay = await AuthenticateAsync(ct);
+        if (bay == null) return UnauthorizedDevice();
+        if (req == null || string.IsNullOrWhiteSpace(req.SessionCode))
+            return BadRequest(new { allow = false, cmd = "STOP", reason = "Thiếu mã lượt rửa (session_code)." });
+
+        var res = await _service.HandleAckAsync(bay.Id, req.SessionCode, req.Ok, req.Reason, ct);
+        return Ok(new
+        {
+            allow = res.Allow,
+            cmd = res.Cmd,
+            reason = res.Reason,
+        });
+    }
+
+    /// <summary>ESP32 báo kết thúc chu trình rửa hoặc đã ngắt máy sau lệnh dừng khẩn cấp.</summary>
+    [HttpPost("done")]
+    public async Task<IActionResult> Done([FromBody] IotDoneRequest? req, CancellationToken ct)
+    {
+        var bay = await AuthenticateAsync(ct);
+        if (bay == null) return UnauthorizedDevice();
+        if (req == null || string.IsNullOrWhiteSpace(req.SessionCode))
+            return BadRequest(new { ok = false, reason = "Thiếu mã lượt rửa (session_code)." });
+
+        var ok = await _service.HandleDoneAsync(bay.Id, req.SessionCode, req.Ok, req.Reason, ct);
+        return Ok(new { ok });
+    }
+
+    private Task<CarWashBay?> AuthenticateAsync(CancellationToken ct)
+    {
+        var deviceId = Request.Headers["X-Device-Id"].FirstOrDefault();
+        var deviceKey = Request.Headers["X-Device-Key"].FirstOrDefault();
+        return _service.AuthenticateDeviceAsync(deviceId, deviceKey, ct);
+    }
+
+    private IActionResult UnauthorizedDevice() =>
+        Unauthorized(new { ok = false, error = "Thiết bị chưa được xác thực hoặc đang tạm ngưng." });
+}
+
+public sealed class IotAckRequest
+{
+    [JsonPropertyName("session_code")]
+    public string? SessionCode { get; set; }
+
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+}
+
+public sealed class IotDoneRequest
+{
+    [JsonPropertyName("session_code")]
+    public string? SessionCode { get; set; }
+
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; } = true;
+
+    [JsonPropertyName("actual_sec")]
+    public int? ActualSec { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+}

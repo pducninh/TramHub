@@ -70,3 +70,17 @@ public class TramFinderModel
     public bool DongBoDiaChi { get; init; }
     public int TongSoTram { get; init; }
 }
+
+/// <summary>Khối hướng dẫn 4 bước lấy ảnh phiên sạc (Views/Shared/Site/_HuongDanChupAnh).</summary>
+public sealed record GuideBlockModel(string Id, bool Collapsible);
+
+/// <summary>Trang /huong-dan: hướng dẫn chung + ưu đãi của chủ đầu tư (nếu có ?t=slug).</summary>
+public sealed class HuongDanViewModel
+{
+    public string? TenChuDauTu { get; init; }
+    public string? TenantSlug { get; init; }
+    public IReadOnlyList<PointRateRule> KhungGioUuDai { get; init; } = [];
+    public IReadOnlyList<Reward> Qua { get; init; } = [];
+    public string UrlGuiPhieu { get; init; } = "/TichDiem";
+    public string? ZaloOaUrl { get; init; }
+}

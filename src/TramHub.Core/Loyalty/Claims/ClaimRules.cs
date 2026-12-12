@@ -4,7 +4,7 @@ namespace TramHub.Core.Loyalty;
 
 public sealed record StationCandidate(int Id, int TenantId, string TenTram, string? DiaChi, string? TenNhanDien, decimal? DonGiaKwh);
 
-public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh);
+public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh, DateTime? KetThuc = null);
 
 /// <summary>Dữ liệu đầu vào để quyết định một phiếu tích điểm — mọi tra cứu CSDL đã làm trước.</summary>
 public sealed record ClaimInput
@@ -19,6 +19,7 @@ public sealed record ClaimInput
     public SessionFacts? Session { get; init; }
     public int SoPhieuCuaKhachHomNay { get; init; }
     public bool TrungGioPhieuKhac { get; init; }
+    public IReadOnlyList<PointRateRule>? RateRules { get; init; }
 }
 
 public sealed class ClaimDecision
@@ -71,10 +72,8 @@ public static class ClaimRules
         {
             var start = SessionIdDecoder.DecodeStartLocal(id)!.Value;
             d.BatDauTheoMa = start;
-            if (start > x.Now.AddMinutes(5))
-                d.LyDoTuChoi.Add("Thời gian phiên sạc không hợp lệ.");
-            else if (x.Now - start > TimeSpan.FromDays(HanGuiNgay))
-                d.LyDoTuChoi.Add($"Phiên sạc ngày {start:dd/MM/yyyy} đã quá {HanGuiNgay} ngày — không còn nhận tích điểm.");
+            if (ValidateSessionTime(id, x.Now) is { } timeErr)
+                d.LyDoTuChoi.Add(timeErr);
 
             if (r.BatDau == null)
                 d.CanXemLai.Add("Không đọc được giờ cắm sạc trên ảnh.");
@@ -105,15 +104,30 @@ public static class ClaimRules
 
         if (x.Session != null) d.CanXemLai.AddRange(CompareWithSession(r.Kwh, r.BatDau, x.Session));
 
-        d.DiemDuKien = PointRules.FromKwh(x.Session?.Kwh ?? r.Kwh ?? 0);
+        var calcStart = x.Session?.BatDau ?? r.BatDau ?? d.BatDauTheoMa;
+        var calcEnd = x.Session?.KetThuc ?? r.KetThuc;
+        d.DiemDuKien = PointRules.Calculate(x.Session?.Kwh ?? r.Kwh ?? 0, calcStart, calcEnd, x.RateRules, x.Station?.Id);
         if (d.CanXemLai.Count > 0) d.Status = ClaimStatus.CanXemLai;
         else if (x.Session != null)
         {
             d.Status = ClaimStatus.DaXacNhan;
-            d.DiemCong = PointRules.FromKwh(x.Session.Kwh);
+            d.DiemCong = PointRules.Calculate(x.Session.Kwh, x.Session.BatDau, x.Session.KetThuc, x.RateRules, x.Station?.Id);
         }
         else d.Status = ClaimStatus.ChoDoiSoat;
         return d;
+    }
+
+    /// <summary>Kiểm tra sớm thời gian từ mã phiên 24 hex (trước khi hỏi SĐT / tạo tài khoản). Trả null nếu hợp lệ.</summary>
+    public static string? ValidateSessionTime(string? normalizedId, DateTime now)
+    {
+        if (normalizedId == null) return null;
+        var start = SessionIdDecoder.DecodeStartLocal(normalizedId);
+        if (start == null) return null;
+        if (start.Value > now.AddMinutes(5))
+            return "Thời gian phiên sạc không hợp lệ.";
+        if (now - start.Value > TimeSpan.FromDays(HanGuiNgay))
+            return $"Phiên sạc ngày {start.Value:dd/MM/yyyy} đã quá {HanGuiNgay} ngày — không còn nhận tích điểm.";
+        return null;
     }
 
     /// <summary>So thông tin trên ảnh với dòng Excel; trả danh sách điểm lệch (rỗng = khớp).</summary>

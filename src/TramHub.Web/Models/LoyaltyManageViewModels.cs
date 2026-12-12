@@ -40,8 +40,21 @@ public class CustomerListItem
     public Customer Customer { get; set; } = null!;
     public int SoDu { get; set; }
     public int SoPhieu { get; set; }
+    public int SoLuotRua { get; set; }
     public DateTime? PhieuCuoi { get; set; }
 }
+
+public sealed record TopStationCustomerItem(
+    int CustomerId,
+    string SoDienThoai,
+    string? HoTen,
+    string? BienSo,
+    int LuotSac30Ngay,
+    decimal Kwh30Ngay,
+    int LuotRua30Ngay,
+    decimal TienRua30Ngay,
+    int TongLuotDichVu,
+    int SoDu);
 
 public class CustomerListViewModel
 {
@@ -51,6 +64,7 @@ public class CustomerListViewModel
     public int SoTrang { get; set; }
     public int TongSo { get; set; }
     public List<CustomerListItem> Items { get; set; } = new();
+    public List<TopStationCustomerItem> Top10Thang { get; set; } = new();
 }
 
 public class CustomerDetailViewModel

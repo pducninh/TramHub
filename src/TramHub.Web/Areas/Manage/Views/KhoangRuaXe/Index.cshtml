@@ -1,0 +1,334 @@
+@model CarWashBayIndexViewModel
+@{
+    ViewData["Title"] = "Khoang & Thiết bị rửa xe IoT";
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0"><i class="bi bi-droplet-half text-ev"></i> Khoang &amp; Thiết bị rửa xe IoT <span class="badge bg-secondary">@Model.Bays.Count</span></h1>
+        <div class="small text-secondary mt-1">
+            Tạm giữ điểm: <strong>@Model.HoldTimeoutSeconds giây</strong> · Hạn lệnh START: <strong>@Model.CommandTtlSeconds giây</strong> · Ngưỡng trực tuyến: <strong>@Model.OnlineThresholdSeconds giây</strong>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" asp-controller="GoiRuaXe" asp-action="Index"><i class="bi bi-tags"></i> Gói rửa &amp; VietQR</a>
+        <a class="btn btn-outline-secondary" asp-controller="LuotRuaXe" asp-action="Index"><i class="bi bi-clock-history"></i> Lịch sử</a>
+        @if (isOwner)
+        {
+            <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm khoang</a>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.NewDeviceSecret))
+{
+    <div class="alert alert-warning border-warning shadow-sm mb-3">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-key-fill"></i> Thông tin kết nối ESP32 cho @Model.NewDeviceName (CHỈ HIỆN MỘT LẦN)</h2>
+        <p class="small mb-2">Hãy sao chép và nạp vào bộ điều khiển ESP32 ngay bây giờ. Hệ thống chỉ lưu mã băm, không thể xem lại khóa này sau khi tải lại trang.</p>
+        <div class="bg-white border rounded p-2 font-mono small mb-2">
+            <div><span class="text-secondary">Poll URL:</span> <strong>@Model.ApiPollUrl</strong></div>
+            <div><span class="text-secondary">X-Device-Id:</span> <strong>@Model.NewDeviceId</strong></div>
+            <div><span class="text-secondary">X-Device-Key:</span> <strong class="text-danger user-select-all">@Model.NewDeviceSecret</strong></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-dark" onclick="navigator.clipboard?.writeText('@Model.NewDeviceSecret'); this.innerText='Đã sao chép khóa';">
+            <i class="bi bi-clipboard"></i> Sao chép X-Device-Key
+        </button>
+    </div>
+}
+
+@if (Model.PendingPayments.Count > 0)
+{
+    <div class="card border-warning shadow-sm mb-3">
+        <div class="card-header bg-warning-subtle fw-semibold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-cash-coin"></i> Yêu cầu khách chờ duyệt thanh toán (@Model.PendingPayments.Count)</span>
+            <a class="btn btn-sm btn-outline-dark" asp-action="Index"><i class="bi bi-arrow-clockwise"></i> Làm mới</a>
+        </div>
+        <div class="list-group list-group-flush">
+            @foreach (var req in Model.PendingPayments)
+            {
+                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold">
+                            @req.Bay?.TenKhoang · @req.TenGoi
+                            <span class="badge bg-info text-dark ms-1">@CarWashRules.PaymentMethodLabel(req.HinhThucThanhToan)</span>
+                        </div>
+                        <div class="small">
+                            Cần thu: <strong class="text-danger fs-6">@CarWashRules.FormatMoney(req.SoTien)</strong>
+                            @if (req.SoDiem > 0)
+                            {
+                                <span class="ms-2 text-ev">+ trừ <strong>@req.SoDiem.ToString("N0") điểm</strong></span>
+                            }
+                            @if (req.Customer != null)
+                            {
+                                <span class="ms-2 text-secondary">· Khách: @req.Customer.SoDienThoai</span>
+                            }
+                        </div>
+                        <div class="small text-secondary">
+                            Nội dung CK: <strong class="font-mono text-dark">RUA XE @req.MaLuot</strong> · Tạo lúc @req.TaoLuc.ToString("HH:mm:ss")
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <form asp-action="DuyetThanhToan" method="post" class="d-inline" data-loading="Đang bật máy...">
+                            <input type="hidden" name="sessionId" value="@req.Id" />
+                            <input type="hidden" name="kieuThu" value="qr" />
+                            <button class="btn btn-sm btn-success"
+                                    data-confirm="Xác nhận đã nhận chuyển khoản @CarWashRules.FormatMoney(req.SoTien) và bật máy tại @req.Bay?.TenKhoang?">
+                                <i class="bi bi-check-circle"></i> Đã nhận CK &amp; Bật máy
+                            </button>
+                        </form>
+                        <form asp-action="DuyetThanhToan" method="post" class="d-inline" data-loading="Đang bật máy...">
+                            <input type="hidden" name="sessionId" value="@req.Id" />
+                            <input type="hidden" name="kieuThu" value="tien-mat" />
+                            <button class="btn btn-sm btn-outline-success"
+                                    data-confirm="Xác nhận đã thu tiền mặt @CarWashRules.FormatMoney(req.SoTien) và bật máy tại @req.Bay?.TenKhoang?">
+                                <i class="bi bi-cash"></i> Thu tiền mặt &amp; Bật
+                            </button>
+                        </form>
+                        <form asp-action="HuyThanhToan" method="post" class="d-inline">
+                            <input type="hidden" name="sessionId" value="@req.Id" />
+                            <button class="btn btn-sm btn-outline-danger" data-confirm="Hủy yêu cầu thanh toán @req.MaLuot?">
+                                Hủy
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.Bays.Count == 0)
+{
+    <div class="alert alert-info">
+        Chưa có khoang rửa xe nào. @(isOwner ? "Bấm \"Thêm khoang\" để khai báo thiết bị ESP32 và nhận khóa kết nối." : "Liên hệ chủ đầu tư để khai báo khoang rửa.")
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model.Bays)
+        {
+            var b = item.Bay;
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm h-100 @(b.DangHoatDong ? "" : "opacity-75")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <div>
+                                <h2 class="h6 fw-bold mb-0">@b.TenKhoang</h2>
+                                <div class="small text-secondary"><i class="bi bi-geo-alt"></i> @item.TenTram</div>
+                            </div>
+                            <div class="text-end">
+                                @if (!b.DangHoatDong)
+                                {
+                                    <span class="badge bg-secondary">Tạm ngưng</span>
+                                }
+                                else if (item.ActiveSession != null)
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        @(item.ActiveSession.TrangThai == CarWashSessionStatus.DangRua
+                                            ? $"Đang rửa ({CarWashRules.FormatDuration(item.ConLaiGiay)})"
+                                            : "Đang gửi lệnh")
+                                    </span>
+                                }
+                                else if (item.Online)
+                                {
+                                    <span class="badge bg-success"><i class="bi bi-wifi"></i> Trực tuyến</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary"><i class="bi bi-wifi-off"></i> Ngoại tuyến</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="font-mono small text-ev mb-2">@b.MaThietBi</div>
+                        @if (!string.IsNullOrEmpty(b.MoTa))
+                        {
+                            <div class="small text-secondary mb-2">@b.MoTa</div>
+                        }
+
+                        <div class="small border-top pt-2 mt-2">
+                            <div>Kết nối gần nhất: <strong>@(b.LanCuoiOnline?.ToString("dd/MM HH:mm:ss") ?? "Chưa kết nối")</strong></div>
+                            @if (!string.IsNullOrEmpty(b.IpGanNhat) || !string.IsNullOrEmpty(b.FirmwareVersion))
+                            {
+                                <div class="text-secondary">
+                                    @if (!string.IsNullOrEmpty(b.IpGanNhat)) { <span>IP: @b.IpGanNhat</span> }
+                                    @if (!string.IsNullOrEmpty(b.FirmwareVersion)) { <span class="ms-2">FW: @b.FirmwareVersion</span> }
+                                </div>
+                            }
+                            @if (item.ActiveSession != null)
+                            {
+                                <div class="mt-1 text-warning-emphasis">
+                                    Lượt <span class="font-mono">@item.ActiveSession.MaLuot</span> · @item.ActiveSession.TenGoi
+                                    @if (item.ActiveSession.YeuCauDung) { <span class="badge bg-danger ms-1">Đang chờ dừng</span> }
+                                </div>
+                            }
+                        </div>
+
+                        @if (item.QrDataUri != null)
+                        {
+                            <details class="mt-2 small">
+                                <summary class="text-ev" style="cursor:pointer"><i class="bi bi-qr-code"></i> Mã QR dán tại khoang</summary>
+                                <div class="text-center border rounded p-2 mt-2 bg-light">
+                                    <img src="@item.QrDataUri" alt="QR @b.TenKhoang" style="width:160px;height:160px" class="bg-white p-1 rounded border" />
+                                    <div class="small text-secondary text-break mt-1">@item.QrUrl</div>
+                                    <a class="btn btn-sm btn-outline-ev mt-1" href="@item.QrDataUri" download="qr-@(b.MaThietBi).png">
+                                        <i class="bi bi-download"></i> Tải ảnh QR
+                                    </a>
+                                </div>
+                            </details>
+                        }
+                    </div>
+
+                    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-1">
+                        <div class="d-flex flex-wrap gap-1">
+                            @if (b.DangHoatDong && item.ActiveSession == null && item.Online)
+                            {
+                                @if (Model.PaidPackages.Any(p => p.StationId == null || p.StationId == b.StationId))
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-success"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#counterPayModal"
+                                            data-bay-id="@b.Id"
+                                            data-station-id="@b.StationId"
+                                            data-bay-name="@b.TenKhoang">
+                                        <i class="bi bi-cash-coin"></i> Thu tiền &amp; Bật
+                                    </button>
+                                }
+                                <form asp-action="BatThu" asp-route-id="@b.Id" method="post" class="d-inline" data-loading="Đang gửi...">
+                                    <input type="hidden" name="giay" value="30" />
+                                    <button class="btn btn-sm btn-outline-success"
+                                            data-confirm="Gửi lệnh bật thử máy rửa tại @b.TenKhoang trong 30 giây (không thu tiền, không trừ điểm)?">
+                                        <i class="bi bi-play-fill"></i> Bật thử 30s
+                                    </button>
+                                </form>
+                            }
+                            @if (item.ActiveSession != null)
+                            {
+                                <form asp-action="DungKhanCap" asp-route-id="@b.Id" method="post" class="d-inline" data-loading="Đang dừng...">
+                                    <button class="btn btn-sm btn-danger"
+                                            data-confirm="Gửi lệnh DỪNG KHẨN CẤP tới @b.TenKhoang ngay lập tức?">
+                                        <i class="bi bi-stop-circle"></i> Dừng khẩn cấp
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                        @if (isOwner)
+                        {
+                            <div class="d-flex gap-1">
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil"></i> Sửa</a>
+                                <form asp-action="RotateKey" asp-route-id="@b.Id" method="post" class="d-inline">
+                                    <button class="btn btn-sm btn-outline-warning text-dark"
+                                            data-confirm="Cấp lại khóa bí mật mới cho @b.TenKhoang? Thiết bị dùng khóa cũ sẽ mất kết nối ngay.">
+                                        <i class="bi bi-key"></i> Đổi khóa
+                                    </button>
+                                </form>
+                                <form asp-action="Toggle" asp-route-id="@b.Id" method="post" class="d-inline">
+                                    <button class="btn btn-sm btn-outline-secondary">@(b.DangHoatDong ? "Ngưng" : "Mở")</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (Model.PaidPackages.Count > 0)
+{
+    <div class="modal fade" id="counterPayModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="ThuTienBatMay" method="post" data-loading="Đang bật máy...">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-cash-coin text-ev"></i> Thu tiền &amp; Bật máy — <span id="cpBayName"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="bayId" id="cpBayId" />
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="cpPackageId">Chọn gói rửa</label>
+                            <select class="form-select" name="packageId" id="cpPackageId" required>
+                                @foreach (var p in Model.PaidPackages)
+                                {
+                                    <option value="@p.Id" data-station="@(p.StationId?.ToString() ?? "")">
+                                        @p.TenGoi — @CarWashRules.FormatMoney(p.GiaTien!.Value) (@CarWashRules.FormatDuration(p.ThoiLuongGiay))
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Hình thức thu tiền</label>
+                            <div class="d-flex gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="laChuyenKhoan" id="cpCash" value="false" checked />
+                                    <label class="form-check-label" for="cpCash">Tiền mặt</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="laChuyenKhoan" id="cpQr" value="true" />
+                                    <label class="form-check-label" for="cpQr">Chuyển khoản</label>
+                                </div>
+                            </div>
+                        </div>
+                        @if (Model.Setting.ChoPhepThanhToanHonHop)
+                        {
+                            <div class="border-top pt-3">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="cpMixed" name="dungDiemHonHop" value="true" />
+                                    <label class="form-check-label" for="cpMixed">Kết hợp trừ điểm của khách (1 điểm = @Model.Setting.GiaTriMotDiemVnd.ToString("N0") đ)</label>
+                                </div>
+                                <input class="form-control form-control-sm" type="tel" name="customerPhone" id="cpPhone"
+                                       placeholder="Nhập SĐT khách nếu muốn trừ kết hợp điểm..." disabled />
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-success"><i class="bi bi-play-fill"></i> Xác nhận &amp; Bật máy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            (function () {
+                const modal = document.getElementById('counterPayModal');
+                if (!modal) return;
+                modal.addEventListener('show.bs.modal', function (e) {
+                    const btn = e.relatedTarget;
+                    const bayId = btn.getAttribute('data-bay-id');
+                    const stationId = btn.getAttribute('data-station-id');
+                    const bayName = btn.getAttribute('data-bay-name');
+                    document.getElementById('cpBayId').value = bayId;
+                    document.getElementById('cpBayName').textContent = bayName;
+
+                    const sel = document.getElementById('cpPackageId');
+                    let firstVisible = null;
+                    Array.from(sel.options).forEach(opt => {
+                        const s = opt.getAttribute('data-station');
+                        const ok = !s || s === stationId;
+                        opt.hidden = !ok;
+                        opt.disabled = !ok;
+                        if (ok && !firstVisible) firstVisible = opt;
+                    });
+                    if (firstVisible) sel.value = firstVisible.value;
+                });
+
+                const mixed = document.getElementById('cpMixed');
+                const phone = document.getElementById('cpPhone');
+                if (mixed && phone) {
+                    mixed.addEventListener('change', () => {
+                        phone.disabled = !mixed.checked;
+                        if (!mixed.checked) phone.value = '';
+                        else phone.focus();
+                    });
+                }
+            })();
+        </script>
+    }
+}

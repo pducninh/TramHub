@@ -1,5 +1,8 @@
+using TramHub.Core.CarWash;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.CarWash;
 
 namespace TramHub.Web.Models;
 
@@ -25,9 +28,9 @@ public sealed class ZaloAppShell
         TenantId = t.Id,
         TenantSlug = t.Slug ?? string.Empty,
         TenantName = t.Ten,
-        EnableLoyalty = t.EnableLoyalty,
-        EnablePos = t.EnablePos,
-        EnableCarWashIoT = t.EnableCarWashIoT,
+        EnableLoyalty = TenantModules.IsAvailable(t, SourceModule.Loyalty),
+        EnablePos = TenantModules.IsAvailable(t, SourceModule.Pos),
+        EnableCarWashIoT = TenantModules.IsAvailable(t, SourceModule.CarWash),
         ActiveTab = activeTab,
         DaDangNhap = daDangNhap,
     };
@@ -41,6 +44,7 @@ public sealed class ZaloAppTichDiemViewModel
     public List<Station> TramHoatDong { get; set; } = new();
     public string? SoDienThoai { get; set; }
     public string? Loi { get; set; }
+    public List<PointRateRule> KhungGioUuDai { get; set; } = new();
 }
 
 public sealed class ZaloAppRewardsViewModel
@@ -58,4 +62,16 @@ public sealed class ZaloAppCarWashViewModel
     public bool DaDangNhap { get; set; }
     public int? SoDu { get; set; }
     public List<Station> TramHoatDong { get; set; } = new();
+    public List<CarWashBayView> Khoang { get; set; } = new();
+    public List<CarWashPackage> Goi { get; set; } = new();
+    public CarWashSetting Setting { get; set; } = new();
+    public List<CarWashPromotion> KhuyenMaiDangBat { get; set; } = new();
+    public List<CarWashStampProgress> TienDoTichLuot { get; set; } = new();
+    public Dictionary<int, CarWashPromoEvaluation> UuDaiTheoGoi { get; set; } = new();
+    public int? SelectedBayId { get; set; }
+    public string? SelectedBayCode { get; set; }
+    public CarWashSessionStatusDto? ActiveSession { get; set; }
+    public string? ActiveVietQrDataUri { get; set; }
+    public int HoldTimeoutSeconds { get; set; } = 8;
+    public string? Loi { get; set; }
 }

@@ -33,7 +33,7 @@ public class SeoController : Controller
     {
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
         var all = await _directory.AllAsync(ct);
-        var urls = new List<string> { "/", "/tram", "/TichDiem" };
+        var urls = new List<string> { "/", "/tram", "/TichDiem", "/huong-dan" };
         urls.AddRange(all.Select(s => s.TinhThanh).Where(t => t != null).Distinct().Select(t => "/tram?tinh=" + Uri.EscapeDataString(t!)));
         urls.AddRange(all.Select(s => "/tram/" + Uri.EscapeDataString(s.MaTram)));
         var doc = new XDocument(new XDeclaration("1.0", "utf-8", null),

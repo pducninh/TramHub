@@ -2,6 +2,9 @@
 @{
     ViewData["Title"] = "Rửa xe tự động";
     Layout = "_LayoutZaloApp";
+    var currentUrl = Model.Shell.UrlCarWash + (Model.SelectedBayCode != null ? $"?khoang={Uri.EscapeDataString(Model.SelectedBayCode)}" : "");
+    var returnUrl = Uri.EscapeDataString(currentUrl);
+    var multiStation = Model.Khoang.Select(k => k.StationId).Distinct().Count() > 1;
 }
 
 @if (!Model.Shell.EnableCarWashIoT)
@@ -21,53 +24,489 @@
         </a>
     </div>
 }
+else if (Model.ActiveSession != null)
+{
+    var s = Model.ActiveSession;
+    <div class="card zalo-card shadow-sm p-4 text-center"
+         id="cwLiveCard"
+         data-status-url="/s/@Model.Shell.TenantSlug/carwash/trang-thai/@Uri.EscapeDataString(s.MaLuot)"
+         data-initial-state="@s.TrangThai"
+         data-total-sec="@s.ThoiLuongGiay"
+         data-remaining-sec="@s.ConLaiGiay"
+         data-points="@s.SoDiem"
+         data-money="@((long)s.SoTien)">
+        <div id="cwIcon" class="mb-3">
+            @if (s.TrangThai == "ChoThanhToan")
+            {
+                <span class="cw-status-icon"><i class="bi bi-qr-code-scan text-ev"></i></span>
+            }
+            else if (s.TrangThai == "ChoThietBi")
+            {
+                <div class="spinner-border text-ev cw-status-icon spinner-icon" role="status"></div>
+            }
+            else if (s.TrangThai == "DangRua")
+            {
+                <span class="cw-status-icon"><i class="bi bi-droplet-fill text-ev"></i></span>
+            }
+            else if (s.TrangThai == "HoanThanh")
+            {
+                <span class="cw-status-icon"><i class="bi bi-check-circle-fill text-success"></i></span>
+            }
+            else
+            {
+                <span class="cw-status-icon"><i class="bi bi-exclamation-triangle-fill text-danger"></i></span>
+            }
+        </div>
+
+        <h1 class="h5 fw-bold mb-1" id="cwTitle">
+            @(s.TrangThai switch
+            {
+                "ChoThanhToan" => "Thanh toán để bật máy",
+                "ChoThietBi" => "Đang kết nối máy rửa xe...",
+                "DangRua" => "Máy đang chạy",
+                "HoanThanh" => "Đã rửa xe xong!",
+                "QuaHan" => "Máy không phản hồi",
+                "ThatBai" => "Không bật được máy",
+                _ => "Lượt rửa đã dừng",
+            })
+        </h1>
+
+        <p class="small text-secondary mb-3" id="cwSub">
+            @s.TenKhoang · @s.TenGoi (@s.HinhThucThanhToan)
+        </p>
+
+        @* Màn hình chờ thanh toán VietQR / Tiền mặt *@
+        <div id="cwPayWrap" class="@(s.TrangThai == "ChoThanhToan" ? "" : "d-none") mb-3 text-start">
+            <div class="border rounded-3 p-3 bg-light text-center mb-2">
+                <div class="small text-secondary">Số tiền cần thanh toán</div>
+                <div class="fs-3 fw-bold text-danger">@CarWashRules.FormatMoney(s.SoTien)</div>
+                @if (s.SoDiem > 0)
+                {
+                    <div class="small text-ev fw-semibold mt-1">
+                        <i class="bi bi-stars"></i> Kết hợp trừ @s.SoDiem.ToString("N0") điểm khi máy bật
+                    </div>
+                }
+
+                @if (Model.ActiveVietQrDataUri != null)
+                {
+                    <div class="my-3">
+                        <img src="@Model.ActiveVietQrDataUri" alt="Mã VietQR thanh toán" class="cw-qr-image bg-white p-2 rounded border shadow-sm" />
+                    </div>
+                    <div class="small text-start bg-white border rounded p-2">
+                        <div class="d-flex justify-content-between py-1 border-bottom">
+                            <span class="text-secondary">Ngân hàng</span>
+                            <strong>@s.BankName</strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
+                            <span class="text-secondary">Số tài khoản</span>
+                            <span>
+                                <strong class="font-mono">@s.BankAccountNo</strong>
+                                <button type="button" class="btn btn-link btn-sm cw-copy-btn p-0 ms-1" data-copy-value="@s.BankAccountNo">Chép</button>
+                            </span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(s.BankAccountName))
+                        {
+                            <div class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-secondary">Chủ tài khoản</span>
+                                <strong>@s.BankAccountName</strong>
+                            </div>
+                        }
+                        <div class="d-flex justify-content-between align-items-center py-1">
+                            <span class="text-secondary">Nội dung CK</span>
+                            <span>
+                                <strong class="font-mono text-ev">@s.TransferContent</strong>
+                                <button type="button" class="btn btn-link btn-sm cw-copy-btn p-0 ms-1" data-copy-value="@s.TransferContent">Chép</button>
+                            </span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-warning small mt-3 mb-0 text-start">
+                        <i class="bi bi-cash"></i> Vui lòng thanh toán <strong>@CarWashRules.FormatMoney(s.SoTien)</strong> tại quầy và đọc mã <strong class="font-mono">@s.MaLuot</strong> để nhân viên bật máy.
+                    </div>
+                }
+            </div>
+            <div class="alert alert-info small mb-0 d-flex align-items-center gap-2">
+                <div class="spinner-border spinner-border-sm flex-shrink-0" role="status"></div>
+                <span>Sau khi chuyển khoản hoặc đóng tiền tại quầy, nhân viên bấm duyệt và <strong>máy sẽ tự động chạy ngay</strong> — bạn giữ nguyên màn hình này.</span>
+            </div>
+        </div>
+
+        <div id="cwCountdownWrap" class="@(s.TrangThai == "DangRua" ? "" : "d-none") mb-3">
+            <div class="display-4 fw-bold text-ev font-mono" id="cwTimer">
+                @TimeSpan.FromSeconds(s.ConLaiGiay).ToString(@"mm\:ss")
+            </div>
+            <div class="progress cw-progress mt-2">
+                @{
+                    var pct = s.ThoiLuongGiay > 0 ? Math.Clamp((int)Math.Round(100.0 * s.ConLaiGiay / s.ThoiLuongGiay), 0, 100) : 0;
+                }
+                <div class="progress-bar cw-progress-bar bg-success" id="cwBar" style="width:@pct%"></div>
+            </div>
+            <div class="small text-secondary mt-2" id="cwChargeSummary">
+                @if (s.SoDiem > 0 && s.SoTien > 0)
+                {
+                    <span>Đã thanh toán <strong>@CarWashRules.FormatMoney(s.SoTien)</strong> + trừ <strong>@s.SoDiem.ToString("N0") điểm</strong></span>
+                }
+                else if (s.SoDiem > 0)
+                {
+                    <span>Đã trừ <strong>@s.SoDiem.ToString("N0") điểm</strong></span>
+                }
+                else if (s.SoTien > 0)
+                {
+                    <span>Đã thanh toán <strong>@CarWashRules.FormatMoney(s.SoTien)</strong></span>
+                }
+            </div>
+        </div>
+
+        <div id="cwWaitNote" class="alert alert-light border small mb-3 @(s.TrangThai == "ChoThietBi" ? "" : "d-none")">
+            Đang chờ bộ điều khiển xác nhận đóng điện (tối đa @Model.HoldTimeoutSeconds giây). Điểm chỉ bị trừ khi máy bật thành công.
+        </div>
+
+        <div id="cwFailNote" class="alert alert-danger small mb-3 @(s.TrangThai is "QuaHan" or "ThatBai" or "DaHuy" ? "" : "d-none")">
+            <div id="cwFailReason">@(s.LyDoLoi ?? "Thiết bị chưa phản hồi.")</div>
+            <div id="cwNoChargeNote" class="fw-semibold mt-1 @(s.TrangThai is "QuaHan" or "ThatBai" ? "" : "d-none")">
+                Điểm của bạn KHÔNG bị trừ — vui lòng thử lại hoặc báo nhân viên trạm.
+            </div>
+        </div>
+
+        <div class="small text-secondary mb-3">
+            Mã lượt: <span class="font-mono">@s.MaLuot</span>
+            @if (Model.SoDu != null)
+            {
+                <span> · Điểm còn lại: <strong id="cwWalletBalance">@Model.SoDu.Value.ToString("N0")</strong></span>
+            }
+        </div>
+
+        <a id="cwBackBtn" class="btn @(s.DaKetThuc ? "btn-ev" : "btn-outline-secondary") btn-lg w-100 zalo-btn-main" href="@Model.Shell.UrlCarWash">
+            @(s.DaKetThuc ? "Rửa lượt mới / Chọn khoang khác" : "Quay lại danh sách khoang")
+        </a>
+    </div>
+}
 else
 {
     <div class="mb-3">
         <h1 class="h5 fw-bold mb-1"><i class="bi bi-droplet-fill text-ev"></i> Rửa xe tự động</h1>
-        <p class="text-secondary small mb-0">Chọn khoang rửa xe đang trống tại <strong>@Model.Shell.TenantName</strong>.</p>
+        <p class="text-secondary small mb-0">Chọn khoang, gói rửa và hình thức thanh toán tại <strong>@Model.Shell.TenantName</strong>.</p>
     </div>
+
+    @if (!string.IsNullOrEmpty(Model.Loi))
+    {
+        <div class="alert alert-danger small mb-3">
+            <i class="bi bi-exclamation-circle"></i> @Model.Loi
+        </div>
+    }
+
+    <div class="cw-wizard-head" aria-label="Các bước rửa xe" id="cwWizardHead">
+        <div class="cw-wizard-step active" data-cw-step-indicator="1"><span>1</span> Khoang</div>
+        <div class="cw-wizard-step" data-cw-step-indicator="2"><span>2</span> Gói rửa</div>
+        <div class="cw-wizard-step" data-cw-step-indicator="3"><span>3</span> Thanh toán</div>
+    </div>
+
+    @* Tiến độ tích lượt (VD: 5 lần tặng 1 miễn phí) *@
+    @foreach (var st in Model.TienDoTichLuot)
+    {
+        var pct = st.CanDat > 0 ? Math.Clamp((int)Math.Round(100.0 * st.DaRua / st.CanDat), 0, 100) : 0;
+        if (st.LuotMienPhiSanCo > 0)
+        {
+            <div class="alert alert-success shadow-sm small mb-3">
+                <div class="fw-bold"><i class="bi bi-gift-fill"></i> @st.TenKhuyenMai</div>
+                <div class="mt-1">Chúc mừng! Bạn đang có <strong>@st.LuotMienPhiSanCo lượt rửa MIỄN PHÍ 100%</strong> — chọn khoang &amp; gói bên dưới để bật máy ngay!</div>
+            </div>
+        }
+        else
+        {
+            <div class="card zalo-card shadow-sm border-success-subtle mb-3">
+                <div class="card-body py-2 px-3">
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="fw-semibold text-ev"><i class="bi bi-gift"></i> @st.TenKhuyenMai</span>
+                        <span class="badge bg-success-subtle text-success-emphasis">@st.DaRua / @st.CanDat lượt</span>
+                    </div>
+                    <div class="progress my-1" style="height:7px;">
+                        <div class="progress-bar bg-success" style="width:@pct%"></div>
+                    </div>
+                    <div class="small text-secondary">
+                        @if (Model.DaDangNhap)
+                        {
+                            <span>Rửa thêm <strong>@(st.CanDat - st.DaRua) lần</strong> (@CarWashPromoRules.CycleLabel(st.ChuKy)) để nhận 1 lượt miễn phí!</span>
+                        }
+                        else
+                        {
+                            <span>Đăng nhập để tích lượt (@CarWashPromoRules.CycleLabel(st.ChuKy)) và nhận lượt rửa miễn phí!</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
 
     @if (Model.DaDangNhap && Model.SoDu != null)
     {
-        <div class="alert alert-success py-2 small d-flex justify-content-between align-items-center mb-3">
-            <span><i class="bi bi-wallet2"></i> Điểm khả dụng</span>
-            <strong>@Model.SoDu.Value.ToString("N0") điểm</strong>
+        <div class="card zalo-card shadow-sm wallet-card mb-3">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-secondary">Điểm khả dụng</div>
+                    <div class="points mt-1">@Model.SoDu.Value.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+                </div>
+                <a class="btn btn-sm btn-outline-ev rounded-pill" href="@Model.Shell.UrlCarWash">
+                    <i class="bi bi-arrow-clockwise"></i> Làm mới
+                </a>
+            </div>
         </div>
     }
     else
     {
-        <div class="alert alert-light border py-2 small d-none mb-3" data-phone-wrap>
-            <i class="bi bi-phone"></i> SĐT của bạn: <strong data-phone-display></strong>
+        <div class="card zalo-card shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="fw-semibold mb-1"><i class="bi bi-wallet2 text-ev"></i> Muốn dùng điểm tích lũy để rửa xe?</div>
+                <div class="small text-secondary mb-2">Đăng nhập để trừ điểm hoặc kết hợp điểm + tiền. Bạn vẫn có thể rửa xe bằng tiền mặt / VietQR mà không cần đăng nhập.</div>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-ev btn-sm flex-fill" href="/Khach/DangNhap?returnUrl=@returnUrl">
+                        <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                    </a>
+                    <a class="btn btn-outline-ev btn-sm flex-fill" href="/Khach/DangNhapOtp" data-phone-otp-link>
+                        <i class="bi bi-chat-dots"></i> OTP Zalo
+                    </a>
+                </div>
+            </div>
         </div>
     }
 
-    <div class="d-flex flex-column gap-2 mb-3">
-        <div class="card zalo-card shadow-sm">
-            <div class="card-body py-3 d-flex justify-content-between align-items-center gap-3">
-                <div>
-                    <div class="fw-semibold"><i class="bi bi-water text-ev"></i> Khoang rửa số 1</div>
-                    <div class="small text-secondary">Rửa áp lực cao + bọt tuyết · Điều khiển tự động</div>
-                </div>
-                <span class="badge bg-success-subtle text-success-emphasis">Sẵn sàng</span>
-            </div>
+    @if (Model.Khoang.Count == 0)
+    {
+        <div class="card zalo-card shadow-sm text-center p-4 mb-3">
+            <i class="bi bi-droplet text-secondary fs-1"></i>
+            <div class="fw-semibold mt-2">Chưa có khoang rửa xe nào hoạt động</div>
+            <p class="small text-secondary mb-0">Trạm đang lắp đặt hoặc bảo trì thiết bị. Vui lòng quay lại sau.</p>
         </div>
-        <div class="card zalo-card shadow-sm">
-            <div class="card-body py-3 d-flex justify-content-between align-items-center gap-3">
-                <div>
-                    <div class="fw-semibold"><i class="bi bi-water text-ev"></i> Khoang rửa số 2</div>
-                    <div class="small text-secondary">Rửa áp lực cao + bọt tuyết · Điều khiển tự động</div>
-                </div>
-                <span class="badge bg-success-subtle text-success-emphasis">Sẵn sàng</span>
+    }
+    else
+    {
+        <form asp-controller="ZaloApp" asp-action="CarWashStart" asp-route-tenantSlug="@Model.Shell.TenantSlug"
+              method="post"
+              id="cwStartForm"
+              data-loading="Đang xử lý..."
+              data-logged-in="@(Model.DaDangNhap ? "true" : "false")"
+              data-balance="@(Model.SoDu ?? 0)"
+              data-mixed-enabled="@(Model.Setting.ChoPhepThanhToanHonHop ? "true" : "false")"
+              data-point-vnd="@Model.Setting.GiaTriMotDiemVnd"
+              data-has-vietqr="@(Model.Setting.CoVietQr ? "true" : "false")">
+            <input type="hidden" name="khoang" value="@Model.SelectedBayCode" />
+            <input type="hidden" name="paymentMode" id="cwPaymentModeInput" value="diem" />
+
+            <section class="cw-step-panel" data-cw-step="1" aria-labelledby="cwStepBayTitle">
+            <div class="fw-semibold small text-uppercase text-secondary mb-2">1. Chọn khoang rửa</div>
+            <div class="d-flex flex-column gap-2 mb-3">
+                @foreach (var k in Model.Khoang)
+                {
+                    var canPick = k.Online && !k.DangBan;
+                    var isChecked = canPick && Model.SelectedBayId == k.Id;
+                    <label class="card zalo-card shadow-sm cw-picker-card @(canPick ? "" : "opacity-75 bg-light disabled-picker") @(isChecked ? "selected" : "")">
+                        <div class="card-body py-3 d-flex justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-start gap-2 min-w-0">
+                                <input class="form-check-input mt-1 flex-shrink-0"
+                                       type="radio"
+                                       name="bayId"
+                                       value="@k.Id"
+                                       data-bay-radio
+                                       data-station-id="@k.StationId"
+                                       data-bay-name="@k.TenKhoang"
+                                       checked="@isChecked"
+                                       disabled="@(!canPick)" />
+                                <div class="min-w-0">
+                                    <div class="fw-semibold">@k.TenKhoang</div>
+                                    @if (multiStation)
+                                    {
+                                        <div class="small text-secondary"><i class="bi bi-geo-alt"></i> @k.TenTram</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(k.MoTa))
+                                    {
+                                        <div class="small text-secondary">@k.MoTa</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="flex-shrink-0">
+                                @if (k.DangBan)
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        Đang rửa@(k.ConLaiGiay > 0 ? $" · còn {CarWashRules.FormatDuration(k.ConLaiGiay)}" : "")
+                                    </span>
+                                }
+                                else if (k.Online)
+                                {
+                                    <span class="badge bg-success-subtle text-success-emphasis">Sẵn sàng</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Ngoại tuyến</span>
+                                }
+                            </div>
+                        </div>
+                    </label>
+                }
             </div>
-        </div>
-    </div>
+            <button type="button" class="btn btn-ev btn-lg w-100 zalo-btn-main" id="cwNextPackage" disabled>
+                Tiếp tục: Chọn gói rửa <i class="bi bi-arrow-right"></i>
+            </button>
+            </section>
 
-    <div class="alert alert-info small mb-3">
-        <i class="bi bi-info-circle"></i> Bộ điều khiển rửa xe tự động (IoT) sẽ kết nối trực tiếp để kích hoạt máy bằng điểm tích lũy ngay khi hoàn tất lắp đặt thiết bị tại khoang.
-    </div>
+            <section class="cw-step-panel d-none" data-cw-step="2" aria-labelledby="cwStepPackageTitle">
+            <div class="fw-semibold small text-uppercase text-secondary mb-2">2. Chọn gói rửa</div>
+            @if (Model.Goi.Count == 0)
+            {
+                <div class="alert alert-info small mb-3">Trạm chưa cấu hình gói rửa xe nào.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2 mb-3" id="cwPackageList">
+                    @for (var idx = 0; idx < Model.Goi.Count; idx++)
+                    {
+                        var g = Model.Goi[idx];
+                        var promo = Model.UuDaiTheoGoi.TryGetValue(g.Id, out var ev) ? ev : CarWashPromoEvaluation.None(g);
+                        var effMoney = promo.MienPhiHoanToan ? 0m : (promo.GiaSauGiam ?? g.GiaTien ?? 0m);
+                        var effPoints = promo.MienPhiHoanToan ? 0 : (promo.DiemSauGiam ?? g.SoDiem ?? 0);
+                        <label class="card zalo-card shadow-sm cw-picker-card @(promo.MienPhiHoanToan ? "border-success" : "")"
+                               data-pkg-card
+                               data-pkg-station="@(g.StationId?.ToString() ?? "")">
+                            <div class="card-body py-3 d-flex justify-content-between align-items-center gap-2">
+                                <div class="d-flex align-items-start gap-2 min-w-0">
+                                    <input class="form-check-input mt-1 flex-shrink-0"
+                                           type="radio"
+                                           name="packageId"
+                                           value="@g.Id"
+                                           data-pkg-radio
+                                           data-pkg-name="@g.TenGoi"
+                                           data-pkg-points="@effPoints"
+                                           data-pkg-money="@((long)effMoney)"
+                                           data-pkg-free="@(promo.MienPhiHoanToan ? "true" : "false")"
+                                           data-pkg-promo="@(promo.TenKhuyenMai ?? "")"
+                                           data-pkg-duration="@CarWashRules.FormatDuration(g.ThoiLuongGiay)"
+                                           checked="@(idx == 0)" />
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold">@g.TenGoi</div>
+                                        @if (!string.IsNullOrEmpty(g.MoTa))
+                                        {
+                                            <div class="small text-secondary">@g.MoTa</div>
+                                        }
+                                        <div class="small text-secondary mt-1">
+                                            <i class="bi bi-stopwatch"></i> @CarWashRules.FormatDuration(g.ThoiLuongGiay)
+                                        </div>
+                                        @if (promo.CoKhuyenMai)
+                                        {
+                                            <div class="mt-1">
+                                                <span class="badge @(promo.MienPhiHoanToan ? "bg-success" : "bg-danger-subtle text-danger-emphasis")">
+                                                    <i class="bi bi-tag-fill"></i> @promo.TenKhuyenMai
+                                                </span>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    @if (promo.MienPhiHoanToan)
+                                    {
+                                        @if (g.GiaTien is > 0)
+                                        {
+                                            <div class="small text-secondary text-decoration-line-through">@CarWashRules.FormatMoney(g.GiaTien.Value)</div>
+                                        }
+                                        <span class="badge bg-success fs-6">MIỄN PHÍ 0 đ</span>
+                                    }
+                                    else
+                                    {
+                                        @if (g.GiaTien is > 0)
+                                        {
+                                            @if (promo.SoTienGiam > 0)
+                                            {
+                                                <div class="small text-secondary text-decoration-line-through">@CarWashRules.FormatMoney(g.GiaTien.Value)</div>
+                                            }
+                                            <div class="fw-bold text-ev">@CarWashRules.FormatMoney(effMoney)</div>
+                                        }
+                                        @if (g.SoDiem is > 0)
+                                        {
+                                            @if (promo.SoDiemGiam > 0)
+                                            {
+                                                <span class="small text-secondary text-decoration-line-through me-1">@g.SoDiem.Value</span>
+                                            }
+                                            <span class="badge bg-warning text-dark">@effPoints.ToString("N0") điểm</span>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        </label>
+                    }
+                </div>
 
-    <a class="btn btn-outline-ev w-100 zalo-btn-main" href="@Model.Shell.UrlTichDiem">
-        <i class="bi bi-lightning-charge"></i> Quay lại trang tích điểm
-    </a>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-lg" data-cw-back="1"><i class="bi bi-arrow-left"></i> Quay lại</button>
+                    <button type="button" class="btn btn-ev btn-lg flex-grow-1" id="cwNextPayment" disabled>
+                        Tiếp tục: Thanh toán <i class="bi bi-arrow-right"></i>
+                    </button>
+                </div>
+            }
+            </section>
+
+            <section class="cw-step-panel d-none" data-cw-step="3" aria-labelledby="cwStepPayTitle">
+                <div class="fw-semibold small text-uppercase text-secondary mb-2" id="cwPayMethodHeading">3. Hình thức thanh toán</div>
+                <div class="d-flex flex-column gap-2 mb-3" id="cwPayMethodList">
+                    <label class="card zalo-card shadow-sm cw-picker-card d-none" id="cwModePointsCard">
+                        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <input class="form-check-input" type="radio" name="payModeUi" value="diem" id="cwModePoints" />
+                                <div>
+                                    <div class="fw-semibold"><i class="bi bi-stars text-warning"></i> Đổi trọn gói bằng điểm</div>
+                                    <div class="small text-secondary" id="cwModePointsDesc">Máy tự động chạy ngay sau vài giây</div>
+                                </div>
+                            </div>
+                        </div>
+                    </label>
+
+                    <label class="card zalo-card shadow-sm cw-picker-card d-none" id="cwModeMixedCard">
+                        <div class="card-body py-2 px-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <input class="form-check-input" type="radio" name="payModeUi" value="hon-hop-qr" id="cwModeMixed" />
+                                <div>
+                                    <div class="fw-semibold"><i class="bi bi-intersect text-ev"></i> Kết hợp Điểm + Tiền</div>
+                                    <div class="small text-secondary" id="cwModeMixedDesc"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </label>
+
+                    <label class="card zalo-card shadow-sm cw-picker-card d-none" id="cwModeQrCard">
+                        <div class="card-body py-2 px-3 d-flex align-items-center gap-2">
+                            <input class="form-check-input" type="radio" name="payModeUi" value="qr" id="cwModeQr" />
+                            <div>
+                                <div class="fw-semibold">
+                                    <i class="bi @(Model.Setting.CoVietQr ? "bi-qr-code" : "bi-cash") text-ev"></i>
+                                    @(Model.Setting.CoVietQr ? "Chuyển khoản VietQR / Tiền mặt" : "Thanh toán tiền tại quầy")
+                                </div>
+                                <div class="small text-secondary" id="cwModeQrDesc"></div>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="cwLoginHint" class="alert alert-warning small d-none mb-3">
+                    Gói này chỉ nhận đổi bằng điểm. Vui lòng <a class="fw-semibold" href="/Khach/DangNhap?returnUrl=@returnUrl">đăng nhập</a> để tiếp tục.
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-lg" data-cw-back="2"><i class="bi bi-arrow-left"></i> Quay lại</button>
+                    <button type="submit"
+                            id="cwSubmitBtn"
+                            class="btn btn-ev btn-lg flex-grow-1 zalo-btn-main"
+                            data-confirm="Xác nhận rửa xe?"
+                            disabled>
+                        <i class="bi bi-play-circle-fill"></i> Bắt đầu rửa xe
+                    </button>
+                </div>
+                <div class="small text-secondary text-center mt-2" id="cwFooterNote">
+                    Điểm chỉ bị trừ khi máy tại khoang xác nhận đã đóng điện.
+                </div>
+            </section>
+        </form>
+    }
+}
+
+@section Scripts {
+    <script src="~/js/carwash-app.js" asp-append-version="true"></script>
 }

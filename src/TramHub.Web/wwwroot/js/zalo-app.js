@@ -63,7 +63,8 @@
             var show = function (src) {
                 img.src = src;
                 img.classList.remove('d-none');
-                if (text) text.innerHTML = '<span class="small text-secondary"><i class="bi bi-arrow-repeat"></i> Bấm để chọn ảnh khác</span>';
+                var status = document.getElementById('claimImageStatus');
+                if (status) status.textContent = 'Đã chọn ảnh — có thể gửi phiếu';
             };
 
             if (window.URL && URL.createObjectURL) {
@@ -74,5 +75,30 @@
                 reader.readAsDataURL(file);
             }
         });
+    });
+
+    document.querySelectorAll('.claim-wizard-head').forEach(function (head) {
+        var form = head.nextElementSibling;
+        if (!(form instanceof HTMLFormElement)) return;
+        var steps = Array.from(head.querySelectorAll('.claim-wizard-step'));
+        var phone = form.querySelector('input[type="tel"]');
+        var file = form.querySelector('input[type="file"]');
+        function syncSteps() {
+            var phoneReady = !!phone && phone.value.replace(/\D/g, '').length >= 9;
+            var fileReady = !!file && !!file.files && file.files.length > 0;
+            steps.forEach(function (step, index) {
+                step.classList.remove('active');
+            });
+            if (fileReady) {
+                steps[2].classList.add('active');
+            } else if (phoneReady) {
+                steps[1].classList.add('active');
+            } else {
+                steps[0].classList.add('active');
+            }
+        }
+        if (phone) phone.addEventListener('input', syncSteps);
+        if (file) file.addEventListener('change', syncSteps);
+        syncSteps();
     });
 })();

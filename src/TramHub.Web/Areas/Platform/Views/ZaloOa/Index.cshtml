@@ -39,9 +39,9 @@ else
                     <td class="small text-danger" style="max-width:260px">@(o.LoiCuoi == null ? "" : $"{o.LanLoiCuoi:dd/MM HH:mm}: {o.LoiCuoi}")</td>
                     <td class="text-end text-nowrap">
                         <form asp-action="Test" asp-route-id="@o.Id" method="post" class="d-inline" data-loading="Đang kiểm tra...">
-                            <button class="btn btn-sm btn-outline-success" title="Kiểm tra kết nối"><i class="bi bi-plug"></i></button>
+                            <button class="btn btn-sm btn-outline-success" title="Kiểm tra kết nối" aria-label="Kiểm tra kết nối OA @o.Ten"><i class="bi bi-plug"></i></button>
                         </form>
-                        <a class="btn btn-sm btn-outline-secondary" asp-action="NhatKy" asp-route-id="@o.Id" title="Nhật ký"><i class="bi bi-journal-text"></i></a>
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="NhatKy" asp-route-id="@o.Id" title="Nhật ký" aria-label="Xem nhật ký OA @o.Ten"><i class="bi bi-journal-text"></i></a>
                         <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@o.Id"><i class="bi bi-pencil"></i></a>
                         <form asp-action="Toggle" asp-route-id="@o.Id" method="post" class="d-inline">
                             <button class="btn btn-sm btn-outline-secondary">@(o.DangBat ? "Tắt" : "Bật")</button>

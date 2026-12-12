@@ -1,0 +1,43 @@
+@model CarWashBayFormViewModel
+@{
+    ViewData["Title"] = Model.Id == null ? "Thêm khoang rửa xe IoT" : "Sửa khoang rửa xe IoT";
+}
+
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+<div class="card shadow-sm" style="max-width:640px">
+    <div class="card-body">
+        <form method="post" data-loading="Đang lưu...">
+            <div class="mb-3">
+                <label class="form-label" asp-for="StationId"></label>
+                <select class="form-select" asp-for="StationId">
+                    @foreach (var s in Model.Stations)
+                    {
+                        <option value="@s.Id">@s.TenTram (@s.MaTram)</option>
+                    }
+                </select>
+                <span class="text-danger small" asp-validation-for="StationId"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MaThietBi"></label>
+                <input class="form-control font-mono text-uppercase" asp-for="MaThietBi" placeholder="VD: CW-LDO-01" />
+                <div class="form-text">Duy nhất trên toàn hệ thống, gửi qua header <code>X-Device-Id</code> từ ESP32.</div>
+                <span class="text-danger small" asp-validation-for="MaThietBi"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="TenKhoang"></label>
+                <input class="form-control" asp-for="TenKhoang" placeholder="VD: Khoang rửa số 1" />
+                <span class="text-danger small" asp-validation-for="TenKhoang"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="MoTa"></label>
+                <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD: Rửa áp lực cao + bọt tuyết, tự động ngắt"></textarea>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" asp-for="DangHoatDong" />
+                <label class="form-check-label" asp-for="DangHoatDong"></label>
+            </div>
+            <button class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu</button>
+            <a class="btn btn-link" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+</div>

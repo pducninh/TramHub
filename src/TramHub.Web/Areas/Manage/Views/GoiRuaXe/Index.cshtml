@@ -1,0 +1,187 @@
+@model CarWashPackageIndexViewModel
+@{
+    ViewData["Title"] = "Gói rửa xe & Cấu hình thanh toán";
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+    var donGiaDien = Model.Setting.DonGiaDienVnd;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-tags text-ev"></i> Gói rửa xe tự động</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" asp-controller="ThongKeRuaXe" asp-action="Index"><i class="bi bi-bar-chart-line"></i> Thống kê</a>
+        <a class="btn btn-outline-secondary" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-cpu"></i> Khoang &amp; Thiết bị</a>
+        @if (isOwner)
+        {
+            <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm gói rửa</a>
+        }
+    </div>
+</div>
+
+@if (Model.Packages.Count == 0)
+{
+    <div class="alert alert-info">Chưa có gói rửa xe nào. @(isOwner ? "Bấm \"Thêm gói rửa\" để tạo (có thể đặt giá tiền VNĐ, số điểm hoặc cả hai)." : "")</div>
+}
+else
+{
+    <div class="table-responsive card shadow-sm mb-4">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Tên gói</th>
+                    <th>Phạm vi</th>
+                    <th class="text-end">Thời lượng</th>
+                    <th class="text-end">Giá bán / Điểm</th>
+                    <th class="text-end">Giá vốn dự kiến</th>
+                    <th class="text-end">Lãi gộp dự kiến</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Packages)
+                {
+                    var tienDien = CarWashRules.CalculateElectricityCost(p.DienDuKienKwh, donGiaDien);
+                    var giaVon = tienDien + p.ChiPhiVatTuVnd;
+                    decimal? laiGop = p.GiaTien is > 0 ? p.GiaTien.Value - giaVon : null;
+                    <tr class="@(p.DangMo ? "" : "text-secondary")">
+                        <td class="fw-semibold">
+                            @p.TenGoi
+                            @if (!string.IsNullOrEmpty(p.MoTa))
+                            {
+                                <div class="small text-secondary fw-normal">@p.MoTa</div>
+                            }
+                        </td>
+                        <td>@(p.Station?.TenTram ?? "Tất cả trạm")</td>
+                        <td class="text-end text-nowrap">@CarWashRules.FormatDuration(p.ThoiLuongGiay)</td>
+                        <td class="text-end text-nowrap">
+                            @if (p.GiaTien is > 0)
+                            {
+                                <div class="fw-semibold text-ev">@CarWashRules.FormatMoney(p.GiaTien.Value)</div>
+                            }
+                            @if (p.SoDiem is > 0)
+                            {
+                                <div class="small fw-semibold text-warning-emphasis">@p.SoDiem.Value.ToString("N0") điểm</div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="fw-semibold">@CarWashRules.FormatMoney(giaVon)</div>
+                            <div class="small text-secondary">
+                                @p.DienDuKienKwh.ToString("0.##") kWh (@tienDien.ToString("N0")đ)
+                                @if (p.ChiPhiVatTuVnd > 0) { <span>+ @p.ChiPhiVatTuVnd.ToString("N0")đ</span> }
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (laiGop is decimal lg)
+                            {
+                                var bien = p.GiaTien > 0 ? Math.Round(100m * lg / p.GiaTien.Value, 0) : 0;
+                                <div class="fw-semibold @(lg >= 0 ? "text-success" : "text-danger")">@CarWashRules.FormatMoney(lg)</div>
+                                <div class="small text-secondary">@bien%</div>
+                            }
+                            else
+                            {
+                                <span class="text-secondary small">Chỉ đổi điểm</span>
+                            }
+                        </td>
+                        <td>
+                            @if (p.DangMo)
+                            {
+                                <span class="badge bg-success">Đang mở</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Ngưng</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (isOwner)
+                            {
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil"></i> Sửa</a>
+                                <form asp-action="Toggle" asp-route-id="@p.Id" method="post" class="d-inline">
+                                    <button class="btn btn-sm btn-outline-secondary">@(p.DangMo ? "Ngưng" : "Mở lại")</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-qr-code text-ev"></i> Cấu hình VietQR, Quy đổi điểm &amp; Đơn giá điện rửa xe</span>
+        @if (!string.IsNullOrWhiteSpace(Model.Setting.BankBin) && !string.IsNullOrWhiteSpace(Model.Setting.BankAccountNo))
+        {
+            <span class="badge bg-success-subtle text-success-emphasis">Đã bật VietQR</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">Chưa đặt tài khoản VietQR</span>
+        }
+    </div>
+    <div class="card-body">
+        @if (isOwner)
+        {
+            <form asp-action="SaveSetting" method="post" data-loading="Đang lưu...">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="BankBin">Ngân hàng nhận tiền (VietQR)</label>
+                        <select class="form-select" id="BankBin" name="BankBin">
+                            <option value="">-- Không dùng mã VietQR --</option>
+                            @foreach (var bank in VietBanks.All)
+                            {
+                                <option value="@bank.Bin" selected="@(Model.Setting.BankBin == bank.Bin)">@bank.ShortName (@bank.Bin)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="BankAccountNo">Số tài khoản</label>
+                        <input class="form-control font-mono" id="BankAccountNo" name="BankAccountNo" value="@Model.Setting.BankAccountNo" placeholder="VD: 0123456789" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="BankAccountName">Tên chủ tài khoản</label>
+                        <input class="form-control text-uppercase" id="BankAccountName" name="BankAccountName" value="@Model.Setting.BankAccountName" placeholder="VD: VU THI HONG THANH" />
+                    </div>
+                </div>
+
+                <div class="row g-3 align-items-end border-top pt-3 mb-3">
+                    <div class="col-md-4">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" id="ChoPhepThanhToanHonHop" name="ChoPhepThanhToanHonHop" value="true" checked="@Model.Setting.ChoPhepThanhToanHonHop" />
+                            <input type="hidden" name="ChoPhepThanhToanHonHop" value="false" />
+                            <label class="form-check-label fw-semibold" for="ChoPhepThanhToanHonHop">Thanh toán hỗn hợp (Điểm + Tiền)</label>
+                        </div>
+                        <div class="small text-secondary">Khách dùng điểm trừ bớt + trả thêm phần tiền thiếu.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="GiaTriMotDiemVnd">Giá trị quy đổi 1 điểm</label>
+                        <div class="input-group">
+                            <input class="form-control" type="number" id="GiaTriMotDiemVnd" name="GiaTriMotDiemVnd" min="100" max="100000" step="100" value="@Model.Setting.GiaTriMotDiemVnd" />
+                            <span class="input-group-text">đ / điểm</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="DonGiaDienVnd">Đơn giá điện rửa xe</label>
+                        <div class="input-group">
+                            <input class="form-control" type="number" id="DonGiaDienVnd" name="DonGiaDienVnd" min="0" max="100000" step="10" value="@((long)Model.Setting.DonGiaDienVnd)" />
+                            <span class="input-group-text">đ / kWh</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-ev"><i class="bi bi-check-lg"></i> Lưu cấu hình</button>
+            </form>
+        }
+        else
+        {
+            <div class="small">
+                <div>Ngân hàng: <strong>@(VietBanks.FindByBin(Model.Setting.BankBin)?.ShortName ?? "Chưa cấu hình")</strong> · STK: <strong class="font-mono">@(Model.Setting.BankAccountNo ?? "—")</strong> · Chủ TK: <strong>@(Model.Setting.BankAccountName ?? "—")</strong></div>
+                <div class="mt-1">
+                    Thanh toán hỗn hợp: <strong>@(Model.Setting.ChoPhepThanhToanHonHop ? $"Đang bật (1 điểm = {Model.Setting.GiaTriMotDiemVnd:N0} đ)" : "Đang tắt")</strong>
+                    · Đơn giá điện: <strong>@CarWashRules.FormatMoney(Model.Setting.DonGiaDienVnd)/kWh</strong>
+                </div>
+            </div>
+        }
+    </div>
+</div>

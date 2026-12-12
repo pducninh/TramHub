@@ -129,8 +129,14 @@ public sealed class ClaimService
         if (id != null && station != null)
             session = await db.ChargingSessions.AsNoTracking()
                 .Where(x => x.MaPhien == id && x.StationId == station.Id)
-                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh))
+                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh, x.KetThuc))
                 .FirstOrDefaultAsync(ct);
+
+        List<PointRateRule>? rateRules = null;
+        if (station != null)
+            rateRules = await db.PointRateRules.AsNoTracking()
+                .Where(x => x.TenantId == station.TenantId && x.DangBat)
+                .ToListAsync(ct);
 
         var todayCount = 0;
         var overlap = false;
@@ -159,6 +165,7 @@ public sealed class ClaimService
             Session = session,
             SoPhieuCuaKhachHomNay = todayCount,
             TrungGioPhieuKhac = overlap,
+            RateRules = rateRules,
         });
         if (!decision.BiTuChoi && extraFlags.Count > 0)
         {

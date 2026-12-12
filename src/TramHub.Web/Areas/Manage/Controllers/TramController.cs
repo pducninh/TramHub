@@ -83,7 +83,7 @@ public class TramController : Controller
     [HttpGet, Authorize(Policy = Policies.ChuDauTu)]
     public async Task<IActionResult> Edit(int id)
     {
-        var s = await _db.Stations.FindAsync(id);
+        var s = await _db.Stations.Include(x => x.Tenant).FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         return View("Form", new StationFormViewModel
         {
@@ -91,7 +91,9 @@ public class TramController : Controller
             Id = s.Id, MaTram = s.MaTram, TenTram = s.TenTram, DiaChi = s.DiaChi,
             TenNhanDien = s.TenNhanDien, DonGiaKwh = s.DonGiaKwh, DangHoatDong = s.DangHoatDong,
             HienThiCongKhai = s.HienThiCongKhai, TinhThanh = s.TinhThanh, ViTri = s.ViTri?.ToString(),
-            GioMoCua = s.GioMoCua, SoDienThoai = s.SoDienThoai, MoTa = s.MoTa,
+            GioMoCua = s.GioMoCua, SoDienThoai = s.SoDienThoai,
+            ZaloOaUrl = s.ZaloOaUrl, ZaloOaUrlChuDauTu = s.Tenant?.ZaloOaUrl,
+            MoTa = s.MoTa,
             SoCongSac = s.SoCongSac, CongSuatToiDaKw = s.CongSuatToiDaKw,
             TienIch = StationAmenities.All.Select(a => a.Value).Where(a => s.TienIch.HasFlag(a)).ToList(),
         });
@@ -210,6 +212,7 @@ public class TramController : Controller
         s.KinhDo = p?.Lng;
         s.GioMoCua = Clean(vm.GioMoCua);
         s.SoDienThoai = TextNormalizer.Phone(vm.SoDienThoai) ?? Clean(vm.SoDienThoai);
+        s.ZaloOaUrl = TextNormalizer.ZaloOaUrl(vm.ZaloOaUrl);
         s.MoTa = Clean(vm.MoTa);
         s.SoCongSac = vm.SoCongSac;
         s.CongSuatToiDaKw = vm.CongSuatToiDaKw;
@@ -227,6 +230,8 @@ public class TramController : Controller
             ModelState.AddModelError(nameof(vm.ViTri), vm.ViTri.Contains("goo.gl", StringComparison.OrdinalIgnoreCase)
                 ? "Link rút gọn chưa có tọa độ. Hãy mở link trên trình duyệt rồi chép link đầy đủ, hoặc bấm chọn trên bản đồ."
                 : "Không đọc được vị trí. Nhập dạng \"10.7769, 106.7009\", dán link Google Maps hoặc bấm chọn trên bản đồ.");
+        if (!string.IsNullOrWhiteSpace(vm.ZaloOaUrl) && TextNormalizer.ZaloOaUrl(vm.ZaloOaUrl) == null)
+            ModelState.AddModelError(nameof(vm.ZaloOaUrl), "Vui lòng nhập OA ID (chỉ gồm chữ số) hoặc link Zalo hợp lệ (VD: https://zalo.me/...).");
         if (vm.HienThiCongKhai && vm.DangHoatDong && string.IsNullOrWhiteSpace(vm.ViTri) && string.IsNullOrWhiteSpace(vm.TinhThanh))
             ModelState.AddModelError(nameof(vm.TinhThanh), "Trạm hiện công khai cần ít nhất tỉnh/thành để khách tìm thấy.");
     }

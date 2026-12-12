@@ -1,4 +1,5 @@
 using System.Reflection;
+using TramHub.Core.CarWash;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
@@ -46,6 +47,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PointClaim> PointClaims => Set<PointClaim>();
     public DbSet<Reward> Rewards => Set<Reward>();
     public DbSet<Redemption> Redemptions => Set<Redemption>();
+    public DbSet<PointRateRule> PointRateRules => Set<PointRateRule>();
+    public DbSet<ChargingProfitSetting> ChargingProfitSettings => Set<ChargingProfitSetting>();
+
+    // ---- Module Rửa xe tự động IoT ----
+    public DbSet<CarWashBay> CarWashBays => Set<CarWashBay>();
+    public DbSet<CarWashPackage> CarWashPackages => Set<CarWashPackage>();
+    public DbSet<CarWashSession> CarWashSessions => Set<CarWashSession>();
+    public DbSet<CarWashSetting> CarWashSettings => Set<CarWashSetting>();
+    public DbSet<CarWashPromotion> CarWashPromotions => Set<CarWashPromotion>();
 
     // ---- Kênh Zalo OA ----
     public DbSet<ZaloOa> ZaloOas => Set<ZaloOa>();

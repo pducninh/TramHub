@@ -14,4 +14,7 @@ public sealed class SystemDbFactory
     public SystemDbFactory(DbContextOptions<AppDbContext> options) => _options = options;
 
     public AppDbContext Create() => new(_options, new FixedTenantContext(null, isSuperAdmin: true, userName: "Hệ thống"));
+
+    /// <summary>DbContext gắn đúng phạm vi một chủ đầu tư (dùng cho tác vụ nền như nhập Excel qua Zalo).</summary>
+    public AppDbContext CreateForTenant(ITenantContext tenant) => new(_options, tenant);
 }

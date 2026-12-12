@@ -47,7 +47,34 @@
     <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Tìm</button></div>
 </form>
 
-<div class="table-responsive card shadow-sm">
+<div class="d-md-none">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="staff-mobile-card text-center text-secondary py-4">Không có phiếu nào.</div>
+    }
+    @foreach (var c in Model.Items)
+    {
+        <article class="staff-mobile-card">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <div class="fw-semibold">@c.Customer?.HoTen</div>
+                    <div class="small font-mono">@c.Customer?.SoDienThoai</div>
+                </div>
+                <span class="badge @ClaimStatusText.Badge(c.TrangThai)">@ClaimStatusText.Label(c.TrangThai)</span>
+            </div>
+            <div class="staff-card-grid mb-3">
+                <div><span class="staff-card-label">Gửi lúc</span><strong>@c.NgayGui.ToString("dd/MM HH:mm")</strong></div>
+                <div><span class="staff-card-label">Điểm</span><strong>@(c.DiemCong is int d ? d.ToString("N0") : $"~{c.DiemDuKien:N0}")</strong></div>
+                <div><span class="staff-card-label">Trạm</span><strong>@c.Station?.TenTram</strong></div>
+                <div><span class="staff-card-label">kWh ảnh</span><strong>@c.AnhKwh?.ToString("N2")</strong></div>
+            </div>
+            <div class="small text-secondary mb-2">Phiên: <span class="font-mono">@c.MaPhien</span></div>
+            <a class="btn btn-outline-primary w-100" asp-action="ChiTiet" asp-route-id="@c.Id">Xem &amp; xử lý phiếu</a>
+        </article>
+    }
+</div>
+
+<div class="table-responsive card shadow-sm table-mobile-hidden d-md-block">
     <table class="table table-hover mb-0">
         <thead class="table-light">
             <tr><th>Gửi lúc</th><th>Khách</th><th>Trạm</th><th>Phiên (theo mã)</th><th class="text-end">kWh ảnh</th><th class="text-end">Điểm</th><th>Trạng thái</th><th></th></tr>

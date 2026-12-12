@@ -15,10 +15,15 @@
             @if (Model.DaLienKet.Count > 0)
             {
                 <p><i class="bi bi-check-circle-fill text-success"></i> Đã liên kết qua: <strong>@string.Join(", ", Model.DaLienKet)</strong>.</p>
-                <p class="small text-secondary">Chủ đầu tư nhận phiếu cần xem lại, nhắc nhập Excel, báo cáo cuối ngày; nhắn <code>bc</code> vào OA để xem báo cáo ngay.</p>
-                <form asp-action="HuyLienKet" method="post" class="mb-3">
-                    <button class="btn btn-sm btn-outline-danger" data-confirm="Hủy liên kết Zalo khỏi tài khoản này?">Hủy liên kết</button>
-                </form>
+                <p class="small text-secondary">Chủ đầu tư nhận phiếu cần xem lại, nhắc nhập Excel (8h), báo cáo cuối ngày (21h); nhắn <code>6</code> hoặc <code>bc</code> vào OA để xem báo cáo ngay.</p>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <form asp-action="GuiThu" method="post" class="d-inline" data-loading="Đang gửi tin thử...">
+                        <button class="btn btn-sm btn-ev"><i class="bi bi-send-check"></i> Gửi tin nhắn thử cho tôi</button>
+                    </form>
+                    <form asp-action="HuyLienKet" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-outline-danger" data-confirm="Hủy liên kết Zalo khỏi tài khoản này?">Hủy liên kết</button>
+                    </form>
+                </div>
             }
             @if (Model.MaLienKet != null)
             {

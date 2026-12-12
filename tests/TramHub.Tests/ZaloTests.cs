@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClosedXML.Excel;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
@@ -122,7 +123,42 @@ public class ZaloRulesTests
         Assert.True(oaMsg.FromOa);
         Assert.Equal(("u1", "oa1"), (oaMsg.UserId, oaMsg.OaId));
 
+        var fileInMsg = ZaloEvent.Parse("""{"event_name":"user_send_file","sender":{"id":"u4"},"recipient":{"id":"oa1"},"message":{"msg_id":"m3","attachments":[{"type":"file","payload":{"url":"https://file.zalo.me/s/v2/download?id=1","name":"vgreen.xlsx","type":"xlsx","size":12345}}]}}""")!;
+        Assert.Equal(("https://file.zalo.me/s/v2/download?id=1", "vgreen.xlsx", "xlsx", 12345L),
+            (fileInMsg.FileUrl, fileInMsg.FileName, fileInMsg.FileType, fileInMsg.FileSize));
+
+        var fileAtRoot = ZaloEvent.Parse("""{"event_name":"user_send_file","sender":{"id":"u4"},"recipient":{"id":"oa1"},"message":{"msg_id":"m4"},"attachments":[{"type":"file","payload":{"url":"https://f1.zdn.vn/f.xlsx","name":"ngay.xlsx","type":"xlsx","size":"9876"}}]}""")!;
+        Assert.Equal(("https://f1.zdn.vn/f.xlsx", "ngay.xlsx", "xlsx", 9876L),
+            (fileAtRoot.FileUrl, fileAtRoot.FileName, fileAtRoot.FileType, fileAtRoot.FileSize));
+
         Assert.Null(ZaloEvent.Parse("không phải json"));
+    }
+
+    [Fact]
+    public void Formats_excel_import_result_for_zalo()
+    {
+        var text = ZaloText.ExcelImportResult(new ExcelImportSummary
+        {
+            TenFile = "vgreen-27-11.xlsx",
+            SoMoi = 16,
+            SoTrung = 2,
+            SoLoi = 1,
+            TongKwhMoi = 412.5m,
+            TuNgay = new DateTime(2026, 11, 27, 8, 0, 0),
+            DenNgay = new DateTime(2026, 11, 27, 22, 0, 0),
+            DoiSoatXacNhan = 3,
+            DoiSoatDiemCong = 120,
+            DoiSoatCanXemLai = 1,
+            TramChuaKhaiBao = new Dictionary<string, int> { ["C.NEW001"] = 4 },
+            LinkChiTiet = "https://tramhub.vn/Manage/NhapExcel/ChiTiet/9",
+        });
+        Assert.Contains("Đã nhập file vgreen-27-11.xlsx", text);
+        Assert.Contains("Phiên mới: 16 (412.5 kWh)", text);
+        Assert.Contains("27/11/2026", text);
+        Assert.Contains("Đối soát xong: 3 phiếu (+120 điểm cho khách)", text);
+        Assert.Contains("Cần xem lại: 1 phiếu", text);
+        Assert.Contains("C.NEW001 (4 phiên)", text);
+        Assert.Contains("https://tramhub.vn/Manage/NhapExcel/ChiTiet/9", text);
     }
 
     [Theory]
@@ -270,7 +306,7 @@ public class ZaloFlowTests : IDisposable
 
     private ZaloSender Sender() => new(_api, new ZaloTokenService(_api, _secrets, NullLogger<ZaloTokenService>.Instance), _zo);
 
-    private ZaloConversationService Conv() => new(Sender(), _reader, new ClaimService(_dbf, _storage, NullLogger<ClaimService>.Instance),
+    private ZaloConversationService Conv() => new(_dbf, Sender(), _reader, new ClaimService(_dbf, _storage, NullLogger<ClaimService>.Instance),
         new RedemptionService(_dbf), _zo, _storage, NullLogger<ZaloConversationService>.Instance);
 
     private async Task SendAsync(string json, int oa = OaChung)
@@ -899,5 +935,179 @@ public class ZaloFlowTests : IDisposable
         var dup = await svc.CompleteAsync("auth-code-2", state2, null, "owner-2", 2, false);
         Assert.False(dup.Ok);
         Assert.Contains("chủ đầu tư khác", dup.Message);
+    }
+
+    [Fact]
+    public async Task Expired_receipt_image_is_rejected_before_asking_phone()
+    {
+        var oldStart = DateTime.Now.AddDays(-10);
+        var expiredId = TestIds.For(oldStart);
+        AiReads(id: expiredId);
+
+        await ImageAsync("u-expired");
+
+        Assert.Contains("quá 7 ngày", _api.LastText);
+        Assert.DoesNotContain("số điện thoại", _api.LastText, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_api.InfoRequests);
+        var follower = await FollowerAsync("u-expired");
+        Assert.Null(follower.TrangThai);
+    }
+
+    // ------------------------------------------------------------ nhập Excel qua Zalo (chủ trạm)
+
+    private static byte[] BuildVGreenExcel(params (string MaPhien, string MaTram, DateTime BatDau, decimal Kwh)[] rows)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("PhienSac");
+        ws.Cell(1, 1).Value = "Mã Giao Dịch Sạc";
+        ws.Cell(1, 2).Value = "Mã Trạm";
+        ws.Cell(1, 3).Value = "Model";
+        ws.Cell(1, 4).Value = "Thời Gian Bắt Đầu Sạc";
+        ws.Cell(1, 5).Value = "Tổng Điện Tiêu Thụ (kWh)";
+        ws.Cell(1, 6).Value = "Tổng Tiền";
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var r = i + 2;
+            ws.Cell(r, 1).Value = rows[i].MaPhien;
+            ws.Cell(r, 2).Value = rows[i].MaTram;
+            ws.Cell(r, 3).Value = "SC_60kW_V3";
+            ws.Cell(r, 4).Value = rows[i].BatDau.ToString("dd/MM/yyyy HH:mm:ss");
+            ws.Cell(r, 5).Value = rows[i].Kwh;
+            ws.Cell(r, 6).Value = Math.Round(rows[i].Kwh * 3858m);
+        }
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    private Task FileAsync(string user, byte[]? content, string fileName = "vgreen.xlsx", string fileType = "xlsx", int oa = OaChung)
+    {
+        _api.Image = content;
+        return SendAsync(JsonSerializer.Serialize(new
+        {
+            event_name = "user_send_file",
+            sender = new { id = user },
+            recipient = new { id = Oa(oa) },
+            message = new
+            {
+                msg_id = Guid.NewGuid().ToString(),
+                attachments = new[]
+                {
+                    new
+                    {
+                        type = "file",
+                        payload = new
+                        {
+                            url = "https://file.zalo.me/s/v2/download?id=123",
+                            name = fileName,
+                            type = fileType,
+                            size = content?.Length ?? 100,
+                        },
+                    },
+                },
+            },
+        }), oa);
+    }
+
+    [Fact]
+    public async Task Owner_sends_excel_file_imports_sessions_and_reconciles_claim()
+    {
+        // Khách u1 gửi ảnh phiếu sạc (chờ đối soát)
+        await LinkAsync("u1");
+        AiReads();
+        await ImageAsync("u1");
+
+        // Chủ trạm A liên kết Zalo
+        var code = await new ZaloLinkService(_dbf).CreateCodeAsync(null, "owner1");
+        await TextAsync("boss", "LK " + code);
+        _api.Texts.Clear();
+
+        // Chủ trạm gửi file Excel V-Green qua Zalo
+        var excel = BuildVGreenExcel((TestIds.For(_start), "C.LDO12762", _start, 47.73m));
+        await FileAsync("boss", excel, "vgreen-hom-nay.xlsx");
+
+        var toBoss = _api.AllTo("boss");
+        Assert.Contains("Đang nhập dữ liệu và đối soát", toBoss, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Đã nhập file vgreen-hom-nay.xlsx", toBoss);
+        Assert.Contains("Phiên mới: 1", toBoss);
+        Assert.Contains("Đối soát xong: 1 phiếu (+47 điểm cho khách)", toBoss);
+        Assert.Contains("https://evs.test/Manage/NhapExcel/ChiTiet/", toBoss);
+
+        await using (var db = _dbf.Create())
+        {
+            var batch = await db.ImportBatches.SingleAsync();
+            Assert.Equal("Chủ trạm A (Zalo)", batch.NguoiNhapTen);
+            Assert.Equal(1, batch.SoMoi);
+            Assert.Equal(ClaimStatus.DaXacNhan, (await db.PointClaims.SingleAsync()).TrangThai);
+            Assert.Contains(await db.AuditLogs.Select(a => a.HanhDong).ToListAsync(), h => h == "Nhập Excel phiên sạc");
+        }
+
+        // Khách nhận thông báo cộng điểm qua hàng đợi Zalo
+        Assert.Equal(1, await RunOutboxAsync());
+        Assert.Contains("Đã cộng 47 điểm", _api.AllTo("u1"));
+
+        // Gửi lại cùng file → không sinh trùng
+        _api.Texts.Clear();
+        await FileAsync("boss", excel, "vgreen-hom-nay.xlsx");
+        Assert.Contains("Phiên mới: 0", _api.LastText);
+        Assert.Contains("Đã có sẵn (bỏ qua): 1", _api.LastText);
+    }
+
+    [Fact]
+    public async Task Non_owner_sending_file_is_not_imported()
+    {
+        var excel = BuildVGreenExcel((TestIds.For(_start), "C.LDO12762", _start, 20m));
+
+        // Khách thường gửi tệp → giữ thông báo hướng dẫn gửi ảnh
+        await LinkAsync("u1");
+        _api.Texts.Clear();
+        await FileAsync("u1", excel);
+        Assert.Contains("dạng ảnh, không gửi tệp", _api.LastText);
+
+        // Nhân viên (không phải ChuDauTu) gửi tệp → từ chối
+        await using (var db = _dbf.Create())
+        {
+            db.Roles.Add(new IdentityRole { Id = "r-staff", Name = Roles.NhanVien, NormalizedName = "NHANVIEN" });
+            db.Users.Add(new ApplicationUser { Id = "staff1", UserName = "0922222222", HoTen = "Nhân viên A", TenantId = 1 });
+            db.UserRoles.Add(new IdentityUserRole<string> { UserId = "staff1", RoleId = "r-staff" });
+            await db.SaveChangesAsync();
+        }
+        var staffCode = await new ZaloLinkService(_dbf).CreateCodeAsync(null, "staff1");
+        await TextAsync("staff-zalo", "LK " + staffCode);
+        _api.Texts.Clear();
+        await FileAsync("staff-zalo", excel);
+        Assert.Contains("chỉ dành cho tài khoản chủ đầu tư", _api.LastText);
+
+        await using var db2 = _dbf.Create();
+        Assert.False(await db2.ImportBatches.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Owner_file_validation_rejects_non_xlsx_corrupt_and_disabled_module()
+    {
+        var code = await new ZaloLinkService(_dbf).CreateCodeAsync(null, "owner1");
+        await TextAsync("boss", "LK " + code);
+        _api.Texts.Clear();
+
+        // Sai định dạng (.pdf)
+        await FileAsync("boss", [1, 2, 3], "bao-cao.pdf", "pdf");
+        Assert.Contains("Chỉ nhận file Excel (.xlsx)", _api.LastText);
+
+        // File .xlsx hỏng
+        await FileAsync("boss", [1, 2, 3, 4], "hong.xlsx", "xlsx");
+        Assert.Contains("❌ Không đọc được file", _api.LastText);
+
+        // Chủ đầu tư tắt module Loyalty
+        await using (var db = _dbf.Create())
+        {
+            (await db.Tenants.SingleAsync(t => t.Id == 1)).EnableLoyalty = false;
+            await db.SaveChangesAsync();
+        }
+        var excel = BuildVGreenExcel((TestIds.For(_start), "C.LDO12762", _start, 20m));
+        await FileAsync("boss", excel);
+        Assert.Contains("chưa bật tính năng tích điểm", _api.LastText);
+
+        await using var db2 = _dbf.Create();
+        Assert.False(await db2.ImportBatches.AnyAsync());
     }
 }

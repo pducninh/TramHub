@@ -16,6 +16,7 @@
     // Menu theo gói dịch vụ: module chưa bật thì ẩn trang của module đó.
     var loyaltyOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
     var carWashOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.CarWash);
+    var posOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Pos);
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -111,6 +112,16 @@
                                         <li><a class="dropdown-item" asp-area="Manage" asp-controller="GoiRuaXe" asp-action="Index"><i class="bi bi-tags"></i> Gói rửa &amp; VietQR</a></li>
                                         <li><a class="dropdown-item" asp-area="Manage" asp-controller="KhuyenMaiRuaXe" asp-action="Index"><i class="bi bi-percent"></i> Khuyến mãi rửa xe</a></li>
                                         <li><a class="dropdown-item" asp-area="Manage" asp-controller="LuotRuaXe" asp-action="Index"><i class="bi bi-clock-history"></i> Lịch sử lượt rửa</a></li>
+                                    </ul>
+                                </li>
+                                }
+                                if (posOn) {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "MonBan" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Màn hình bán hàng</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="DonHang"><i class="bi bi-list-ul"></i> Đơn bán hàng</a></li>
+                                        @if (isOwner) { <li><a class="dropdown-item" asp-area="Manage" asp-controller="MonBan" asp-action="Index"><i class="bi bi-cup-straw"></i> Món bán &amp; QR gọi món</a></li> }
                                     </ul>
                                 </li>
                                 }

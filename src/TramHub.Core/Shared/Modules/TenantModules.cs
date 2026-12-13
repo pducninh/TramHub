@@ -16,6 +16,7 @@ public static class TenantModules
     {
         SourceModule.Loyalty,
         SourceModule.CarWash,
+        SourceModule.Pos,
     };
 
     public static bool IsEnabled(Tenant t, SourceModule module) => module switch

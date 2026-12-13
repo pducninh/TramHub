@@ -1,0 +1,98 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosPayViewModel
+@{
+    ViewData["Title"] = "Thu tiền " + Model.Order.SoHoaDon;
+    var o = Model.Order;
+    var s = Model.Setting;
+    var diemToiDa = (int)Math.Ceiling(o.TongTien / Math.Max(1, s.GiaTriMotDiemVnd));
+}
+
+<div class="mx-auto" style="max-width: 520px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@o.StationId"><i class="bi bi-arrow-left"></i> Màn hình bán hàng</a>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white d-flex justify-content-between">
+            <span class="fw-semibold">@o.SoHoaDon</span>
+            <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o.TrangThai)</span>
+        </div>
+        <ul class="list-group list-group-flush">
+            @foreach (var l in o.Lines)
+            {
+                <li class="list-group-item d-flex justify-content-between"><span>@l.SoLuong× @l.TenMon</span><span>@PosRules.Money(l.ThanhTien)</span></li>
+            }
+            <li class="list-group-item d-flex justify-content-between fs-5 fw-bold"><span>Tổng</span><span id="tong" data-v="@((long)o.TongTien)">@PosRules.Money(o.TongTien)</span></li>
+        </ul>
+        @if (o.Nguon == PosOrderSource.TaiXe)
+        {
+            <div class="card-body py-2 small"><i class="bi bi-car-front"></i> Khách gọi tại xe: <strong>@o.ViTri</strong> @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
+        }
+    </div>
+
+    @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
+    {
+        <form asp-action="ThanhToan" asp-route-id="@o.Id" method="post" class="card shadow-sm mb-3" data-loading="Đang thu tiền...">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="sdt">SĐT khách <span class="text-secondary small">(để cộng điểm — không bắt buộc)</span></label>
+                    <input class="form-control form-control-lg" id="sdt" name="SoDienThoai" value="@Model.Form.SoDienThoai" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" />
+                    @if (s.TichDiemMoiVnd > 0)
+                    {
+                        <div class="form-text">Cứ @PosRules.Money(s.TichDiemMoiVnd) trả bằng tiền được 1 điểm.</div>
+                    }
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="diem">Trừ điểm <span class="text-secondary small">(1 điểm = @PosRules.Money(s.GiaTriMotDiemVnd), tối đa @diemToiDa)</span></label>
+                    <input class="form-control form-control-lg" id="diem" name="SoDiem" value="@Model.Form.SoDiem" type="number" min="0" max="@diemToiDa" inputmode="numeric" data-gia="@s.GiaTriMotDiemVnd" />
+                </div>
+                <div class="mb-3 d-none" id="otp-box">
+                    <label class="form-label" for="otp">Mã OTP của khách</label>
+                    <input class="form-control form-control-lg" id="otp" name="Otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+                    <div class="form-text">Khách nhắn <strong>4</strong> cho Zalo OA của trạm để nhận mã, rồi đọc cho bạn.</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="form-label">Phần còn lại trả bằng</div>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="HinhThuc" id="tm" value="TienMat" checked="@(Model.Form.HinhThuc == PosMoneyMethod.TienMat)" />
+                        <label class="btn btn-outline-primary btn-lg" for="tm"><i class="bi bi-cash"></i> Tiền mặt</label>
+                        <input type="radio" class="btn-check" name="HinhThuc" id="ck" value="ChuyenKhoan" checked="@(Model.Form.HinhThuc == PosMoneyMethod.ChuyenKhoan)" />
+                        <label class="btn btn-outline-primary btn-lg" for="ck"><i class="bi bi-qr-code"></i> Chuyển khoản</label>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between fs-5 mb-3"><span>Khách trả</span><strong id="con-lai">@PosRules.Money(o.TongTien)</strong></div>
+                <button type="submit" class="btn btn-success btn-lg w-100">Đã nhận tiền</button>
+            </div>
+        </form>
+    }
+
+    @if (o.TrangThai != PosOrderStatus.DaHuy)
+    {
+        <form asp-action="Huy" asp-route-id="@o.Id" method="post" class="mb-4" data-loading="Đang hủy...">
+            @if (o.TrangThai == PosOrderStatus.DaThanhToan)
+            {
+                <input class="form-control mb-2" name="lyDo" placeholder="Lý do hủy (bắt buộc)" maxlength="300" required />
+            }
+            <button type="submit" class="btn btn-outline-danger w-100" data-confirm="Hủy hóa đơn @o.SoHoaDon?">Hủy đơn</button>
+        </form>
+    }
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const diem = document.getElementById('diem');
+    if (!diem) return;
+    const tong = +document.getElementById('tong').dataset.v, gia = +diem.dataset.gia;
+    const box = document.getElementById('otp-box'), out = document.getElementById('con-lai');
+    function upd() {
+        const d = Math.max(0, +diem.value || 0);
+        box.classList.toggle('d-none', d === 0);
+        out.textContent = Math.max(0, tong - d * gia).toLocaleString('vi-VN') + ' đ' + (d > 0 ? ' + ' + d + ' điểm' : '');
+    }
+    diem.addEventListener('input', upd); upd();
+})();
+</script>
+}

@@ -1,5 +1,6 @@
 using System.Reflection;
 using TramHub.Core.CarWash;
+using TramHub.Core.Pos;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
@@ -53,6 +54,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<CashEntry> CashEntries => Set<CashEntry>();
+    public DbSet<PosProduct> PosProducts => Set<PosProduct>();
+    public DbSet<PosOrder> PosOrders => Set<PosOrder>();
+    public DbSet<PosOrderLine> PosOrderLines => Set<PosOrderLine>();
+    public DbSet<PosSetting> PosSettings => Set<PosSetting>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<TramHub.Core.Shared.Notifications.EmailMessage> EmailMessages => Set<TramHub.Core.Shared.Notifications.EmailMessage>();

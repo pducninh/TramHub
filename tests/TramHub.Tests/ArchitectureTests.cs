@@ -117,6 +117,7 @@ public class ArchitectureTests
 
         Assert.True(TenantModules.IsAvailable(tenant, SourceModule.Loyalty));
         Assert.True(TenantModules.IsAvailable(tenant, SourceModule.CarWash));
-        Assert.False(TenantModules.IsAvailable(tenant, SourceModule.Pos));
+        Assert.True(TenantModules.IsAvailable(tenant, SourceModule.Pos)); // POS phát hành GĐ 7
+        Assert.False(TenantModules.IsAvailable(new Tenant { EnablePos = false }, SourceModule.Pos));
     }
 }

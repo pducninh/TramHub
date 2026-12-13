@@ -1,0 +1,83 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Controllers.GoiMonViewModel
+@{
+    ViewData["Title"] = "Gọi món – " + Model.Tram.TenTram;
+    Layout = "_LayoutKhach";
+}
+
+<h1 class="h5 mb-1"><i class="bi bi-cup-hot"></i> Gọi món ra xe</h1>
+<p class="text-secondary small mb-3">@Model.Tram.TenTram · Chọn món, nhân viên mang ra tận xe, trả tiền khi nhận.</p>
+
+@if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+
+@if (Model.Menu.Count == 0)
+{
+    <div class="alert alert-info">Trạm chưa có món để bán. Bạn quay lại sau nhé.</div>
+    return;
+}
+
+<form method="post" action="/goi-mon/@Model.Tram.MaTram" id="gm-form" data-loading="Đang gửi đơn...">
+    @Html.AntiForgeryToken()
+    <div class="list-group mb-3">
+        @foreach (var g in Model.Menu.GroupBy(p => p.Nhom ?? "Khác"))
+        {
+            <div class="list-group-item bg-light small fw-semibold text-secondary">@g.Key</div>
+            @foreach (var p in g)
+            {
+                <div class="list-group-item d-flex align-items-center gap-2 gm-item" data-id="@p.Id" data-price="@((long)p.Gia)">
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@p.Ten</div>
+                        <div class="small text-secondary">@PosRules.Money(p.Gia)</div>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary gm-minus" style="min-width:44px;min-height:44px" aria-label="Bớt @p.Ten">−</button>
+                    <span class="gm-qty fw-bold text-center" style="min-width:1.5rem">0</span>
+                    <button type="button" class="btn btn-primary gm-plus" style="min-width:44px;min-height:44px" aria-label="Thêm @p.Ten">+</button>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label" for="vitri">Số trụ / vị trí xe</label>
+        <input class="form-control form-control-lg" id="vitri" name="viTri" value="@Model.ViTri" maxlength="50" required placeholder="VD: Trụ 3" />
+    </div>
+    <div class="mb-2">
+        <label class="form-label" for="sdt">Số điện thoại <span class="text-secondary small">(để tích điểm, không bắt buộc)</span></label>
+        <input class="form-control form-control-lg" id="sdt" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="gc">Ghi chú</label>
+        <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="VD: ít đá, không đường" />
+    </div>
+    <div id="gm-inputs"></div>
+    <button type="submit" class="btn btn-success btn-lg w-100 mb-4" id="gm-submit" disabled>Gửi đơn <span id="gm-total"></span></button>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const q = new Map();
+    function render() {
+        let total = 0, html = '', i = 0;
+        document.querySelectorAll('.gm-item').forEach(r => {
+            const n = q.get(r.dataset.id) || 0;
+            r.querySelector('.gm-qty').textContent = n;
+            if (n > 0) {
+                total += n * +r.dataset.price;
+                html += `<input type="hidden" name="items[${i}].ProductId" value="${r.dataset.id}"><input type="hidden" name="items[${i}].Qty" value="${n}">`; i++;
+            }
+        });
+        document.getElementById('gm-inputs').innerHTML = html;
+        document.getElementById('gm-total').textContent = total ? '· ' + total.toLocaleString('vi-VN') + ' đ' : '';
+        document.getElementById('gm-submit').disabled = total === 0;
+    }
+    document.querySelectorAll('.gm-item').forEach(r => {
+        r.querySelector('.gm-plus').addEventListener('click', () => { q.set(r.dataset.id, Math.min(99, (q.get(r.dataset.id) || 0) + 1)); render(); });
+        r.querySelector('.gm-minus').addEventListener('click', () => { q.set(r.dataset.id, Math.max(0, (q.get(r.dataset.id) || 0) - 1)); render(); });
+    });
+    const sdt = document.getElementById('sdt');
+    try { sdt.value = sdt.value || localStorage.getItem('th_sdt') || ''; } catch { }
+    document.getElementById('gm-form').addEventListener('submit', () => { try { if (sdt.value) localStorage.setItem('th_sdt', sdt.value); } catch { } });
+})();
+</script>
+}

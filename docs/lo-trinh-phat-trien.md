@@ -289,6 +289,12 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - PWA cho nhân viên (cài lên màn hình chính, trang ngoại tuyến).
   - Migration `VanHanh`, kịch bản SQL `docs/sql/2026-12-13-VanHanh.sql`.
   - **Để sau:** xếp hàng sạc, hóa đơn VAT điện tử (cần hợp đồng nhà cung cấp HĐĐT), chuyển VPS.
+- **7 — xong phần POS 14/12/2026**
+  - Module Bán hàng (POS) đã phát hành: thực đơn theo chuỗi / từng trạm (`/Manage/MonBan`), màn hình bán hàng cho nhân viên trên điện thoại (`/Manage/BanHang`), danh sách đơn theo ngày (tiền mặt / chuyển khoản / điểm).
+  - Thanh toán hỗn hợp điểm + tiền trên 1 hóa đơn; trừ điểm phải có OTP Zalo của khách; cộng điểm khi mua (mặc định 20.000 đ = 1 điểm); hủy trong ngày tự hoàn điểm.
+  - Gọi món tại xe: in QR từng trạm → khách quét, chọn món, ghi số trụ → nhân viên thấy đơn ngay, mang ra và thu tiền.
+  - Migration `BanHang`, kịch bản SQL `docs/sql/2026-12-14-BanHang.sql`.
+  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), chiến dịch Zalo, khách giới thiệu khách, đối tác đổi điểm, đánh giá trạm, chương trình đại lý; doanh thu POS chưa đưa vào sổ lãi/lỗ.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

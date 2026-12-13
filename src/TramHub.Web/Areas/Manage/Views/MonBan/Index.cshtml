@@ -1,0 +1,112 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model MonBanViewModel
+@{
+    ViewData["Title"] = "Món bán";
+    var f = Model.Form;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-cup-straw"></i> Món bán &amp; gọi món tại xe</h1>
+    <a class="btn btn-success" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Mở màn hình bán hàng</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5 order-lg-2">
+        <form asp-action="Luu" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
+            <div class="card-header bg-white fw-semibold">@(f.Id == null ? "Thêm món" : "Sửa món")</div>
+            <div class="card-body">
+                <input type="hidden" name="Form.Id" value="@f.Id" />
+                <div asp-validation-summary="All" class="text-danger small"></div>
+                <div class="mb-2">
+                    <label class="form-label" for="ten">Tên món</label>
+                    <input class="form-control form-control-lg" id="ten" name="Form.Ten" value="@f.Ten" maxlength="120" required />
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label" for="gia">Giá (đ)</label>
+                        <input class="form-control form-control-lg" id="gia" name="Form.Gia" value="@(f.Gia > 0 ? ((long)f.Gia).ToString() : "")" type="number" min="1000" step="1000" inputmode="numeric" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="nhom">Nhóm</label>
+                        <input class="form-control form-control-lg" id="nhom" name="Form.Nhom" value="@f.Nhom" list="nhom-goi-y" maxlength="50" />
+                        <datalist id="nhom-goi-y">@foreach (var n in PosRules.NhomGoiY) { <option value="@n"></option> }</datalist>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-8">
+                        <label class="form-label" for="tram">Bán ở</label>
+                        <select class="form-select form-select-lg" id="tram" name="Form.StationId">
+                            <option value="">Mọi trạm</option>
+                            @foreach (var t in Model.Trams) { <option value="@t.Id" selected="@(t.Id == f.StationId)">@t.TenTram</option> }
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label" for="thutu">Thứ tự</label>
+                        <input class="form-control form-control-lg" id="thutu" name="Form.ThuTu" value="@f.ThuTu" type="number" inputmode="numeric" />
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-lg w-100" type="submit">Lưu món</button>
+                @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="Index">Thêm món mới</a> }
+            </div>
+        </form>
+
+        <form asp-action="CaiDat" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-gear"></i> Điểm &amp; gọi món</div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label" for="gtd">1 điểm trừ được (đ)</label>
+                    <input class="form-control form-control-lg" id="gtd" name="Setting.GiaTriMotDiemVnd" value="@Model.Setting.GiaTriMotDiemVnd" type="number" min="100" inputmode="numeric" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="tdm">Cộng 1 điểm cho mỗi (đ) trả bằng tiền</label>
+                    <input class="form-control form-control-lg" id="tdm" name="Setting.TichDiemMoiVnd" value="@Model.Setting.TichDiemMoiVnd" type="number" min="0" inputmode="numeric" />
+                    <div class="form-text">Để 0 nếu không cộng điểm khi mua.</div>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="gm" name="Setting.ChoGoiMonTaiXe" value="true" checked="@Model.Setting.ChoGoiMonTaiXe" />
+                    <input type="hidden" name="Setting.ChoGoiMonTaiXe" value="false" />
+                    <label class="form-check-label" for="gm">Cho khách quét QR gọi món ra xe</label>
+                </div>
+                <button class="btn btn-outline-primary w-100" type="submit">Lưu cấu hình</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="alert alert-info">Chưa có món nào. Thêm món đầu tiên ở khung bên cạnh.</div>
+        }
+        <div class="list-group mb-3">
+            @foreach (var p in Model.Items)
+            {
+                <div class="list-group-item d-flex align-items-center gap-2 @(p.DangBan ? "" : "opacity-50")">
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@p.Ten <span class="badge text-bg-light">@(p.Nhom ?? "Khác")</span></div>
+                        <div class="small text-secondary">@PosRules.Money(p.Gia) · @(p.Station?.TenTram ?? "Mọi trạm") @(p.DangBan ? "" : "· Ngưng bán")</div>
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-sua="@p.Id" aria-label="Sửa"><i class="bi bi-pencil"></i></a>
+                    <form asp-action="BatTat" asp-route-id="@p.Id" method="post" class="m-0" data-loading>
+                        <button class="btn btn-sm @(p.DangBan ? "btn-outline-warning" : "btn-outline-success")" type="submit">@(p.DangBan ? "Ngưng" : "Mở bán")</button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        <h2 class="h6 mt-4"><i class="bi bi-qr-code"></i> Mã QR gọi món tại xe</h2>
+        <p class="small text-secondary">In và dán ở từng trụ sạc. Khách quét, chọn món, nhập số trụ — đơn hiện ngay trên màn hình bán hàng.</p>
+        <div class="row g-2">
+            @foreach (var q in Model.Qrs)
+            {
+                <div class="col-6 col-md-4">
+                    <div class="card text-center h-100"><div class="card-body p-2">
+                        <img src="@q.Qr" alt="QR gọi món @q.Tram.TenTram" class="img-fluid" />
+                        <div class="small fw-semibold">@q.Tram.TenTram</div>
+                        <a class="small text-break" href="@q.Url" target="_blank" rel="noopener">@q.Url</a>
+                    </div></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

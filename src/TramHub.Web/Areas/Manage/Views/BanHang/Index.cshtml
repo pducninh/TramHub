@@ -1,0 +1,137 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosScreenViewModel
+@{
+    ViewData["Title"] = "Bán hàng";
+    var st = Model.Tram;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-cup-hot"></i> Bán hàng</h1>
+    <div class="d-flex gap-2">
+        @if (Model.Trams.Count > 1)
+        {
+            <form method="get" class="m-0">
+                <select name="tram" class="form-select" onchange="this.form.submit()" aria-label="Chọn trạm">
+                    @foreach (var t in Model.Trams)
+                    {
+                        <option value="@t.Id" selected="@(t.Id == st?.Id)">@t.TenTram</option>
+                    }
+                </select>
+            </form>
+        }
+        <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-tram="@st?.Id"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
+    </div>
+</div>
+
+@if (st == null)
+{
+    <div class="alert alert-info">Bạn chưa được gán trạm nào.</div>
+    return;
+}
+
+<div class="row g-2 mb-3">
+    <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đơn đã thu hôm nay</div><div class="fw-bold">@Model.SoDonHomNay</div></div></div></div>
+    <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Doanh thu hôm nay</div><div class="fw-bold text-success">@PosRules.Money(Model.DoanhThuHomNay)</div></div></div></div>
+</div>
+
+<div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = st.Id })" data-n="@Model.ChoThanhToan.Count">
+    @if (Model.ChoThanhToan.Count > 0)
+    {
+        <h2 class="h6 text-secondary">Đơn chờ thu tiền (@Model.ChoThanhToan.Count)</h2>
+        <div class="list-group mb-3">
+            @foreach (var o in Model.ChoThanhToan)
+            {
+                <a class="list-group-item list-group-item-action" asp-action="ThanhToan" asp-route-id="@o.Id">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-semibold">
+                            @if (o.Nguon == PosOrderSource.TaiXe)
+                            {
+                                <span class="badge text-bg-info"><i class="bi bi-car-front"></i> Tại xe @o.ViTri</span>
+                            }
+                            @o.SoHoaDon
+                        </span>
+                        <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
+                    </div>
+                    <div class="small text-secondary">@string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}")) · @o.TaoLuc.ToString("HH:mm")</div>
+                    @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="small fst-italic">“@o.GhiChu”</div> }
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@if (Model.Menu.Count == 0)
+{
+    <div class="alert alert-warning">Chưa có món nào để bán. Chủ đầu tư thêm món ở mục <strong>Món bán</strong>.</div>
+    return;
+}
+
+<div class="pos-menu row g-2 mb-5 pb-5">
+    @foreach (var g in Model.Menu.GroupBy(p => p.Nhom ?? "Khác"))
+    {
+        <div class="col-12"><h2 class="h6 text-secondary mt-2 mb-0">@g.Key</h2></div>
+        @foreach (var p in g)
+        {
+            <div class="col-6 col-md-4 col-lg-3">
+                <button type="button" class="btn btn-outline-primary w-100 h-100 text-start py-3 pos-item"
+                        data-id="@p.Id" data-name="@p.Ten" data-price="@((long)p.Gia)">
+                    <div class="fw-semibold">@p.Ten</div>
+                    <div class="small">@PosRules.Money(p.Gia)</div>
+                    <span class="badge text-bg-primary pos-qty d-none">0</span>
+                </button>
+            </div>
+        }
+    }
+</div>
+
+<form asp-action="Tao" method="post" id="pos-cart" class="fixed-bottom bg-white border-top shadow p-2 d-none" data-loading="Đang tạo đơn...">
+    <input type="hidden" name="tram" value="@st.Id" />
+    <div id="pos-inputs"></div>
+    <div class="container d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-lg" id="pos-clear" aria-label="Xóa giỏ"><i class="bi bi-x-lg"></i></button>
+        <div class="flex-grow-1 small text-truncate" id="pos-summary"></div>
+        <button type="submit" class="btn btn-success btn-lg">Thu <span id="pos-total"></span></button>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const cart = new Map();
+    const fmt = n => n.toLocaleString('vi-VN') + ' đ';
+    const form = document.getElementById('pos-cart');
+    function render() {
+        let total = 0, parts = [], html = '', i = 0;
+        cart.forEach((v, id) => {
+            total += v.qty * v.price; parts.push(v.qty + '× ' + v.name);
+            html += `<input type="hidden" name="items[${i}].ProductId" value="${id}"><input type="hidden" name="items[${i}].Qty" value="${v.qty}">`; i++;
+        });
+        document.querySelectorAll('.pos-item').forEach(b => {
+            const q = cart.get(b.dataset.id)?.qty || 0, badge = b.querySelector('.pos-qty');
+            badge.textContent = q; badge.classList.toggle('d-none', q === 0);
+            b.classList.toggle('active', q > 0);
+        });
+        document.getElementById('pos-inputs').innerHTML = html;
+        document.getElementById('pos-summary').textContent = parts.join(', ');
+        document.getElementById('pos-total').textContent = fmt(total);
+        form.classList.toggle('d-none', cart.size === 0);
+    }
+    document.querySelectorAll('.pos-item').forEach(b => b.addEventListener('click', () => {
+        const v = cart.get(b.dataset.id) || { name: b.dataset.name, price: +b.dataset.price, qty: 0 };
+        v.qty = Math.min(99, v.qty + 1); cart.set(b.dataset.id, v); render();
+    }));
+    document.getElementById('pos-clear').addEventListener('click', () => { cart.clear(); render(); });
+
+    // Có đơn mới khách gọi tại xe → tải lại trang (khi giỏ đang trống).
+    const pending = document.getElementById('pos-pending');
+    setInterval(async () => {
+        if (cart.size > 0) return;
+        try {
+            const r = await fetch(pending.dataset.url, { headers: { 'Accept': 'application/json' } });
+            if (r.ok && (await r.json()).n != +pending.dataset.n) location.reload();
+        } catch { }
+    }, 20000);
+})();
+</script>
+}

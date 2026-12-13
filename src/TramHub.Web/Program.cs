@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using TramHub.Core.Shared;
 using TramHub.Infrastructure.CarWash;
+using TramHub.Infrastructure.Pos;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
@@ -92,10 +93,11 @@ builder.Services.AddDataProtection()
     .SetApplicationName("TramHub")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(storage.Root, "dp-keys")));
 
-// ---- Modular Monolith: nền tảng dùng chung + từng module (thêm AddPosModule khi làm) ----
+// ---- Modular Monolith: nền tảng dùng chung + từng module ----
 builder.Services.AddSharedPlatform();
 builder.Services.AddLoyaltyModule();
 builder.Services.AddCarWashModule(builder.Configuration);
+builder.Services.AddPosModule();
 builder.Services.AddZaloChannel(builder.Configuration);
 builder.Services.AddSingleton<ClaimDraftProtector>();
 

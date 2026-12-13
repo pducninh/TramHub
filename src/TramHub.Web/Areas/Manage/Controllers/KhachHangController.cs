@@ -207,6 +207,7 @@ public class KhachHangController : Controller
             SoDu = await _db.PointLedgers.Where(l => l.CustomerId == id).SumAsync(l => l.SoDiem),
             DiemCho = await _db.PointClaims.Where(p => p.CustomerId == id && (p.TrangThai == ClaimStatus.ChoDoiSoat || p.TrangThai == ClaimStatus.CanXemLai)).SumAsync(p => p.DiemDuKien),
             SoCai = ledger,
+            Diem12Thang = _db.CurrentTenantId is int tidHang ? await TramHub.Infrastructure.Shared.Wallet.PointExpiry.Earned12MonthsAsync(_db, id, tidHang, DateTime.Now) : 0,
             Phieu = await _db.PointClaims.AsNoTracking().Include(p => p.Station).Where(p => p.CustomerId == id).OrderByDescending(p => p.NgayGui).Take(50).ToListAsync(),
             Ma = await _db.Redemptions.AsNoTracking().Where(r => r.CustomerId == id).OrderByDescending(r => r.NgayDoi).Take(50).ToListAsync(),
         };

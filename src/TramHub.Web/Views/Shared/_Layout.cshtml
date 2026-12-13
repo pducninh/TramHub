@@ -27,6 +27,10 @@
     }
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - @Site.Ten</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0b6e4f" />
+    <link rel="apple-touch-icon" href="/img/app/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
@@ -111,9 +115,11 @@
                                 </li>
                                 }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Tram")" asp-area="Manage" asp-controller="Tram" asp-action="Index"><i class="bi bi-geo-alt"></i> Trạm sạc</a></li>
+                                <li class="nav-item"><a class="nav-link @Active("Manage", "SuCo")" asp-area="Manage" asp-controller="SuCo" asp-action="Index"><i class="bi bi-wrench-adjustable"></i> Sự cố</a></li>
                             }
                             @if (isOwner)
                             {
+                                <li class="nav-item"><a class="nav-link @Active("Manage", "SoThuChi")" asp-area="Manage" asp-controller="SoThuChi" asp-action="Index"><i class="bi bi-journal-text"></i> Thu chi</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "NhanVien")" asp-area="Manage" asp-controller="NhanVien" asp-action="Index"><i class="bi bi-people"></i> Nhân viên</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "ZaloOa")" asp-area="Manage" asp-controller="ZaloOa" asp-action="Index"><i class="bi bi-chat-dots"></i> Zalo OA</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "GoiDichVu")" asp-area="Manage" asp-controller="GoiDichVu" asp-action="Index"><i class="bi bi-credit-card"></i> Gói dịch vụ</a></li>
@@ -174,6 +180,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () { });</script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

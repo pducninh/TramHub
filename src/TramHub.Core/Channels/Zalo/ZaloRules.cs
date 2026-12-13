@@ -203,6 +203,7 @@ public static class ZaloKinds
     public const string NhacExcel = "nhac-excel";
     public const string BaoCao = "bao-cao";
     public const string GiaHan = "gia-han";
+    public const string SuCo = "su-co";
 
     /// <summary>Loại tin báo khách liên quan điểm — kèm số dư ví khi gửi.</summary>
     public static bool ShowsBalance(string loai) => loai is CongDiem or TuChoi or KhongTimThay;
@@ -210,7 +211,7 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
 }

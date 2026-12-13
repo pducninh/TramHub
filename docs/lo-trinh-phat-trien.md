@@ -281,6 +281,14 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Giới hạn gói: trạm, nhân viên, lượt AI đọc phiếu / tháng (hết lượt thì khách nhập tay); mã giảm giá; giới thiệu chủ trạm (+30 ngày cả hai bên).
   - Migration `TuPhucVu`, kịch bản SQL `docs/sql/2026-12-13-TuPhucVu.sql`.
   - **Việc của chủ sản phẩm trước khi bật:** đăng ký SePay (hoặc dịch vụ tương tự) cho tài khoản nhận tiền, đặt `Billing:WebhookApiKey`; tạo hộp thư gửi (VD Zoho/Google Workspace) và điền mục `Email`.
+- **6 — xong phần chính 13/12/2026**
+  - Sổ thu – chi `/Manage/SoThuChi` (chỉ chủ đầu tư, theo tháng, chi phí chung chia đều các trạm) → lãi/lỗ thật theo trạm.
+  - Sự cố & bảo trì `/Manage/SuCo` (nhân viên báo theo trạm được gán; mức Cao báo Zalo chủ đầu tư; đóng sự cố có chi phí tự ghi vào sổ chi "Bảo trì").
+  - Hết hạn điểm (chủ đầu tư chọn 6–36 tháng ở `/Manage/QuaTang`, mặc định không hết hạn; trừ FIFO hằng ngày qua sổ cái), báo điểm sắp hết hạn trong ví khách.
+  - Hạng thành viên theo điểm tích 12 tháng: Đồng / Bạc 100 / Vàng 500 / Kim cương 1500.
+  - PWA cho nhân viên (cài lên màn hình chính, trang ngoại tuyến).
+  - Migration `VanHanh`, kịch bản SQL `docs/sql/2026-12-13-VanHanh.sql`.
+  - **Để sau:** xếp hàng sạc, hóa đơn VAT điện tử (cần hợp đồng nhà cung cấp HĐĐT), chuyển VPS.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

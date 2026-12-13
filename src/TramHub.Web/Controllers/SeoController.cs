@@ -20,6 +20,25 @@ public class SeoController : Controller
         _site = site;
     }
 
+    /// <summary>Ứng dụng web (PWA) cho chủ trạm / nhân viên: cài lên màn hình điện thoại, mở thẳng trang quản lý.</summary>
+    [HttpGet("/manifest.webmanifest"), ResponseCache(Duration = 3600)]
+    public IActionResult Manifest() => new JsonResult(new
+    {
+        name = $"{_site.Ten} – Quản lý trạm",
+        short_name = _site.Ten,
+        start_url = "/quan-ly",
+        scope = "/",
+        display = "standalone",
+        background_color = "#ffffff",
+        theme_color = "#0b6e4f",
+        lang = "vi",
+        icons = new[]
+        {
+            new { src = "/img/app/icon-192.png", sizes = "192x192", type = "image/png", purpose = "any maskable" },
+            new { src = "/img/app/icon-512.png", sizes = "512x512", type = "image/png", purpose = "any maskable" },
+        },
+    }) { ContentType = "application/manifest+json; charset=utf-8" };
+
     [HttpGet("/robots.txt"), ResponseCache(Duration = 3600)]
     public ContentResult Robots() => Content(
         "User-agent: *\n" +

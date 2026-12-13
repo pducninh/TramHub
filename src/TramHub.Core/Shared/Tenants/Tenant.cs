@@ -49,6 +49,9 @@ public class Tenant
     /// <summary>Đã thưởng ngày cho cả hai bên khi chủ đầu tư này trả phí lần đầu.</summary>
     public bool DaThuongGioiThieu { get; set; }
 
+    /// <summary>Điểm hết hạn sau bao nhiêu tháng kể từ lúc cộng (null = không hết hạn). Chủ đầu tư tự bật.</summary>
+    public int? HanDiemThang { get; set; }
+
     public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }

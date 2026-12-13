@@ -18,6 +18,13 @@ public sealed class WalletInfo
     public int DiemCho { get; init; }
 
     public bool ChuDauTuHoatDong { get; init; }
+
+    /// <summary>Hạng thành viên theo điểm tích 12 tháng gần nhất.</summary>
+    public MemberTier Hang { get; set; }
+    public int Diem12Thang { get; set; }
+
+    /// <summary>Điểm sẽ hết hạn trong 30 ngày tới (0 nếu chủ đầu tư không bật hạn điểm).</summary>
+    public int SapHetHan { get; set; }
 }
 
 /// <summary>Danh sách ví của khách cho trang khách hàng / Zalo (db ngữ cảnh hệ thống — đã lọc theo khách).</summary>
@@ -35,7 +42,7 @@ public static class LoyaltyWallets
             .GroupBy(c => c.TenantId).Select(g => new { g.Key, Sum = g.Sum(x => x.DiemDuKien) }).ToListAsync(ct);
         var tenantIds = balances.Select(b => b.Key).Union(pending.Select(p => p.Key)).ToList();
         var tenants = await db.Tenants.Where(t => tenantIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
-        return tenantIds.Where(tenants.ContainsKey).Select(t => new WalletInfo
+        var list = tenantIds.Where(tenants.ContainsKey).Select(t => new WalletInfo
         {
             TenantId = t,
             TenChuDauTu = tenants[t].Ten,
@@ -43,5 +50,12 @@ public static class LoyaltyWallets
             SoDu = (balances.FirstOrDefault(b => b.Key == t)?.Sum ?? 0) - (held.FirstOrDefault(h => h.Key == t)?.Sum ?? 0),
             DiemCho = pending.FirstOrDefault(p => p.Key == t)?.Sum ?? 0,
         }).OrderByDescending(w => w.SoDu).ToList();
+        foreach (var w in list)
+        {
+            w.Diem12Thang = await TramHub.Infrastructure.Shared.Wallet.PointExpiry.Earned12MonthsAsync(db, customerId, w.TenantId, now, ct);
+            w.Hang = MemberTiers.Of(w.Diem12Thang);
+            w.SapHetHan = await TramHub.Infrastructure.Shared.Wallet.PointExpiry.ExpiringSoonAsync(db, customerId, w.TenantId, tenants[w.TenantId].HanDiemThang, now, ct);
+        }
+        return list;
     }
 }

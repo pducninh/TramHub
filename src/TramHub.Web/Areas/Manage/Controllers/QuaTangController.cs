@@ -27,6 +27,7 @@ public class QuaTangController : Controller
         var stats = await _db.Redemptions.GroupBy(r => r.RewardId)
             .Select(g => new { g.Key, DaDoi = g.Count(r => r.TrangThai != RedemptionStatus.Huy), DaDung = g.Count(r => r.TrangThai == RedemptionStatus.DaDung) })
             .ToDictionaryAsync(x => x.Key);
+        ViewBag.HanDiemThang = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.HanDiemThang).FirstOrDefaultAsync();
         var list = await _db.Rewards.AsNoTracking().OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync();
         return View(list.Select(r => new RewardListItem
         {
@@ -34,6 +35,19 @@ public class QuaTangController : Controller
             DaDoi = stats.TryGetValue(r.Id, out var s) ? s.DaDoi : 0,
             DaDung = s?.DaDung ?? 0,
         }).ToList());
+    }
+
+    /// <summary>Chủ đầu tư bật / tắt hết hạn điểm (null = không hết hạn). Áp dụng từ lần chạy hằng ngày kế tiếp.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> HanDiem(int? thang)
+    {
+        if (thang is not (null or 6 or 12 or 18 or 24 or 36)) return BadRequest();
+        var t = await _db.Tenants.FirstAsync(x => x.Id == _db.CurrentTenantId);
+        t.HanDiemThang = thang;
+        _audit.Add("Đổi hạn điểm", thang == null ? "Không hết hạn" : $"{thang} tháng");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = thang == null ? "Điểm của khách không hết hạn." : $"Điểm hết hạn sau {thang} tháng kể từ ngày cộng.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet, Authorize(Policy = Policies.ChuDauTu)]

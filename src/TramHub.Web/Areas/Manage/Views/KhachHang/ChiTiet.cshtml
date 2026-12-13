@@ -25,6 +25,7 @@
                 <div class="wallet-card ps-3">
                     <div class="small text-secondary">Số dư tại chủ đầu tư này</div>
                     <div class="points">@Model.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+                    <div class="small">Hạng <span class="badge @MemberTiers.Badge(MemberTiers.Of(Model.Diem12Thang))">@MemberTiers.Label(MemberTiers.Of(Model.Diem12Thang))</span> · @Model.Diem12Thang.ToString("N0") điểm tích 12 tháng</div>
                     @if (Model.DiemCho > 0) { <div class="small text-secondary">+@Model.DiemCho.ToString("N0") điểm đang chờ đối soát</div> }
                 </div>
             </div>

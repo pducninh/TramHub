@@ -80,6 +80,8 @@ public class CustomerListViewModel
 
 public class CustomerDetailViewModel
 {
+    /// <summary>Điểm tích 12 tháng gần nhất (xếp hạng thành viên).</summary>
+    public int Diem12Thang { get; set; }
     public Customer Customer { get; set; } = null!;
     public int SoDu { get; set; }
     public int DiemCho { get; set; }

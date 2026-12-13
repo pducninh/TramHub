@@ -15,9 +15,13 @@ public class GoiCuocController : Controller
 {
     private readonly AppDbContext _db;
     private readonly AuditWriter _audit;
+    private readonly BankWebhookOptions _webhook;
+    private readonly SiteOptions _site;
 
-    public GoiCuocController(AppDbContext db, AuditWriter audit)
+    public GoiCuocController(AppDbContext db, AuditWriter audit, BankWebhookOptions webhook, SiteOptions site)
     {
+        _webhook = webhook;
+        _site = site;
         _db = db;
         _audit = audit;
     }
@@ -41,7 +45,12 @@ public class GoiCuocController : Controller
                 GiaPosTramThang = s.GiaPosTramThang,
                 TienThieuChoPhep = s.TienThieuChoPhep,
                 GhiChuThanhToan = s.GhiChuThanhToan,
+                ChoPhepTuDangKy = s.ChoPhepTuDangKy,
+                NgayThuongGioiThieu = s.NgayThuongGioiThieu,
             },
+            Coupons = await _db.Coupons.AsNoTracking().OrderByDescending(c => c.DangBat).ThenByDescending(c => c.Id).ToListAsync(ct),
+            WebhookBat = !string.IsNullOrWhiteSpace(_webhook.WebhookApiKey),
+            WebhookUrl = _site.Url("/webhook/ngan-hang"),
         });
     }
 
@@ -66,6 +75,8 @@ public class GoiCuocController : Controller
         s.GiaPosTramThang = vm.GiaPosTramThang;
         s.TienThieuChoPhep = vm.TienThieuChoPhep;
         s.GhiChuThanhToan = string.IsNullOrWhiteSpace(vm.GhiChuThanhToan) ? null : vm.GhiChuThanhToan.Trim();
+        s.ChoPhepTuDangKy = vm.ChoPhepTuDangKy;
+        s.NgayThuongGioiThieu = vm.NgayThuongGioiThieu;
         s.CapNhatLuc = DateTime.Now;
         _audit.Add("Sửa cấu hình thu phí", $"{VietBanks.FindByBin(s.NganHangBin)?.ShortName} {s.SoTaiKhoan} · kỳ {s.KyThanhToan} · VAT {s.ThueSuatPhanTram:0.##}%");
         await _db.SaveChangesAsync(ct);
@@ -116,5 +127,45 @@ public class GoiCuocController : Controller
         await _db.SaveChangesAsync(ct);
         TempData["Success"] = $"Đã lưu gói \"{p.Ten}\". Giá mới áp dụng cho hóa đơn tạo từ bây giờ (hóa đơn cũ giữ nguyên).";
         return RedirectToAction(nameof(Index));
+    }
+
+    // ---------------- Mã giảm giá ----------------
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> TaoMaGiamGia([Bind(Prefix = "Coupon")] CouponFormViewModel vm, CancellationToken ct)
+    {
+        var ma = CouponRules.Normalize(vm.Ma);
+        if (ma == null) ModelState.AddModelError("Coupon.Ma", "Mã 3–30 ký tự, chỉ gồm chữ không dấu, số, gạch ngang.");
+        else if (await _db.Coupons.AnyAsync(c => c.Ma == ma, ct)) ModelState.AddModelError("Coupon.Ma", $"Mã {ma} đã tồn tại.");
+        if ((vm.PhanTramGiam > 0) == (vm.SoTienGiam > 0))
+            ModelState.AddModelError("Coupon.PhanTramGiam", "Nhập MỘT trong hai: % giảm hoặc số tiền giảm.");
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct());
+            return RedirectToAction(nameof(Index), null, "ma-giam-gia");
+        }
+        var c = new Coupon
+        {
+            Ma = ma!, MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim(),
+            PhanTramGiam = vm.PhanTramGiam, SoTienGiam = vm.SoTienGiam, HetHan = vm.HetHan?.Date,
+            SoLanToiDa = vm.SoLanToiDa, ChiLanDau = vm.ChiLanDau, NguoiTao = User.Identity?.Name, TaoLuc = DateTime.Now,
+        };
+        _db.Coupons.Add(c);
+        _audit.Add("Tạo mã giảm giá", $"{c.Ma} – {CouponRules.Describe(c)}");
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = $"Đã tạo mã {c.Ma} ({CouponRules.Describe(c)}).";
+        return RedirectToAction(nameof(Index), null, "ma-giam-gia");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> BatTatMaGiamGia(int id, CancellationToken ct)
+    {
+        var c = await _db.Coupons.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c == null) return NotFound();
+        c.DangBat = !c.DangBat;
+        _audit.Add(c.DangBat ? "Bật mã giảm giá" : "Tắt mã giảm giá", c.Ma);
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = $"Đã {(c.DangBat ? "bật" : "tắt")} mã {c.Ma}.";
+        return RedirectToAction(nameof(Index), null, "ma-giam-gia");
     }
 }

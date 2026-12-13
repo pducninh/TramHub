@@ -382,7 +382,13 @@ public sealed class ZaloConversationService
         AiReadResult ai;
         try
         {
-            ai = await _reader.ReadAsync(bytes, kind.Value.Mime, c.Ct);
+            // OA riêng của chủ đầu tư hết lượt AI của gói trong tháng → bỏ qua AI, xử lý như khi AI không đọc được.
+            if (c.Oa.TenantId is int qt && !await AiReceiptQuota.AllowedAsync(c.Db, qt, DateTime.Now, c.Ct))
+            {
+                _log.LogInformation("Chủ đầu tư {TenantId} hết lượt AI đọc phiếu tháng này (Zalo)", qt);
+                ai = new AiReadResult { Success = false };
+            }
+            else ai = await _reader.ReadAsync(bytes, kind.Value.Mime, c.Ct);
         }
         catch (Exception ex) when (!c.Ct.IsCancellationRequested)
         {

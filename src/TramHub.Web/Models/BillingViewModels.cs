@@ -35,6 +35,12 @@ public sealed class GoiDichVuViewModel
     public string? DienThoaiHoTro { get; init; }
     /// <summary>Gói được chọn sẵn (từ ?goi=).</summary>
     public int? GoiChon { get; init; }
+
+    /// <summary>Mức dùng so với giới hạn gói (trạm, nhân viên, lượt AI).</summary>
+    public List<TramHub.Infrastructure.Shared.Billing.PlanUsageLine> SuDung { get; init; } = new();
+    /// <summary>Link giới thiệu chủ trạm khác (null = tắt thưởng giới thiệu).</summary>
+    public string? LinkGioiThieu { get; init; }
+    public int NgayThuongGioiThieu { get; init; }
 }
 
 /// <summary>Hóa đơn + mã VietQR (dùng chung cho chủ đầu tư và Super Admin).</summary>
@@ -121,6 +127,13 @@ public sealed class PlanFormViewModel
 
 public sealed class BillingSettingsFormViewModel
 {
+    [Display(Name = "Cho chủ trạm tự đăng ký dùng thử (/dang-ky)")]
+    public bool ChoPhepTuDangKy { get; set; } = true;
+
+    [Range(0, 365)]
+    [Display(Name = "Ngày thưởng giới thiệu (0 = tắt)")]
+    public int NgayThuongGioiThieu { get; set; } = 30;
+
     [Display(Name = "Ngân hàng nhận tiền")]
     public string? NganHangBin { get; set; }
 
@@ -162,6 +175,38 @@ public sealed class GoiCuocIndexViewModel
     public List<Plan> Plans { get; init; } = new();
     public Dictionary<int, int> SoChuDauTuTheoGoi { get; init; } = new();
     public BillingSettingsFormViewModel Settings { get; init; } = new();
+    public List<Coupon> Coupons { get; init; } = new();
+    public bool WebhookBat { get; init; }
+    public string WebhookUrl { get; init; } = "";
+}
+
+public sealed class CouponFormViewModel
+{
+    [Required(ErrorMessage = "Vui lòng nhập mã."), StringLength(30)]
+    [Display(Name = "Mã")]
+    public string Ma { get; set; } = string.Empty;
+
+    [StringLength(200)]
+    [Display(Name = "Mô tả")]
+    public string? MoTa { get; set; }
+
+    [Range(0, 100)]
+    [Display(Name = "Giảm %")]
+    public decimal PhanTramGiam { get; set; }
+
+    [Range(0, 100_000_000)]
+    [Display(Name = "Hoặc giảm số tiền (đ)")]
+    public decimal SoTienGiam { get; set; }
+
+    [Display(Name = "Hết hạn")]
+    public DateTime? HetHan { get; set; }
+
+    [Range(1, 100_000)]
+    [Display(Name = "Số lượt tối đa")]
+    public int? SoLanToiDa { get; set; }
+
+    [Display(Name = "Chỉ lần thanh toán đầu")]
+    public bool ChiLanDau { get; set; }
 }
 
 public sealed class HoaDonListViewModel

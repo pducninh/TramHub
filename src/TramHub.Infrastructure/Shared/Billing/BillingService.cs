@@ -120,7 +120,8 @@ public sealed class BillingService
     /// được hủy và thay bằng hóa đơn mới. <paramref name="quanTri"/> = Super Admin (được chọn gói báo giá riêng, kỳ bất kỳ, giảm thêm).
     /// </summary>
     public async Task<ServiceResult<Invoice>> CreateInvoiceAsync(AppDbContext db, int tenantId, int planId, int soThang, string nguoiTao,
-        bool quanTri = false, int? soTram = null, decimal giamThem = 0, string? ghiChu = null, bool tuDong = false, CancellationToken ct = default)
+        bool quanTri = false, int? soTram = null, decimal giamThem = 0, string? ghiChu = null, bool tuDong = false, string? maGiamGia = null,
+        CancellationToken ct = default)
     {
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, ct);
         if (tenant == null) return ServiceResult<Invoice>.Fail("Không tìm thấy chủ đầu tư.");
@@ -134,6 +135,15 @@ public sealed class BillingService
         if (!quanTri && BillingRules.ParseCycles(s.KyThanhToan).All(c => c.SoThang != soThang))
             return ServiceResult<Invoice>.Fail("Kỳ thanh toán không hợp lệ.");
 
+        Coupon? coupon = null;
+        if (!string.IsNullOrWhiteSpace(maGiamGia))
+        {
+            var ma = CouponRules.Normalize(maGiamGia);
+            coupon = ma == null ? null : await db.Coupons.AsNoTracking().FirstOrDefaultAsync(c => c.Ma == ma, ct);
+            var daTra = await db.Invoices.AnyAsync(i => i.TenantId == tenantId && i.TrangThai == InvoiceStatus.DaThanhToan, ct);
+            if (CouponRules.Problem(coupon, Now, daTra) is { } loi) return ServiceResult<Invoice>.Fail(loi);
+        }
+
         var pending = await db.Invoices.Where(i => i.TenantId == tenantId && (i.TrangThai == InvoiceStatus.ChoThanhToan || i.TrangThai == InvoiceStatus.MotPhan)).ToListAsync(ct);
         if (pending.FirstOrDefault(i => i.DaTra > 0) is { } partial)
             return ServiceResult<Invoice>.Fail($"Hóa đơn {partial.Ma} đã trả một phần, còn thiếu {BillingRules.Money(partial.ConThieu)}. Vui lòng hoàn tất hóa đơn này trước.");
@@ -144,6 +154,13 @@ public sealed class BillingService
         }
 
         var quote = await QuoteAsync(db, tenant, plan, soThang, s, soTram, giamThem, ct);
+        decimal tienGiamMa = 0;
+        if (coupon != null)
+        {
+            // Mã giảm tính trên số tiền đã giảm theo kỳ (trước thuế).
+            tienGiamMa = CouponRules.Discount(coupon, quote.TienTruocGiam - quote.TienGiam);
+            quote = await QuoteAsync(db, tenant, plan, soThang, s, soTram, giamThem + tienGiamMa, ct);
+        }
         var today = Now.Date;
         var invoice = new Invoice
         {
@@ -169,6 +186,8 @@ public sealed class BillingService
             HoaDonMaSoThue = tenant.HoaDonMaSoThue,
             HoaDonDiaChi = tenant.HoaDonDiaChi ?? tenant.DiaChi,
             HoaDonEmail = tenant.HoaDonEmail ?? tenant.Email,
+            MaGiamGia = coupon?.Ma,
+            TienGiamMa = tienGiamMa,
         };
         if (invoice.TongTien <= 0) return ServiceResult<Invoice>.Fail("Số tiền hóa đơn phải lớn hơn 0.");
         db.Invoices.Add(invoice);
@@ -192,7 +211,8 @@ public sealed class BillingService
 
     // ------------------------------------------------------------------ thanh toán
 
-    public sealed record PaymentOutcome(Invoice Invoice, Payment Payment, bool VuaKichHoat, decimal TienThua);
+    /// <param name="NguoiGioiThieu">Chủ đầu tư vừa được thưởng ngày vì đã giới thiệu (để báo tin), nếu có.</param>
+    public sealed record PaymentOutcome(Invoice Invoice, Payment Payment, bool VuaKichHoat, decimal TienThua, Tenant? NguoiGioiThieu = null, int NgayThuong = 0);
 
     /// <summary>
     /// Ghi nhận tiền về cho hóa đơn. Đủ tiền (cho phép thiếu <see cref="BillingSettings.TienThieuChoPhep"/>) → kích hoạt kỳ mới
@@ -228,13 +248,18 @@ public sealed class BillingService
         inv.TrangThai = BillingRules.StatusAfterPayment(inv.TongTien, inv.DaTra, s.TienThieuChoPhep);
 
         var activated = false;
+        Tenant? referrer = null;
         if (inv.TrangThai == InvoiceStatus.DaThanhToan)
         {
             await ActivateAsync(db, inv, nguoi, ct);
             activated = true;
+            if (inv.MaGiamGia != null && await db.Coupons.FirstOrDefaultAsync(c => c.Ma == inv.MaGiamGia, ct) is { } coupon)
+                coupon.DaDung++;
+            referrer = await RewardReferralAsync(db, inv.TenantId, s, ct);
         }
         await db.SaveChangesAsync(ct);
-        return ServiceResult<PaymentOutcome>.Success(new PaymentOutcome(inv, payment, activated, Math.Max(0, inv.DaTra - inv.TongTien)));
+        return ServiceResult<PaymentOutcome>.Success(new PaymentOutcome(inv, payment, activated, Math.Max(0, inv.DaTra - inv.TongTien),
+            referrer, referrer != null ? s.NgayThuongGioiThieu : 0));
     }
 
     private async Task ActivateAsync(AppDbContext db, Invoice inv, string nguoi, CancellationToken ct)
@@ -273,6 +298,30 @@ public sealed class BillingService
         inv.NgayThanhToan = Now;
         if (inv.DaTra > inv.TongTien) note += $" Chuyển thừa {BillingRules.Money(inv.DaTra - inv.TongTien)}.";
         Log(db, tenant, SubscriptionChange.ThanhToan, plan, old, $"Hóa đơn {inv.Ma}: {note}", nguoi, inv.Id);
+    }
+
+    /// <summary>
+    /// Lần trả phí đầu tiên của chủ đầu tư được giới thiệu: tặng <see cref="BillingSettings.NgayThuongGioiThieu"/> ngày cho cả hai bên
+    /// (chỉ một lần). Người giới thiệu đang không giới hạn / ngừng hoạt động thì chỉ người được giới thiệu nhận.
+    /// </summary>
+    private async Task<Tenant?> RewardReferralAsync(AppDbContext db, int tenantId, BillingSettings s, CancellationToken ct)
+    {
+        if (s.NgayThuongGioiThieu <= 0) return null;
+        var t = await db.Tenants.Include(x => x.Plan).FirstAsync(x => x.Id == tenantId, ct);
+        if (t.GioiThieuBoiId is not int refId || t.DaThuongGioiThieu || refId == t.Id) return null;
+        t.DaThuongGioiThieu = true;
+        var days = s.NgayThuongGioiThieu;
+
+        var old = t.HetHan;
+        t.HetHan = SubscriptionRules.CongNgay(t.HetHan, days, Now);
+        Log(db, t, SubscriptionChange.ThuongGioiThieu, t.Plan, old, $"+{days} ngày: được giới thiệu, trả phí lần đầu.", "Hệ thống");
+
+        var r = await db.Tenants.Include(x => x.Plan).FirstOrDefaultAsync(x => x.Id == refId, ct);
+        if (r == null || !r.DangHoatDong || r.HetHan == null) return null;
+        var oldR = r.HetHan;
+        r.HetHan = SubscriptionRules.CongNgay(r.HetHan, days, Now);
+        Log(db, r, SubscriptionChange.ThuongGioiThieu, r.Plan, oldR, $"+{days} ngày: giới thiệu {t.Ten} trả phí lần đầu.", "Hệ thống");
+        return r;
     }
 
     // ------------------------------------------------------------------ dùng thử & điều chỉnh của Super Admin
@@ -364,6 +413,39 @@ public sealed class BillingService
                 ghiChu: "Hóa đơn gia hạn tự động.", ct: ct);
             if (r.Ok) n++;
         }
+        return n;
+    }
+
+    /// <summary>Email nhận thông báo: email xuất hóa đơn → email chủ đầu tư → email tài khoản chủ đầu tư.</summary>
+    public static async Task<string?> OwnerEmailAsync(AppDbContext db, Tenant t, CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(t.HoaDonEmail)) return t.HoaDonEmail;
+        if (!string.IsNullOrWhiteSpace(t.Email)) return t.Email;
+        var ownerRole = await db.Roles.Where(r => r.Name == Roles.ChuDauTu).Select(r => r.Id).FirstOrDefaultAsync(ct);
+        return await db.Users.Where(u => u.TenantId == t.Id && u.Email != null && db.UserRoles.Any(r => r.UserId == u.Id && r.RoleId == ownerRole))
+            .Select(u => u.Email).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>Nhắc gia hạn qua email theo cùng lịch nhắc Zalo (<see cref="SubscriptionRules.NenNhac"/>).</summary>
+    public static async Task<int> EmailRenewalRemindersAsync(AppDbContext db, Email.EmailQueue email, DateTime now, CancellationToken ct = default)
+    {
+        if (!email.Options.Enabled) return 0;
+        var tenants = await db.Tenants.Where(t => t.DangHoatDong && t.HetHan != null).ToListAsync(ct);
+        var n = 0;
+        foreach (var t in tenants)
+        {
+            var a = SubscriptionRules.Evaluate(t.HetHan, t.LaDungThu, now);
+            if (!SubscriptionRules.NenNhac(a)) continue;
+            var den = await OwnerEmailAsync(db, t, ct);
+            var hanhDong = a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói để tiếp tục dùng" : "Gia hạn ngay";
+            if (email.Add(db, den, "nhac-gia-han", $"{t.Ten}: {SubscriptionRules.Describe(a)}", new[]
+                {
+                    $"Xin chào {t.Ten},",
+                    SubscriptionRules.Describe(a),
+                    "Thanh toán bằng mã QR chuyển khoản trong trang Gói dịch vụ — gói kích hoạt ngay khi nhận tiền. Dữ liệu của bạn luôn được giữ.",
+                }, hanhDong, email.Options.Url("/Manage/GoiDichVu"), t.Id)) n++;
+        }
+        await db.SaveChangesAsync(ct);
         return n;
     }
 

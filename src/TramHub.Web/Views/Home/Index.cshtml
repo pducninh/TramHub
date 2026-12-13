@@ -139,15 +139,17 @@
             <div class="col-12 col-lg-5">
                 <div class="owner-cta">
                     <div class="fw-semibold fs-5 mb-2">Đăng ký dùng thử 30 ngày</div>
-                    <p class="small text-secondary">Liên hệ để được tạo tài khoản chủ đầu tư và hướng dẫn đưa trạm lên hệ thống.</p>
+                    <p class="small text-secondary">Tự tạo tài khoản trong 1 phút, không cần thẻ. Cần hỗ trợ thì gọi chúng tôi.</p>
                     <div class="d-grid gap-2">
+                        <a class="btn btn-ev btn-lg" href="/dang-ky"><i class="bi bi-rocket-takeoff"></i> Đăng ký dùng thử miễn phí</a>
+                        <a class="btn btn-outline-ev" href="/bang-gia"><i class="bi bi-tags"></i> Xem bảng giá</a>
                         @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
                         {
-                            <a class="btn btn-ev btn-lg" href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> Gọi @Site.DienThoaiLienHe</a>
+                            <a class="btn btn-outline-secondary" href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> Gọi @Site.DienThoaiLienHe</a>
                         }
                         @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe))
                         {
-                            <a class="btn btn-outline-ev" href="mailto:@Site.EmailLienHe?subject=Đăng ký @Site.Ten"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a>
+                            <a class="btn btn-outline-secondary" href="mailto:@Site.EmailLienHe?subject=Đăng ký @Site.Ten"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a>
                         }
                         <a class="btn btn-outline-secondary" href="/TaiKhoan/DangNhap"><i class="bi bi-box-arrow-in-right"></i> Đã có tài khoản? Đăng nhập</a>
                     </div>

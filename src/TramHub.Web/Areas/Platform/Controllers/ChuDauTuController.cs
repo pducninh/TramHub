@@ -147,65 +147,29 @@ public class ChuDauTuController : Controller
     public IActionResult Create() => View("Form", new TenantFormViewModel());
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TenantFormViewModel vm)
+    public async Task<IActionResult> Create(TenantFormViewModel vm, [FromServices] TenantProvisioner provisioner)
     {
-        var phone = TextNormalizer.Phone(vm.SoDienThoai);
-        if (phone == null) ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0).");
-        if (string.IsNullOrWhiteSpace(vm.MatKhau)) ModelState.AddModelError(nameof(vm.MatKhau), "Vui lòng đặt mật khẩu cho chủ đầu tư.");
-        if (phone != null && await _users.FindByNameAsync(phone) != null)
-            ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại này đã có tài khoản.");
-        var slug = TextNormalizer.Slug(string.IsNullOrWhiteSpace(vm.Slug) ? vm.Ten : vm.Slug);
-        if (string.IsNullOrEmpty(slug))
-            ModelState.AddModelError(nameof(vm.Slug), "Đường dẫn ngắn chỉ gồm chữ thường, số và dấu gạch ngang.");
-        else if (await _db.Tenants.AnyAsync(x => x.Slug == slug))
-            ModelState.AddModelError(nameof(vm.Slug), $"Đường dẫn \"{slug}\" đã được chủ đầu tư khác sử dụng.");
+        var req = new NewTenantRequest
+        {
+            Ten = vm.Ten, Slug = vm.Slug, NguoiLienHe = vm.NguoiLienHe, SoDienThoai = vm.SoDienThoai, MatKhau = vm.MatKhau ?? "",
+            Email = vm.Email, DiaChi = vm.DiaChi,
+            EnableLoyalty = vm.EnableLoyalty, EnablePos = vm.EnablePos, EnableCarWashIoT = vm.EnableCarWashIoT,
+        };
+        foreach (var e in await provisioner.ValidateAsync(req))
+            ModelState.AddModelError(e.Field == nameof(req.MatKhau) ? nameof(vm.MatKhau) : e.Field, e.Field == nameof(req.MatKhau) ? "Vui lòng đặt mật khẩu cho chủ đầu tư." : e.Message);
         if (!ModelState.IsValid) return View("Form", vm);
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        var tenant = new Tenant
+        var r = await provisioner.CreateAsync(req, User.Identity?.Name ?? "");
+        if (!r.Ok)
         {
-            Ten = vm.Ten.Trim(),
-            Slug = slug,
-            NguoiLienHe = vm.NguoiLienHe.Trim(),
-            SoDienThoai = phone,
-            Email = vm.Email?.Trim(),
-            DiaChi = vm.DiaChi?.Trim(),
-            EnableLoyalty = vm.EnableLoyalty,
-            EnablePos = vm.EnablePos,
-            EnableCarWashIoT = vm.EnableCarWashIoT,
-        };
-        _db.Tenants.Add(tenant);
+            ModelState.AddModelError(string.Empty, r.Error!);
+            return View("Form", vm);
+        }
+        var (tenant, owner) = r.Value;
+        _audit.Add("Tạo chủ đầu tư", $"{tenant.Ten} – tài khoản {owner.UserName}", tenant.Id);
         await _db.SaveChangesAsync();
 
-        // Chủ đầu tư mới bắt đầu bằng gói dùng thử (đổi gói ở trang Gói của chủ đầu tư).
-        var trial = await _billing.StartTrialAsync(_db, tenant, User.Identity?.Name ?? "");
-        if (!trial.Ok)
-        {
-            ModelState.AddModelError(string.Empty, trial.Error!);
-            return View("Form", vm); // tx tự hoàn tác khi dispose
-        }
-
-        var owner = new ApplicationUser
-        {
-            UserName = phone,
-            PhoneNumber = phone,
-            Email = vm.Email?.Trim(),
-            HoTen = vm.NguoiLienHe.Trim(),
-            TenantId = tenant.Id,
-        };
-        var result = await _users.CreateAsync(owner, vm.MatKhau!);
-        if (!result.Succeeded)
-        {
-            foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description);
-            return View("Form", vm); // tx tự hoàn tác khi dispose
-        }
-        await _users.AddToRoleAsync(owner, Roles.ChuDauTu);
-
-        _audit.Add("Tạo chủ đầu tư", $"{tenant.Ten} – tài khoản {phone}", tenant.Id);
-        await _db.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        TempData["Success"] = $"Đã tạo chủ đầu tư \"{tenant.Ten}\". Tài khoản đăng nhập: {phone}.";
+        TempData["Success"] = $"Đã tạo chủ đầu tư \"{tenant.Ten}\". Tài khoản đăng nhập: {owner.UserName}.";
         return RedirectToAction(nameof(Index));
     }
 

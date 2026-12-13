@@ -1,0 +1,94 @@
+@model BangGiaViewModel
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Bảng giá cho chủ trạm sạc";
+    ViewData["Description"] = "Giá theo số trạm, trả theo tháng hoặc trả trước để được giảm. Dùng thử miễn phí, không cần thẻ.";
+    var dungThuNgay = Model.DungThu?.SoNgayDungThu ?? 30;
+    var cta = Model.ChoPhepTuDangKy ? "/dang-ky" : "/#chu-tram";
+}
+
+<section class="py-4">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="h2">Bảng giá</h1>
+            <p class="text-secondary mb-2">Tính theo số trạm đang hoạt động. Dùng thử miễn phí @dungThuNgay ngày, đủ tính năng.</p>
+            <a class="btn btn-ev btn-lg px-4" href="@cta">Dùng thử miễn phí</a>
+        </div>
+
+        <div class="row g-3 justify-content-center">
+            @foreach (var p in Model.Plans)
+            {
+                var noiBat = p.Ma == PlanCodes.ChuyenNghiep;
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="card h-100 @(noiBat ? "border-success border-2 shadow-sm" : "")">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <h2 class="h4 mb-1">@p.Ten</h2>
+                                @if (noiBat) { <span class="badge text-bg-success">Phổ biến</span> }
+                            </div>
+                            <p class="text-secondary small">@p.MoTa</p>
+                            @if (p.LienHe)
+                            {
+                                <div class="fs-3 fw-bold mb-1">Báo giá riêng</div>
+                                <div class="small text-secondary mb-3">từ @BillingRules.Money(p.GiaTramThang) / trạm / tháng</div>
+                            }
+                            else
+                            {
+                                <div class="fs-3 fw-bold mb-0">@BillingRules.Money(p.GiaTramThang)</div>
+                                <div class="small text-secondary mb-3">/ trạm / tháng</div>
+                            }
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="bi bi-check-lg text-success"></i> Tích điểm bằng ảnh, đổi quà, mã khuyến mãi</li>
+                                <li><i class="bi bi-check-lg text-success"></i> Trạm hiện trên bản đồ tìm trạm</li>
+                                <li><i class="bi bi-check-lg text-success"></i> @(p.GioiHanPhieuAiTramThang is int ai ? $"{ai:N0} lượt AI đọc phiếu / trạm / tháng" : "Không giới hạn lượt AI đọc phiếu")</li>
+                                <li><i class="bi bi-check-lg text-success"></i> @(p.GioiHanNhanVienTram is int nv ? $"{nv} nhân viên / trạm" : "Không giới hạn nhân viên")</li>
+                                @foreach (var (f, ten) in PlanFeatures.All)
+                                {
+                                    var co = PlanFeatures.Has(p, f);
+                                    <li class="@(co ? "" : "text-secondary text-decoration-line-through")"><i class="bi @(co ? "bi-check-lg text-success" : "bi-x-lg")"></i> @ten</li>
+                                }
+                            </ul>
+                            <div class="mt-auto">
+                                @if (p.LienHe && !string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
+                                {
+                                    <a class="btn btn-outline-ev w-100" href="tel:@Site.DienThoaiLienHe">Gọi tư vấn</a>
+                                }
+                                else
+                                {
+                                    <a class="btn @(noiBat ? "btn-ev" : "btn-outline-ev") w-100" href="@cta">Dùng thử miễn phí</a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="row g-3 mt-2 justify-content-center">
+            <div class="col-12 col-lg-6">
+                <div class="card h-100"><div class="card-body">
+                    <h2 class="h5">Trả trước được giảm</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var c in Model.Cycles)
+                        {
+                            <li class="d-flex justify-content-between border-bottom py-2">
+                                <span>@BillingRules.KyLabel(c.SoThang)</span>
+                                <span class="fw-semibold">@(c.PhanTramGiam > 0 ? $"giảm {c.PhanTramGiam:0.#}%" : "giá gốc")</span>
+                            </li>
+                        }
+                    </ul>
+                </div></div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="card h-100"><div class="card-body small">
+                    <h2 class="h5">Câu hỏi thường gặp</h2>
+                    <p class="mb-2"><strong>Thanh toán thế nào?</strong> Quét mã QR chuyển khoản ngân hàng ngay trong trang quản lý; gói kích hoạt khi tiền về.</p>
+                    <p class="mb-2"><strong>Hết hạn thì sao?</strong> Có 7 ngày ân hạn dùng bình thường, sau đó chuyển sang chỉ xem. Dữ liệu không bị xóa.</p>
+                    <p class="mb-2"><strong>Rửa xe tự động?</strong> Tính thêm @BillingRules.Money(Model.GiaRuaXeKhoangThang) / khoang / tháng khi bật.</p>
+                    <p class="mb-0"><strong>Giá đã gồm thuế?</strong> @(Model.ThueSuatPhanTram > 0 ? $"Chưa gồm thuế GTGT {Model.ThueSuatPhanTram:0.#}%." : "Giá trên là giá thanh toán.")</p>
+                </div></div>
+            </div>
+        </div>
+    </div>
+</section>

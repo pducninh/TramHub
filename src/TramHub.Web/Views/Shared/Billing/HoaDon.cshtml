@@ -93,7 +93,7 @@ else if (inv.TrangThai == InvoiceStatus.DaThanhToan)
         @if (inv.TienGiam > 0)
         {
             <li class="list-group-item d-flex justify-content-between">
-                <span>Giảm giá@(inv.PhanTramGiam > 0 ? $" trả trước {inv.PhanTramGiam:0.##}%" : "")</span>
+                <span>Giảm giá@(inv.PhanTramGiam > 0 ? $" trả trước {inv.PhanTramGiam:0.##}%" : "")@(inv.MaGiamGia != null ? $" + mã {inv.MaGiamGia} ({BillingRules.Money(inv.TienGiamMa)})" : "")</span>
                 <span class="text-danger">-@BillingRules.Money(inv.TienGiam)</span>
             </li>
         }

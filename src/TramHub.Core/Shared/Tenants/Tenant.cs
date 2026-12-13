@@ -43,6 +43,12 @@ public class Tenant
     public string? HoaDonDiaChi { get; set; }
     public string? HoaDonEmail { get; set; }
 
+    // Tự đăng ký & giới thiệu (mã giới thiệu = Slug của chủ đầu tư giới thiệu)
+    public bool TuDangKy { get; set; }
+    public int? GioiThieuBoiId { get; set; }
+    /// <summary>Đã thưởng ngày cho cả hai bên khi chủ đầu tư này trả phí lần đầu.</summary>
+    public bool DaThuongGioiThieu { get; set; }
+
     public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }

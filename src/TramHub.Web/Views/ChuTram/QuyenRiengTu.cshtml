@@ -1,0 +1,39 @@
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Chính sách quyền riêng tư";
+}
+<section class="py-4">
+    <div class="container" style="max-width:760px">
+        <h1 class="h3">Chính sách quyền riêng tư</h1>
+        <p class="text-secondary small">Cách @Site.Ten thu thập và bảo vệ dữ liệu cá nhân, theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.</p>
+
+        <h2 class="h5 mt-4">1. Dữ liệu chúng tôi thu thập</h2>
+        <ul>
+            <li><strong>Khách sạc xe:</strong> số điện thoại, tên (nếu cung cấp), biển số xe (nếu cung cấp), ảnh chụp màn hình phiên sạc, lịch sử điểm và đổi quà, mã Zalo khi nhắn tin với Zalo OA.</li>
+            <li><strong>Chủ trạm và nhân viên:</strong> họ tên, số điện thoại, email, thông tin xuất hóa đơn.</li>
+        </ul>
+
+        <h2 class="h5 mt-4">2. Mục đích</h2>
+        <p>Chỉ để cộng điểm, đổi quà, gửi thông báo liên quan, chống gian lận, xuất hóa đơn và hỗ trợ. Chúng tôi không bán dữ liệu cá nhân.</p>
+
+        <h2 class="h5 mt-4">3. Chia sẻ</h2>
+        <ul>
+            <li>Chủ trạm chỉ thấy dữ liệu khách đã sạc / tích điểm tại trạm của mình.</li>
+            <li>Ảnh phiếu sạc được gửi tới dịch vụ AI để đọc thông tin phiên sạc; ảnh không dùng cho mục đích khác.</li>
+            <li>Tin nhắn gửi qua Zalo theo quy định của Zalo.</li>
+        </ul>
+
+        <h2 class="h5 mt-4">4. Lưu trữ và bảo mật</h2>
+        <p>Ảnh phiếu lưu ngoài thư mục công khai, chỉ người có quyền mới xem được. Mật khẩu và mã OTP được băm, khóa kết nối dịch vụ được mã hóa. Ảnh giới thiệu trạm được xóa thông tin vị trí (EXIF/GPS) trước khi đăng.</p>
+
+        <h2 class="h5 mt-4">5. Quyền của bạn</h2>
+        <p>Bạn có quyền xem, sửa, yêu cầu xóa dữ liệu của mình hoặc rút lại đồng ý. Liên hệ chúng tôi theo thông tin bên dưới; yêu cầu được xử lý trong 72 giờ làm việc.</p>
+
+        <h2 class="h5 mt-4">6. Liên hệ</h2>
+        <p>
+            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe)) { <span>Điện thoại: <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a>. </span> }
+            @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe)) { <span>Email: <a href="mailto:@Site.EmailLienHe">@Site.EmailLienHe</a>.</span> }
+        </p>
+    </div>
+</section>

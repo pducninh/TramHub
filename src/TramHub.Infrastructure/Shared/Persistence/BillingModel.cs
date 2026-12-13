@@ -1,4 +1,5 @@
 using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,7 +11,10 @@ internal sealed class BillingModel :
     IEntityTypeConfiguration<BillingSettings>,
     IEntityTypeConfiguration<Invoice>,
     IEntityTypeConfiguration<Payment>,
-    IEntityTypeConfiguration<SubscriptionHistory>
+    IEntityTypeConfiguration<SubscriptionHistory>,
+    IEntityTypeConfiguration<Coupon>,
+    IEntityTypeConfiguration<BankTransaction>,
+    IEntityTypeConfiguration<EmailMessage>
 {
     public void Configure(EntityTypeBuilder<Plan> e)
     {
@@ -55,6 +59,8 @@ internal sealed class BillingModel :
         e.Property(x => x.HoaDonMaSoThue).HasMaxLength(20).IsUnicode(false);
         e.Property(x => x.HoaDonDiaChi).HasMaxLength(300);
         e.Property(x => x.HoaDonEmail).HasMaxLength(150);
+        e.Property(x => x.MaGiamGia).HasMaxLength(30).IsUnicode(false);
+        e.Property(x => x.TienGiamMa).HasPrecision(14, 0);
         e.Ignore(x => x.ConThieu);
         e.Ignore(x => x.DangCho);
         e.HasIndex(x => new { x.TenantId, x.TrangThai });
@@ -83,5 +89,40 @@ internal sealed class BillingModel :
         e.Property(x => x.GhiChu).HasMaxLength(500);
         e.Property(x => x.NguoiThucHien).HasMaxLength(150);
         e.HasIndex(x => x.TenantId);
+    }
+
+    public void Configure(EntityTypeBuilder<Coupon> e)
+    {
+        e.Property(x => x.Ma).HasMaxLength(CouponRules.MaxLength).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.Ma).IsUnique();
+        e.Property(x => x.MoTa).HasMaxLength(200);
+        e.Property(x => x.PhanTramGiam).HasPrecision(5, 2);
+        e.Property(x => x.SoTienGiam).HasPrecision(14, 0);
+        e.Property(x => x.HetHan).HasColumnType("date");
+        e.Property(x => x.NguoiTao).HasMaxLength(150);
+    }
+
+    public void Configure(EntityTypeBuilder<BankTransaction> e)
+    {
+        e.Property(x => x.Nguon).HasMaxLength(30).IsUnicode(false).IsRequired();
+        e.Property(x => x.MaGiaoDich).HasMaxLength(100).IsUnicode(false).IsRequired();
+        // Nguồn gửi lại webhook (mạng chập chờn) không tạo giao dịch thứ hai.
+        e.HasIndex(x => x.MaGiaoDich).IsUnique();
+        e.Property(x => x.SoTien).HasPrecision(14, 0);
+        e.Property(x => x.NoiDung).HasMaxLength(500);
+        e.Property(x => x.SoTaiKhoan).HasMaxLength(32).IsUnicode(false);
+        e.Property(x => x.MaThamChieu).HasMaxLength(100).IsUnicode(false);
+        e.Property(x => x.MaHoaDon).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.GhiChu).HasMaxLength(500);
+        e.HasIndex(x => x.NhanLuc);
+    }
+
+    public void Configure(EntityTypeBuilder<EmailMessage> e)
+    {
+        e.Property(x => x.Den).HasMaxLength(200).IsRequired();
+        e.Property(x => x.TieuDe).HasMaxLength(200).IsRequired();
+        e.Property(x => x.Loai).HasMaxLength(30).IsUnicode(false);
+        e.Property(x => x.LoiCuoi).HasMaxLength(500);
+        e.HasIndex(x => new { x.GuiLuc, x.SoLanThu });
     }
 }

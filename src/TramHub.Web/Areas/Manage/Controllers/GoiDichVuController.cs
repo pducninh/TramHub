@@ -1,6 +1,8 @@
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -22,9 +24,11 @@ public class GoiDichVuController : Controller
     private readonly BillingService _billing;
     private readonly AuditWriter _audit;
     private readonly SiteOptions _site;
+    private readonly ModuleAccess _modules;
 
-    public GoiDichVuController(AppDbContext db, ITenantContext tenant, BillingService billing, AuditWriter audit, SiteOptions site)
+    public GoiDichVuController(AppDbContext db, ITenantContext tenant, BillingService billing, AuditWriter audit, SiteOptions site, ModuleAccess modules)
     {
+        _modules = modules;
         _db = db;
         _tenant = tenant;
         _billing = billing;
@@ -82,13 +86,24 @@ public class GoiDichVuController : Controller
             CoTaiKhoanNhanTien = settings.CoTaiKhoanNhanTien,
             DienThoaiHoTro = _site.DienThoaiLienHe,
             GoiChon = goi,
+            SuDung = IsOwner ? await UsageAsync(ct) : new(),
+            LinkGioiThieu = IsOwner && settings.NgayThuongGioiThieu > 0 && !string.IsNullOrEmpty(tenant.Slug) ? _site.Url("/dang-ky?gt=" + tenant.Slug) : null,
+            NgayThuongGioiThieu = settings.NgayThuongGioiThieu,
         });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
-    public async Task<IActionResult> TaoHoaDon(int planId, int soThang, CancellationToken ct)
+    private async Task<List<PlanUsageLine>> UsageAsync(CancellationToken ct)
     {
-        var r = await _billing.CreateInvoiceAsync(_db, TenantId, planId, soThang, User.Identity?.Name ?? "", ct: ct);
+        var list = await PlanLimits.UsageAsync(_db, TenantId, ct);
+        if (await _modules.IsEnabledAsync(SourceModule.Loyalty))
+            list.Add(await AiReceiptQuota.UsageAsync(_db, TenantId, DateTime.Now, ct));
+        return list;
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> TaoHoaDon(int planId, int soThang, string? maGiamGia, CancellationToken ct)
+    {
+        var r = await _billing.CreateInvoiceAsync(_db, TenantId, planId, soThang, User.Identity?.Name ?? "", maGiamGia: maGiamGia, ct: ct);
         if (!r.Ok)
         {
             TempData["Error"] = r.Error;

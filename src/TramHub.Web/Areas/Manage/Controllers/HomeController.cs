@@ -114,6 +114,20 @@ public class HomeController : Controller
             };
         }
 
+        if (User.IsInRole(Roles.ChuDauTu) && _db.CurrentTenantId is int tid)
+        {
+            var steps = await Onboarding.StepsAsync(_db, tid, ct);
+            if (steps.Any(s => !s.Xong)) vm.KhoiDau = steps;
+        }
         return View(vm);
+    }
+
+    /// <summary>Hướng dẫn khởi đầu cho chủ trạm mới (trang đầu tiên sau khi tự đăng ký).</summary>
+    [HttpGet("/Manage/BatDau"), Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> BatDau(CancellationToken ct)
+    {
+        if (_db.CurrentTenantId is not int tid) return RedirectToAction(nameof(Index));
+        var ten = await _db.Tenants.Where(t => t.Id == tid).Select(t => t.Ten).FirstAsync(ct);
+        return View(new BatDauViewModel { TenChuDauTu = ten, Steps = await Onboarding.StepsAsync(_db, tid, ct) });
     }
 }

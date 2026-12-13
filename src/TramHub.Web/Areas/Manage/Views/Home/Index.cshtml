@@ -16,6 +16,19 @@
     </div>
 </div>
 
+@if (Model.KhoiDau is { } khoiDau && khoiDau.FirstOrDefault(s => !s.Xong) is { } tiep)
+{
+    <div class="card border-success mb-3">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <div class="flex-grow-1">
+                <div class="fw-semibold"><i class="bi bi-rocket-takeoff text-success"></i> Bắt đầu: @khoiDau.Count(s => s.Xong) / @khoiDau.Count bước</div>
+                <div class="small text-secondary">Bước tiếp theo: @tiep.Ten</div>
+            </div>
+            <a class="btn btn-success" asp-action="BatDau">Tiếp tục</a>
+        </div>
+    </div>
+}
+
 @if (Model.SoTram == 0)
 {
     <div class="alert alert-warning">

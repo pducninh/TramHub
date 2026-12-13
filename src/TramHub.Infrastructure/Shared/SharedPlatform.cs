@@ -22,7 +22,10 @@ public static class SharedPlatform
         services.AddScoped<IStationDirectory, StationDirectory>();
         services.AddScoped<StationPhotoService>();
         services.AddScoped<BillingService>();
+        services.AddScoped<BankReconciler>();
         services.AddHostedService<BillingWorker>();
+        services.AddScoped<Email.EmailQueue>();
+        services.AddHostedService<Email.EmailWorker>();
 
         services.AddSingleton<AiKeyProtector>();
         services.AddHttpClient<GeminiVisionProvider>(c => c.Timeout = TimeSpan.FromSeconds(90));

@@ -121,7 +121,20 @@ public class TichDiemController : Controller
         AiReadResult ai;
         try
         {
-            ai = await _reader.ReadAsync(bytes, kind.Value.Mime, ct);
+            // Chủ đầu tư hết lượt AI của gói trong tháng → bỏ qua AI, khách nhập tay như khi AI không đọc được.
+            var tenantId = tenantScope ?? station?.TenantId;
+            var quotaOk = true;
+            if (tenantId is int qt)
+            {
+                await using var qdb = _dbf.Create();
+                quotaOk = await AiReceiptQuota.AllowedAsync(qdb, qt, DateTime.Now, ct);
+            }
+            if (quotaOk) ai = await _reader.ReadAsync(bytes, kind.Value.Mime, ct);
+            else
+            {
+                _log.LogInformation("Chủ đầu tư {TenantId} hết lượt AI đọc phiếu tháng này", tenantId);
+                ai = new AiReadResult { Success = false };
+            }
         }
         catch (Exception ex)
         {

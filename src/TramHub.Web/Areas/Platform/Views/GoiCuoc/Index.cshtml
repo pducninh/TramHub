@@ -94,6 +94,20 @@
                 <label class="form-label" for="gc">Ghi chú dưới mã QR</label>
                 <input class="form-control" id="gc" name="Settings.GhiChuThanhToan" value="@s.GhiChuThanhToan" maxlength="500" placeholder="VD: Hỗ trợ thanh toán 0982 xxx xxx (8h–21h)" />
             </div>
+            <div class="col-12 col-md-6">
+                <div class="form-check form-switch mt-md-4">
+                    <input class="form-check-input" type="checkbox" role="switch" id="tdk" name="Settings.ChoPhepTuDangKy" value="true" @(s.ChoPhepTuDangKy ? "checked" : "") />
+                    <input type="hidden" name="Settings.ChoPhepTuDangKy" value="false" />
+                    <label class="form-check-label" for="tdk">Cho chủ trạm tự đăng ký dùng thử (/dang-ky)</label>
+                </div>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="ngt">Ngày thưởng giới thiệu (0 = tắt)</label>
+                <input class="form-control" id="ngt" name="Settings.NgayThuongGioiThieu" value="@s.NgayThuongGioiThieu" inputmode="numeric" />
+            </div>
+            <div class="col-12 small text-secondary">
+                <i class="bi bi-lightning-charge"></i> Tự đối soát chuyển khoản: @(Model.WebhookBat ? "ĐANG BẬT" : "đang tắt (đặt Billing:WebhookApiKey trong appsettings)") — webhook SePay: <code>@Model.WebhookUrl</code>
+            </div>
         </div>
     </div>
     <div class="card-footer bg-white">
@@ -101,4 +115,68 @@
     </div>
 </form>
 </div>
+</div>
+
+<h2 class="h5 mt-4 mb-2" id="ma-giam-gia"><i class="bi bi-ticket-perforated text-ev"></i> Mã giảm giá</h2>
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <form asp-action="TaoMaGiamGia" method="post" class="card shadow-sm" data-loading>
+            <div class="card-body row g-2">
+                <div class="col-12">
+                    <label class="form-label" for="cma">Mã</label>
+                    <input class="form-control" id="cma" name="Coupon.Ma" maxlength="30" required placeholder="VD: KHAITRUONG" autocapitalize="characters" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="cmt">Mô tả</label>
+                    <input class="form-control" id="cmt" name="Coupon.MoTa" maxlength="200" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="cpt">Giảm %</label>
+                    <input class="form-control" id="cpt" name="Coupon.PhanTramGiam" value="0" inputmode="decimal" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="cst">Hoặc giảm (đ)</label>
+                    <input class="form-control" id="cst" name="Coupon.SoTienGiam" value="0" inputmode="numeric" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="chh">Hết hạn</label>
+                    <input class="form-control" id="chh" name="Coupon.HetHan" type="date" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="csl">Số lượt tối đa</label>
+                    <input class="form-control" id="csl" name="Coupon.SoLanToiDa" inputmode="numeric" placeholder="Không giới hạn" />
+                </div>
+                <div class="col-12 form-check ms-1">
+                    <input class="form-check-input" type="checkbox" id="cld" name="Coupon.ChiLanDau" value="true" />
+                    <label class="form-check-label" for="cld">Chỉ áp cho lần thanh toán đầu tiên</label>
+                </div>
+            </div>
+            <div class="card-footer bg-white"><button class="btn btn-success w-100"><i class="bi bi-plus-lg"></i> Tạo mã</button></div>
+        </form>
+    </div>
+    <div class="col-12 col-lg-7">
+        @if (Model.Coupons.Count == 0)
+        {
+            <p class="text-secondary">Chưa có mã giảm giá nào.</p>
+        }
+        <div class="list-group">
+            @foreach (var c in Model.Coupons)
+            {
+                <div class="list-group-item d-flex justify-content-between align-items-center gap-2 @(c.DangBat ? "" : "opacity-50")">
+                    <div>
+                        <div class="fw-semibold font-monospace">@c.Ma <span class="badge text-bg-light">@CouponRules.Describe(c)</span></div>
+                        <div class="small text-secondary">
+                            Đã dùng @c.DaDung@(c.SoLanToiDa is int m ? "/" + m : "") lượt
+                            @if (c.HetHan != null) { <span>· hạn @c.HetHan.Value.ToString("dd/MM/yyyy")</span> }
+                            @if (c.ChiLanDau) { <span>· lần đầu</span> }
+                            @if (!string.IsNullOrEmpty(c.MoTa)) { <span>· @c.MoTa</span> }
+                        </div>
+                    </div>
+                    <form asp-action="BatTatMaGiamGia" asp-route-id="@c.Id" method="post">
+                        <button class="btn btn-sm @(c.DangBat ? "btn-outline-danger" : "btn-outline-success")">@(c.DangBat ? "Tắt" : "Bật")</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
 </div>

@@ -3,6 +3,7 @@ using TramHub.Core.Shared.Discovery;
 using TramHub.Core.Shared.Text;
 using TramHub.Core.Shared.Media;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Infrastructure.Shared.Media;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -69,6 +70,8 @@ public class TramController : Controller
         if (await _db.Stations.IgnoreQueryFilters().AnyAsync(s => s.MaTram == code))
             ModelState.AddModelError(nameof(vm.MaTram), "Mã trạm này đã được đăng ký trên hệ thống. Nếu đây là trạm của bạn, vui lòng liên hệ nhà cung cấp dịch vụ.");
         ValidatePublic(vm);
+        if (vm.DangHoatDong && _db.CurrentTenantId is int tid && await PlanLimits.CanAddStationAsync(_db, tid) is { } gioiHan)
+            ModelState.AddModelError(string.Empty, gioiHan);
         if (!ModelState.IsValid) return View("Form", vm);
 
         var st = new Station();
@@ -113,6 +116,8 @@ public class TramController : Controller
                 ModelState.AddModelError(nameof(vm.MaTram), "Mã trạm này đã được đăng ký trên hệ thống.");
         }
         ValidatePublic(vm);
+        if (!s.DangHoatDong && vm.DangHoatDong && await PlanLimits.CanAddStationAsync(_db, s.TenantId) is { } gioiHan)
+            ModelState.AddModelError(string.Empty, gioiHan);
         if (!ModelState.IsValid)
         {
             vm.Anh = await _photos.ListAsync(id);

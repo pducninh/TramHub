@@ -22,6 +22,15 @@ var builder = WebApplication.CreateBuilder(args);
 var site = builder.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 builder.Services.AddSingleton(site);
 
+// Email (mục "Email": SMTP). Để trống Host → không gửi email nào.
+var email = builder.Configuration.GetSection("Email").Get<TramHub.Infrastructure.Shared.Email.EmailOptions>() ?? new();
+email.ThuongHieu = site.Ten;
+email.PublicUrl = site.PublicUrl;
+builder.Services.AddSingleton(email);
+
+// Webhook ngân hàng (mục "Billing"): khóa API do dịch vụ đối soát (SePay…) gửi kèm. Để trống → tắt webhook.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Billing").Get<BankWebhookOptions>() ?? new BankWebhookOptions());
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 
@@ -70,6 +79,8 @@ builder.Services.AddAuthorization(o =>
 builder.Services.AddScoped<StationScope>();
 builder.Services.AddScoped<ModuleAccess>();
 builder.Services.AddScoped<AuditWriter>();
+builder.Services.AddScoped<BillingNotifier>();
+builder.Services.AddScoped<TenantProvisioner>();
 
 // ---- Lưu trữ ngoài wwwroot & khóa mã hóa (khóa AI, mã nháp phiếu) ----
 storageRoot = Path.GetFullPath(builder.Configuration["Storage:Root"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data"));

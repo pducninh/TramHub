@@ -8,6 +8,9 @@ namespace TramHub.Web.Models;
 
 public class DashboardViewModel
 {
+    /// <summary>Các bước khởi đầu (chỉ chủ đầu tư, khi chưa xong hết).</summary>
+    public List<OnboardingStep>? KhoiDau { get; set; }
+
     public int SoTram { get; set; }
     public int PhienHomQua { get; set; }
     public decimal KwhHomQua { get; set; }

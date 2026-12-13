@@ -152,6 +152,10 @@ else
                                         </label>
                                     }
                                 </fieldset>
+                                <details class="mb-2 small">
+                                    <summary class="text-secondary">Có mã giảm giá?</summary>
+                                    <input name="maGiamGia" class="form-control form-control-lg mt-2" placeholder="Nhập mã" autocapitalize="characters" autocomplete="off" maxlength="30" />
+                                </details>
                                 <button class="btn @(isHi ? "btn-success" : "btn-outline-success") btn-lg w-100">
                                     <i class="bi bi-qr-code"></i> @(g.LaGoiHienTai ? "Gia hạn" : "Chọn gói này") & lấy mã QR
                                 </button>
@@ -163,6 +167,41 @@ else
             </div>
         }
     </div>
+
+    @if (Model.SuDung.Count > 0)
+    {
+        <h2 class="h5 mb-2">Mức sử dụng của gói</h2>
+        <div class="card mb-4"><div class="card-body">
+            @foreach (var u in Model.SuDung)
+            {
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small">
+                        <span>@u.Ten</span>
+                        <span class="fw-semibold @(u.Day ? "text-danger" : "")">@u.DaDung.ToString("N0")@(u.GioiHan is int g ? " / " + g.ToString("N0") : "") @u.DonVi</span>
+                    </div>
+                    @if (u.GioiHan != null)
+                    {
+                        <div class="progress" style="height:8px"><div class="progress-bar @(u.Day ? "bg-danger" : u.PhanTram >= 80 ? "bg-warning" : "bg-success")" style="width:@u.PhanTram%"></div></div>
+                    }
+                    else { <div class="small text-secondary">Không giới hạn</div> }
+                </div>
+            }
+            <p class="small text-secondary mb-0">Hết lượt AI trong tháng: khách vẫn gửi phiếu được, chỉ là nhập số kWh bằng tay để nhân viên duyệt.</p>
+        </div></div>
+    }
+
+    @if (Model.LinkGioiThieu != null)
+    {
+        <h2 class="h5 mb-2">Giới thiệu chủ trạm khác</h2>
+        <div class="card mb-4"><div class="card-body">
+            <p class="small mb-2">Khi chủ trạm bạn giới thiệu trả phí lần đầu, <strong>cả hai</strong> được tặng @Model.NgayThuongGioiThieu ngày sử dụng.</p>
+            <div class="input-group">
+                <input class="form-control" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
+                <button type="button" class="btn btn-outline-success" data-copy="@Model.LinkGioiThieu"><i class="bi bi-copy"></i> Chép</button>
+            </div>
+            <div class="small text-secondary mt-1">Mã giới thiệu: <strong>@Model.Tenant.Slug</strong></div>
+        </div></div>
+    }
 
     @* ---- Lịch sử hóa đơn ---- *@
     <div class="d-flex justify-content-between align-items-center mb-2">

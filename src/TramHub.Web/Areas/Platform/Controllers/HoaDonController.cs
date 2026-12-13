@@ -19,14 +19,14 @@ public class HoaDonController : Controller
     private readonly AppDbContext _db;
     private readonly BillingService _billing;
     private readonly AuditWriter _audit;
-    private readonly ZaloOptions _zalo;
+    private readonly BillingNotifier _notify;
 
-    public HoaDonController(AppDbContext db, BillingService billing, AuditWriter audit, ZaloOptions zalo)
+    public HoaDonController(AppDbContext db, BillingService billing, AuditWriter audit, BillingNotifier notify)
     {
         _db = db;
         _billing = billing;
         _audit = audit;
-        _zalo = zalo;
+        _notify = notify;
     }
 
     public async Task<IActionResult> Index(string? trangThai = "cho", string? q = null, CancellationToken ct = default)
@@ -84,9 +84,7 @@ public class HoaDonController : Controller
         }
         var o = r.Value!;
         var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == o.Invoice.TenantId, ct);
-        ZaloNotify.Owners(_db, tenant.Id, ZaloKinds.GiaHan, o.VuaKichHoat
-            ? ZaloText.PaymentConfirmed(o.Invoice.Ma!, amount, o.Invoice.TenGoi, tenant.HetHan ?? DateTime.Today)
-            : ZaloText.PaymentPartial(o.Invoice.Ma!, amount, o.Invoice.ConThieu, _zalo.Url("/Manage/GoiDichVu")));
+        await _notify.PaymentAsync(_db, o, amount, ct);
         _audit.Add("Xác nhận thanh toán", $"{o.Invoice.Ma} – {tenant.Ten} – {BillingRules.Money(amount)}{(maGiaoDich is { Length: > 0 } ? " – GD " + maGiaoDich : "")}", tenant.Id);
         await _db.SaveChangesAsync(ct);
 
@@ -95,6 +93,17 @@ public class HoaDonController : Controller
               + (o.TienThua > 0 ? $" Chuyển thừa {BillingRules.Money(o.TienThua)} — ghi chú để trừ kỳ sau." : "")
             : $"Đã ghi nhận {BillingRules.Money(amount)}. Hóa đơn còn thiếu {BillingRules.Money(o.Invoice.ConThieu)}.";
         return RedirectToAction(nameof(ChiTiet), new { id });
+    }
+
+    /// <summary>Giao dịch ngân hàng báo về qua webhook (mặc định: chỉ những giao dịch chưa khớp được hóa đơn).</summary>
+    public async Task<IActionResult> NganHang(bool tatCa = false, CancellationToken ct = default)
+    {
+        var q = _db.BankTransactions.AsNoTracking().AsQueryable();
+        if (!tatCa)
+            q = q.Where(x => x.KetQua == BankTxResult.KhongThayMa || x.KetQua == BankTxResult.KhongThayHoaDon
+                || x.KetQua == BankTxResult.HoaDonKhongCho || x.KetQua == BankTxResult.Loi);
+        ViewBag.TatCa = tatCa;
+        return View(await q.OrderByDescending(x => x.Id).Take(200).ToListAsync(ct));
     }
 
     [HttpPost, ValidateAntiForgeryToken]

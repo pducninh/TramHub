@@ -59,6 +59,13 @@ internal sealed class BillingWorker : BackgroundService
                 var clock = sp.GetRequiredService<TimeProvider>();
                 await DailyJob.RunOnceAsync(db, "goi-hoa-don-gia-han", clock.GetLocalNow().DateTime,
                     async () => $"Tạo {await billing.CreateRenewalInvoicesAsync(db, stoppingToken)} hóa đơn", stoppingToken);
+                var now = clock.GetLocalNow().DateTime;
+                if (now.Hour is >= 9 and < 21)
+                {
+                    var email = sp.GetRequiredService<Email.EmailQueue>();
+                    await DailyJob.RunOnceAsync(db, "email-nhac-gia-han", now,
+                        async () => $"Gửi {await BillingService.EmailRenewalRemindersAsync(db, email, now, stoppingToken)} email", stoppingToken);
+                }
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {

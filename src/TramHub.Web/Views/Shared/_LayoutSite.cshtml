@@ -52,6 +52,7 @@
                     <li class="nav-item"><a class="nav-link" href="/TichDiem"><i class="bi bi-camera"></i> Tích điểm</a></li>
                     <li class="nav-item"><a class="nav-link" href="/Khach"><i class="bi bi-wallet2"></i> Ví điểm</a></li>
                     <li class="nav-item"><a class="nav-link" href="/#chu-tram"><i class="bi bi-shop"></i> Dành cho chủ trạm</a></li>
+                    <li class="nav-item"><a class="nav-link @(path.StartsWith("/bang-gia") ? "active" : "")" href="/bang-gia"><i class="bi bi-tags"></i> Bảng giá</a></li>
                 </ul>
                 @if (staff)
                 {
@@ -97,6 +98,8 @@
                             <li><a href="mailto:@Site.EmailLienHe"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a></li>
                         }
                         <li><a href="/TaiKhoan/DangNhap">Chủ trạm đăng nhập</a></li>
+                        <li><a href="/dang-ky">Đăng ký dùng thử</a> · <a href="/bang-gia">Bảng giá</a></li>
+                        <li><a href="/dieu-khoan">Điều khoản</a> · <a href="/quyen-rieng-tu">Quyền riêng tư</a></li>
                     </ul>
                 </div>
             </div>

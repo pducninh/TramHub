@@ -26,6 +26,12 @@ public class BillingSettings
     /// <summary>Ghi chú hiện dưới mã QR (VD giờ làm việc, số điện thoại hỗ trợ).</summary>
     public string? GhiChuThanhToan { get; set; }
 
+    /// <summary>Cho chủ trạm tự đăng ký dùng thử ở trang đăng ký công khai.</summary>
+    public bool ChoPhepTuDangKy { get; set; } = true;
+
+    /// <summary>Số ngày tặng cho CẢ người giới thiệu và người được giới thiệu khi người được giới thiệu trả phí lần đầu (0 = tắt).</summary>
+    public int NgayThuongGioiThieu { get; set; } = 30;
+
     public DateTime CapNhatLuc { get; set; } = DateTime.Now;
 
     public bool CoTaiKhoanNhanTien =>
@@ -85,6 +91,10 @@ public class Invoice : ITenantOwned
     public string? HoaDonDiaChi { get; set; }
     public string? HoaDonEmail { get; set; }
 
+    // Mã giảm giá đã áp (ghi lại để đối chiếu; số lượt dùng chỉ tăng khi hóa đơn được thanh toán đủ)
+    public string? MaGiamGia { get; set; }
+    public decimal TienGiamMa { get; set; }
+
     public Tenant? Tenant { get; set; }
     public Plan? Plan { get; set; }
 
@@ -127,6 +137,7 @@ public enum SubscriptionChange
     TangNgay = 4,
     DoiGoi = 5,
     ChuyenDoi = 6,
+    ThuongGioiThieu = 7,
 }
 
 /// <summary>Lịch sử thay đổi gói / hạn dùng (chỉ thêm, không sửa).</summary>
@@ -155,6 +166,7 @@ public static class SubscriptionChanges
         SubscriptionChange.TangNgay => "Tặng ngày sử dụng",
         SubscriptionChange.DoiGoi => "Đổi gói / hạn (quản trị)",
         SubscriptionChange.ChuyenDoi => "Chuyển sang tính phí",
+        SubscriptionChange.ThuongGioiThieu => "Thưởng giới thiệu",
         _ => c.ToString(),
     };
 }

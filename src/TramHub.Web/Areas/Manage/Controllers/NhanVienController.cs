@@ -1,6 +1,7 @@
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Text;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -57,6 +58,7 @@ public class NhanVienController : Controller
         if (phone == null) ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0).");
         else if (await _users.FindByNameAsync(phone) != null) ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại này đã có tài khoản.");
         if (string.IsNullOrWhiteSpace(vm.MatKhau)) ModelState.AddModelError(nameof(vm.MatKhau), "Vui lòng đặt mật khẩu.");
+        if (vm.DangHoatDong && await PlanLimits.CanAddStaffAsync(_db, TenantId) is { } gioiHan) ModelState.AddModelError(string.Empty, gioiHan);
         if (!ModelState.IsValid)
         {
             vm.TatCaTram = await AllStationsAsync();
@@ -103,6 +105,8 @@ public class NhanVienController : Controller
     {
         var u = await FindStaffAsync(id);
         if (u == null) return NotFound();
+        if (!u.DangHoatDong && vm.DangHoatDong && await PlanLimits.CanAddStaffAsync(_db, TenantId) is { } gioiHan)
+            ModelState.AddModelError(string.Empty, gioiHan);
         if (!ModelState.IsValid)
         {
             vm.TatCaTram = await AllStationsAsync();

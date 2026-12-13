@@ -51,6 +51,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<TramHub.Core.Shared.Notifications.EmailMessage> EmailMessages => Set<TramHub.Core.Shared.Notifications.EmailMessage>();
 
     // ---- Module Tích điểm sạc ----
     public DbSet<Charger> Chargers => Set<Charger>();

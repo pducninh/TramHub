@@ -1,0 +1,85 @@
+@model DangKyViewModel
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Đăng ký dùng thử cho chủ trạm";
+    ViewData["Description"] = $"Đăng ký miễn phí {Model.SoNgayDungThu} ngày: đưa trạm sạc lên bản đồ, tích điểm bằng AI, đổi quà qua Zalo.";
+}
+
+<section class="py-4">
+    <div class="container" style="max-width:520px">
+        <h1 class="h3 mb-1">Dùng thử miễn phí @Model.SoNgayDungThu ngày</h1>
+        <p class="text-secondary mb-3">Không cần thẻ, không tự trừ tiền. Hết hạn mà chưa chọn gói thì tài khoản chỉ tạm dừng — dữ liệu vẫn giữ.</p>
+
+        @if (Model.TenNguoiGioiThieu != null)
+        {
+            <div class="alert alert-success py-2"><i class="bi bi-gift"></i> Bạn được <strong>@Model.TenNguoiGioiThieu</strong> giới thiệu — cả hai cùng được tặng thêm ngày dùng khi bạn trả phí lần đầu.</div>
+        }
+
+        <form asp-controller="ChuTram" asp-action="DangKy" method="post" data-loading="Đang tạo tài khoản..." novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="mb-3">
+                <label asp-for="TenDonVi" class="form-label"></label>
+                <input asp-for="TenDonVi" class="form-control form-control-lg" placeholder="VD: Trạm sạc Hồng Thanh" autocomplete="organization" />
+                <span asp-validation-for="TenDonVi" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="HoTen" class="form-label"></label>
+                <input asp-for="HoTen" class="form-control form-control-lg" autocomplete="name" />
+                <span asp-validation-for="HoTen" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="SoDienThoai" class="form-label"></label>
+                <input asp-for="SoDienThoai" type="tel" inputmode="numeric" autocomplete="tel" class="form-control form-control-lg" placeholder="09xxxxxxxx" />
+                <span asp-validation-for="SoDienThoai" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="MatKhau" class="form-label"></label>
+                <input asp-for="MatKhau" class="form-control form-control-lg" autocomplete="new-password" />
+                <div class="form-text">Từ 8 ký tự, có ít nhất 1 chữ số.</div>
+                <span asp-validation-for="MatKhau" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="TinhThanh" class="form-label"></label>
+                <select asp-for="TinhThanh" class="form-select form-select-lg">
+                    <option value="">— Chọn —</option>
+                    @foreach (var p in TramHub.Core.Shared.Discovery.Provinces.All)
+                    {
+                        <option value="@p">@p</option>
+                    }
+                </select>
+                <span asp-validation-for="TinhThanh" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" type="email" inputmode="email" autocomplete="email" class="form-control form-control-lg" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="MaGioiThieu" class="form-label"></label>
+                <input asp-for="MaGioiThieu" class="form-control form-control-lg" autocapitalize="off" />
+                <span asp-validation-for="MaGioiThieu" class="text-danger small"></span>
+            </div>
+            <div class="d-none" aria-hidden="true">
+                <label for="Website">Website</label>
+                <input asp-for="Website" tabindex="-1" autocomplete="off" />
+            </div>
+            <div class="form-check mb-3">
+                <input asp-for="DongY" class="form-check-input" style="width:1.4em;height:1.4em" />
+                <label asp-for="DongY" class="form-check-label ms-1">
+                    Tôi đồng ý với <a href="/dieu-khoan" target="_blank">Điều khoản sử dụng</a> và <a href="/quyen-rieng-tu" target="_blank">Chính sách quyền riêng tư</a>
+                </label>
+                <div><span asp-validation-for="DongY" class="text-danger small"></span></div>
+            </div>
+            <button type="submit" class="btn btn-ev btn-lg w-100">Tạo tài khoản dùng thử</button>
+        </form>
+
+        <p class="text-center mt-3 mb-1"><a href="/bang-gia">Xem bảng giá</a> · <a href="/TaiKhoan/DangNhap">Đã có tài khoản? Đăng nhập</a></p>
+        @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
+        {
+            <p class="text-center small text-secondary">Cần hỗ trợ? Gọi <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a></p>
+        }
+    </div>
+</section>
+
+@section Scripts { <script src="~/js/site.js" asp-append-version="true"></script> }

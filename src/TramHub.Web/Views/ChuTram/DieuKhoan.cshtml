@@ -1,0 +1,47 @@
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Điều khoản sử dụng";
+}
+<section class="py-4">
+    <div class="container" style="max-width:760px">
+        <h1 class="h3">Điều khoản sử dụng dịch vụ @Site.Ten</h1>
+        <p class="text-secondary small">Áp dụng cho chủ trạm (chủ đầu tư) và nhân viên dùng phần mềm quản lý tại @Site.Host.</p>
+
+        <h2 class="h5 mt-4">1. Dịch vụ</h2>
+        <p>@Site.Ten cung cấp phần mềm trên nền web để chủ trạm sạc quản lý trạm, tích điểm và đổi quà cho khách, kết nối Zalo OA, và các module bán kèm (rửa xe tự động, bán hàng) khi được bật.</p>
+
+        <h2 class="h5 mt-4">2. Tài khoản</h2>
+        <ul>
+            <li>Bạn chịu trách nhiệm giữ bí mật mật khẩu và mọi thao tác của tài khoản chủ trạm, tài khoản nhân viên do bạn tạo.</li>
+            <li>Thông tin đăng ký phải đúng sự thật. Mỗi số điện thoại chỉ đăng ký một tài khoản dùng thử.</li>
+        </ul>
+
+        <h2 class="h5 mt-4">3. Dùng thử, phí dịch vụ và gia hạn</h2>
+        <ul>
+            <li>Tài khoản mới được dùng thử miễn phí theo thời hạn ghi ở trang Bảng giá. Không tự động trừ tiền.</li>
+            <li>Phí tính theo gói và số trạm đang hoạt động, trả trước theo kỳ bằng chuyển khoản. Gói kích hoạt khi tiền về đúng nội dung hóa đơn.</li>
+            <li>Hết hạn: 7 ngày ân hạn dùng bình thường; sau đó tài khoản chuyển sang chỉ xem (khách vẫn gửi được phiếu nhưng tạm dừng đổi quà); quá 90 ngày nữa thì tạm ngưng, trạm ẩn khỏi trang tìm trạm. Thanh toán bất kỳ lúc nào để dùng lại, dữ liệu được giữ.</li>
+            <li>Phí đã thanh toán không hoàn lại, trừ khi dịch vụ ngừng hoạt động do lỗi của chúng tôi.</li>
+        </ul>
+
+        <h2 class="h5 mt-4">4. Dữ liệu và trách nhiệm của chủ trạm</h2>
+        <ul>
+            <li>Dữ liệu bạn nhập (phiên sạc, khách hàng, quà tặng) thuộc về bạn. Bạn chịu trách nhiệm về chương trình tích điểm, quà tặng và cam kết với khách của trạm.</li>
+            <li>Không dùng dịch vụ để gửi tin rác, lừa đảo, hay thu thập dữ liệu trái phép.</li>
+        </ul>
+
+        <h2 class="h5 mt-4">5. Giới hạn trách nhiệm</h2>
+        <p>Chúng tôi cố gắng duy trì dịch vụ liên tục và sao lưu dữ liệu hằng ngày, nhưng không chịu trách nhiệm với thiệt hại gián tiếp do gián đoạn từ nhà cung cấp bên thứ ba (Zalo, ngân hàng, dịch vụ AI, nhà cung cấp máy chủ).</p>
+
+        <h2 class="h5 mt-4">6. Thay đổi điều khoản</h2>
+        <p>Điều khoản có thể được cập nhật; thay đổi quan trọng sẽ được báo trước qua Zalo hoặc email ít nhất 15 ngày.</p>
+
+        <h2 class="h5 mt-4">7. Liên hệ</h2>
+        <p>
+            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe)) { <span>Điện thoại: <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a>. </span> }
+            @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe)) { <span>Email: <a href="mailto:@Site.EmailLienHe">@Site.EmailLienHe</a>.</span> }
+        </p>
+        <p class="small text-secondary">Xem thêm <a href="/quyen-rieng-tu">Chính sách quyền riêng tư</a>.</p>
+    </div>
+</section>

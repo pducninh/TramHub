@@ -274,6 +274,13 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Có các trang `/Manage/GoiDichVu` (VietQR) và `/Platform/TongQuan`, `/Platform/HoaDon`, `/Platform/GoiCuoc`, `/Platform/ChuDauTu/Goi/{id}`.
   - Hằng ngày hệ thống tự tạo hóa đơn gia hạn (`BillingWorker`) và gửi nhắc gia hạn qua Zalo (`ZaloDailyJobs`).
   - Chủ đầu tư đang có được chuyển sang gói Chuyên nghiệp, tặng 60 ngày.
+- **5B — xong 13/12/2026**
+  - Tự đăng ký `/dang-ky` + dùng thử tự động, trang `/Manage/BatDau` 6 bước, `/bang-gia`, điều khoản & quyền riêng tư (bản mẫu — cần rà pháp lý).
+  - Tự đối soát chuyển khoản qua webhook SePay (`/webhook/ngan-hang`), giao dịch không khớp xem ở `/Platform/HoaDon/NganHang`.
+  - Email SMTP (chào mừng, thanh toán, nhắc gia hạn) — bật bằng mục `Email` trong appsettings.
+  - Giới hạn gói: trạm, nhân viên, lượt AI đọc phiếu / tháng (hết lượt thì khách nhập tay); mã giảm giá; giới thiệu chủ trạm (+30 ngày cả hai bên).
+  - Migration `TuPhucVu`, kịch bản SQL `docs/sql/2026-12-13-TuPhucVu.sql`.
+  - **Việc của chủ sản phẩm trước khi bật:** đăng ký SePay (hoặc dịch vụ tương tự) cho tài khoản nhận tiền, đặt `Billing:WebhookApiKey`; tạo hộp thư gửi (VD Zoho/Google Workspace) và điền mục `Email`.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

@@ -2,6 +2,7 @@ using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Shared.Fleet;
 using Microsoft.EntityFrameworkCore;
 
 namespace TramHub.Infrastructure.Loyalty;
@@ -46,17 +47,21 @@ public static class ClaimReconciler
             .Where(r => r.TenantId == tenantId && r.DangBat)
             .ToListAsync(ct);
 
+        // Hệ số doanh nghiệp tính tại lúc cộng điểm (chủ trạm thêm tài xế sau khi khách gửi phiếu vẫn được hưởng).
+        var heSoTheoKhach = await FleetLookup.MultipliersAsync(db, tenantId, pending.Select(c => c.CustomerId).Distinct().ToList(), ct);
+
         var now = DateTime.Now;
         foreach (var c in pending)
         {
             if (byId.TryGetValue(c.MaPhien, out var s) && s.StationId == c.StationId)
             {
                 c.SessionId = s.Id;
-                var issues = ClaimRules.CompareWithSession(c.AnhKwh, c.AnhBatDau, new SessionFacts(s.Id, s.BatDau, s.Kwh, s.KetThuc));
+                var issues = ClaimRules.CompareWithSession(c.AnhKwh, c.AnhBatDau, new SessionFacts(s.Id, s.BatDau, s.Kwh, s.KetThuc, s.ThieuKwh));
                 if (c.TrangThai != ClaimStatus.CanXemLai && issues.Count == 0)
                 {
                     c.TrangThai = ClaimStatus.DaXacNhan;
-                    c.DiemCong = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rateRules, s.StationId);
+                    c.HeSoDiem = heSoTheoKhach.GetValueOrDefault(c.CustomerId, 1m);
+                    c.DiemCong = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rateRules, s.StationId, c.HeSoDiem);
                     c.NgayXuLy = now;
                     c.NguoiXuLyTen = "Tự động (đối soát Excel)";
                     ClaimCredit.Add(db, c, c.DiemCong.Value);

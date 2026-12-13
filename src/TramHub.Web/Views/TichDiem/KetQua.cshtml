@@ -36,7 +36,9 @@ else
                 <p class="mb-0 text-secondary">
                     @(Model.TrangThai == ClaimStatus.CanXemLai
                         ? "Phiếu sẽ được nhân viên trạm kiểm tra lại trước khi cộng điểm."
-                        : "Điểm có hiệu lực sau khi trạm đối soát dữ liệu (thường trong 1–2 ngày).")
+                        : Model.PhienSacHomNay
+                            ? "VinFast thường cập nhật dữ liệu chính xác sau khi hết ngày. Phiếu sẽ được đối soát khi có dữ liệu, dự kiến từ ngày mai."
+                            : "Điểm có hiệu lực sau khi trạm đối soát dữ liệu (thường trong 1–2 ngày).")
                 </p>
             }
             <div class="small text-secondary mt-2">

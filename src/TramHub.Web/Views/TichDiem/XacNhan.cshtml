@@ -17,7 +17,14 @@
     <div class="alert alert-warning">
         <i class="bi bi-info-circle"></i>
         @(Model.KhongCoKhoaAi ? "Hệ thống đọc ảnh tự động đang tạm ngưng." : "Hệ thống chưa đọc được ảnh.")
-        Vui lòng nhập thông tin theo đúng ảnh — phiếu sẽ được nhân viên kiểm tra lại trước khi cộng điểm.
+        Mã dịch vụ 24 ký tự giúp tìm đúng phiên; nhập thông tin theo ảnh để nhân viên kiểm tra trước khi cộng điểm.
+    </div>
+}
+else if (!Model.AiDocDuocMaPhien)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-info-circle"></i>
+        Hệ thống đã đọc được một phần ảnh nhưng chưa nhận ra mã dịch vụ. Vui lòng nhập mã 24 ký tự trên ảnh; các thông tin đã đọc được sẽ điền sẵn.
     </div>
 }
 
@@ -35,10 +42,7 @@
                         <div class="text-secondary small">Hệ thống sẽ tạo tài khoản tích điểm cho số này khi bạn gửi phiếu.</div>
                     </div>
                 </div>
-                <div class="row g-2 mt-2">
-                    <div class="col-7"><input class="form-control" asp-for="HoTen" placeholder="Họ tên (không bắt buộc)" /></div>
-                    <div class="col-5"><input class="form-control" asp-for="BienSo" placeholder="Biển số xe" /></div>
-                </div>
+                <input class="form-control form-control-lg mt-2" asp-for="HoTen" placeholder="Họ tên (không bắt buộc)" autocomplete="name" />
             }
             else
             {
@@ -63,6 +67,31 @@
     </div>
 
     <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <label class="form-label fw-semibold mb-1" for="BienSo"><i class="bi bi-car-front text-success"></i> Xe sạc lần này</label>
+            @if (Model.XeDaDung.Count > 0)
+            {
+                <div class="plate-chips mb-2" role="group" aria-label="Chọn xe đã dùng">
+                    @foreach (var p in Model.XeDaDung)
+                    {
+                        <button type="button" class="plate-chip" data-plate-chip="@p" data-plate-target="#BienSo" aria-pressed="false">
+                            <i class="bi bi-check2"></i>@p
+                        </button>
+                    }
+                </div>
+            }
+            <input class="form-control form-control-lg plate-input" asp-for="BienSo" data-plate
+                   value="@(Model.BienSo ?? Model.XeDaDung.FirstOrDefault())"
+                   placeholder="VD 51K-123.45 (không bắt buộc)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" />
+            <div class="form-text">
+                @(Model.XeDaDung.Count > 0
+                    ? "Đổi xe? Bấm chọn xe khác hoặc gõ biển số mới."
+                    : "Ghi biển số giúp trạm biết xe nào sạc, nhớ cho lần sau.")
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
         <div class="card-header bg-white fw-semibold d-flex justify-content-between">
             <span>Thông tin trên ảnh</span>
             @if (Model.TenTram != null) { <span class="small text-success"><i class="bi bi-geo-alt"></i> @Model.TenTram</span> }
@@ -73,8 +102,13 @@
                 <p class="small text-secondary mb-2">Kiểm tra lại; chỉ sửa khi hệ thống đọc sai (phiếu sửa tay sẽ được nhân viên xem lại).</p>
             }
             <div class="mb-2">
-                <label class="form-label small mb-0" asp-for="MaPhien">Mã dịch vụ (24 ký tự)</label>
+                <label class="form-label small mb-0" asp-for="MaPhien">@(Model.AiDocDuocMaPhien ? "Mã dịch vụ đã được AI đọc" : "Mã dịch vụ (24 ký tự)")</label>
                 <input class="form-control font-mono" asp-for="MaPhien" autocomplete="off" spellcheck="false" required />
+                <div class="form-text">
+                    @(Model.AiDocDuocMaPhien
+                        ? "Đã điền sẵn — không cần nhập lại. Chỉ sửa nếu mã trên ảnh khác."
+                        : "Mã này giúp tìm đúng phiên trong dữ liệu VinFast; nhập nguyên 24 ký tự trên ảnh.")
+                </div>
             </div>
             <div class="row g-2 mb-2">
                 <div class="col-12 col-sm-5">
@@ -108,8 +142,14 @@
     </div>
 
     <div class="alert alert-info">
-        <i class="bi bi-star-fill text-warning"></i> Điểm dự kiến: <strong>@Model.DiemUocTinh.ToString("N0") điểm</strong>.
-        Điểm có hiệu lực sau khi đối soát với dữ liệu của trạm.
+        @if (Model.CoTheUocTinhDiem)
+        {
+            <i class="bi bi-star-fill text-warning"></i> <span>Điểm dự kiến theo cấu hình trạm: <strong>@Model.DiemUocTinh.ToString("N0") điểm</strong>@if (Model.HeSoDiem > 1) {<text> <span class="badge text-bg-success">thưởng tài xế doanh nghiệp ×@Model.HeSoDiem.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))</span></text>}. Điểm chính thức được xác nhận sau khi đối soát dữ liệu VinFast.</span>
+        }
+        else
+        {
+            <i class="bi bi-info-circle"></i> <span>Điểm chính thức được tính theo giờ sạc và cấu hình của trạm sau khi đối soát dữ liệu VinFast.</span>
+        }
     </div>
 
     <button type="submit" formaction="/TichDiem/XacNhan" class="btn btn-success btn-lg w-100">

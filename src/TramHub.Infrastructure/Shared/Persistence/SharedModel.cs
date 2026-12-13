@@ -1,4 +1,5 @@
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -20,7 +21,11 @@ internal sealed class SharedModel :
     IEntityTypeConfiguration<CustomerOtp>,
     IEntityTypeConfiguration<AiKey>,
     IEntityTypeConfiguration<PointLedger>,
-    IEntityTypeConfiguration<PointHold>
+    IEntityTypeConfiguration<PointHold>,
+    IEntityTypeConfiguration<CustomerVehicle>,
+    IEntityTypeConfiguration<FleetCompany>,
+    IEntityTypeConfiguration<FleetVehicle>,
+    IEntityTypeConfiguration<FleetDriver>
 {
     public void Configure(EntityTypeBuilder<Tenant> e)
     {
@@ -132,5 +137,44 @@ internal sealed class SharedModel :
         e.HasIndex(x => new { x.SourceModule, x.ReferenceId }).IsUnique();
         e.HasIndex(x => new { x.CustomerId, x.TenantId, x.TrangThai });
         e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    /// <summary>Xe của khách: toàn nền tảng như Customer; mỗi khách tối đa vài xe, không trùng biển số.</summary>
+    public void Configure(EntityTypeBuilder<CustomerVehicle> e)
+    {
+        e.Property(x => x.BienSo).HasMaxLength(VehiclePlate.MaxLength).IsUnicode(false).IsRequired();
+        e.HasIndex(x => new { x.CustomerId, x.BienSo }).IsUnique();
+        e.HasIndex(x => x.BienSo);
+        e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<FleetCompany> e)
+    {
+        e.Property(x => x.Ten).HasMaxLength(150).IsRequired();
+        e.Property(x => x.MaSoThue).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.NguoiLienHe).HasMaxLength(100);
+        e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false);
+        e.Property(x => x.Email).HasMaxLength(150);
+        e.Property(x => x.GhiChu).HasMaxLength(500);
+        e.Property(x => x.HeSoDiem).HasPrecision(4, 2).HasDefaultValue(1m);
+        e.HasIndex(x => new { x.TenantId, x.Ten });
+        e.HasMany(x => x.Vehicles).WithOne(x => x.FleetCompany).HasForeignKey(x => x.FleetCompanyId).OnDelete(DeleteBehavior.Cascade);
+        e.HasMany(x => x.Drivers).WithOne(x => x.FleetCompany).HasForeignKey(x => x.FleetCompanyId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <summary>Một biển số chỉ thuộc một doanh nghiệp trong cùng chủ đầu tư.</summary>
+    public void Configure(EntityTypeBuilder<FleetVehicle> e)
+    {
+        e.Property(x => x.BienSo).HasMaxLength(VehiclePlate.MaxLength).IsUnicode(false).IsRequired();
+        e.Property(x => x.GhiChu).HasMaxLength(100);
+        e.HasIndex(x => new { x.TenantId, x.BienSo }).IsUnique();
+    }
+
+    /// <summary>Một SĐT tài xế chỉ thuộc một doanh nghiệp trong cùng chủ đầu tư.</summary>
+    public void Configure(EntityTypeBuilder<FleetDriver> e)
+    {
+        e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false).IsRequired();
+        e.Property(x => x.HoTen).HasMaxLength(100);
+        e.HasIndex(x => new { x.TenantId, x.SoDienThoai }).IsUnique();
     }
 }

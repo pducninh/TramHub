@@ -170,7 +170,45 @@ public class KhachController : Controller
         vm.TenChuDauTu = await db.Tenants.Where(t => tids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten);
         vm.ZaloDaLienKet = await _zaloLinks.LinkedOaNamesAsync(Me, null);
         vm.MaLienKetZalo = TempData["MaLienKetZalo"] as string;
+        vm.Xe = await CustomerVehicles.ListAsync(db, Me);
         return View(vm);
+    }
+
+    // ---------------- Xe của tôi ----------------
+
+    /// <summary>Thêm xe mới hoặc chọn xe đã có làm "xe đang dùng" (phiếu không ghi biển số sẽ gắn xe này).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DungXe(string? bienSo, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var c = await db.Customers.FirstAsync(x => x.Id == Me, ct);
+        var r = await CustomerVehicles.UseAsync(db, c, bienSo, DateTime.Now, boXeCuNhat: false, ct);
+        switch (r)
+        {
+            case VehicleUseResult.KhongHopLe:
+                TempData["Error"] = "Biển số chưa đúng. Ghi như trên biển xe, VD 51K-123.45.";
+                break;
+            case VehicleUseResult.QuaGioiHan:
+                TempData["Error"] = $"Bạn đã lưu đủ {CustomerVehicle.ToiDaMoiKhach} xe. Xóa bớt một xe rồi thêm lại.";
+                break;
+            default:
+                await db.SaveChangesAsync(ct);
+                TempData["Success"] = $"Đang dùng xe {c.BienSo}.";
+                break;
+        }
+        return RedirectToAction(nameof(Index), null, "xe");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> XoaXe(string? bienSo, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        if (await CustomerVehicles.RemoveAsync(db, Me, bienSo, ct))
+        {
+            await db.SaveChangesAsync(ct);
+            TempData["Success"] = "Đã xóa xe khỏi danh sách.";
+        }
+        return RedirectToAction(nameof(Index), null, "xe");
     }
 
     /// <summary>Ảnh phiếu của chính khách.</summary>

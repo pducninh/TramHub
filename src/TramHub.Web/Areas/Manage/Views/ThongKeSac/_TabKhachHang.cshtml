@@ -1,0 +1,127 @@
+@using System.Text.Json
+@using TramHub.Core.Shared.Fleet
+@model ChargingStatsViewModel
+@{
+    var k = Model.KhachHang!;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var chart = JsonSerializer.Serialize(new
+    {
+        labels = k.TheoNgay.Select(d => d.Ngay.ToString("dd/MM")),
+        unit = "phiên",
+        datasets = new object[]
+        {
+            new { label = "Tổng phiên sạc", data = k.TheoNgay.Select(d => d.TongPhien), color = "#257de0" },
+            new { label = "Phiên có tích điểm", data = k.TheoNgay.Select(d => d.PhienTichDiem), color = "#f47230" },
+        },
+    });
+}
+
+<div class="stats-pane">
+    <p class="small text-secondary mb-3">
+        <i class="bi bi-info-circle"></i> Chỉ tính phiên khách đã gửi phiếu và khớp dữ liệu V-Green — phiên không gửi phiếu thì chưa biết khách là ai.
+    </p>
+
+    <div class="row g-2 g-md-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Phiên có tích điểm</div>
+            <div class="value">@k.TyLeTichDiemPhanTram.ToString("0.#", vi)%</div>
+            <div class="small text-secondary">@k.PhienTichDiem.ToString("N0") / @k.TongPhien.ToString("N0") phiên@(k.PhieuDangCho > 0 ? $" · {k.PhieuDangCho} phiếu chờ" : "")</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Khách tích điểm</div>
+            <div class="value">@k.SoKhach.ToString("N0")</div>
+            <div class="small text-secondary">@k.KhachMoi mới · @k.KhachCu khách cũ</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Khách sạc ≥ 2 lần</div>
+            <div class="value">@k.TyLeQuayLaiPhanTram.ToString("0.#", vi)%</div>
+            <div class="small text-secondary">@k.PhienMoiKhach.ToString("0.#", vi) phiên/khách@(k.KhoangCachSacTrungBinhNgay is double g ? $" · {g.ToString("0.#", vi)} ngày/lần" : "")</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Điểm khách đang giữ</div>
+            <div class="value">@k.Diem.DiemTon.ToString("N0")</div>
+            <div class="small text-secondary">@k.Diem.SoViCoDiem.ToString("N0") ví có điểm</div>
+        </div></div></div>
+    </div>
+
+    <partial name="_GoiY" model="k.GoiY" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Phiên sạc và phiên có tích điểm theo ngày</div>
+                <div class="card-body">
+                    <div style="height:260px"><canvas data-chart="@chart" role="img" aria-label="Biểu đồ cột: tổng phiên sạc và phiên có tích điểm theo từng ngày trong kỳ"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Điểm trong kỳ</div>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between"><span>Điểm đã cộng</span><strong>+@k.Diem.DiemPhatTrongKy.ToString("N0")</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Điểm khách đã đổi</span><strong>−@k.Diem.DiemDoiTrongKy.ToString("N0")</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Điểm hoàn lại</span><strong>+@k.Diem.DiemHoanTrongKy.ToString("N0")</strong></li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>Tỷ lệ đổi / cộng</span>
+                        <strong>@(k.Diem.DiemPhatTrongKy == 0 ? "—" : (100d * k.Diem.DiemDoiTrongKy / k.Diem.DiemPhatTrongKy).ToString("0.#", vi) + "%")</strong>
+                    </li>
+                </ul>
+                <div class="card-body pt-2 small text-secondary">Điểm tồn là "nợ" quà của trạm với khách — đổi càng nhiều thì khách càng gắn bó.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-trophy text-warning"></i> Khách sạc nhiều nhất</div>
+                @if (k.TopKhach.Count == 0)
+                {
+                    <div class="card-body small text-secondary">Chưa có phiếu tích điểm khớp phiên trong kỳ.</div>
+                }
+                <div class="list-group list-group-flush">
+                    @for (var i = 0; i < k.TopKhach.Count; i++)
+                    {
+                        var x = k.TopKhach[i];
+                        <div class="list-group-item d-flex align-items-center gap-2 py-2">
+                            <span class="rank-dot">@(i + 1)</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="text-truncate">@(x.HoTen ?? "Khách") <a class="small" href="tel:@x.SoDienThoai">@x.SoDienThoai</a></div>
+                                <div class="small text-secondary">
+                                    @x.SoPhien lượt · @x.Kwh.ToString("N0") kWh · @x.TongTien.ToString("N0")đ
+                                    @if (x.BienSo != null) { <span class="plate-badge ms-1 small">@VehiclePlate.Format(x.BienSo)</span> }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-hourglass-split text-danger"></i> Khách quen lâu chưa quay lại</div>
+                @if (k.KhachVangLau.Count == 0)
+                {
+                    <div class="card-body small text-secondary">Không có khách quen nào vắng 30–180 ngày.</div>
+                }
+                else
+                {
+                    <div class="card-body py-2 small text-secondary">Từng sạc từ 2 lần, đã @CustomerStats.SoNgayVang–@CustomerStats.SoNgayVangToiDa ngày chưa quay lại — nên nhắn mời kèm ưu đãi.</div>
+                }
+                <div class="list-group list-group-flush">
+                    @foreach (var x in k.KhachVangLau)
+                    {
+                        <div class="list-group-item d-flex align-items-center gap-2 py-2">
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="text-truncate">@(x.HoTen ?? "Khách") <a class="small" href="tel:@x.SoDienThoai">@x.SoDienThoai</a></div>
+                                <div class="small text-secondary">@x.SoPhienTong lượt · @x.KwhTong.ToString("N0") kWh · lần cuối @x.LanCuoi.ToString("dd/MM/yyyy")</div>
+                            </div>
+                            <span class="badge text-bg-danger-subtle text-danger-emphasis text-nowrap">@x.SoNgayVang ngày</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

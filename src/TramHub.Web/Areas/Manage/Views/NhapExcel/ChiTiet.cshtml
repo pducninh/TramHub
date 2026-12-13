@@ -7,10 +7,16 @@
 <p class="text-secondary">@Model.TenFile · @Model.ThoiGian.ToString("dd/MM/yyyy HH:mm") · @Model.NguoiNhapTen</p>
 <p>Mới <b>@Model.SoMoi</b> · Đã có <b>@Model.SoTrung</b> · Lỗi <b>@Model.SoLoi</b></p>
 
+<div class="alert alert-info">
+    Lần nhập mới ghi số dòng Excel và nguyên nhân; cảnh báo là thông tin bổ sung.
+    Với lần nhập cũ chưa lưu số dòng, hãy nhập lại cùng file để xem chi tiết — phiên đã có sẽ được bỏ qua, không tạo trùng.
+</div>
+
 <ul class="list-group small mb-3">
     @foreach (var line in (Model.ChiTiet ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
     {
-        <li class="list-group-item">@line</li>
+        var isError = line.StartsWith("Lỗi:", StringComparison.Ordinal);
+        <li class="list-group-item @(isError ? "list-group-item-danger" : "")">@line</li>
     }
 </ul>
 <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a>

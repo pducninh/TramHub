@@ -12,6 +12,8 @@ public class LandingViewModel
     public IReadOnlyList<ProvinceCount> TheoTinh { get; init; } = [];
     /// <summary>Danh sách in sẵn trong HTML (máy tìm kiếm đọc được, trình duyệt chặn JS vẫn thấy).</summary>
     public IReadOnlyList<PublicStation> Tram { get; init; } = [];
+    /// <summary>Số trạm có dịch vụ tích điểm & đổi quà.</summary>
+    public int SoTramTichDiem { get; init; }
 }
 
 public class TimTramViewModel
@@ -29,6 +31,8 @@ public class TramCongKhaiViewModel
     public PublicStation Tram { get; init; } = null!;
     public IReadOnlyList<Reward> Qua { get; init; } = [];
     public IReadOnlyList<StationHit> GanDo { get; init; } = [];
+    /// <summary>Khung giờ tính điểm đang bật áp cho trạm này (chung chủ đầu tư hoặc riêng trạm).</summary>
+    public IReadOnlyList<PointRateRule> KhungGio { get; init; } = [];
 }
 
 /// <summary>Bản ghi trạm trả cho bản đồ / ô tìm kiếm (JSON). Chỉ thông tin công khai.</summary>

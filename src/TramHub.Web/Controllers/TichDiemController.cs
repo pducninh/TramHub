@@ -4,6 +4,8 @@ using System.Text.Json;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Text;
+using TramHub.Core.Shared.Fleet;
+using TramHub.Infrastructure.Shared.Fleet;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Shared;
@@ -56,6 +58,7 @@ public class TichDiemController : Controller
             {
                 vm.MaTram = st.MaTram;
                 vm.TenTram = st.TenTram;
+                vm.KhungGioUuDai = await LoadPointRateRulesAsync(st);
             }
         }
         return View(vm);
@@ -67,11 +70,27 @@ public class TichDiemController : Controller
     {
         var slug = string.IsNullOrWhiteSpace(tenantSlug) ? null : TextNormalizer.Slug(tenantSlug);
         var form = new GuiPhieuViewModel { SoDienThoai = soDienThoai, MaTram = maTram };
+        int? tenantScope = null;
+        if (slug != null)
+        {
+            await using var db = _dbf.Create();
+            tenantScope = await db.Tenants.AsNoTracking()
+                .Where(t => t.Slug == slug && t.DangHoatDong)
+                .Select(t => (int?)t.Id)
+                .FirstOrDefaultAsync(ct);
+            if (tenantScope == null)
+                return GuiLoi(form, "Trang tích điểm này không còn hoạt động. Vui lòng liên hệ trạm.", slug);
+        }
+
         Station? station = null;
         if (!string.IsNullOrWhiteSpace(maTram))
         {
             station = await FindStationByCodeAsync(maTram);
             form.TenTram = station?.TenTram;
+            if (station != null && tenantScope is int tid && station.TenantId != tid)
+                return GuiLoi(form, "Trạm đã chọn không thuộc chương trình tích điểm này.", slug);
+            if (station != null)
+                form.KhungGioUuDai = await LoadPointRateRulesAsync(station);
         }
 
         var phone = TextNormalizer.Phone(soDienThoai);
@@ -133,6 +152,7 @@ public class TichDiemController : Controller
             Sha256 = sha,
             StationId = station?.Id,
             TenantSlug = slug,
+            TenantScope = tenantScope,
             AiOk = ai.Success,
             AiJson = ai.Json,
             AiProvider = ai.Provider,
@@ -165,6 +185,8 @@ public class TichDiemController : Controller
         if (draft == null) return HetHan();
 
         var edited = Build(posted, draft.Receipt, out var error);
+        if (error == null && !string.IsNullOrWhiteSpace(posted.BienSo) && VehiclePlate.Normalize(posted.BienSo) == null)
+            error = "Biển số chưa đúng. Ghi như trên biển xe, VD 51K-123.45 — hoặc để trống.";
         if (error != null)
         {
             posted.Loi = error;
@@ -185,6 +207,7 @@ public class TichDiemController : Controller
             Receipt = edited,
             KhachSuaTay = suaTay,
             StationIdFromLink = draft.StationId,
+            TenantScope = draft.TenantScope,
             TempImagePath = temp,
             ImageSha256 = draft.Sha256,
             AiJson = draft.AiJson,
@@ -202,6 +225,7 @@ public class TichDiemController : Controller
             MaPhien = d.MaPhien,
             DiemDuKien = d.DiemDuKien,
             DiemCong = d.DiemCong,
+            PhienSacHomNay = d.BatDauTheoMa?.Date == DateTime.Today,
             SoDuVi = result.SoDuVi,
             TenTram = result.TenTram,
             TenChuDauTu = result.TenChuDauTu,
@@ -236,16 +260,35 @@ public class TichDiemController : Controller
         vm.TenKhachChe = c?.HoTen == null ? null : Masking.Name(c.HoTen);
         StationCandidate? st = draft.StationId is int sid ? await _claims.GetStationAsync(sid) : null;
         if (st != null) vm.TenTram = st.TenTram;
-        List<PointRateRule>? rateRules = null;
+        vm.CoTheUocTinhDiem = st != null;
         if (st != null)
         {
             await using var db = _dbf.Create();
-            rateRules = await db.PointRateRules.AsNoTracking().Where(r => r.TenantId == st.TenantId && r.DangBat).ToListAsync();
+            var rateRules = await db.PointRateRules.AsNoTracking()
+                .Where(r => r.TenantId == st.TenantId && r.DangBat)
+                .ToListAsync();
+            var start = Combine(vm.Ngay, vm.GioCam) ?? draft.Receipt.BatDau;
+            var end = Combine(vm.Ngay, vm.GioRut) ?? draft.Receipt.KetThuc;
+            vm.HeSoDiem = await FleetLookup.MultiplierAsync(db, st.TenantId, draft.Phone);
+            vm.DiemUocTinh = PointRules.Calculate(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0, start, end, rateRules, st.Id, vm.HeSoDiem);
         }
-        var start = Combine(vm.Ngay, vm.GioCam) ?? draft.Receipt.BatDau;
-        var end = Combine(vm.Ngay, vm.GioRut) ?? draft.Receipt.KetThuc;
-        vm.DiemUocTinh = PointRules.Calculate(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0, start, end, rateRules, st?.Id);
+        if (c != null)
+        {
+            await using var db = _dbf.Create();
+            vm.XeDaDung = (await CustomerVehicles.ListAsync(db, c.Id)).Select(v => VehiclePlate.Format(v.BienSo)).ToList();
+        }
         await AttachZaloShellAsync(draft.TenantSlug);
+    }
+
+    private async Task<List<PointRateRule>> LoadPointRateRulesAsync(Station station)
+    {
+        await using var db = _dbf.Create();
+        return await db.PointRateRules.AsNoTracking()
+            .Where(r => r.TenantId == station.TenantId && r.DangBat && (r.StationId == null || r.StationId == station.Id))
+            .OrderByDescending(r => r.StationId != null)
+            .ThenBy(r => r.UuTien)
+            .ThenBy(r => r.TuGio)
+            .ToListAsync();
     }
 
     private async Task AttachZaloShellAsync(string? tenantSlug)

@@ -15,7 +15,7 @@
     // Dịch vụ tại trạm: module đã phát hành hiện "Đang hoạt động", còn lại "Sắp ra mắt".
     var services = new[]
     {
-        (SourceModule.Loyalty, "bi-lightning-charge", "Sạc xe & tích điểm", "Mỗi kWh sạc là 1 điểm. Gửi ảnh phiên sạc qua Zalo hoặc web, điểm vào ví sau khi trạm đối soát."),
+        (SourceModule.Loyalty, "bi-lightning-charge", "Sạc xe & tích điểm", "Tích điểm theo số kWh sạc, nhiều trạm thưởng thêm điểm vào giờ vàng. Gửi ảnh phiên sạc qua Zalo hoặc web, điểm vào ví sau khi trạm đối soát."),
         (SourceModule.Pos, "bi-cup-hot", "Cà phê – ăn nhẹ", "Gọi món ngay tại trạm trong lúc chờ sạc, thanh toán bằng tiền hoặc bằng điểm."),
         (SourceModule.CarWash, "bi-droplet-half", "Rửa xe tự động", "Kích hoạt máy rửa xe bằng điện thoại, trừ điểm hoặc thanh toán ngay."),
     };
@@ -55,7 +55,7 @@
                 <div class="hero-stats">
                     <div><div class="v">@t.SoTram.ToString("N0")</div><div class="l">trạm trên hệ thống</div></div>
                     <div><div class="v">@t.SoTinh</div><div class="l">tỉnh, thành phố</div></div>
-                    <div><div class="v">1 kWh</div><div class="l">= 1 điểm thưởng</div></div>
+                    <div><div class="v">@Model.SoTramTichDiem.ToString("N0")</div><div class="l">trạm tích điểm, đổi quà</div></div>
                 </div>
             </div>
         </div>

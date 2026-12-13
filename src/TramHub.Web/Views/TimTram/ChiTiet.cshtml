@@ -128,7 +128,21 @@
                             </div>
                         }
                     </div>
-                    <div class="small text-secondary mb-3">1 kWh sạc = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                    @if (Model.KhungGio.Count == 0)
+                    {
+                        <div class="small text-secondary mb-3">Tích điểm theo số kWh sạc: 1 kWh = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                    }
+                    else
+                    {
+                        <div class="small mb-3">
+                            <div class="fw-semibold"><i class="bi bi-stars text-warning"></i> Giờ vàng thưởng thêm điểm</div>
+                            @foreach (var r in Model.KhungGio)
+                            {
+                                <div class="text-secondary">@(string.IsNullOrWhiteSpace(r.Ten) ? "Khung giờ" : r.Ten) (@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm")): <strong class="text-body">@r.DiemMoiKwh.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) điểm/kWh</strong></div>
+                            }
+                            <div class="text-secondary">Giờ khác: 1 kWh = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                        </div>
+                    }
                 }
             </div>
 

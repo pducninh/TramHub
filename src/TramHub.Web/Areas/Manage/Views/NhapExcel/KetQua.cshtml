@@ -14,6 +14,14 @@
     <div class="col-6 col-md-3"><div class="card stat-card shadow-sm"><div class="card-body"><div class="label">kWh mới</div><div class="value">@b.TongKwhMoi.ToString("N1")</div></div></div></div>
 </div>
 
+@if (b.SoLoi > 0)
+{
+    <div class="alert alert-danger">
+        Có <b>@b.SoLoi</b> dòng không được nhập.
+        <a href="#loi-nhap" class="alert-link">Xem số dòng Excel và nguyên nhân</a> bên dưới.
+    </div>
+}
+
 @if (b.TuNgay != null)
 {
     <p>Các phiên mới từ <b>@b.TuNgay?.ToString("dd/MM/yyyy HH:mm")</b> đến <b>@b.DenNgay?.ToString("dd/MM/yyyy HH:mm")</b>.</p>
@@ -44,11 +52,17 @@
 
 @if (o.Errors.Count > 0)
 {
-    <div class="card border-danger mb-3">
-        <div class="card-header bg-danger-subtle fw-semibold">Lỗi (@o.Errors.Count)</div>
+    <div id="loi-nhap" class="card border-danger mb-3">
+        <div class="card-header bg-danger-subtle fw-semibold">Dòng không nhập — số dòng và nguyên nhân (@o.Errors.Count)</div>
         <ul class="list-group list-group-flush small">
             @foreach (var e in o.Errors.Take(200)) { <li class="list-group-item">@e</li> }
         </ul>
+        @if (o.Errors.Count > 200)
+        {
+            <div class="card-footer small text-secondary">
+                Trang này hiển thị 200 lỗi đầu tiên. Lịch sử nhập lưu tối đa 300 mục chi tiết cho mỗi lần nhập.
+            </div>
+        }
     </div>
 }
 
@@ -59,6 +73,12 @@
         <ul class="list-group list-group-flush small">
             @foreach (var w in o.Warnings.Take(200)) { <li class="list-group-item">@w</li> }
         </ul>
+        @if (o.Warnings.Count > 200)
+        {
+            <div class="card-footer small text-secondary">
+                Trang này hiển thị 200 cảnh báo đầu tiên. Lịch sử nhập lưu tối đa 300 mục chi tiết cho mỗi lần nhập.
+            </div>
+        }
     </div>
 }
 

@@ -65,7 +65,34 @@
     });
 
     // Bộ lọc tự tải lại khi đổi lựa chọn.
-    document.querySelectorAll('form[data-autosubmit] select, form[data-autosubmit] input[type=date]').forEach(function (el) {
+    document.querySelectorAll('form[data-autosubmit] select, form[data-autosubmit] input[type=date], form[data-autosubmit] input[type=month]').forEach(function (el) {
         el.addEventListener('change', function () { el.form.submit(); });
+    });
+
+    // Biển số: nút chọn nhanh (data-plate-chip="biển số" data-plate-target="#id") + tự viết hoa, đánh dấu nút đang chọn.
+    function syncPlateChips(input) {
+        var key = (input.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        document.querySelectorAll('[data-plate-chip][data-plate-target="#' + input.id + '"]').forEach(function (chip) {
+            var k = chip.getAttribute('data-plate-chip').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            chip.classList.toggle('active', k !== '' && k === key);
+            chip.setAttribute('aria-pressed', k !== '' && k === key ? 'true' : 'false');
+        });
+    }
+    document.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-plate-chip]');
+        if (!chip) return;
+        var input = document.querySelector(chip.getAttribute('data-plate-target'));
+        if (!input) return;
+        input.value = chip.getAttribute('data-plate-chip');
+        syncPlateChips(input);
+    });
+    document.querySelectorAll('input[data-plate]').forEach(function (input) {
+        input.addEventListener('input', function () {
+            var pos = input.selectionStart;
+            input.value = input.value.toUpperCase();
+            try { input.setSelectionRange(pos, pos); } catch (err) { /* type không hỗ trợ */ }
+            syncPlateChips(input);
+        });
+        syncPlateChips(input);
     });
 })();

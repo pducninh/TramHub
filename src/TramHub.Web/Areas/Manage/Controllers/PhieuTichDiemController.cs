@@ -5,6 +5,8 @@ using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared;
+using TramHub.Infrastructure.Shared.Fleet;
+using TramHub.Infrastructure.Shared.Wallet;
 using TramHub.Web.Controllers;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -73,12 +75,49 @@ public class PhieuTichDiemController : Controller
         if (c == null) return NotFound();
         var session = await FindSessionAsync(c);
         var rateRules = session == null ? null : await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync();
+        ImportBatch? importBatch = session == null
+            ? null
+            : await _db.ImportBatches.AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Id == session.ImportBatchId && b.TenantId == c.TenantId);
+
+        var allowedStationIds = await _scope.AllowedStationIdsAsync();
+        var previousClaimsQuery = _db.PointClaims.AsNoTracking()
+            .Where(p => p.TenantId == c.TenantId && p.CustomerId == c.CustomerId && p.Id != c.Id);
+        if (allowedStationIds != null)
+            previousClaimsQuery = previousClaimsQuery.Where(p => allowedStationIds.Contains(p.StationId));
+        var previousClaims = await previousClaimsQuery
+            .Select(p => new { p.TrangThai, p.DiemCong })
+            .ToListAsync();
+
+        var excelIssues = session == null
+            ? new List<string>
+            {
+                c.TrangThai == ClaimStatus.KhongTimThay
+                    ? "Đã đối soát nhưng chưa tìm thấy mã phiên trong dữ liệu Excel của trạm."
+                    : "Chưa có phiên này trong dữ liệu Excel; chưa thể kết luận phiếu sai. Hãy nhập file mới nhất sau khi dữ liệu ngày sạc được cập nhật."
+            }
+            : ClaimRules.CompareWithSession(
+                c.AnhKwh,
+                c.AnhBatDau,
+                new SessionFacts(session.Id, session.BatDau, session.Kwh, session.KetThuc, session.ThieuKwh));
+        var excelCanXemLai = session == null || excelIssues.Count > 0;
+        if (session != null && excelIssues.Count == 0)
+            excelIssues.Add("Số kWh và giờ bắt đầu trên phiếu khớp với dữ liệu Excel.");
+
         return View(new ClaimDetailViewModel
         {
             Claim = c,
             Session = session,
-            CoTheDuyet = session != null && IsOpen(c.TrangThai),
-            DiemNeuDuyet = session == null ? null : PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId),
+            ImportBatch = importBatch,
+            CoTheDuyet = session != null && !session.ThieuKwh && IsOpen(c.TrangThai),
+            DiemNeuDuyet = session == null || session.ThieuKwh ? null : PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId,
+                await FleetLookup.MultiplierAsync(_db, c.TenantId, c.Customer?.SoDienThoai)),
+            SoPhieuTruoc = previousClaims.Count,
+            SoPhienDaTichDiemTruoc = previousClaims.Count(p => p.TrangThai == ClaimStatus.DaXacNhan),
+            DiemDaCongTruoc = previousClaims.Where(p => p.TrangThai == ClaimStatus.DaXacNhan).Sum(p => p.DiemCong ?? 0),
+            DiemKhaDung = await WalletLedger.AvailableAsync(_db, c.CustomerId, c.TenantId),
+            KetQuaDoiSoatExcel = excelIssues,
+            ExcelCanXemLai = excelCanXemLai,
         });
     }
 
@@ -105,9 +144,16 @@ public class PhieuTichDiemController : Controller
             TempData["Error"] = "Chưa có phiên này trong dữ liệu Excel của trạm. Vui lòng nhập file Excel mới nhất rồi duyệt.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
+        if (session.ThieuKwh)
+        {
+            TempData["Error"] = "Phiên đã có trong Excel nhưng thiếu kWh nên chưa thể cộng điểm. Chỉ duyệt sau khi có số kWh xác thực.";
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
         var rateRules = await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync();
-        var points = PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId);
+        var heSo = await FleetLookup.MultiplierAsync(_db, c.TenantId, c.Customer?.SoDienThoai);
+        var points = PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId, heSo);
         c.SessionId = session.Id;
+        c.HeSoDiem = heSo;
         c.TrangThai = ClaimStatus.DaXacNhan;
         c.DiemCong = points;
         c.NgayXuLy = DateTime.Now;
@@ -159,6 +205,31 @@ public class PhieuTichDiemController : Controller
     }
 
     private static bool IsOpen(ClaimStatus s) => s is ClaimStatus.ChoDoiSoat or ClaimStatus.CanXemLai or ClaimStatus.KhongTimThay;
+
+    /// <summary>Nhân viên ghi / sửa biển số xe của lượt sạc (để thống kê theo xe, doanh nghiệp). Không đổi điểm.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SuaBienSo(long id, string? bienSo)
+    {
+        var c = await LoadAsync(id, track: true);
+        if (c == null) return NotFound();
+        string? plate = null;
+        if (!string.IsNullOrWhiteSpace(bienSo))
+        {
+            plate = TramHub.Core.Shared.Fleet.VehiclePlate.Normalize(bienSo);
+            if (plate == null)
+            {
+                TempData["Error"] = "Biển số chưa đúng định dạng (VD 51K-123.45).";
+                return RedirectToAction(nameof(ChiTiet), new { id });
+            }
+        }
+        var old = c.BienSo;
+        c.BienSo = plate;
+        _audit.Add("Sửa biển số phiếu tích điểm",
+            $"{c.MaPhien}: {(string.IsNullOrEmpty(old) ? "(trống)" : TramHub.Core.Shared.Fleet.VehiclePlate.Format(old))} → {(plate == null ? "(trống)" : TramHub.Core.Shared.Fleet.VehiclePlate.Format(plate))}");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = plate == null ? "Đã xóa biển số của phiếu." : $"Đã ghi biển số {TramHub.Core.Shared.Fleet.VehiclePlate.Format(plate)}.";
+        return RedirectToAction(nameof(ChiTiet), new { id });
+    }
 
     private async Task<PointClaim?> LoadAsync(long id, bool track)
     {

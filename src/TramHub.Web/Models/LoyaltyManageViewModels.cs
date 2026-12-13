@@ -28,11 +28,22 @@ public class ClaimDetailViewModel
 {
     public PointClaim Claim { get; set; } = null!;
     public ChargingSession? Session { get; set; }
+    public ImportBatch? ImportBatch { get; set; }
 
     /// <summary>Phiên trong Excel cùng mã nhưng chưa gắn (phiếu nhập trước file).</summary>
     public bool CoTheDuyet { get; set; }
     public int? DiemNeuDuyet { get; set; }
-    public List<string> GhiChuDong => Claim.GhiChu?.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList() ?? new();
+    public int SoPhieuTruoc { get; set; }
+    public int SoPhienDaTichDiemTruoc { get; set; }
+    public int DiemDaCongTruoc { get; set; }
+    public int DiemKhaDung { get; set; }
+    public List<string> KetQuaDoiSoatExcel { get; set; } = new();
+    public bool ExcelCanXemLai { get; set; }
+    public bool KhachMoi => SoPhieuTruoc == 0;
+    public List<string> GhiChuDong => Claim.GhiChu?
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Distinct(StringComparer.Ordinal)
+        .ToList() ?? new();
 }
 
 public class CustomerListItem
@@ -106,6 +117,10 @@ public class RewardFormViewModel
 
     [Display(Name = "Đang mở đổi")]
     public bool DangMo { get; set; } = true;
+
+    /// <summary>Loại quà — để thống kê khách đổi điểm sang rửa xe / cà phê / nước uống… Trống = tự nhận theo tên quà.</summary>
+    [Display(Name = "Loại quà")]
+    public RewardCategory? LoaiQua { get; set; }
 }
 
 public class RewardListItem

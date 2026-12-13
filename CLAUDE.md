@@ -24,23 +24,25 @@ Một ứng dụng, một CSDL, chia theo **module**; mỗi tầng (Core / Infra
 ```
 src/TramHub.Core/                     quy tắc thuần + bảng (entity), KHÔNG phụ thuộc CSDL
   Shared/        nền tảng dùng chung   Tenancy (ITenantOwned, ITenantContext, Roles) · Tenants (Tenant, Station, StationPhoto, StaffStation)
-                                       Customers (Customer, CustomerOtp) · Wallet (SourceModule, IWalletService, PointLedger, PointHold)
+                                       Customers (Customer, CustomerOtp, CustomerVehicle "xe của tôi") · Wallet (SourceModule, IWalletService, PointLedger, PointHold)
+                                       Fleet (FleetCompany/FleetVehicle/FleetDriver — khách doanh nghiệp, VehiclePlate, FleetRules + FleetIndex)
                                        Modules/TenantModules (cờ module + Released) · Discovery (Provinces 34 tỉnh, GeoPoint, StationAmenity, StationDirectoryRules) · Media (StationPhotoRules) · Ai (AiKey, AiVisionTask) · Operations (AuditLog, ScheduledJobRun, ServiceResult) · Text
   Loyalty/       tích điểm sạc         Sessions (ChargingSession, ImportBatch, Charger, SessionIdDecoder) · Import (ExcelSessionParser)
-                                       Claims (PointClaim, ClaimRules, StationMatcher, ReceiptData + ReceiptPrompt.AiTask) · Rewards (Reward, Redemption, RedemptionCode, PointRules)
+                                       Claims (PointClaim, ClaimRules, StationMatcher, ReceiptData + ReceiptPrompt.AiTask) · Rewards (Reward + RewardCategory, Redemption, RedemptionCode, PointRules)
+                                       Stats (ChargingStats, CustomerStats, ServiceStats, FleetStats, InsightRows — thuần, test được)
   Channels/Zalo/ kênh Zalo OA          ZaloEntities · ZaloEvent · ZaloRules (lệnh, menu, chữ ký, ZaloText)
   Pos/ · CarWash/                      (tạo khi làm module)
 src/TramHub.Infrastructure/
-  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai, AnhTram, TenantSlug, AiKeyGatewayUpgrade)
+  Data/          AppDbContext (ghép cấu hình các module + TỰ gắn bộ lọc chủ đầu tư), SystemDbFactory, DbInitializer, Migrations (KhoiTao, TramCongKhai, AnhTram, TenantSlug, AiKeyGatewayUpgrade, …, DoanhNghiepXe)
   Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa + tạm nghỉ 429/quota, 6 nhà cung cấp gồm OpenAI-Compatible)
-                 Customers/CustomerAccountService · Storage/StorageOptions · Persistence/SharedModel · Discovery (IStationDirectory + StationDirectoryCache)
+                 Customers/CustomerAccountService + CustomerVehicles · Fleet/FleetLookup (hệ số điểm tài xế, chỉ mục biển số/SĐT) · Storage/StorageOptions · Persistence/SharedModel · Discovery (IStationDirectory + StationDirectoryCache)
                  Media (ImageProcessor — SkiaSharp: xoay EXIF, thu nhỏ, bỏ EXIF; StationPhotoService)
-  Loyalty/       LoyaltyModule.AddLoyaltyModule() · Claims (ClaimService + ClaimCredit, ClaimReconciler, ReceiptReader) · Import/SessionImportService
+  Loyalty/       LoyaltyModule.AddLoyaltyModule() · Claims (ClaimService + ClaimCredit, ClaimReconciler, ReceiptReader) · Import/SessionImportService · LoyaltyInsightQueries (dữ liệu tab thống kê)
                  Rewards (RedemptionService, LoyaltyWallets, LoyaltyCatalog) · Persistence/LoyaltyModel
   Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloOAuthService (OAuth v4 PKCE 1 chạm) · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
                  ZaloConversationService (hội thoại menu số) · ZaloReports · ZaloWorker (+ ZaloOutboxProcessor, ZaloDailyJobs 8h/9h/21h) · Persistence/ZaloModel
 src/TramHub.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
-  Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI + thử đọc ảnh phiếu sạc, OA chung) · Areas/Manage (chủ đầu tư/nhân viên)
+  Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI + thử đọc ảnh phiếu sạc, OA chung) · Areas/Manage (chủ đầu tư/nhân viên; ThongKeSac chia tab, DoanhNghiep)
   Controllers: Home (trang chào tramhub.vn, /quan-ly chuyển theo vai trò), TimTram (/tram, /tram/tim JSON, /tram/{mã}), Anh (/anh/tram/{trạm}/{tệp}.jpg), Seo (robots.txt, sitemap.xml),
                TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), ZaloApp (Deep-Link Menu Zalo OA: /s/{slug}, /s/{slug}/rewards, /s/{slug}/carwash), Khach (ví, đổi quà, mã — cookie TramHub_Khach),
                ZaloWebhook (/webhook/oa, /zalo/webhook), ZaloOAuth (/oa/callback, /zalo/oauth/callback)
@@ -91,6 +93,13 @@ tests/TramHub.Tests/                  xUnit + EF InMemory; ArchitectureTests b�
     - Hỗ trợ 6 nhà cung cấp: `Gemini`, `OpenAi`, `Anthropic`, `OpenRouter`, `Groq`, `CustomOpenAi` (có `AiKeys.BaseUrl` tùy chỉnh cho Ollama/LiteLLM/vLLM/Proxy).
     - `RotatingAiVisionGateway` xoay vòng theo `UuTien`; khi khóa gặp HTTP 429 / hết hạn mức (`AiProviderException.IsQuotaOrRateLimit`), tự đặt `AiKeys.TamNghiDen` (5–30 phút) để các lượt sau bỏ qua ngay sang khóa dự phòng; thành công thì xóa `TamNghiDen` & `LoiCuoi`.
     - Super Admin quản trị tại `/Platform/AiKey`: hỗ trợ kiểm tra khóa nhanh trước khi lưu (`Probe`), đặt lại trạng thái tạm nghỉ (`ResetCooldown`), và **thử đọc ảnh phiếu sạc thật** (`TestReceipt` qua `IReceiptReader`).
+21. **Ngày của phiên sạc = ngày KẾT THÚC (giống V-Green)**: mọi thống kê / lọc theo ngày dùng `SessionDay` (`KetThuc ?? Dung ?? BatDau`); truy vấn CSDL lọc `BatDau >= từ − SessionDay.LuiLocBatDau` rồi lọc mốc ghi nhận trong kỳ. Riêng phân tích giờ cao điểm / bản đồ nhiệt vẫn theo giờ bắt đầu.
+22. **Biển số & khách doanh nghiệp (đội xe dịch vụ)**:
+    - Biển số chỉ qua `VehiclePlate` (lưu chuẩn hóa "51K12345", hiện "51K-123.45"). "Xe của tôi" (`CustomerVehicles`, tối đa 5 xe, cấp nền tảng): xe đang dùng = `LanDungCuoi` mới nhất; phiếu không ghi biển số tự gắn xe này. Khách đổi xe: web (gửi phiếu / ví) hoặc Zalo "xe + biển số".
+    - Biển số khách tự khai CHỈ để thống kê. **Hệ số điểm doanh nghiệp (`FleetCompany.HeSoDiem`, 1–3) CHỈ áp cho SĐT tài xế chủ trạm nhập** (`FleetLookup.MultiplierAsync`) — truyền vào `PointRules.Calculate(..., heSo)` ở mọi chỗ tính điểm (gửi phiếu, đối soát, duyệt tay) và lưu `PointClaim.HeSoDiem`.
+    - Lượt sạc thuộc doanh nghiệp: biển số trước, SĐT tài xế sau (`FleetIndex.Resolve`), theo danh sách HIỆN TẠI. Chỉ đếm được phiên có phiếu tích điểm (Excel V-Green không có biển số). Báo cáo Excel gửi doanh nghiệp KHÔNG có SĐT. Trang `/Manage/DoanhNghiep` chỉ chủ đầu tư.
+    - Loại quà `Reward.LoaiQua` (rửa xe / cà phê / nước / đồ ăn / quà tặng / khác) dùng cho tab "Dịch vụ & quà"; tạo quà để trống thì tự đoán theo tên (`RewardCategories.Guess`).
+23. **Trang Thống kê sạc chia tab** (`?tab=`: tong-quan · sac-dien · loi-nhuan · khach-hang · dich-vu · doanh-nghiep, xem `StatsTabs`): mỗi tab chỉ tải số liệu của nó (`ThongKeSacController.LoadTabAsync`); bộ lọc / nút kỳ giữ tab; lưu cấu hình lợi nhuận quay về tab Lợi nhuận. Biểu đồ mới dùng `<canvas data-chart='{json}'>` (một trục tung, ≥ 2 dãy có chú giải).
 20. **Ghi lỗi trên hosting IIS (`FileErrorLog` + `web.config`)**:
     - Lỗi khởi động (`500.30`) ghi vào `App_Data/logs/startup-error.log` và `App_Data/logs/stdout_*.log` (`web.config` bật `stdoutLogEnabled="true"`). Lỗi 500 khi chạy ghi vào `App_Data/logs/error-yyyyMMdd.log`. `appsettings.Production.json` luôn nằm trong `.gitignore`.
 

@@ -61,6 +61,7 @@ public sealed class ClaimDraft
     public string Sha256 { get; set; } = string.Empty;
     public int? StationId { get; set; }
     public string? TenantSlug { get; set; }
+    public int? TenantScope { get; set; }
     public string? AiJson { get; set; }
     public string? AiProvider { get; set; }
     public string? AiModel { get; set; }

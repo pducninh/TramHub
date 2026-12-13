@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using TramHub.Core.Loyalty;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Text;
 
 namespace TramHub.Core.Channels.Zalo;
@@ -20,6 +21,9 @@ public enum ZaloCommandKind
     SoDienThoai,
     BaoCao,
     CachTichDiem,
+
+    /// <summary>"xe" = xem xe của tôi; "xe 51K12345" = chọn xe đang sạc (Value = biển số chuẩn hóa, "" = biển số sai).</summary>
+    Xe,
 }
 
 public sealed record ZaloCommand(ZaloCommandKind Kind, string? Value = null);
@@ -56,6 +60,13 @@ public static class ZaloCommandParser
 
         var phone = TextNormalizer.Phone(raw);
         if (phone != null && raw.Count(char.IsLetter) == 0) return new(ZaloCommandKind.SoDienThoai, phone);
+
+        // "xe", "xe cua toi", "xe 51K-123.45", "bien so 51K12345"
+        if (all is "xe" or "xecuatoi" or "xetoi" or "bienso") return new(ZaloCommandKind.Xe);
+        if (first is "xe" or "bs" && words.Length >= 2)
+            return new(ZaloCommandKind.Xe, VehiclePlate.Normalize(string.Concat(words.Skip(1))) ?? "");
+        if (all.StartsWith("bienso") && words.Length >= 2)
+            return new(ZaloCommandKind.Xe, VehiclePlate.Normalize(all[6..]) ?? "");
 
         return all switch
         {
@@ -257,11 +268,13 @@ public static class ZaloText
     /// Câu chào + menu số — gửi khi khách quan tâm OA và MỖI KHI tin nhắn không đúng cú pháp
     /// (khách không bao giờ bị bỏ lơ hay nhận câu "sai lệnh" khô khan).
     /// </summary>
-    public static string Help(string tenOa, bool laQuanTri, bool daLienKet, string? tenKhach = null)
+    public static string Help(string tenOa, bool laQuanTri, bool daLienKet, string? tenKhach = null, string? thongTinTichDiem = null)
     {
         var sb = new StringBuilder();
         var ten = string.IsNullOrWhiteSpace(tenKhach) ? "bạn" : tenKhach.Trim();
-        sb.AppendLine($"👋 Chào {ten}! {tenOa} tích điểm cho mỗi lần sạc: 1 kWh = 1 điểm, đổi điểm lấy quà.");
+        sb.AppendLine($"👋 Chào {ten}! {tenOa} tích điểm mỗi lần sạc, đổi điểm lấy quà.");
+        sb.AppendLine();
+        sb.AppendLine(thongTinTichDiem ?? PointRateDescription(null));
         sb.AppendLine();
         sb.AppendLine("📸 Muốn tích điểm: gửi ngay ẢNH chụp chi tiết phiên sạc vào đây.");
         sb.AppendLine();
@@ -271,6 +284,8 @@ public static class ZaloText
             if (lenh == ZaloCommandKind.BaoCao && !laQuanTri) continue;
             sb.AppendLine($"{so}️⃣ {nhan}");
         }
+        sb.AppendLine();
+        sb.AppendLine("🚗 Đổi xe đang sạc: nhắn xe + biển số (VD: xe 51K12345).");
         if (laQuanTri)
         {
             sb.AppendLine();
@@ -282,6 +297,32 @@ public static class ZaloText
             sb.Append("🔗 Lần đầu dùng: khi được hỏi, bấm \"Chia sẻ\" số điện thoại để xem điểm và đổi quà ngay trên Zalo.");
         }
         return sb.ToString().TrimEnd();
+    }
+
+    public static string PointRateDescription(IReadOnlyList<PointRateRule>? rules)
+    {
+        var activeRules = rules?
+            .Where(r => r.DangBat && r.DiemMoiKwh > 0)
+            .OrderByDescending(r => r.StationId != null)
+            .ThenBy(r => r.UuTien)
+            .ThenBy(r => r.TuGio)
+            .ToList();
+        if (activeRules == null || activeRules.Count == 0)
+            return "Tỷ lệ mặc định: 1 kWh = 1 điểm.";
+
+        var sb = new StringBuilder("Điểm được tính theo giờ sạc và cấu hình của trạm:");
+        foreach (var rule in activeRules)
+        {
+            var tram = string.IsNullOrWhiteSpace(rule.Station?.TenTram)
+                ? rule.StationId == null ? "Mọi trạm" : "Trạm riêng"
+                : rule.Station.TenTram;
+            var tenKhung = string.IsNullOrWhiteSpace(rule.Ten) ? "Khung giờ" : rule.Ten.Trim();
+            sb.AppendLine();
+            sb.Append($"• {tram}: {tenKhung} ({rule.TuGio:hh\\:mm}–{rule.DenGio:hh\\:mm}) — {rule.DiemMoiKwh:0.##} điểm/kWh");
+        }
+        sb.AppendLine();
+        sb.Append("Ngoài các khung giờ đã cấu hình: 1 kWh = 1 điểm.");
+        return sb.ToString();
     }
 
     /// <summary>Mục 5 — hướng dẫn chụp ảnh đúng trang để AI đọc được.</summary>
@@ -303,6 +344,20 @@ public static class ZaloText
         "🔒 Zalo của bạn chưa liên kết với số điện thoại tích điểm.\n" +
         "• Bấm \"Chia sẻ\" ở tin bên dưới để Zalo gửi số điện thoại của bạn, hoặc\n" +
         $"• Đăng nhập trang tích điểm → \"Liên kết Zalo\" → nhắn \"LK mã\" vào {tenOa}.";
+
+    public static string VehicleChosen(string bienSo) =>
+        $"🚗 Đã chọn xe {bienSo}.\nCác phiếu tích điểm gửi từ bây giờ sẽ ghi cho xe này. Đổi xe khác: nhắn xe + biển số.";
+
+    public static string Vehicles(IReadOnlyList<string> bienSo)
+    {
+        if (bienSo.Count == 0)
+            return "🚗 Bạn chưa lưu xe nào.\nNhắn xe + biển số để chọn xe đang sạc (VD: xe 51K12345).";
+        var sb = new StringBuilder("🚗 Xe của bạn:\n");
+        for (var i = 0; i < bienSo.Count; i++)
+            sb.AppendLine($"• {bienSo[i]}{(i == 0 ? " (đang dùng)" : "")}");
+        sb.Append("Đổi xe: nhắn xe + biển số (VD: xe 51K12345).");
+        return sb.ToString();
+    }
 
     public static string Wallets(IReadOnlyList<WalletLine> wallets, string? linkVi)
     {
@@ -405,7 +460,10 @@ public static class ZaloText
                 break;
             default:
                 sb.AppendLine($"📥 Đã nhận phiếu{phien} tại {tenTram}, dự kiến {d.DiemDuKien:N0} điểm.");
-                sb.Append("Điểm được cộng sau khi trạm đối soát dữ liệu (thường 1–2 ngày), hệ thống sẽ báo bạn qua Zalo.");
+                if (d.BatDauTheoMa?.Date == DateTime.Today)
+                    sb.Append("Phiên sạc hôm nay sẽ được đối soát sau khi VinFast cập nhật dữ liệu chính xác, thường sau khi hết ngày. Hệ thống sẽ báo bạn qua Zalo, dự kiến từ ngày mai.");
+                else
+                    sb.Append("Điểm được cộng sau khi trạm đối soát dữ liệu (thường 1–2 ngày), hệ thống sẽ báo bạn qua Zalo.");
                 break;
         }
         return sb.ToString();
@@ -419,8 +477,9 @@ public static class ZaloText
     {
         var sb = new StringBuilder("🔎 Đã đọc ảnh:");
         if (r.BatDau != null) sb.Append($"\n• Ngày {r.BatDau:dd/MM/yyyy}, cắm {r.BatDau:HH:mm}{(r.KetThuc != null ? $", rút {r.KetThuc:HH:mm}" : "")}");
-        if (r.Kwh != null) sb.Append($"\n• {r.Kwh:0.##} kWh → khoảng {PointRules.FromKwh(r.Kwh.Value):N0} điểm");
+        if (r.Kwh != null) sb.Append($"\n• {r.Kwh:0.##} kWh");
         if (!string.IsNullOrWhiteSpace(r.DiaChi)) sb.Append($"\n• {r.DiaChi}");
+        sb.Append("\nĐiểm sẽ tính theo giờ sạc và cấu hình của trạm, sau khi đối soát phiên.");
         return sb.ToString();
     }
 

@@ -60,7 +60,7 @@ public class QuaTangController : Controller
         return View("Form", new RewardFormViewModel
         {
             Id = r.Id, Ten = r.Ten, MoTa = r.MoTa, SoDiem = r.SoDiem, SoLuongCon = r.SoLuongCon,
-            SoNgayHieuLuc = r.SoNgayHieuLuc, ThuTu = r.ThuTu, DangMo = r.DangMo,
+            SoNgayHieuLuc = r.SoNgayHieuLuc, ThuTu = r.ThuTu, DangMo = r.DangMo, LoaiQua = r.LoaiQua,
         });
     }
 
@@ -97,5 +97,6 @@ public class QuaTangController : Controller
         r.SoNgayHieuLuc = vm.SoNgayHieuLuc;
         r.ThuTu = vm.ThuTu;
         r.DangMo = vm.DangMo;
+        r.LoaiQua = vm.LoaiQua is { } loai && Enum.IsDefined(loai) ? loai : RewardCategories.Guess(r.Ten);
     }
 }

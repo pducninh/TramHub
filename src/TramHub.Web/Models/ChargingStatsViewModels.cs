@@ -15,7 +15,63 @@ public sealed class ChargingStatsViewModel
     public ChargingProfitSettingFormViewModel CauHinhForm { get; set; } = new();
     public List<ChargingProfitSetting> LichSuCauHinh { get; set; } = new();
     public int SoKhungGioDiemDangBat { get; set; }
+    public List<ChargingSolarComparisonRow> SoSanhDienMatTroi { get; set; } = new();
+    public decimal TongKwhDienMatTroiDaNhap { get; set; }
+    public decimal KwhSacUocTinhCacNgayDaNhapPv { get; set; }
+    public double? TyLeNhuCauSacTrenSanLuongPv { get; set; }
+    public int? TramNhapSanLuongId { get; set; }
+    public DateTime NgayNhapSanLuong { get; set; }
+    public decimal? KwhDienMatTroiNhap { get; set; }
+
+    /// <summary>Tab đang xem (<see cref="StatsTabs"/>) — mỗi tab chỉ tải số liệu của tab đó.</summary>
+    public string Tab { get; set; } = StatsTabs.TongQuan;
+    public bool CoRuaXe { get; set; }
+
+    // Tổng quan: chỉ số nhanh về khách (nhẹ, luôn tính ở tab Tổng quan).
+    public int TongQuanPhienTichDiem { get; set; }
+    public int TongQuanSoKhach { get; set; }
+    public int TongQuanLuotDoiQua { get; set; }
+    public double TongQuanTyLeTichDiem => Report.TongPhien == 0 ? 0 : Math.Round(100d * TongQuanPhienTichDiem / Report.TongPhien, 1);
+
+    public CustomerStatsReport? KhachHang { get; set; }
+    public ServiceStatsReport? DichVu { get; set; }
+    public FleetStatsReport? DoanhNghiep { get; set; }
 }
+
+/// <summary>Các tab của trang Thống kê sạc (tham số <c>tab</c> trên URL).</summary>
+public static class StatsTabs
+{
+    public const string TongQuan = "tong-quan";
+    public const string SacDien = "sac-dien";
+    public const string LoiNhuan = "loi-nhuan";
+    public const string KhachHang = "khach-hang";
+    public const string DichVu = "dich-vu";
+    public const string DoanhNghiep = "doanh-nghiep";
+
+    public static readonly (string Key, string Nhan, string Icon)[] All =
+    [
+        (TongQuan, "Tổng quan", "bi-speedometer2"),
+        (SacDien, "Giờ & trụ sạc", "bi-lightning-charge"),
+        (LoiNhuan, "Lợi nhuận", "bi-cash-coin"),
+        (KhachHang, "Khách hàng", "bi-people"),
+        (DichVu, "Dịch vụ & quà", "bi-cup-hot"),
+        (DoanhNghiep, "Doanh nghiệp", "bi-buildings"),
+    ];
+
+    public static string Normalize(string? tab) =>
+        All.Any(t => t.Key == tab) ? tab! : TongQuan;
+}
+
+public sealed record ChargingSolarComparisonRow(
+    DateTime Ngay,
+    int StationId,
+    string TenTram,
+    TimeSpan TuGio,
+    TimeSpan DenGio,
+    int SoPhien,
+    decimal KwhSacUocTinh,
+    int SoPhienThieuThoiLuong,
+    decimal? KwhDienMatTroi);
 
 public sealed class ChargingProfitSettingFormViewModel
 {

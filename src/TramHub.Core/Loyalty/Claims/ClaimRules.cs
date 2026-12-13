@@ -4,7 +4,7 @@ namespace TramHub.Core.Loyalty;
 
 public sealed record StationCandidate(int Id, int TenantId, string TenTram, string? DiaChi, string? TenNhanDien, decimal? DonGiaKwh);
 
-public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh, DateTime? KetThuc = null);
+public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh, DateTime? KetThuc = null, bool ThieuKwh = false);
 
 /// <summary>Dữ liệu đầu vào để quyết định một phiếu tích điểm — mọi tra cứu CSDL đã làm trước.</summary>
 public sealed record ClaimInput
@@ -20,6 +20,9 @@ public sealed record ClaimInput
     public int SoPhieuCuaKhachHomNay { get; init; }
     public bool TrungGioPhieuKhac { get; init; }
     public IReadOnlyList<PointRateRule>? RateRules { get; init; }
+
+    /// <summary>Hệ số điểm doanh nghiệp của tài xế (theo SĐT doanh nghiệp đã đăng ký); 1 = không thưởng.</summary>
+    public decimal HeSoDiem { get; init; } = 1m;
 }
 
 public sealed class ClaimDecision
@@ -106,12 +109,12 @@ public static class ClaimRules
 
         var calcStart = x.Session?.BatDau ?? r.BatDau ?? d.BatDauTheoMa;
         var calcEnd = x.Session?.KetThuc ?? r.KetThuc;
-        d.DiemDuKien = PointRules.Calculate(x.Session?.Kwh ?? r.Kwh ?? 0, calcStart, calcEnd, x.RateRules, x.Station?.Id);
+        d.DiemDuKien = PointRules.Calculate(x.Session?.Kwh ?? r.Kwh ?? 0, calcStart, calcEnd, x.RateRules, x.Station?.Id, x.HeSoDiem);
         if (d.CanXemLai.Count > 0) d.Status = ClaimStatus.CanXemLai;
         else if (x.Session != null)
         {
             d.Status = ClaimStatus.DaXacNhan;
-            d.DiemCong = PointRules.Calculate(x.Session.Kwh, x.Session.BatDau, x.Session.KetThuc, x.RateRules, x.Station?.Id);
+            d.DiemCong = PointRules.Calculate(x.Session.Kwh, x.Session.BatDau, x.Session.KetThuc, x.RateRules, x.Station?.Id, x.HeSoDiem);
         }
         else d.Status = ClaimStatus.ChoDoiSoat;
         return d;
@@ -134,7 +137,9 @@ public static class ClaimRules
     public static List<string> CompareWithSession(decimal? anhKwh, DateTime? anhBatDau, SessionFacts s)
     {
         var issues = new List<string>();
-        if (anhKwh is > 0 && Math.Abs(anhKwh.Value - s.Kwh) > KwhTolerance)
+        if (s.ThieuKwh)
+            issues.Add("Dữ liệu Excel chưa có số kWh; chưa thể xác nhận hoặc cộng điểm cho phiên này.");
+        else if (anhKwh is > 0 && Math.Abs(anhKwh.Value - s.Kwh) > KwhTolerance)
             issues.Add($"Số kWh trên ảnh ({anhKwh:0.##}) khác dữ liệu trạm ({s.Kwh:0.##}).");
         if (anhBatDau != null && (anhBatDau.Value - s.BatDau).Duration() > TimeTolerance)
             issues.Add($"Giờ bắt đầu trên ảnh ({anhBatDau:dd/MM HH:mm}) khác dữ liệu trạm ({s.BatDau:dd/MM HH:mm}).");

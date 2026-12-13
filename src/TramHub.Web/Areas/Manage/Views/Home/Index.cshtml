@@ -52,18 +52,24 @@
     <div class="alert alert-info"><i class="bi bi-hourglass-split"></i> <b>@Model.PhieuChoDoiSoat</b> phiếu đang chờ đối soát — nhập file Excel mới nhất để khách được cộng điểm.</div>
 }
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+<div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
+    <div class="col"><div class="card stat-card shadow-sm h-100"><div class="card-body">
         <div class="label">Trạm</div><div class="value">@Model.SoTram</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+    <div class="col"><div class="card stat-card shadow-sm h-100"><div class="card-body">
         <div class="label">Hôm qua</div><div class="value">@Model.KwhHomQua.ToString("N1") <small class="fs-6">kWh</small></div>
         <div class="small text-secondary">@Model.PhienHomQua phiên</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+    <div class="col"><div class="card stat-card shadow-sm h-100"><div class="card-body">
         <div class="label">30 ngày</div><div class="value">@Model.Kwh30Ngay.ToString("N0") <small class="fs-6">kWh</small></div>
-        <div class="small text-secondary">@Model.Phien30Ngay.ToString("N0") phiên</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body">
-        <div class="label">Tiền điện 30 ngày</div><div class="value">@Model.Tien30Ngay.ToString("N0") <small class="fs-6">đ</small></div>
+        <div class="small text-secondary">
+            @Model.Phien30Ngay.ToString("N0") phiên
+            @if (Model.SoPhienThieuKwh30Ngay > 0) { <span> · @Model.SoPhienThieuKwh30Ngay phiên thiếu kWh</span> }
+        </div></div></div></div>
+    <div class="col"><div class="card stat-card shadow-sm h-100"><div class="card-body">
+        <div class="label">Khách trả 30 ngày</div><div class="value">@Model.Tien30Ngay.ToString("N0") <small class="fs-6">đ</small></div>
         <div class="small text-secondary">Phiên mới nhất: @(Model.PhienMoiNhat?.ToString("dd/MM HH:mm") ?? "—")</div></div></div></div>
+    <div class="col"><div class="card stat-card shadow-sm h-100 border-warning-subtle"><div class="card-body">
+        <div class="label">Phạt quá giờ 30 ngày</div><div class="value text-warning-emphasis">@Model.TienPhatQuaGio30Ngay.ToString("N0") <small class="fs-6">đ</small></div>
+        <div class="small text-secondary">Khoản chủ trạm được hưởng</div></div></div></div>
 </div>
 
 @if (Model.RuaXe is { } cw)

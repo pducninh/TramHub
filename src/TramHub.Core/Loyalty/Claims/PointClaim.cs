@@ -68,6 +68,13 @@ public class PointClaim : ITenantOwned
     public string? GhiChu { get; set; }
 
     public long? SessionId { get; set; }
+
+    /// <summary>Biển số xe của lượt sạc (chuẩn hóa) — để thống kê theo xe / doanh nghiệp. Khách khai, không dùng để cộng thêm điểm.</summary>
+    public string? BienSo { get; set; }
+
+    /// <summary>Hệ số điểm doanh nghiệp đã áp dụng (1 = không thưởng) — theo SĐT tài xế doanh nghiệp đăng ký.</summary>
+    public decimal HeSoDiem { get; set; } = 1m;
+
     public int DiemDuKien { get; set; }
     public int? DiemCong { get; set; }
 

@@ -48,6 +48,55 @@
 }
 <p class="small text-secondary">Điểm của mỗi chủ trạm chỉ đổi được quà của chủ trạm đó. Điểm có hạn 12 tháng kể từ ngày được cộng.</p>
 
+<div class="card shadow-sm mb-3" id="xe">
+    <div class="card-body">
+        <div class="fw-semibold mb-1"><i class="bi bi-car-front text-success"></i> Xe của tôi</div>
+        @if (Model.Xe.Count == 0)
+        {
+            <div class="small text-secondary mb-2">Lưu biển số để mỗi lần gửi phiếu không phải gõ lại.</div>
+        }
+        else
+        {
+            <div class="mb-2">
+                @for (var i = 0; i < Model.Xe.Count; i++)
+                {
+                    var x = Model.Xe[i];
+                    var plate = TramHub.Core.Shared.Fleet.VehiclePlate.Format(x.BienSo);
+                    <div class="vehicle-row">
+                        <span class="plate-badge">@plate</span>
+                        @if (i == 0)
+                        {
+                            <span class="badge text-bg-success">Đang dùng</span>
+                        }
+                        <div class="actions">
+                            @if (i > 0)
+                            {
+                                <form asp-action="DungXe" method="post" data-loading>
+                                    <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                    <button class="btn btn-outline-success btn-sm" title="Dùng xe này">Dùng</button>
+                                </form>
+                            }
+                            <form asp-action="XoaXe" method="post">
+                                <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                <button class="btn btn-outline-secondary btn-sm" data-confirm="Xóa xe @plate khỏi danh sách?" aria-label="Xóa xe @plate"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="small text-secondary mb-2">Phiếu không ghi biển số sẽ tính cho xe đang dùng.</div>
+        }
+        @if (Model.Xe.Count < TramHub.Core.Shared.CustomerVehicle.ToiDaMoiKhach)
+        {
+            <form asp-action="DungXe" method="post" data-loading class="d-flex gap-2">
+                <input class="form-control form-control-lg plate-input" name="bienSo" data-plate id="xeMoi" required
+                       placeholder="Thêm xe, VD 51K-123.45" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Biển số xe mới" />
+                <button class="btn btn-success btn-lg flex-shrink-0" aria-label="Thêm xe"><i class="bi bi-plus-lg"></i></button>
+            </form>
+        }
+    </div>
+</div>
+
 <div class="card shadow-sm mb-3" id="zalo">
     <div class="card-body">
         <div class="fw-semibold mb-1"><i class="bi bi-chat-dots text-primary"></i> Zalo</div>

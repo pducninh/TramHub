@@ -94,6 +94,8 @@ Khách xem lại kết quả AI đọc trước khi gửi; nếu AI đọc sai, 
 ```
 Tải file .xlsx → hệ thống đọc theo TIÊU ĐỀ cột (không theo vị trí)
   → Lưu từng phiên (bỏ qua mã đã có – nhập lại không sinh trùng)
+  → Dòng "Phí sử dụng dịch vụ trạm sạc bổ sung" được ghép theo mã phiên vào tiền phạt quá giờ,
+    hưởng 100% cho chủ trạm; không tính vào kWh hoặc điểm
   → Tự đối soát mọi yêu cầu đang "Chờ đối soát" có cùng mã phiên
       ├─ Khớp → xác nhận, cộng điểm, báo khách
       └─ Lệch kWh/giờ quá ngưỡng → "Cần xem lại"
@@ -165,7 +167,7 @@ F:\TramHub\
 | `Stations` | Id, MaTram (`C.LDO12762`), TenTram, DiaChi, TenNhanDien (các chuỗi để khớp địa chỉ trên ảnh), DonGiaKwh |
 | `Chargers` | Id, StationId, Model (`SC_120kW_L_SAS`, `SC_60kW_V3`) – tự thêm khi nhập Excel |
 | `Customers` | Id, SoDienThoai (duy nhất), HoTen, BienSo, HangThanhVien, NgayTao |
-| `ChargingSessions` (từ Excel) | **MaPhien** (duy nhất), StationId, Model, BatDau, Dung, KetThuc, Kwh, TongTien, ImportBatchId |
+| `ChargingSessions` (từ Excel) | **MaPhien** (duy nhất), StationId, Model, BatDau, Dung, KetThuc, Kwh, TongTien, TienPhatQuaGio, ImportBatchId |
 | `ImportBatches` | Id, TenFile, Sha256, SoDong, SoMoi, SoTrung, NguoiNhap, ThoiGian |
 | `PointClaims` (yêu cầu tích điểm) | Id, CustomerId, **MaPhien** (duy nhất), AnhPath, AnhSha256, AiJson, Kwh/BatDau/TongTien theo ảnh, TrangThai (Chờ đối soát / Đã xác nhận / Cần xem lại / Từ chối / Không tìm thấy), LyDo, SessionId (khi khớp), NguoiDuyet |
 | `PointLedger` | Id, TenantId, CustomerId, Loai (Cộng/Trừ/Hoàn/HếtHạn/ĐiềuChỉnh), SoDiem, SourceModule + ReferenceId (duy nhất theo cặp + Loai, không khóa ngoại sang bảng module), HetHanLuc, GhiChu |
@@ -178,7 +180,7 @@ F:\TramHub\
 
 - **Khách**: Trang chủ (số điểm, nút "Gửi ảnh sạc"), Gửi ảnh → xem kết quả đọc → Gửi, Lịch sử phiên, Đổi quà, Mã của tôi (QR).
 - **Nhân viên**: Quét mã khuyến mãi, Phiên cần xem lại, Tìm khách theo SĐT.
-- **Chủ trạm**: Bảng điều khiển (kWh, số phiên, tỷ lệ khách tham gia tích điểm, điểm đã phát/đã đổi), Nhập Excel, Danh sách phiên (đã/chưa tích điểm), Duyệt nghi vấn, Danh mục quà, Khách hàng, Cấu hình, Xuất báo cáo Excel.
+- **Chủ trạm**: Bảng điều khiển (kWh, số phiên, tỷ lệ khách tham gia tích điểm, điểm đã phát/đã đổi), đối chiếu phiên sạc giao khung giờ điện mặt trời theo cấu hình từng ngày với sản lượng PV nhập thủ công theo trạm/ngày, Nhập Excel, Danh sách phiên (đã/chưa tích điểm), Duyệt nghi vấn, Danh mục quà, Khách hàng, Cấu hình, Xuất báo cáo Excel.
 
 ## 8. Lộ trình
 
@@ -270,3 +272,26 @@ Tận dụng từ SchoolManager (sao chép & làm gọn, không tham chiếu): c
 - Đánh giá của khách; trang đăng ký chủ trạm tự phục vụ (gắn gói Demo 30 ngày); chuyển ảnh sang dịch vụ lưu trữ ảnh/CDN khi đông khách (chỉ thay nơi lưu trong `StationPhotoService` + `/anh/tram`).
 - Bản đồ nền trả phí khi lưu lượng lớn (`Site:MapTileUrl`).
 
+
+## 14. Thống kê theo chủ đề, khách doanh nghiệp & biển số (13/12/2026)
+
+**Đối soát với V-Green.** Phiên sạc tính vào ngày **kết thúc** (`SessionDay`: Kết thúc → Dừng → Bắt đầu), giống báo cáo V-Green; phiên qua nửa đêm thuộc ngày hôm sau. Đã kiểm trên dữ liệu thật: 12/12/2026 = 71 phiên, khớp V-Green.
+
+**Trang Thống kê sạc chia 6 tab** (mỗi tab chỉ tải số liệu của nó, cuộn ngang trên điện thoại):
+
+| Tab | Nội dung |
+|---|---|
+| Tổng quan | 6 thẻ KPI + so sánh kỳ trước, xu hướng theo ngày, chỉ số nhanh: % phiên có tích điểm, số khách, lượt đổi quà |
+| Giờ & trụ sạc | 24 giờ, thứ trong tuần, bản đồ nhiệt, hiệu suất model trụ, theo trạm |
+| Lợi nhuận | Cấu hình chia sẻ, điện mặt trời, lợi nhuận theo khung giá EVN, gợi ý khuyến mãi |
+| Khách hàng | % phiên có tích điểm theo ngày, khách mới / cũ / sạc ≥ 2 lần, khoảng cách giữa 2 lần sạc, điểm cộng / đổi / tồn, top khách, khách quen vắng 30–180 ngày |
+| Dịch vụ & quà | Khách đổi điểm sang loại quà nào (rửa xe, cà phê, nước, đồ ăn…), tỷ lệ dùng mã, rửa xe trả tiền, % lượt khách vừa sạc vừa dùng dịch vụ theo thời gian chờ |
+| Doanh nghiệp | Tỷ trọng lượt / kWh / tiền của đội xe, giờ sạc của xe doanh nghiệp so với khách lẻ, xe sạc nhiều có thể là xe dịch vụ (chỉ chủ đầu tư) |
+
+Số liệu khách / dịch vụ / doanh nghiệp chỉ tính phiên có phiếu tích điểm **đã khớp Excel** (Excel không có SĐT, biển số).
+
+**Biển số & "Xe của tôi".** Khách ghi biển số khi gửi phiếu (chọn nhanh xe đã dùng), quản lý tối đa 5 xe ở ví, hoặc nhắn Zalo `xe 51K12345`. Phiếu không ghi biển số tự gắn xe dùng gần nhất. Nhân viên sửa biển số trên phiếu.
+
+**Khách doanh nghiệp** (`/Manage/DoanhNghiep`, chỉ chủ đầu tư): thêm doanh nghiệp, dán danh sách biển số / SĐT tài xế (từ Excel, Zalo), xem số liệu tháng theo xe, xe lâu không sạc, gợi ý xe sạc nhiều để mời hợp tác, xuất báo cáo tháng (Excel, không có SĐT) gửi doanh nghiệp. **Điểm thưởng** ×1,1 – ×2 (tối đa ×3) chỉ áp cho SĐT tài xế chủ trạm nhập, không theo biển số khách tự khai (chống khai khống).
+
+**Hướng tiếp:** báo cáo tháng tự gửi email cho doanh nghiệp; giá sạc / ưu đãi riêng theo doanh nghiệp khi có POS; nhận diện biển số bằng camera tại trạm để đếm cả phiên không gửi phiếu.

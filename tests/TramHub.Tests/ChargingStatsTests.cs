@@ -16,11 +16,117 @@ public class ChargingStatsTests
         int stationId = 1,
         string stationName = "Trạm A",
         decimal? unitPrice = 3858m,
-        int? ports = 4)
+        int? ports = 4,
+        bool thieuKwh = false,
+        decimal tienPhatQuaGio = 0m)
     {
         var stop = chargeMinutes > 0 ? start.AddMinutes(chargeMinutes) : (DateTime?)null;
         var end = stop != null ? stop.Value.AddMinutes(idleMinutes) : (DateTime?)null;
-        return new ChargingStatRow(id, stationId, stationName, unitPrice, ports, model, start, stop, end, kwh, money);
+        return new ChargingStatRow(id, stationId, stationName, unitPrice, ports, model, start, stop, end, kwh, money, thieuKwh, tienPhatQuaGio);
+    }
+
+    [Fact]
+    public void Session_crossing_midnight_counts_for_the_day_it_ends_like_vgreen()
+    {
+        // Giống V-Green: bắt đầu 23:14 ngày 11/12, kết thúc 00:06 ngày 12/12 → tính cho ngày 12/12.
+        var d11 = new DateTime(2026, 12, 11);
+        var d12 = new DateTime(2026, 12, 12);
+        var rows = new[]
+        {
+            Session(1, d11.AddHours(10), 30, 10m, money: 38580m),
+            Session(2, d11.AddHours(23).AddMinutes(14), 51, 43.16m, money: 166511m, idleMinutes: 1),
+            Session(3, d12.AddHours(9), 30, 10m, money: 38580m),
+        };
+
+        var report = ChargingStats.Build(rows, d11, d12);
+        Assert.Equal(1, report.TheoNgay.Single(x => x.Ngay == d11).SoPhien);
+        Assert.Equal(2, report.TheoNgay.Single(x => x.Ngay == d12).SoPhien);
+
+        var only12 = ChargingStats.Build(rows, d12, d12);
+        Assert.Equal(2, only12.TongPhien);
+        Assert.Equal(166511m + 38580m, only12.TongDoanhThuKhachTra);
+    }
+
+    [Fact]
+    public void Session_day_falls_back_to_stop_then_start_time()
+    {
+        var start = new DateTime(2026, 12, 11, 23, 50, 0);
+        Assert.Equal(new DateTime(2026, 12, 12), SessionDay.Of(start, start.AddMinutes(20), null));
+        Assert.Equal(new DateTime(2026, 12, 11), SessionDay.Of(start, null, null));
+    }
+
+    [Fact]
+    public void Uses_zero_total_amount_from_excel_instead_of_estimating_from_kwh()
+    {
+        var day = new DateTime(2026, 12, 12);
+        var report = ChargingStats.Build(
+            [Session(1, day, 60, 10m, money: 0m)],
+            day,
+            day);
+
+        Assert.Equal(0m, report.TongDoanhThuKhachTra);
+    }
+
+    [Fact]
+    public void Money_only_session_counts_revenue_but_not_energy_or_solar_demand()
+    {
+        var day = new DateTime(2026, 12, 12);
+        var setting = ChargingProfitSetting.Default();
+        setting.MatTroiTuGio = TimeSpan.FromHours(9);
+        setting.MatTroiDenGio = TimeSpan.FromHours(16);
+        var report = ChargingStats.Build(
+            [Session(1, day.AddHours(10), 60, 0m, money: 138811m, thieuKwh: true)],
+            day,
+            day,
+            setting);
+
+        Assert.Equal(1, report.TongPhien);
+        Assert.Equal(1, report.SoPhienThieuKwh);
+        Assert.Equal(0m, report.TongKwh);
+        Assert.Equal(138811m, report.TongDoanhThuKhachTra);
+        Assert.Equal(138811m, report.TienPhatQuaGio);
+        Assert.Equal(138811m, report.DoanhThuThucNhan);
+        Assert.Equal(138811m, report.LoiNhuanGop);
+        Assert.Equal(0, report.SoPhienGiaoKhungGioMatTroi);
+        Assert.Equal(0m, report.KwhSacUocTinhTrongKhungGioMatTroi);
+
+        var selfOperated = ChargingProfitSetting.Default();
+        selfOperated.CheDoTinh = ChargingProfitMode.GiaBanTruDienEvn;
+        selfOperated.TyLeChiaSeDoanhThu = 60m;
+        var selfOperatedReport = ChargingStats.Build(
+            [Session(2, day.AddHours(10), 60, 0m, money: 138811m, thieuKwh: true)],
+            day,
+            day,
+            selfOperated);
+
+        Assert.Equal(138811m, selfOperatedReport.DoanhThuThucNhan);
+        Assert.Equal(138811m, selfOperatedReport.TienPhatQuaGio);
+    }
+
+    [Fact]
+    public void Adds_overstay_fee_to_owner_income_without_sharing_it_as_electricity_revenue()
+    {
+        var day = new DateTime(2026, 12, 12);
+        var setting = ChargingProfitSetting.Default();
+        setting.CheDoTinh = ChargingProfitMode.GiaBanTruDienEvn;
+        setting.TyLeChiaSeDoanhThu = 60m;
+
+        var baseReport = ChargingStats.Build(
+            [Session(1, day, 60, 35.98m, money: 138811m)],
+            day,
+            day,
+            setting);
+        var report = ChargingStats.Build(
+            [Session(2, day, 60, 35.98m, money: 138811m, tienPhatQuaGio: 45000m)],
+            day,
+            day,
+            setting);
+
+        Assert.Equal(183811m, report.TongDoanhThuKhachTra);
+        Assert.Equal(45000m, report.TienPhatQuaGio);
+        Assert.Equal(baseReport.DoanhThuThucNhan + 45000m, report.DoanhThuThucNhan);
+        Assert.Equal(baseReport.LoiNhuanGop + 45000m, report.LoiNhuanGop);
+        Assert.Equal(35.98m, report.TongKwh);
     }
 
     [Fact]
@@ -37,6 +143,52 @@ public class ChargingStatsTests
         Assert.Equal(EvnTariffTier.BinhThuong, ChargingProfitSetting.ClassifyEvnTier(sun.AddHours(10)));
         Assert.Equal(EvnTariffTier.BinhThuong, ChargingProfitSetting.ClassifyEvnTier(sun.AddHours(18)));
         Assert.Equal(EvnTariffTier.ThapDiem, ChargingProfitSetting.ClassifyEvnTier(sun.AddHours(22).AddMinutes(30)));
+    }
+
+    [Fact]
+    public void Solar_window_counts_overlapping_sessions_and_estimates_kwh_by_charge_duration()
+    {
+        var day = new DateTime(2026, 12, 12);
+        var setting = ChargingProfitSetting.Default();
+        setting.MatTroiTuGio = TimeSpan.FromHours(9);
+        setting.MatTroiDenGio = TimeSpan.FromHours(16);
+        var rows = new[]
+        {
+            Session(1, day.AddHours(8).AddMinutes(30), 60, 60m),
+            Session(2, day.AddHours(15).AddMinutes(30), 60, 60m),
+            Session(3, day.AddHours(8), 30, 30m),
+            Session(4, day.AddHours(16), 30, 30m),
+        };
+
+        var report = ChargingStats.Build(
+            rows, day, day, setting);
+
+        Assert.Equal(2, report.SoPhienGiaoKhungGioMatTroi);
+        Assert.Equal(60m, report.KwhSacUocTinhTrongKhungGioMatTroi);
+        Assert.Equal(50d, report.TyTrongPhienGiaoKhungGioMatTroi);
+        Assert.Equal(2, report.TheoNgayKhungGioMatTroi.Single().SoPhien);
+    }
+
+    [Fact]
+    public void Solar_window_supports_overnight_ranges_and_counts_missing_duration_separately()
+    {
+        var day = new DateTime(2026, 12, 12);
+        var setting = ChargingProfitSetting.Default();
+        setting.MatTroiTuGio = TimeSpan.FromHours(22);
+        setting.MatTroiDenGio = TimeSpan.FromHours(2);
+        var rows = new[]
+        {
+            Session(1, day.AddHours(21).AddMinutes(30), 60, 10m),
+            Session(2, day.AddHours(1).AddMinutes(30), 60, 20m),
+            Session(3, day.AddHours(2), 30, 30m),
+            Session(4, day.AddHours(23), 0, 40m),
+        };
+
+        var report = ChargingStats.Build(rows, day, day, setting);
+
+        Assert.Equal(3, report.SoPhienGiaoKhungGioMatTroi);
+        Assert.Equal(15m, report.KwhSacUocTinhTrongKhungGioMatTroi);
+        Assert.Equal(1, report.SoPhienThieuThoiLuongTrongKhungGioMatTroi);
     }
 
     [Fact]
@@ -212,7 +364,7 @@ public class ChargingStatsTests
     }
 
     [Fact]
-    public void Export_excel_generates_six_valid_worksheets()
+    public void Export_excel_generates_seven_valid_worksheets_including_solar_comparison()
     {
         var day = new DateTime(2026, 12, 9);
         var rows = new[]
@@ -227,7 +379,8 @@ public class ChargingStatsTests
 
         using var ms = new MemoryStream(bytes);
         using var wb = new XLWorkbook(ms);
-        Assert.Equal(6, wb.Worksheets.Count);
+        Assert.Equal(7, wb.Worksheets.Count);
+        Assert.Contains("Đối chiếu điện mặt trời", wb.Worksheets.Select(sheet => sheet.Name));
         Assert.Contains(wb.Worksheets, ws => ws.Name == "Tổng quan & EVN");
         Assert.Contains(wb.Worksheets, ws => ws.Name == "Xu hướng ngày");
         Assert.Contains(wb.Worksheets, ws => ws.Name == "Khung giờ 24h");

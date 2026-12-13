@@ -77,7 +77,19 @@
                                 if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "MaKhuyenMai")" asp-area="Manage" asp-controller="MaKhuyenMai" asp-action="Index"><i class="bi bi-qr-code-scan"></i> Xác nhận mã</a></li>
                                 }
+                                if (loyaltyOn && isOwner) {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(ctrl is "KhachHang" or "DoanhNghiep" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-person-vcard"></i> Khách hàng
+                                    </a>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="KhachHang" asp-action="Index"><i class="bi bi-person-vcard"></i> Khách lẻ</a></li>
+                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="DoanhNghiep" asp-action="Index"><i class="bi bi-buildings"></i> Khách doanh nghiệp (xe dịch vụ)</a></li>
+                                    </ul>
+                                </li>
+                                } else {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "KhachHang")" asp-area="Manage" asp-controller="KhachHang" asp-action="Index"><i class="bi bi-person-vcard"></i> Khách hàng</a></li>
+                                }
                                 if (loyaltyOn) {
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "QuaTang")" asp-area="Manage" asp-controller="QuaTang" asp-action="Index"><i class="bi bi-gift"></i> Quà</a></li>
                                 }

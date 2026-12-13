@@ -29,7 +29,14 @@ else
                 @foreach (var r in Model.KhungGioUuDai)
                 {
                     <div class="d-flex justify-content-between align-items-center py-1 border-top">
-                        <span>@r.Ten <span class="text-secondary">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span></span>
+                    <span>
+                        @r.Ten
+                        @if (r.StationId != null)
+                        {
+                            <span class="text-secondary">(@(r.Station?.TenTram ?? "trạm riêng"))</span>
+                        }
+                        <span class="text-secondary">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span>
+                    </span>
                         <span class="badge bg-success-subtle text-success-emphasis">@r.DiemMoiKwh.ToString("0.##") điểm/kWh</span>
                     </div>
                 }
@@ -81,7 +88,7 @@ else
                 <input class="form-control form-control-lg" id="soDienThoai" name="soDienThoai" value="@Model.SoDienThoai"
                        data-phone-persist="1"
                        type="tel" inputmode="numeric" autocomplete="tel" placeholder="VD: 0912345678" required />
-                <div class="form-text">Hệ thống tự ghi nhớ số cho lần gửi sau.</div>
+                <div class="form-text">Hệ thống tự ghi nhớ số cho lần sau và tạo tài khoản khi nhận phiếu đầu tiên.</div>
             </div>
         </div>
 

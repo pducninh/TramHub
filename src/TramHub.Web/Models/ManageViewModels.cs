@@ -14,6 +14,8 @@ public class DashboardViewModel
     public int Phien30Ngay { get; set; }
     public decimal Kwh30Ngay { get; set; }
     public decimal Tien30Ngay { get; set; }
+    public decimal TienPhatQuaGio30Ngay { get; set; }
+    public int SoPhienThieuKwh30Ngay { get; set; }
     public DateTime? PhienMoiNhat { get; set; }
     public ImportBatch? LanNhapGanNhat { get; set; }
     public List<DayStat> TheoNgay { get; set; } = new();
@@ -194,6 +196,8 @@ public class SessionListViewModel
     public int TongSo { get; set; }
     public decimal TongKwh { get; set; }
     public decimal TongTien { get; set; }
+    public decimal TongTienPhatQuaGio { get; set; }
+    public int SoPhienThieuKwh { get; set; }
     public int SoTrang { get; set; }
     public const int PageSize = 50;
 }

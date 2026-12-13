@@ -3,6 +3,7 @@ using TramHub.Core.CarWash;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Shared.Discovery;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -34,6 +35,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<StaffStation> StaffStations => Set<StaffStation>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<CustomerOtp> CustomerOtps => Set<CustomerOtp>();
+    public DbSet<CustomerVehicle> CustomerVehicles => Set<CustomerVehicle>();
+    public DbSet<FleetCompany> FleetCompanies => Set<FleetCompany>();
+    public DbSet<FleetVehicle> FleetVehicles => Set<FleetVehicle>();
+    public DbSet<FleetDriver> FleetDrivers => Set<FleetDriver>();
     public DbSet<PointLedger> PointLedgers => Set<PointLedger>();
     public DbSet<PointHold> PointHolds => Set<PointHold>();
     public DbSet<AiKey> AiKeys => Set<AiKey>();
@@ -49,6 +54,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Redemption> Redemptions => Set<Redemption>();
     public DbSet<PointRateRule> PointRateRules => Set<PointRateRule>();
     public DbSet<ChargingProfitSetting> ChargingProfitSettings => Set<ChargingProfitSetting>();
+    public DbSet<ChargingSolarProduction> ChargingSolarProductions => Set<ChargingSolarProduction>();
 
     // ---- Module Rửa xe tự động IoT ----
     public DbSet<CarWashBay> CarWashBays => Set<CarWashBay>();

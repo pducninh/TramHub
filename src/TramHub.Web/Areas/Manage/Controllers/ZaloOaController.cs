@@ -61,6 +61,10 @@ public class ZaloOaController : Controller
         var urlTichDiem = _site.Url($"s/{slug}");
         var urlRewards = _site.Url($"s/{slug}/rewards");
         var urlCarWash = _site.Url($"s/{slug}/carwash");
+        var pointRateRules = await _db.PointRateRules.AsNoTracking()
+            .Include(r => r.Station)
+            .Where(r => r.TenantId == Me && r.DangBat)
+            .ToListAsync();
 
         var oa = await MineAsync();
         var vm = new ZaloOaStatusViewModel
@@ -81,7 +85,8 @@ public class ZaloOaController : Controller
             OAuthCallbackUrl = _options.OAuthCallbackUrl,
             TinNhanChaoMung =
                 $"Chào mừng Quý khách đến với {tenant.Ten}!\n" +
-                $"⚡ Sạc xe tích điểm (1 kWh = 1 điểm) và đổi ngay nhiều ưu đãi hấp dẫn tại trạm.\n\n" +
+                $"⚡ Sạc xe tích điểm theo giờ sạc và cấu hình của trạm.\n" +
+                $"{ZaloText.PointRateDescription(pointRateRules)}\n\n" +
                 $"👉 Chọn nút Menu bên dưới hoặc bấm nhanh:\n" +
                 $"• Tích điểm sạc: {urlTichDiem}\n" +
                 $"• {(TenantModules.IsAvailable(tenant, SourceModule.Pos) ? "Đổi quà & Gọi món" : "Đổi quà")}: {urlRewards}\n" +

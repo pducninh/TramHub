@@ -16,7 +16,23 @@ public sealed record ChargingStatRow(
     DateTime? Dung,
     DateTime? KetThuc,
     decimal Kwh,
-    decimal? TongTien);
+    decimal? TongTien,
+    bool ThieuKwh = false,
+    decimal TienPhatQuaGio = 0m)
+{
+    /// <summary>Ngày ghi nhận theo lúc kết thúc phiên (giống V-Green) — xem <see cref="SessionDay"/>.</summary>
+    public DateTime NgayGhiNhan => SessionDay.Of(BatDau, Dung, KetThuc);
+}
+
+public sealed record ChargingSolarWindowDailyStat(
+    int StationId,
+    string TenTram,
+    DateTime Ngay,
+    TimeSpan TuGio,
+    TimeSpan DenGio,
+    int SoPhien,
+    decimal KwhSacUocTinh,
+    int SoPhienThieuThoiLuong);
 
 /// <summary>Phân loại mật độ lưu lượng (giờ hoặc ngày trong tuần).</summary>
 public enum TrafficLevel
@@ -176,9 +192,18 @@ public sealed class ChargingStatsReport
 
     // ---- KPI tổng quan ----
     public int TongPhien { get; init; }
+    public int SoPhienThieuKwh { get; init; }
+    public int SoPhienCoKwh => Math.Max(0, TongPhien - SoPhienThieuKwh);
     public decimal TongKwh { get; init; }
+    public int SoPhienGiaoKhungGioMatTroi { get; init; }
+    public decimal KwhSacUocTinhTrongKhungGioMatTroi { get; init; }
+    public int SoPhienThieuThoiLuongTrongKhungGioMatTroi { get; init; }
+    public double TyTrongPhienGiaoKhungGioMatTroi =>
+        SoPhienCoKwh == 0 ? 0d : Math.Round(100d * SoPhienGiaoKhungGioMatTroi / SoPhienCoKwh, 1);
+    public List<ChargingSolarWindowDailyStat> TheoNgayKhungGioMatTroi { get; init; } = new();
     public decimal TongDoanhThuKhachTra { get; init; }
     public decimal DoanhThuThucNhan { get; init; }
+    public decimal TienPhatQuaGio { get; init; }
 
     // Tách chi tiết nguồn thu của mô hình Nhượng quyền Vin + Điện mặt trời
     public decimal DoanhThuChiaSeVin { get; init; }
@@ -205,7 +230,7 @@ public sealed class ChargingStatsReport
         TongKwh <= 0 ? 0m : Math.Round(TongChiPhiDien / TongKwh, 0);
 
     public decimal KwhTrungBinhMoiPhien =>
-        TongPhien <= 0 ? 0m : Math.Round(TongKwh / TongPhien, 2);
+        SoPhienCoKwh <= 0 ? 0m : Math.Round(TongKwh / SoPhienCoKwh, 2);
 
     public decimal KwhTrungBinhMoiNgay =>
         SoNgayTrongKy <= 0 ? 0m : Math.Round(TongKwh / SoNgayTrongKy, 1);
@@ -256,6 +281,18 @@ public static partial class ChargingStats
     private const double MaxValidChargeHours = 24.0;
     private const double MaxValidIdleHours = 12.0;
 
+    private sealed record SolarWindowPart(DateTime Ngay, TimeSpan TuGio, TimeSpan DenGio, decimal Kwh);
+
+    private sealed class SolarWindowDailyAccumulator
+    {
+        public string TenTram { get; init; } = string.Empty;
+        public TimeSpan TuGio { get; init; }
+        public TimeSpan DenGio { get; init; }
+        public int SoPhien { get; set; }
+        public decimal KwhSacUocTinh { get; set; }
+        public int SoPhienThieuThoiLuong { get; set; }
+    }
+
     public static ChargingStatsReport Build(
         IEnumerable<ChargingStatRow> rows,
         DateTime tuNgay,
@@ -293,12 +330,53 @@ public static partial class ChargingStats
                 appliedSchedules.Add(sc);
         }
 
-        var list = rows.Where(r => r.BatDau.Date >= from && r.BatDau.Date <= to).ToList();
-        var computed = list.Select(r => EvaluateSession(r, ChargingProfitSetting.ResolveForDate(schedules, r.BatDau))).ToList();
+        var list = rows.Where(r => r.NgayGhiNhan >= from && r.NgayGhiNhan <= to).ToList();
+        var computed = list.Select(r => EvaluateSession(r, ChargingProfitSetting.ResolveForDate(schedules, r.NgayGhiNhan))).ToList();
+        var solarDaily = new Dictionary<(int StationId, DateTime Ngay), SolarWindowDailyAccumulator>();
+        var solarSessionCount = 0;
+        var solarUnknownDurationCount = 0;
+        foreach (var session in computed)
+        {
+            if (session.Row.ThieuKwh) continue;
+
+            var parts = GetSolarWindowParts(session.Row, schedules, from, to);
+            if (parts.Count > 0)
+            {
+                solarSessionCount++;
+                foreach (var part in parts)
+                    AddSolarWindowPart(solarDaily, session.Row, part, part.Kwh, missingDuration: false);
+                continue;
+            }
+
+            if (!HasValidChargeDuration(session.Row) &&
+                FindSolarWindowAt(session.Row.BatDau, schedules) is { } solarWindow)
+            {
+                solarSessionCount++;
+                solarUnknownDurationCount++;
+                AddSolarWindowPart(solarDaily, session.Row, solarWindow, 0m, missingDuration: true);
+            }
+        }
+
+        var solarDailyStats = solarDaily
+            .Select(pair => new ChargingSolarWindowDailyStat(
+                pair.Key.StationId,
+                pair.Value.TenTram,
+                pair.Key.Ngay,
+                pair.Value.TuGio,
+                pair.Value.DenGio,
+                pair.Value.SoPhien,
+                Math.Round(pair.Value.KwhSacUocTinh, 2),
+                pair.Value.SoPhienThieuThoiLuong))
+            .OrderBy(x => x.Ngay)
+            .ThenBy(x => x.TenTram)
+            .ToList();
+        var solarWindowKwh = solarDailyStats.Sum(x => x.KwhSacUocTinh);
 
         var tongPhien = computed.Count;
+        var soPhienThieuKwh = computed.Count(x => x.Row.ThieuKwh);
         var tongKwh = computed.Sum(x => x.Row.Kwh);
         var tongDoanhThuKhachTra = computed.Sum(x => x.DoanhThuKhachTra);
+        var tienPhatQuaGio = computed.Sum(x => x.TienPhatQuaGio);
         var doanhThuChiaSeVin = computed.Sum(x => x.DoanhThuChiaSeVin);
         var doanhThuDienMatTroi = computed.Sum(x => x.DoanhThuDienMatTroi);
         var doanhThuThucNhan = computed.Sum(x => x.DoanhThuThucNhan);
@@ -322,7 +400,7 @@ public static partial class ChargingStats
             : Math.Round(validIdleSessions.Average(x => x.ThoiGianCamChoPhut), 1);
 
         // 1. Xu hướng theo ngày + đường trung bình trượt 7 ngày
-        var byDay = computed.GroupBy(x => x.Row.BatDau.Date).ToDictionary(g => g.Key, g => g.ToList());
+        var byDay = computed.GroupBy(x => x.Row.NgayGhiNhan).ToDictionary(g => g.Key, g => g.ToList());
         var rawDays = new List<(DateTime Ngay, int SoPhien, decimal Kwh, decimal DtKhach, decimal DtThuc, decimal Dien, decimal Khac, decimal Lai)>(totalDays);
         for (var i = 0; i < totalDays; i++)
         {
@@ -479,7 +557,7 @@ public static partial class ChargingStats
         for (var i = 0; i < totalDays; i++)
             weekdayCountInPeriod[from.AddDays(i).DayOfWeek]++;
 
-        var byDow = computed.GroupBy(x => x.Row.BatDau.DayOfWeek).ToDictionary(g => g.Key, g => g.ToList());
+        var byDow = computed.GroupBy(x => x.Row.NgayGhiNhan.DayOfWeek).ToDictionary(g => g.Key, g => g.ToList());
         var rawDow = new List<(DayOfWeek Dow, int Days, int Phien, decimal Kwh, decimal Dt, decimal Lai, decimal AvgKwh)>();
         foreach (var dow in WeekdaysOrder)
         {
@@ -569,6 +647,7 @@ public static partial class ChargingStats
             {
                 var kwh = g.Sum(x => x.Row.Kwh);
                 var count = g.Count();
+                var countWithKwh = g.Count(x => !x.Row.ThieuKwh);
                 var dt = Math.Round(g.Sum(x => x.DoanhThuThucNhan), 0);
                 var dien = Math.Round(g.Sum(x => x.ChiPhiDien), 0);
                 var lai = Math.Round(g.Sum(x => x.LoiNhuanGop), 0);
@@ -605,7 +684,7 @@ public static partial class ChargingStats
                     count,
                     Math.Round(kwh, 2),
                     pct,
-                    count == 0 ? 0m : Math.Round(kwh / count, 2),
+                    countWithKwh == 0 ? 0m : Math.Round(kwh / countWithKwh, 2),
                     Math.Round(totalChargeHrs, 1),
                     avgDurMin,
                     avgIdle,
@@ -652,8 +731,8 @@ public static partial class ChargingStats
             var prevTo = from.AddDays(-1);
             var prevFrom = prevTo.AddDays(-(totalDays - 1));
             var prevComputed = previousRows
-                .Where(r => r.BatDau.Date >= prevFrom && r.BatDau.Date <= prevTo)
-                .Select(r => EvaluateSession(r, ChargingProfitSetting.ResolveForDate(schedules, r.BatDau)))
+                .Where(r => r.NgayGhiNhan >= prevFrom && r.NgayGhiNhan <= prevTo)
+                .Select(r => EvaluateSession(r, ChargingProfitSetting.ResolveForDate(schedules, r.NgayGhiNhan)))
                 .ToList();
 
             var pPhien = prevComputed.Count;
@@ -711,9 +790,15 @@ public static partial class ChargingStats
             CauHinh = cfg,
             MocApDungTrongKy = appliedSchedules,
             TongPhien = tongPhien,
+            SoPhienThieuKwh = soPhienThieuKwh,
             TongKwh = Math.Round(tongKwh, 2),
+            SoPhienGiaoKhungGioMatTroi = solarSessionCount,
+            KwhSacUocTinhTrongKhungGioMatTroi = Math.Round(solarWindowKwh, 2),
+            SoPhienThieuThoiLuongTrongKhungGioMatTroi = solarUnknownDurationCount,
+            TheoNgayKhungGioMatTroi = solarDailyStats,
             TongDoanhThuKhachTra = Math.Round(tongDoanhThuKhachTra, 0),
             DoanhThuThucNhan = Math.Round(doanhThuThucNhan, 0),
+            TienPhatQuaGio = Math.Round(tienPhatQuaGio, 0),
             DoanhThuChiaSeVin = Math.Round(doanhThuChiaSeVin, 0),
             DoanhThuDienMatTroi = Math.Round(doanhThuDienMatTroi, 0),
             KwhDienMatTroi = Math.Round(kwhDienMatTroi, 2),
@@ -744,6 +829,104 @@ public static partial class ChargingStats
             TheoTram = theoTram,
             DeXuatKhuyenMai = deXuat,
         };
+    }
+
+    private static List<SolarWindowPart> GetSolarWindowParts(
+        ChargingStatRow row,
+        IReadOnlyList<ChargingProfitSetting> schedules,
+        DateTime from,
+        DateTime to)
+    {
+        if (!HasValidChargeDuration(row))
+            return [];
+
+        var chargeEnd = row.Dung ?? row.KetThuc!.Value;
+        var durationMinutes = (chargeEnd - row.BatDau).TotalMinutes;
+        var parts = new List<SolarWindowPart>();
+
+        var reportStart = from.Date;
+        var reportEnd = to.Date.AddDays(1);
+        for (var windowDay = row.BatDau.Date.AddDays(-1);
+             windowDay <= chargeEnd.Date && windowDay < reportEnd;
+             windowDay = windowDay.AddDays(1))
+        {
+            var setting = ChargingProfitSetting.ResolveForDate(schedules, windowDay);
+            if (setting.MatTroiTuGio == setting.MatTroiDenGio) continue;
+
+            var windowStart = windowDay.Add(setting.MatTroiTuGio);
+            var windowEnd = windowDay.Add(setting.MatTroiDenGio);
+            if (setting.MatTroiDenGio <= setting.MatTroiTuGio)
+                windowEnd = windowEnd.AddDays(1);
+
+            var overlapStart = row.BatDau > windowStart ? row.BatDau : windowStart;
+            if (overlapStart < reportStart) overlapStart = reportStart;
+            var overlapEnd = chargeEnd < windowEnd ? chargeEnd : windowEnd;
+            if (overlapEnd > reportEnd) overlapEnd = reportEnd;
+            while (overlapEnd > overlapStart)
+            {
+                var dayEnd = overlapStart.Date.AddDays(1);
+                var partEnd = overlapEnd < dayEnd ? overlapEnd : dayEnd;
+                var overlapMinutes = (partEnd - overlapStart).TotalMinutes;
+                var estimatedKwh = Math.Max(0m, row.Kwh) * (decimal)(overlapMinutes / durationMinutes);
+                parts.Add(new SolarWindowPart(overlapStart.Date, setting.MatTroiTuGio, setting.MatTroiDenGio, estimatedKwh));
+                overlapStart = partEnd;
+            }
+        }
+
+        return parts;
+    }
+
+    private static SolarWindowPart? FindSolarWindowAt(DateTime time, IReadOnlyList<ChargingProfitSetting> schedules)
+    {
+        for (var windowDay = time.Date.AddDays(-1); windowDay <= time.Date; windowDay = windowDay.AddDays(1))
+        {
+            var setting = ChargingProfitSetting.ResolveForDate(schedules, windowDay);
+            if (IsWithinSolarWindow(time, windowDay, setting.MatTroiTuGio, setting.MatTroiDenGio))
+                return new SolarWindowPart(time.Date, setting.MatTroiTuGio, setting.MatTroiDenGio, 0m);
+        }
+
+        return null;
+    }
+
+    private static bool HasValidChargeDuration(ChargingStatRow row)
+    {
+        var chargeEnd = row.Dung ?? row.KetThuc;
+        if (chargeEnd == null || chargeEnd <= row.BatDau) return false;
+        var minutes = (chargeEnd.Value - row.BatDau).TotalMinutes;
+        return minutes > 0 && minutes <= MaxValidChargeHours * 60.0;
+    }
+
+    private static bool IsWithinSolarWindow(DateTime time, DateTime windowDay, TimeSpan start, TimeSpan end)
+    {
+        if (start == end) return false;
+        var windowStart = windowDay.Add(start);
+        var windowEnd = windowDay.Add(end);
+        if (end <= start) windowEnd = windowEnd.AddDays(1);
+        return time >= windowStart && time < windowEnd;
+    }
+
+    private static void AddSolarWindowPart(
+        Dictionary<(int StationId, DateTime Ngay), SolarWindowDailyAccumulator> daily,
+        ChargingStatRow row,
+        SolarWindowPart part,
+        decimal kwh,
+        bool missingDuration)
+    {
+        var key = (row.StationId, part.Ngay);
+        if (!daily.TryGetValue(key, out var aggregate))
+        {
+            aggregate = new SolarWindowDailyAccumulator
+            {
+                TenTram = row.TenTram,
+                TuGio = part.TuGio,
+                DenGio = part.DenGio,
+            };
+            daily.Add(key, aggregate);
+        }
+
+        aggregate.SoPhien++;
+        aggregate.KwhSacUocTinh += kwh;
+        if (missingDuration) aggregate.SoPhienThieuThoiLuong++;
     }
 
     /// <summary>Đọc công suất danh định (kW) từ chuỗi Model trụ sạc (VD SC_120kW_L_SAS → 120, AC_7.4kW → 7.4).</summary>
@@ -807,6 +990,7 @@ public static partial class ChargingStats
         public decimal DoanhThuChiaSeVin { get; init; }
         public decimal DoanhThuDienMatTroi { get; init; }
         public decimal DoanhThuThucNhan { get; init; }
+        public decimal TienPhatQuaGio { get; init; }
         public decimal KwhDienMatTroi { get; init; }
         public decimal ChiPhiDien { get; init; }
         public decimal ChiPhiKhac { get; init; }
@@ -822,13 +1006,15 @@ public static partial class ChargingStats
     {
         var kwh = Math.Max(0m, row.Kwh);
         var unitSell = row.StationDonGiaKwh is > 0 ? row.StationDonGiaKwh.Value : cfg.DonGiaBanMacDinh;
-        var dtKhach = row.TongTien is > 0 ? row.TongTien.Value : Math.Round(kwh * unitSell, 0);
+        var dtKhach = row.TongTien is >= 0 ? row.TongTien.Value : Math.Round(kwh * unitSell, 0);
 
         var ratedKw = ParseRatedPowerKw(row.Model);
         var laTruLon = ratedKw is not null && ratedKw.Value >= cfg.NguongCongSuatTruLonKw;
         var franchiseRate = cfg.FranchiseRateForPower(ratedKw);
         var selfOperatedShare = Math.Clamp(cfg.TyLeChiaSeDoanhThu, 0m, 100m) / 100m;
-        var selfOperatedTotalRev = dtKhach * selfOperatedShare;
+        var selfOperatedTotalRev = row.ThieuKwh ? 0m : dtKhach * selfOperatedShare;
+        var tienPhatQuaGio = row.TienPhatQuaGio + (row.ThieuKwh ? dtKhach : 0m);
+        var doanhThuKhachTra = (row.ThieuKwh ? 0m : dtKhach) + tienPhatQuaGio;
         var chiPhiKhacTotal = kwh * cfg.ChiPhiKhacMoiKwh;
 
         var stopCharge = row.Dung ?? row.KetThuc;
@@ -895,10 +1081,11 @@ public static partial class ChargingStats
         {
             Row = row,
             LaTruLon = laTruLon,
-            DoanhThuKhachTra = dtKhach,
+            DoanhThuKhachTra = doanhThuKhachTra,
             DoanhThuChiaSeVin = totalShareVin,
             DoanhThuDienMatTroi = totalSolarRev,
-            DoanhThuThucNhan = totalRev,
+            DoanhThuThucNhan = totalRev + tienPhatQuaGio,
+            TienPhatQuaGio = tienPhatQuaGio,
             KwhDienMatTroi = totalSolarKwh,
             ChiPhiDien = totalElecCost,
             ChiPhiKhac = chiPhiKhacTotal,
@@ -1277,9 +1464,12 @@ public static partial class ChargingStats
     private static double? GrowthPct(decimal current, decimal previous) =>
         previous == 0m ? null : Math.Round((double)(100m * (current - previous) / Math.Abs(previous)), 1);
 
-    // ==================== Xuất báo cáo Excel (.xlsx) 6 sheet ====================
+    // ==================== Xuất báo cáo Excel (.xlsx) 7 sheet ====================
 
-    public static byte[] ExportExcel(ChargingStatsReport report, string? tenTram = null)
+    public static byte[] ExportExcel(
+        ChargingStatsReport report,
+        string? tenTram = null,
+        IReadOnlyList<ChargingSolarProduction>? solarProductions = null)
     {
         using var wb = new XLWorkbook();
         var isVin = report.CauHinh.CheDoTinh == ChargingProfitMode.NhuongQuyenVin;
@@ -1296,13 +1486,19 @@ public static partial class ChargingStats
         var kpis = new List<(string Label, object Val, bool Bold, string? Fmt)>
         {
             ("Tổng số phiên sạc", report.TongPhien, true, "#,##0"),
+            ("Phiên thiếu kWh (tiền vẫn được ghi nhận)", report.SoPhienThieuKwh, false, "#,##0"),
+            ("Phiên giao với khung giờ điện mặt trời", report.SoPhienGiaoKhungGioMatTroi, true, "#,##0"),
+            ("Tỷ trọng phiên giao khung giờ PV (%)", report.TyTrongPhienGiaoKhungGioMatTroi, false, "0.0"),
+            ("kWh sạc ước tính trong khung giờ PV", report.KwhSacUocTinhTrongKhungGioMatTroi, false, "#,##0.##"),
+            ("Phiên thiếu thời lượng nên chưa ước tính được kWh", report.SoPhienThieuThoiLuongTrongKhungGioMatTroi, false, "#,##0"),
             ("Tổng điện năng tiêu thụ (kWh)", report.TongKwh, true, "#,##0.##"),
             ("  - Trụ công suất lớn ≥ " + report.CauHinh.NguongCongSuatTruLonKw.ToString("0.#") + " kW (kWh)", report.KwhTruLon, false, "#,##0.##"),
             ("  - Trụ công suất nhỏ hơn (kWh)", report.KwhTruNho, false, "#,##0.##"),
             ("  - Sản lượng điện mặt trời ước tính (kWh)", report.KwhDienMatTroi, false, "#,##0.##"),
             ("Sản lượng trung bình / ngày (kWh)", report.KwhTrungBinhMoiNgay, false, "#,##0.#"),
             ("Sản lượng trung bình / phiên (kWh)", report.KwhTrungBinhMoiPhien, false, "#,##0.##"),
-            ("Tổng tiền điện khách trả trên app (VNĐ)", report.TongDoanhThuKhachTra, false, "#,##0"),
+            ("Tổng tiền khách trả trên app (gồm phạt quá giờ, VNĐ)", report.TongDoanhThuKhachTra, false, "#,##0"),
+            ("Tiền phạt quá giờ chủ trạm được hưởng (VNĐ)", report.TienPhatQuaGio, false, "#,##0"),
         };
         if (isVin)
         {
@@ -1526,6 +1722,45 @@ public static partial class ChargingStats
             }
         }
         ws6.Columns().AdjustToContents();
+
+        // Sheet 7: Đối chiếu nhu cầu sạc giờ PV với sản lượng thực nhập theo ngày
+        var ws7 = wb.Worksheets.Add("Đối chiếu điện mặt trời");
+        ws7.Cell(1, 1).Value = "ĐỐI CHIẾU NHU CẦU SẠC TRONG KHUNG PV & SẢN LƯỢNG ĐIỆN MẶT TRỜI";
+        ws7.Cell(1, 1).Style.Font.Bold = true;
+        ws7.Cell(2, 1).Value = "kWh sạc trong khung PV được ước tính đều theo thời lượng sạc; tổng kWh PV theo ngày không cho biết chính xác lượng điện tự dùng.";
+        StyleHeader(ws7, 4, ["Ngày", "Trạm", "Khung PV áp dụng", "Phiên giao khung", "kWh sạc ước tính", "kWh PV phát", "Nhu cầu sạc / PV (%)"]);
+        var solarLookup = (solarProductions ?? Array.Empty<ChargingSolarProduction>())
+            .ToDictionary(x => (x.StationId, x.Ngay.Date));
+        var demandLookup = report.TheoNgayKhungGioMatTroi
+            .ToDictionary(x => (x.StationId, x.Ngay.Date));
+        var solarKeys = solarLookup.Keys.Union(demandLookup.Keys)
+            .OrderByDescending(x => x.Date)
+            .ThenBy(x => x.StationId)
+            .ToList();
+        for (var i = 0; i < solarKeys.Count; i++)
+        {
+            var key = solarKeys[i];
+            var row = i + 5;
+            solarLookup.TryGetValue(key, out var production);
+            demandLookup.TryGetValue(key, out var demand);
+            ws7.Cell(row, 1).Value = key.Date.ToString("dd/MM/yyyy");
+            ws7.Cell(row, 2).Value = production?.Station?.TenTram ?? demand?.TenTram ?? $"Trạm {key.StationId}";
+            ws7.Cell(row, 3).Value = demand == null ? "—" : $"{demand.TuGio:hh\\:mm}–{demand.DenGio:hh\\:mm}";
+            ws7.Cell(row, 4).Value = demand?.SoPhien ?? 0;
+            ws7.Cell(row, 5).Value = demand?.KwhSacUocTinh ?? 0m;
+            ws7.Cell(row, 5).Style.NumberFormat.Format = "#,##0.##";
+            if (production != null)
+            {
+                ws7.Cell(row, 6).Value = production.KwhPhat;
+                ws7.Cell(row, 6).Style.NumberFormat.Format = "#,##0.##";
+                if (production.KwhPhat > 0)
+                {
+                    ws7.Cell(row, 7).Value = demand == null ? 0m : 100m * demand.KwhSacUocTinh / production.KwhPhat;
+                    ws7.Cell(row, 7).Style.NumberFormat.Format = "0.0";
+                }
+            }
+        }
+        ws7.Columns().AdjustToContents();
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);

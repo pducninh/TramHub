@@ -1,0 +1,107 @@
+@model ChargingStatsViewModel
+@{
+    var s = Model.DichVu!;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var maxLuot = Math.Max(1, s.TheoLoai.Count == 0 ? 1 : s.TheoLoai.Max(x => x.LuotDoi));
+}
+
+<div class="stats-pane">
+    <div class="row g-2 g-md-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Lượt đổi quà</div>
+            <div class="value">@s.TongLuotDoi.ToString("N0")</div>
+            <div class="small text-secondary">@s.TongDiemDoi.ToString("N0") điểm</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Mã đã dùng</div>
+            <div class="value">@s.TyLeDungMaPhanTram.ToString("0.#", vi)%</div>
+            <div class="small text-secondary">@s.TongDaDung đã dùng · @s.TongConHan còn hạn</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            <div class="label">Vừa sạc vừa dùng dịch vụ</div>
+            <div class="value">@s.TyLeDungThemPhanTram.ToString("0.#", vi)%</div>
+            <div class="small text-secondary">@s.NgayKhachDungThem / @s.NgayKhachSac lượt khách</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card stat-card shadow-sm h-100"><div class="card-body p-3">
+            @if (s.CoRuaXe)
+            {
+                <div class="label">Rửa xe trả tiền</div>
+                <div class="value">@s.LuotRuaXe.ToString("N0") <small class="fs-6">lượt</small></div>
+                <div class="small text-secondary">@s.DoanhThuRuaXe.ToString("N0")đ · @s.DoanhThuThemMoiPhien.ToString("N0")đ/phiên sạc</div>
+            }
+            else
+            {
+                <div class="label">Rửa xe tự động</div>
+                <div class="value text-secondary fs-6 mt-2">Chưa bật</div>
+                <div class="small text-secondary">Bật trong gói dịch vụ để đo doanh thu thêm.</div>
+            }
+        </div></div></div>
+    </div>
+
+    <partial name="_GoiY" model="s.GoiY" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">Khách đổi điểm sang dịch vụ nào</div>
+                <div class="card-body">
+                    @if (s.TheoLoai.Count == 0)
+                    {
+                        <div class="small text-secondary">Chưa có lượt đổi quà trong kỳ.</div>
+                    }
+                    @foreach (var c in s.TheoLoai)
+                    {
+                        var pct = s.TongLuotDoi == 0 ? 0 : 100d * c.LuotDoi / s.TongLuotDoi;
+                        <div class="hbar">
+                            <div class="d-flex justify-content-between small">
+                                <span><i class="bi @c.Icon" style="color:@c.Mau" aria-hidden="true"></i> @c.Nhan</span>
+                                <span><strong>@c.LuotDoi</strong> lượt · @pct.ToString("0", vi)%</span>
+                            </div>
+                            <div class="hbar-track"><div class="hbar-fill" style="width:@((100d * c.LuotDoi / maxLuot).ToString("0.#", inv))%;background:@c.Mau"></div></div>
+                            <div class="small text-secondary">@c.Diem.ToString("N0") điểm · đã dùng @c.DaDung@(c.HetHan > 0 ? $" · hết hạn {c.HetHan}" : "")</div>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer bg-white small text-secondary">
+                    Loại quà đặt ở <a asp-controller="QuaTang" asp-action="Index">Quà đổi điểm</a>. Đổi quà tính theo chủ đầu tư (không lọc theo trạm).
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">Thời gian chờ sạc và tỷ lệ dùng thêm dịch vụ</div>
+                <div class="card-body">
+                    <p class="small text-secondary mb-2">Khách chờ càng lâu thì càng có thời gian uống cà phê, rửa xe — dùng để chọn thời điểm mời dịch vụ.</p>
+                    @foreach (var b in s.TheoThoiGianCho)
+                    {
+                        <div class="hbar">
+                            <div class="d-flex justify-content-between small">
+                                <span>@b.Nhan</span>
+                                <span><strong>@b.TyLePhanTram.ToString("0.#", vi)%</strong> · @b.NgayKhachDungThem/@b.NgayKhach lượt</span>
+                            </div>
+                            <div class="hbar-track"><div class="hbar-fill bg-success" style="width:@Math.Min(100, b.TyLePhanTram).ToString("0.#", inv)%"></div></div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold">Quà được đổi nhiều</div>
+                @if (s.TopQua.Count == 0)
+                {
+                    <div class="card-body small text-secondary">Chưa có.</div>
+                }
+                <ul class="list-group list-group-flush">
+                    @foreach (var q in s.TopQua)
+                    {
+                        <li class="list-group-item d-flex align-items-center gap-2">
+                            <i class="bi @RewardCategories.Icon(q.Loai)" style="color:@RewardCategories.Color(q.Loai)" aria-hidden="true"></i>
+                            <span class="flex-grow-1 text-truncate">@q.TenQua</span>
+                            <span class="small text-nowrap"><strong>@q.LuotDoi</strong> đổi · @q.DaDung dùng</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

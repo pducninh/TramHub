@@ -4,6 +4,8 @@
     var s = Model.Session;
     ViewData["Title"] = "Phiếu " + c.MaPhien;
     string Diff(decimal? a, decimal? b) => a != null && b != null && Math.Abs(a.Value - b.Value) > 0.05m ? "table-warning" : "";
+    var statusBadge = Model.SoPhienDaTichDiemTruoc > 0 ? "bg-success"
+        : Model.SoPhieuTruoc > 0 ? "bg-secondary" : "bg-info text-dark";
 }
 
 <a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Danh sách phiếu</a>
@@ -23,8 +25,41 @@
     <div class="col-lg-7">
         <div class="card shadow-sm mb-3">
             <div class="card-body">
-                <div><i class="bi bi-person"></i> <span class="font-mono">@c.Customer?.SoDienThoai</span> @c.Customer?.HoTen @(c.Customer?.BienSo != null ? "· " + c.Customer.BienSo : "")</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2 class="h6 mb-1">Khách hàng</h2>
+                        <div class="fw-semibold">@(c.Customer?.HoTen ?? "Chưa cập nhật họ tên")</div>
+                        <div class="small">
+                            <span class="font-mono">@c.Customer?.SoDienThoai</span>
+                            @if (!string.IsNullOrWhiteSpace(c.Customer?.BienSo)) { <span> · Biển số @c.Customer.BienSo</span> }
+                        </div>
+                    </div>
+                    <span class="badge @statusBadge">
+                        @(Model.SoPhienDaTichDiemTruoc > 0 ? "Đã từng tích điểm"
+                            : Model.SoPhieuTruoc > 0 ? "Đã từng gửi phiếu" : "Khách mới trong phạm vi này")
+                    </span>
+                </div>
+                <div class="row g-2 mt-2 small">
+                    <div class="col-6 col-md-3"><span class="text-secondary">Phiếu trước</span><div class="fw-semibold">@Model.SoPhieuTruoc</div></div>
+                    <div class="col-6 col-md-3"><span class="text-secondary">Phiên đã cộng điểm</span><div class="fw-semibold">@Model.SoPhienDaTichDiemTruoc</div></div>
+                    <div class="col-6 col-md-3"><span class="text-secondary">Điểm đã cộng</span><div class="fw-semibold">@Model.DiemDaCongTruoc.ToString("N0")</div></div>
+                    <div class="col-6 col-md-3"><span class="text-secondary">Điểm khả dụng</span><div class="fw-semibold">@Model.DiemKhaDung.ToString("N0")</div></div>
+                </div>
+                <div class="small text-secondary mt-2">
+                    Tài khoản @(c.Customer?.DaKichHoat == true ? "đã kích hoạt" : "chưa kích hoạt") ·
+                    Lịch sử chỉ tính tại các trạm bạn được phép xem, không gồm phiếu hiện tại.
+                </div>
                 <div><i class="bi bi-geo-alt"></i> @c.Station?.TenTram</div>
+                <form asp-action="SuaBienSo" asp-route-id="@c.Id" method="post" class="d-flex flex-wrap align-items-center gap-2 my-2" data-loading>
+                    <label class="small text-secondary" for="bienSoPhieu"><i class="bi bi-car-front"></i> Xe sạc lần này</label>
+                    <input class="form-control form-control-sm text-uppercase" style="max-width:10rem" id="bienSoPhieu" name="bienSo"
+                           value="@TramHub.Core.Shared.Fleet.VehiclePlate.Format(c.BienSo)" placeholder="VD 51K-123.45" autocomplete="off" autocapitalize="characters" />
+                    <button class="btn btn-sm btn-outline-secondary">Lưu biển số</button>
+                    @if (c.HeSoDiem > 1m)
+                    {
+                        <span class="badge bg-warning-subtle text-warning-emphasis"><i class="bi bi-buildings"></i> Tài xế doanh nghiệp · điểm ×@c.HeSoDiem.ToString("0.##")</span>
+                    }
+                </form>
                 <div class="small text-secondary">Gửi lúc @c.NgayGui.ToString("dd/MM/yyyy HH:mm") · AI: @(c.AiNhaCungCap ?? "không dùng") @c.AiModel @(c.KhachSuaTay ? "· khách tự nhập/sửa" : "")</div>
                 @if (c.NgayXuLy != null)
                 {
@@ -36,9 +71,33 @@
         @if (Model.GhiChuDong.Count > 0)
         {
             <div class="alert @(c.TrangThai == ClaimStatus.TuChoi ? "alert-danger" : "alert-warning")">
+                <strong>Lý do đã ghi nhận khi gửi và các lần đối soát</strong>
                 <ul class="mb-0">@foreach (var g in Model.GhiChuDong) { <li>@g</li> }</ul>
             </div>
         }
+        else if (c.TrangThai == ClaimStatus.CanXemLai)
+        {
+            <div class="alert alert-warning">
+                Phiếu đang ở trạng thái cần xem lại nhưng chưa có ghi chú chi tiết. Hãy xem kết quả đối chiếu Excel bên dưới trước khi quyết định.
+            </div>
+        }
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h2 class="h6 mb-0">Kết quả đối chiếu với file Excel</h2>
+                @if (Model.ImportBatch != null)
+                {
+                    <div class="small text-secondary">
+                        @Model.ImportBatch.TenFile · nhập lúc @Model.ImportBatch.ThoiGian.ToString("dd/MM/yyyy HH:mm")
+                    </div>
+                }
+            </div>
+            <div class="card-body">
+                <div class="alert @(Model.ExcelCanXemLai ? "alert-warning" : "alert-success") mb-0">
+                    <ul class="mb-0">@foreach (var item in Model.KetQuaDoiSoatExcel) { <li>@item</li> }</ul>
+                </div>
+            </div>
+        </div>
 
         <div class="card shadow-sm mb-3">
             <table class="table mb-0">
@@ -46,7 +105,7 @@
                 <tbody>
                     <tr><th class="small">Bắt đầu</th><td>@c.AnhBatDau?.ToString("dd/MM/yyyy HH:mm")<div class="small text-secondary">theo mã: @c.BatDauTheoMa.ToString("dd/MM/yyyy HH:mm:ss")</div></td><td>@s?.BatDau.ToString("dd/MM/yyyy HH:mm:ss")</td></tr>
                     <tr><th class="small">Kết thúc</th><td>@c.AnhKetThuc?.ToString("dd/MM/yyyy HH:mm")</td><td>@s?.KetThuc?.ToString("dd/MM/yyyy HH:mm:ss")</td></tr>
-                    <tr class="@Diff(c.AnhKwh, s?.Kwh)"><th class="small">kWh</th><td>@c.AnhKwh?.ToString("N3")</td><td>@s?.Kwh.ToString("N3")</td></tr>
+                    <tr class="@Diff(c.AnhKwh, s?.Kwh)"><th class="small">kWh</th><td>@c.AnhKwh?.ToString("N3")</td><td>@(s?.ThieuKwh == true ? "Thiếu trong Excel" : s?.Kwh.ToString("N3"))</td></tr>
                     <tr><th class="small">Tổng tiền</th><td>@c.AnhTongTien?.ToString("N0")</td><td>@s?.TongTien?.ToString("N0")</td></tr>
                     <tr><th class="small">Địa chỉ</th><td colspan="2" class="small">@c.AnhDiaChi</td></tr>
                 </tbody>
@@ -67,7 +126,14 @@
                     }
                     else
                     {
-                        <div class="alert alert-light border small">Chưa có phiên này trong dữ liệu Excel của trạm — nhập file Excel mới nhất rồi mới duyệt được.</div>
+                        @if (s?.ThieuKwh == true)
+                        {
+                            <div class="alert alert-warning small">Phiên đã có trong Excel nhưng thiếu kWh. Chưa thể xác nhận hoặc cộng điểm cho đến khi có số kWh xác thực.</div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-light border small">Chưa có phiên này trong dữ liệu Excel của trạm — nhập file Excel mới nhất rồi mới duyệt được.</div>
+                        }
                     }
                     <form asp-action="TuChoi" asp-route-id="@c.Id" method="post">
                         <div class="input-group">

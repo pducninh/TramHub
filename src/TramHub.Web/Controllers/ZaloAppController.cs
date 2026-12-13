@@ -57,6 +57,7 @@ public class ZaloAppController : Controller
 
         var rateRules = TenantModules.IsEnabled(tenant, SourceModule.Loyalty)
             ? await db.PointRateRules.AsNoTracking()
+                .Include(r => r.Station)
                 .Where(r => r.TenantId == tenant.Id && r.DangBat)
                 .OrderByDescending(r => r.DiemMoiKwh)
                 .ThenBy(r => r.TuGio)

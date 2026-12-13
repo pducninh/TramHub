@@ -181,6 +181,9 @@ public sealed class ZaloConversationService
                 await c.Db.SaveChangesAsync(c.Ct);
                 await ReplyAsync(c, "Đã hủy liên kết Zalo này với tài khoản tích điểm.");
                 return;
+            case ZaloCommandKind.Xe:
+                await VehicleAsync(c, cmd.Value);
+                return;
             case ZaloCommandKind.BaoCao when c.F.UserId != null:
                 await ReportAsync(c);
                 return;
@@ -210,7 +213,21 @@ public sealed class ZaloConversationService
 
     private async Task HelpAsync(Ctx c, string? nhacTruoc = null)
     {
-        var help = ZaloText.Help(c.Oa.Ten, c.F.UserId != null, c.F.CustomerId != null, TenGoi(c.F.TenHienThi));
+        string thongTinTichDiem;
+        if (c.Oa.TenantId is int tenantId)
+        {
+            var rules = await c.Db.PointRateRules.AsNoTracking()
+                .Include(r => r.Station)
+                .Where(r => r.TenantId == tenantId && r.DangBat)
+                .ToListAsync(c.Ct);
+            thongTinTichDiem = ZaloText.PointRateDescription(rules);
+        }
+        else
+        {
+            thongTinTichDiem = "Điểm tùy theo giờ sạc và cấu hình của từng trạm; số điểm chính thức được xác nhận sau khi đối soát phiên.";
+        }
+
+        var help = ZaloText.Help(c.Oa.Ten, c.F.UserId != null, c.F.CustomerId != null, TenGoi(c.F.TenHienThi), thongTinTichDiem);
         await ReplyAsync(c, nhacTruoc == null ? help : nhacTruoc + "\n\n" + help);
     }
 
@@ -367,7 +384,8 @@ public sealed class ZaloConversationService
         }
         if (!ai.Success)
         {
-            await ReplyAsync(c, "Chưa đọc được ảnh tự động. Bạn vui lòng gửi phiếu trên trang web (có thể tự nhập thông tin): " + _options.Url("/TichDiem"));
+            var link = await ClaimFormUrlAsync(c);
+            await ReplyAsync(c, "Mình chưa đọc được ảnh tự động. Mở trang để chọn lại ảnh và nhập thông tin thủ công: " + link);
             return;
         }
         var r = ai.Data!;
@@ -379,7 +397,8 @@ public sealed class ZaloConversationService
         var ma = SessionIdDecoder.Normalize(r.MaPhien);
         if (ma == null)
         {
-            await ReplyAsync(c, "Không đọc được mã dịch vụ (24 ký tự) trên ảnh. Vui lòng chụp rõ toàn bộ màn hình chi tiết phiên sạc, hoặc gửi trên web: " + _options.Url("/TichDiem"));
+            var link = await ClaimFormUrlAsync(c);
+            await ReplyAsync(c, "Không đọc được mã dịch vụ (24 ký tự). Vui lòng chụp rõ toàn bộ màn hình chi tiết phiên sạc hoặc mở trang để nhập lại: " + link);
             return;
         }
         if (await _claims.IsClaimedAsync(ma))
@@ -528,12 +547,59 @@ public sealed class ZaloConversationService
         return ReplyAsync(c, "Phiếu đang gửi đã quá 30 phút. Vui lòng gửi lại ảnh phiếu sạc.");
     }
 
+    private async Task<string> ClaimFormUrlAsync(Ctx c)
+    {
+        if (c.Oa.TenantId is int tenantId)
+        {
+            var slug = await c.Db.Tenants.AsNoTracking()
+                .Where(t => t.Id == tenantId && t.DangHoatDong)
+                .Select(t => t.Slug)
+                .FirstOrDefaultAsync(c.Ct);
+            if (!string.IsNullOrWhiteSpace(slug))
+                return _options.Url($"/s/{slug}");
+        }
+        return _options.Url("/TichDiem");
+    }
+
     // ---------------------------------------------------------------- tra cứu
 
     private async Task<Customer?> LinkedCustomerAsync(Ctx c)
     {
         if (c.F.CustomerId is not int id) return null;
         return await c.Db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, c.Ct);
+    }
+
+    /// <summary>
+    /// "xe" → danh sách xe của tôi; "xe 51K12345" → chọn xe đang sạc (phiếu gửi sau tự ghi biển số này).
+    /// Cần Zalo đã liên kết tài khoản (nguồn xác minh như quy tắc 12).
+    /// </summary>
+    private async Task VehicleAsync(Ctx c, string? plate)
+    {
+        if (c.F.CustomerId is not int customerId)
+        {
+            await NeedLinkAsync(c);
+            return;
+        }
+        if (plate == "")
+        {
+            await ReplyAsync(c, "🚗 Biển số chưa đúng. Nhắn theo mẫu: xe 51K12345 (hoặc xe 51K-123.45).");
+            return;
+        }
+        if (plate != null)
+        {
+            var customer = await c.Db.Customers.FirstOrDefaultAsync(x => x.Id == customerId, c.Ct);
+            if (customer == null)
+            {
+                await NeedLinkAsync(c);
+                return;
+            }
+            await CustomerVehicles.UseAsync(c.Db, customer, plate, DateTime.Now, boXeCuNhat: true, c.Ct);
+            await c.Db.SaveChangesAsync(c.Ct);
+            await ReplyAsync(c, ZaloText.VehicleChosen(Core.Shared.Fleet.VehiclePlate.Format(plate)));
+            return;
+        }
+        var list = await CustomerVehicles.ListAsync(c.Db, customerId, c.Ct);
+        await ReplyAsync(c, ZaloText.Vehicles(list.Select(v => Core.Shared.Fleet.VehiclePlate.Format(v.BienSo)).ToList()));
     }
 
     private async Task NeedLinkAsync(Ctx c)

@@ -23,6 +23,7 @@
             <div class="fw-semibold mb-1">Lưu ý</div>
             <ul class="mb-0 ps-3">
                 <li>Hệ thống đọc theo <b>tên cột</b> (Mã Giao Dịch Sạc, Mã Trạm, Thời Gian Bắt Đầu Sạc, Tổng Điện Tiêu Thụ…), không phụ thuộc thứ tự cột.</li>
+                <li>Dòng trống kWh chỉ được giữ để ghi nhận tiền khi có tổng tiền hợp lệ; không tính sản lượng điện hoặc điểm tích lũy cho dòng đó.</li>
                 <li>Nhập lại cùng file hoặc file có phiên trùng <b>không sinh dữ liệu trùng</b> — phiên đã có được bỏ qua.</li>
                 <li>Phiên của trạm chưa khai báo sẽ không được nhập.</li>
                 <li>Nên nhập hằng ngày để khách được cộng điểm sớm.</li>
@@ -55,7 +56,14 @@ else
                     <td class="text-end @(b.SoLoi > 0 ? "text-danger fw-semibold" : "")">@b.SoLoi</td>
                     <td class="text-end">@b.TongKwhMoi.ToString("N1")</td>
                     <td class="small text-nowrap">@(b.TuNgay == null ? "—" : $"{b.TuNgay:dd/MM HH:mm} → {b.DenNgay:dd/MM HH:mm}")</td>
-                    <td>@if (b.ChiTiet != null) { <a asp-action="ChiTiet" asp-route-id="@b.Id" class="small">Chi tiết</a> }</td>
+                    <td>
+                        @if (b.ChiTiet != null || b.SoLoi > 0)
+                        {
+                            <a asp-action="ChiTiet" asp-route-id="@b.Id" class="btn btn-sm @(b.SoLoi > 0 ? "btn-outline-danger" : "btn-outline-secondary")">
+                                @(b.SoLoi > 0 ? "Xem lỗi" : "Chi tiết")
+                            </a>
+                        }
+                    </td>
                 </tr>
             }
             </tbody>

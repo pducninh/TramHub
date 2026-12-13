@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Discovery;
 using TramHub.Infrastructure.Shared;
 using TramHub.Infrastructure.Shared.Discovery;
 using TramHub.Web.Infrastructure;
@@ -33,6 +34,7 @@ public class HomeController : Controller
             TongQuan = StationDirectory.Summarize(all),
             TheoTinh = ProvinceStats.Of(all),
             Tram = all.Take(30).ToList(),
+            SoTramTichDiem = all.Count(s => s.DichVu.Contains(StationService.TichDiem)),
         });
     }
 

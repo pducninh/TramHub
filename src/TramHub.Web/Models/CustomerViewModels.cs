@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Loyalty;
 
@@ -10,6 +11,7 @@ public class GuiPhieuViewModel
     public string? TenTram { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Loi { get; set; }
+    public List<PointRateRule> KhungGioUuDai { get; set; } = new();
 }
 
 /// <summary>Trang xác nhận sau khi AI đọc ảnh.</summary>
@@ -27,6 +29,7 @@ public class XacNhanPhieuViewModel
 
     // Thông tin trên ảnh — khách sửa được nếu AI đọc sai
     public string? MaPhien { get; set; }
+    public bool AiDocDuocMaPhien => AiDocDuoc && SessionIdDecoder.Normalize(MaPhien) != null;
     public DateTime? Ngay { get; set; }
     public string? GioCam { get; set; }
     public string? GioRut { get; set; }
@@ -37,7 +40,12 @@ public class XacNhanPhieuViewModel
     [StringLength(150)] public string? HoTen { get; set; }
     [StringLength(20)] public string? BienSo { get; set; }
 
+    public bool CoTheUocTinhDiem { get; set; }
     public int DiemUocTinh { get; set; }
+    /// <summary>Hệ số điểm doanh nghiệp (lớn hơn 1 khi SĐT là tài xế doanh nghiệp đăng ký với chủ trạm).</summary>
+    public decimal HeSoDiem { get; set; } = 1m;
+    /// <summary>Biển số các xe khách từng dùng (dạng hiển thị) — hiện thành nút chọn nhanh.</summary>
+    public List<string> XeDaDung { get; set; } = new();
 
     public static XacNhanPhieuViewModel From(ReceiptData r) => new()
     {
@@ -61,6 +69,7 @@ public class KetQuaPhieuViewModel
     public string? MaPhien { get; set; }
     public int DiemDuKien { get; set; }
     public int? DiemCong { get; set; }
+    public bool PhienSacHomNay { get; set; }
     public int SoDuVi { get; set; }
     public string? TenTram { get; set; }
     public string? TenChuDauTu { get; set; }
@@ -107,6 +116,8 @@ public class ViKhachViewModel
     public Dictionary<int, string> TenChuDauTu { get; set; } = new();
     public int SoMaChuaDung { get; set; }
     public List<string> ZaloDaLienKet { get; set; } = new();
+    /// <summary>"Xe của tôi" — phần tử đầu là xe đang dùng.</summary>
+    public List<CustomerVehicle> Xe { get; set; } = new();
     public string? MaLienKetZalo { get; set; }
 }
 

@@ -80,6 +80,16 @@ public class ClaimRulesTests
         Assert.Equal(12, d.DiemCong);
     }
 
+    [Fact]
+    public void Session_missing_excel_kwh_requires_review_and_never_credits_points()
+    {
+        var d = Eval(Receipt(), b => b.Session = new SessionFacts(5, Start, 0m, ThieuKwh: true));
+
+        Assert.Equal(ClaimStatus.CanXemLai, d.Status);
+        Assert.Null(d.DiemCong);
+        Assert.Contains(d.CanXemLai, reason => reason.Contains("Excel chưa có số kWh"));
+    }
+
     [Theory]
     [InlineData("claimed", "đã được gửi tích điểm")]
     [InlineData("dup", "Ảnh này đã được gửi")]

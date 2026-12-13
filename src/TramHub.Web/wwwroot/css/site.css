@@ -241,3 +241,38 @@ body.zalo-app input, body.zalo-app select, body.zalo-app textarea { font-size: 1
 .guide-tips i { color: var(--ev); margin-right: .3rem; }
 .guide-offer { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .55rem 0; border-top: 1px solid #e3ebe7; font-size: .95rem; }
 .guide-offer:first-child { border-top: 0; }
+/* ================= Biển số xe (gửi phiếu, ví khách, doanh nghiệp) ================= */
+.plate-input { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.plate-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; font-family: inherit; }
+.plate-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.plate-chip { min-height: 44px; display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .85rem; border: 1.5px solid #cfdcd6; border-radius: 10px; background: #fff; color: var(--ink, #1f2d27); font-weight: 700; letter-spacing: .04em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.plate-chip.active { border-color: var(--ev, #0a7d55); background: var(--ev-soft, #e8f5ef); color: var(--ev, #0a7d55); box-shadow: 0 0 0 2px rgba(10,125,85,.15); }
+.plate-chip .bi { font-size: 1rem; }
+.plate-badge { display: inline-block; padding: .2rem .55rem; border: 1.5px solid #1f2d27; border-radius: 6px; background: #fff; font-weight: 800; letter-spacing: .05em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .95rem; white-space: nowrap; }
+.vehicle-row { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; border-top: 1px solid #eef2f0; }
+.vehicle-row:first-child { border-top: 0; }
+.vehicle-row .actions { margin-left: auto; display: flex; gap: .4rem; }
+.vehicle-row .actions .btn { min-width: 44px; min-height: 44px; }
+
+/* ================= Khách doanh nghiệp ================= */
+.fleet-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; text-align: center; }
+.fleet-metrics > div { background: #f4f8f6; border-radius: 10px; padding: .4rem .25rem; }
+.fleet-metrics strong { display: block; font-size: 1.15rem; line-height: 1.2; }
+.fleet-metrics span { font-size: .75rem; color: var(--bs-secondary-color); }
+.fleet-paste { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; }
+.btn-icon { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.min-w-0 { min-width: 0; }
+
+/* ================= Thống kê sạc: tab chủ đề (cuộn ngang trên điện thoại) ================= */
+.stats-tabs { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: .15rem; scroll-snap-type: x proximity; }
+.stats-tabs::-webkit-scrollbar { display: none; }
+.stats-tab { flex: 0 0 auto; scroll-snap-align: start; min-height: 44px; display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .9rem; border-radius: 999px; border: 1px solid #d5e2dc; background: #fff; color: #33463f; text-decoration: none; font-weight: 600; font-size: .92rem; white-space: nowrap; }
+.stats-tab:hover { background: #f1f7f4; color: #1f2d27; }
+.stats-tab.active { background: var(--ev, #0a7d55); border-color: var(--ev, #0a7d55); color: #fff; }
+.hbar { margin-bottom: .8rem; }
+.hbar:last-child { margin-bottom: 0; }
+.hbar-track { height: 10px; background: #eef3f1; border-radius: 99px; overflow: hidden; margin: .25rem 0 .15rem; }
+.hbar-fill { height: 100%; border-radius: 99px; min-width: 2px; }
+.rank-dot { flex: 0 0 auto; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #f1f7f4; color: #33463f; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.insight-link { transition: box-shadow .15s, transform .15s; }
+.insight-link:hover { box-shadow: 0 .4rem 1rem rgba(0,0,0,.08) !important; }

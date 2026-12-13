@@ -8,7 +8,7 @@
     <h1 class="h4 mb-0">Quà đổi điểm</h1>
     @if (isOwner) { <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm quà</a> }
 </div>
-<p class="text-secondary small">1 kWh = 1 điểm. Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
+<p class="text-secondary small">Điểm tính theo kWh và <a asp-controller="KhungGioDiem" asp-action="Index">khung giờ tính điểm</a> (mặc định 1 kWh = 1 điểm). Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
 
 @if (Model.Count == 0)
 {
@@ -24,7 +24,7 @@ else
             {
                 var r = i.Reward;
                 <tr class="@(r.DangMo ? "" : "text-secondary")">
-                    <td class="fw-semibold">@r.Ten<div class="small text-secondary fw-normal">@r.MoTa</div></td>
+                    <td class="fw-semibold"><i class="bi @RewardCategories.Icon(r.LoaiQua) me-1" style="color:@RewardCategories.Color(r.LoaiQua)" title="@RewardCategories.Label(r.LoaiQua)"></i>@r.Ten<div class="small text-secondary fw-normal">@RewardCategories.Label(r.LoaiQua)@(r.MoTa != null ? " · " + r.MoTa : "")</div></td>
                     <td class="text-end">@r.SoDiem.ToString("N0")</td>
                     <td class="text-end">@(r.SoLuongCon?.ToString("N0") ?? "∞")</td>
                     <td class="text-end">@r.SoNgayHieuLuc ngày</td>

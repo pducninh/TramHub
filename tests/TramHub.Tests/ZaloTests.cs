@@ -59,6 +59,7 @@ public class ZaloRulesTests
     {
         var khach = ZaloText.Help("TramHub", laQuanTri: false, daLienKet: false, tenKhach: "An");
         Assert.StartsWith("👋 Chào An!", khach);
+        Assert.Contains("Tỷ lệ mặc định: 1 kWh = 1 điểm.", khach);
         Assert.Contains("1️⃣ Xem điểm", khach);
         Assert.Contains("5️⃣ Hướng dẫn chụp ảnh", khach);
         Assert.DoesNotContain("6️⃣", khach);
@@ -68,6 +69,68 @@ public class ZaloRulesTests
         Assert.StartsWith("👋 Chào bạn!", quanTri);
         Assert.Contains("6️⃣ Báo cáo hôm nay", quanTri);
         Assert.DoesNotContain("Chia sẻ", quanTri);
+    }
+
+    [Fact]
+    public void Point_rate_description_shows_enabled_tenant_and_station_rules()
+    {
+        var text = ZaloText.PointRateDescription(new[]
+        {
+            new PointRateRule
+            {
+                Ten = "Giờ ưu đãi",
+                TuGio = new TimeSpan(9, 0, 0),
+                DenGio = new TimeSpan(16, 0, 0),
+                DiemMoiKwh = 2m,
+            },
+            new PointRateRule
+            {
+                Ten = "Riêng trạm",
+                TuGio = new TimeSpan(22, 0, 0),
+                DenGio = new TimeSpan(6, 0, 0),
+                DiemMoiKwh = 3m,
+                StationId = 12,
+                Station = new Station { Id = 12, TenTram = "Trạm A" },
+            },
+            new PointRateRule
+            {
+                Ten = "Đã tắt",
+                TuGio = TimeSpan.Zero,
+                DenGio = TimeSpan.FromHours(1),
+                DiemMoiKwh = 9m,
+                DangBat = false,
+            },
+        });
+
+        Assert.Contains("Mọi trạm: Giờ ưu đãi (09:00–16:00) — 2 điểm/kWh", text);
+        Assert.Contains("Trạm A: Riêng trạm (22:00–06:00) — 3 điểm/kWh", text);
+        Assert.DoesNotContain("Đã tắt", text);
+        Assert.Contains("Ngoài các khung giờ đã cấu hình: 1 kWh = 1 điểm.", text);
+    }
+
+    [Fact]
+    public void Receipt_summary_does_not_guess_points_from_kwh()
+    {
+        var text = ZaloText.ReceiptSummary(new ReceiptData { Kwh = 40m });
+
+        Assert.Contains("40 kWh", text);
+        Assert.Contains("giờ sạc và cấu hình của trạm", text);
+        Assert.DoesNotContain("40 điểm", text);
+    }
+
+    [Fact]
+    public void Same_day_claim_explains_vinfast_data_arrives_after_day_end()
+    {
+        var text = ZaloText.ClaimResult(new ClaimDecision
+        {
+            Status = ClaimStatus.ChoDoiSoat,
+            BatDauTheoMa = DateTime.Today.AddHours(10),
+            DiemDuKien = 40,
+        }, "Trạm A", "Chủ trạm A", 0);
+
+        Assert.Contains("sau khi VinFast cập nhật dữ liệu chính xác", text);
+        Assert.Contains("sau khi hết ngày", text);
+        Assert.Contains("dự kiến từ ngày mai", text);
     }
 
     [Theory]

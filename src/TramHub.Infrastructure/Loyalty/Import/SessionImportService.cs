@@ -69,20 +69,40 @@ public sealed class SessionImportService
         {
             var code = row.MaTram.Trim().ToUpperInvariant();
             if (stations.TryGetValue(code, out var st)) rows.Add((row, st));
-            else outcome.UnknownStations[row.MaTram.Trim()] = outcome.UnknownStations.GetValueOrDefault(row.MaTram.Trim()) + 1;
+            else
+            {
+                var stationCode = row.MaTram.Trim();
+                outcome.UnknownStations[stationCode] = outcome.UnknownStations.GetValueOrDefault(stationCode) + 1;
+                outcome.Errors.Add($"Dòng {row.RowNumber}: mã trạm {stationCode} chưa khai báo trong tài khoản này — thêm trạm rồi nhập lại file.");
+            }
         }
-        foreach (var (code, count) in outcome.UnknownStations)
-            outcome.Errors.Add($"Mã trạm {code} ({count} phiên): chưa khai báo trong tài khoản này — vào mục Trạm sạc để thêm rồi nhập lại file.");
+
+        var penaltyRows = new List<(SessionPenaltyRow Row, Station Station)>();
+        foreach (var row in parsed.PhatQuaGioRows)
+        {
+            var code = row.MaTram.Trim().ToUpperInvariant();
+            if (stations.TryGetValue(code, out var st)) penaltyRows.Add((row, st));
+            else
+            {
+                var stationCode = row.MaTram.Trim();
+                outcome.UnknownStations[stationCode] = outcome.UnknownStations.GetValueOrDefault(stationCode) + 1;
+                outcome.Errors.Add($"Dòng {row.RowNumber}: mã trạm {stationCode} chưa khai báo trong tài khoản này — thêm trạm rồi nhập lại file.");
+            }
+        }
 
         // Phiên đã có (kiểm toàn nền tảng — mã phiên là duy nhất).
-        var existing = new Dictionary<string, int>();
-        foreach (var chunk in rows.Select(r => r.Row.MaPhien).Chunk(500))
+        var existing = new Dictionary<string, (int TenantId, int StationId)>();
+        var sessionIds = rows.Select(r => r.Row.MaPhien)
+            .Concat(penaltyRows.Select(r => r.Row.MaPhien))
+            .Distinct()
+            .ToArray();
+        foreach (var chunk in sessionIds.Chunk(500))
         {
             var found = await _db.ChargingSessions.IgnoreQueryFilters()
                 .Where(s => chunk.Contains(s.MaPhien))
-                .Select(s => new { s.MaPhien, s.TenantId })
+                .Select(s => new { s.MaPhien, s.TenantId, s.StationId })
                 .ToListAsync(ct);
-            foreach (var f in found) existing[f.MaPhien] = f.TenantId;
+            foreach (var f in found) existing[f.MaPhien] = (f.TenantId, f.StationId);
         }
 
         var chargerKeys = (await _db.Chargers
@@ -97,7 +117,7 @@ public sealed class SessionImportService
             TenantId = tenantId,
             TenFile = Path.GetFileName(fileName),
             Sha256 = sha256,
-            SoDong = parsed.Rows.Count + parsed.Errors.Count,
+            SoDong = parsed.Rows.Count + parsed.PhatQuaGioRows.Count + parsed.Errors.Count,
             NguoiNhapId = _tenant.UserId,
             NguoiNhapTen = _tenant.UserName,
         };
@@ -105,9 +125,9 @@ public sealed class SessionImportService
         var added = new List<ChargingSession>();
         foreach (var (row, st) in rows)
         {
-            if (existing.TryGetValue(row.MaPhien, out var ownerTenant))
+            if (existing.TryGetValue(row.MaPhien, out var owner))
             {
-                if (ownerTenant == tenantId) batch.SoTrung++;
+                if (owner.TenantId == tenantId) batch.SoTrung++;
                 else outcome.Errors.Add($"Dòng {row.RowNumber}: mã phiên {row.MaPhien} đã được ghi nhận ở tài khoản khác — không nhập.");
                 continue;
             }
@@ -126,22 +146,95 @@ public sealed class SessionImportService
                 Dung = row.Dung,
                 KetThuc = row.KetThuc,
                 Kwh = row.Kwh,
+                ThieuKwh = row.ThieuKwh,
                 TongTien = row.TongTien,
                 MaPhienKhopGio = SessionIdDecoder.StartTimeMatches(row.MaPhien, row.BatDau) == true,
                 ImportBatch = batch,
             });
         }
 
+        var addedById = added.ToDictionary(s => s.MaPhien, StringComparer.Ordinal);
+        var existingPenaltyIds = penaltyRows.Select(r => r.Row.MaPhien)
+            .Where(id => !addedById.ContainsKey(id)
+                && existing.TryGetValue(id, out var owner)
+                && owner.TenantId == tenantId)
+            .Distinct()
+            .ToArray();
+        var existingPenaltySessions = new Dictionary<string, ChargingSession>(StringComparer.Ordinal);
+        foreach (var chunk in existingPenaltyIds.Chunk(500))
+        {
+            var found = await _db.ChargingSessions
+                .Where(s => s.TenantId == tenantId && chunk.Contains(s.MaPhien))
+                .ToListAsync(ct);
+            foreach (var session in found) existingPenaltySessions[session.MaPhien] = session;
+        }
+
+        var appliedPenaltyRows = 0;
+        var invalidPenaltyRows = 0;
+        var penaltySessionsUpdated = 0;
+        var totalPenalty = 0m;
+        foreach (var group in penaltyRows.GroupBy(r => r.Row.MaPhien, StringComparer.Ordinal))
+        {
+            var stationsForSession = group.Select(r => r.Station.Id).Distinct().ToArray();
+            if (stationsForSession.Length != 1)
+            {
+                invalidPenaltyRows += group.Count();
+                outcome.Errors.Add($"Dòng {group.First().Row.RowNumber}: mã trạm của các dòng phí quá giờ cùng mã phiên không khớp — không ghi nhận.");
+                continue;
+            }
+
+            var sessionId = group.Key;
+            if (existing.TryGetValue(sessionId, out var owner) && owner.TenantId != tenantId)
+            {
+                invalidPenaltyRows += group.Count();
+                outcome.Errors.Add($"Dòng {group.First().Row.RowNumber}: mã phiên {sessionId} đã được ghi nhận ở tài khoản khác — không cập nhật phí.");
+                continue;
+            }
+
+            ChargingSession? session = null;
+            if (!addedById.TryGetValue(sessionId, out session)
+                && !existingPenaltySessions.TryGetValue(sessionId, out session))
+            {
+                invalidPenaltyRows += group.Count();
+                outcome.Errors.Add($"Dòng {group.First().Row.RowNumber}: không tìm thấy phiên sạc cùng mã để ghi nhận phí quá giờ — nhập file có phiên sạc tương ứng trước.");
+                continue;
+            }
+
+            var stationId = stationsForSession[0];
+            if (session.StationId != stationId
+                || (existing.TryGetValue(sessionId, out owner) && owner.TenantId == tenantId && owner.StationId != stationId))
+            {
+                invalidPenaltyRows += group.Count();
+                outcome.Errors.Add($"Dòng {group.First().Row.RowNumber}: mã trạm của phí quá giờ không khớp với phiên sạc — không ghi nhận.");
+                continue;
+            }
+
+            var amount = group.Sum(r => r.Row.TienPhatQuaGio);
+            session.TienPhatQuaGio = amount;
+            appliedPenaltyRows += group.Count();
+            penaltySessionsUpdated++;
+            totalPenalty += amount;
+        }
+
+        if (appliedPenaltyRows > 0)
+            outcome.Warnings.Add($"Đã ghi nhận {appliedPenaltyRows} dòng phí quá giờ cho {penaltySessionsUpdated} phiên, tổng {totalPenalty:N0}đ.");
+
         batch.SoMoi = added.Count;
         batch.SoLoi = parsed.Errors.Count + outcome.UnknownStations.Values.Sum()
-                      + rows.Count(r => existing.TryGetValue(r.Row.MaPhien, out var t) && t != tenantId);
+                      + rows.Count(r => existing.TryGetValue(r.Row.MaPhien, out var owner) && owner.TenantId != tenantId)
+                      + invalidPenaltyRows;
         batch.TongKwhMoi = added.Sum(s => s.Kwh);
         if (added.Count > 0)
         {
             batch.TuNgay = added.Min(s => s.BatDau);
             batch.DenNgay = added.Max(s => s.BatDau);
         }
-        var detail = outcome.Errors.Concat(outcome.Warnings).Take(MaxDetailLines).ToList();
+        var allDetails = outcome.Errors.Select(e => $"Lỗi: {e}")
+            .Concat(outcome.Warnings.Select(w => $"Cảnh báo: {w}"))
+            .ToList();
+        var detail = allDetails.Take(MaxDetailLines).ToList();
+        if (allDetails.Count > MaxDetailLines)
+            detail.Add($"Đã lược bớt {allDetails.Count - MaxDetailLines} mục chi tiết do vượt giới hạn lưu.");
         batch.ChiTiet = detail.Count == 0 ? null : string.Join('\n', detail);
 
         _db.ImportBatches.Add(batch);
@@ -152,7 +245,8 @@ public sealed class SessionImportService
             UserId = _tenant.UserId,
             UserName = _tenant.UserName,
             HanhDong = "Nhập Excel phiên sạc",
-            ChiTiet = $"{batch.TenFile}: {batch.SoMoi} mới, {batch.SoTrung} đã có, {batch.SoLoi} lỗi",
+            ChiTiet = $"{batch.TenFile}: {batch.SoMoi} mới, {batch.SoTrung} đã có, {batch.SoLoi} lỗi"
+                + (appliedPenaltyRows > 0 ? $", {appliedPenaltyRows} dòng phí quá giờ ({totalPenalty:N0}đ)" : string.Empty),
         });
         await _db.SaveChangesAsync(ct);
 

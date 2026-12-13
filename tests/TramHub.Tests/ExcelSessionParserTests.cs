@@ -78,6 +78,65 @@ public class ExcelSessionParserTests
         Assert.Equal(17.25m, r.Kwh);
         Assert.Equal(new DateTime(2026, 11, 27, 17, 57, 33), r.BatDau);
         Assert.Null(r.TongTien);
+        Assert.Contains(result.Warnings, w => w.Message.Contains("Không tìm thấy cột Tổng tiền/Thành tiền"));
+    }
+
+    [Fact]
+    public void Warns_when_a_row_has_no_readable_total_amount()
+    {
+        using var file = BuildWorkbook(Headers,
+            Row("6b09a7fb8c33719925584494", "27/11/2026 22:55:40", "27/11/2026 23:31:22", "35.98", "không rõ"));
+
+        var result = ExcelSessionParser.Parse(file);
+
+        Assert.Single(result.Rows);
+        Assert.Null(result.Rows[0].TongTien);
+        Assert.Contains(result.Warnings, w => w.Message.Contains("Dòng 2: ô Tổng tiền trống hoặc không đọc được"));
+    }
+
+    [Fact]
+    public void Keeps_money_only_row_when_kwh_is_blank()
+    {
+        using var file = BuildWorkbook(Headers,
+            Row("6b09a7fb8c33719925584494", "27/11/2026 22:55:40", "27/11/2026 23:31:22", "", "138811"));
+
+        var result = ExcelSessionParser.Parse(file);
+
+        var row = Assert.Single(result.Rows);
+        Assert.Empty(result.Errors);
+        Assert.Equal(0m, row.Kwh);
+        Assert.True(row.ThieuKwh);
+        Assert.Equal(138811m, row.TongTien);
+        Assert.Contains(result.Warnings, w => w.Message.Contains("Dòng 2: thiếu kWh"));
+    }
+
+    [Fact]
+    public void Separates_overstay_fee_row_from_its_duplicate_charging_session()
+    {
+        var charge = Row("6b09a7fb8c33719925584494", "27/11/2026 22:55:40", "27/11/2026 23:31:22", "35.98", "138811");
+        var fee = Row("6b09a7fb8c33719925584494", "27/11/2026 22:55:40", "27/11/2026 23:31:22", "", "45000");
+        fee[1] = "Phí sử dụng dịch vụ trạm sạc bổ sung";
+        using var file = BuildWorkbook(Headers, charge, fee);
+
+        var result = ExcelSessionParser.Parse(file);
+
+        Assert.Single(result.Rows);
+        var penalty = Assert.Single(result.PhatQuaGioRows);
+        Assert.Equal("6b09a7fb8c33719925584494", penalty.MaPhien);
+        Assert.Equal(45000m, penalty.TienPhatQuaGio);
+        Assert.DoesNotContain(result.Warnings, w => w.Message.Contains("mã phiên") && w.Message.Contains("lặp lại"));
+    }
+
+    [Fact]
+    public void Rejects_kwh_missing_row_when_no_valid_total_is_available()
+    {
+        using var file = BuildWorkbook(Headers,
+            Row("6b09a7fb8c33719925584494", "27/11/2026 22:55:40", "27/11/2026 23:31:22", "", ""));
+
+        var result = ExcelSessionParser.Parse(file);
+
+        Assert.Empty(result.Rows);
+        Assert.Contains(result.Errors, e => e.Message.Contains("thiếu số kWh và không có tổng tiền hợp lệ"));
     }
 
     [Fact]

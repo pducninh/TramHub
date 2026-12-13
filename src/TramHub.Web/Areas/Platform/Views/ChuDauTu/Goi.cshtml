@@ -1,0 +1,124 @@
+@model TenantBillingViewModel
+@{
+    var t = Model.Tenant;
+    var a = Model.Access;
+    ViewData["Title"] = $"Gói – {t.Ten}";
+}
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+    <h1 class="h5 mb-0 flex-grow-1">@t.Ten</h1>
+    <span class="badge @SubscriptionRules.Badge(a.TrangThai)">@SubscriptionRules.Label(a.TrangThai)</span>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="small text-secondary">Gói hiện tại</div>
+                <div class="h5">@(t.Plan?.Ten ?? "Chưa gán")</div>
+                <p class="mb-2">@SubscriptionRules.Describe(a)</p>
+                <ul class="list-unstyled small text-secondary mb-0">
+                    <li>Trạm đang hoạt động: @Model.SoTramHoatDong · đã trả phí: @t.SoTramDangKy</li>
+                    <li>Liên hệ: @t.NguoiLienHe · <a href="tel:@t.SoDienThoai">@t.SoDienThoai</a></li>
+                    @if (!string.IsNullOrWhiteSpace(t.HoaDonMaSoThue)) { <li>Xuất hóa đơn: @t.HoaDonTenDonVi · MST @t.HoaDonMaSoThue</li> }
+                    @if (t.LaDungThu) { <li>Gia hạn dùng thử: @(t.DaGiaHanDungThu ? "đã dùng" : "còn 1 lần")</li> }
+                </ul>
+            </div>
+            <div class="card-footer bg-white">
+                <a class="btn btn-success w-100" asp-controller="HoaDon" asp-action="Tao" asp-route-tenantId="@t.Id"><i class="bi bi-receipt"></i> Tạo hóa đơn</a>
+            </div>
+        </div>
+
+        @if (t.LaDungThu && !t.DaGiaHanDungThu)
+        {
+            <form asp-action="GiaHanDungThu" asp-route-id="@t.Id" method="post" class="card card-body shadow-sm mb-3" data-loading>
+                <h2 class="h6">Gia hạn dùng thử +@SubscriptionRules.SoNgayGiaHanDungThu ngày (1 lần)</h2>
+                <input class="form-control mb-2" name="lyDo" required maxlength="300" placeholder="Lý do (bắt buộc)" />
+                <button class="btn btn-outline-primary w-100">Gia hạn dùng thử</button>
+            </form>
+        }
+
+        @if (t.HetHan != null)
+        {
+            <form asp-action="TangNgay" asp-route-id="@t.Id" method="post" class="card card-body shadow-sm mb-3" data-loading>
+                <h2 class="h6">Tặng ngày sử dụng</h2>
+                <div class="input-group mb-2">
+                    <input class="form-control" type="number" name="soNgay" min="1" max="365" value="30" inputmode="numeric" required />
+                    <span class="input-group-text">ngày</span>
+                </div>
+                <input class="form-control mb-2" name="lyDo" required maxlength="300" placeholder="Lý do (VD bù sự cố, giới thiệu chủ trạm)" />
+                <button class="btn btn-outline-primary w-100">Tặng ngày</button>
+            </form>
+        }
+
+        <form asp-action="DatGoi" asp-route-id="@t.Id" method="post" class="card card-body shadow-sm mb-3" data-loading>
+            <h2 class="h6">Đặt gói & hạn trực tiếp</h2>
+            <p class="small text-secondary mb-2">Cho hợp đồng ký ngoài / tài khoản nội bộ. Không tạo hóa đơn.</p>
+            <select class="form-select mb-2" name="planId">
+                @foreach (var p in Model.Plans)
+                {
+                    <option value="@p.Id" selected="@(p.Id == t.PlanId)">@p.Ten</option>
+                }
+            </select>
+            <input class="form-control mb-2" type="date" name="hetHan" value="@t.HetHan?.ToString("yyyy-MM-dd")" />
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="khongGioiHan" value="true" id="kgh" checked="@(t.HetHan == null)" />
+                <label class="form-check-label" for="kgh">Không giới hạn thời gian</label>
+            </div>
+            <input class="form-control mb-2" name="lyDo" required maxlength="300" placeholder="Lý do (bắt buộc)" />
+            <button class="btn btn-outline-danger w-100" data-confirm="Đặt thẳng gói và hạn dùng cho @t.Ten?">Lưu gói & hạn</button>
+        </form>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <h2 class="h6">Hóa đơn</h2>
+        @if (Model.Invoices.Count == 0)
+        {
+            <p class="small text-secondary">Chưa có hóa đơn.</p>
+        }
+        else
+        {
+            <div class="list-group shadow-sm mb-3">
+                @foreach (var i in Model.Invoices)
+                {
+                    <a class="list-group-item list-group-item-action" asp-controller="HoaDon" asp-action="ChiTiet" asp-route-id="@i.Id">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div>
+                                <span class="font-mono fw-semibold">@i.Ma</span>
+                                <div class="small text-secondary">@i.TenGoi · @BillingRules.KyLabel(i.SoThang) · @i.NgayTao.ToString("dd/MM/yyyy")</div>
+                            </div>
+                            <div class="text-end">
+                                <div>@BillingRules.Money(i.TongTien)</div>
+                                <span class="badge @InvoiceStatuses.Badge(i.TrangThai)">@InvoiceStatuses.Label(i.TrangThai)</span>
+                            </div>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+
+        <h2 class="h6">Lịch sử gói</h2>
+        @if (Model.History.Count == 0)
+        {
+            <p class="small text-secondary">Chưa có thay đổi.</p>
+        }
+        else
+        {
+            <ul class="list-group shadow-sm">
+                @foreach (var h in Model.History)
+                {
+                    <li class="list-group-item small">
+                        <div class="d-flex justify-content-between gap-2">
+                            <strong>@SubscriptionChanges.Label(h.Loai)</strong>
+                            <span class="text-secondary">@h.ThoiGian.ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        <div>@h.TenGoi · @(h.HetHanCu?.ToString("dd/MM/yyyy") ?? "—") → @(h.HetHanMoi?.ToString("dd/MM/yyyy") ?? "không giới hạn")</div>
+                        @if (!string.IsNullOrWhiteSpace(h.GhiChu)) { <div class="text-secondary">@h.GhiChu</div> }
+                        <div class="text-secondary">@h.NguoiThucHien</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

@@ -198,6 +198,8 @@ Thêm: `Customers.KichHoatLuc/MatKhauHash`; `Plans` (gói), `Subscriptions` (Ten
 
 ## 10. Gói dịch vụ cho chủ đầu tư (đề xuất)
 
+> **13/12/2026:** mục này đã được chi tiết hóa (vòng đời gói, chính sách thanh toán, thiết kế bảng) trong [`lo-trinh-phat-trien.md`](lo-trinh-phat-trien.md) — khi khác nhau, theo tài liệu mới.
+
 Tính theo **số trạm × thời hạn**, vì chi phí thật của nền tảng tăng theo số trạm và số ảnh AI phải đọc.
 
 | Gói | Thời hạn | Giới hạn | Ghi chú |
@@ -243,7 +245,7 @@ Tận dụng từ SchoolManager (sao chép & làm gọn, không tham chiếu): c
 | GĐ4 ✅ 09/12 | Zalo OA: OA chung nền tảng + OA riêng từng chủ đầu tư, một webhook `/zalo/webhook` (bắt buộc chữ ký), khách gửi ảnh phiếu qua OA (AI đọc → nhắn SĐT / bấm Chia sẻ → xác nhận 1/0), lệnh `diem` `qua` `ma` (kèm ảnh QR) `otp`, liên kết bằng Zalo chia sẻ SĐT hoặc mã `LK` từ web, đăng nhập / kích hoạt / quên mật khẩu bằng OTP Zalo, thông báo tự động (cộng điểm, từ chối, không tìm thấy phiên, mã sắp hết hạn — gom 1 tin / người, chỉ trong 7 ngày), quản trị liên kết Zalo nhận phiếu cần xem lại, nhắc nhập Excel 8h, báo cáo 21h, lệnh `bc` |
 | Ảnh trạm ✅ 09/12 | Tối đa 8 ảnh/trạm, ảnh bìa, thứ tự, chú thích; xử lý ảnh an toàn (xoay EXIF, thu nhỏ, bỏ GPS); ảnh bìa trên thẻ trạm, bản đồ, og:image |
 | Trang công khai ✅ 09/12 | Thương hiệu **TramHub – tramhub.vn**: trang chào + tìm trạm (từ khóa không dấu, tỉnh/thành, dịch vụ, tiện ích, "Gần tôi"), bản đồ Leaflet, trang từng trạm (chỉ đường Google Maps, quà đổi điểm, trạm gần đó), sitemap/robots; chủ trạm khai vị trí (bấm bản đồ / dán link Google Maps / vị trí hiện tại), giờ mở cửa, tiện ích, ẩn/hiện công khai |
-| GĐ5 | Gói dịch vụ & gia hạn, báo cáo, PWA, triển khai máy chủ |
+| GĐ5+ | Xem lộ trình 2027 trong [`lo-trinh-phat-trien.md`](lo-trinh-phat-trien.md) (5A gói cước → 5B tự phục vụ → 6 vận hành → 7 POS → 8 OCPP) |
 
 **Còn để GĐ sau:** hết hạn điểm sau 12 tháng (GĐ5), PWA cài lên màn hình, giới hạn OA riêng theo gói dịch vụ (GĐ5). Chưa thử với Zalo OA thật (cần OA + ứng dụng Zalo đã duyệt quyền gửi tin tư vấn và yêu cầu thông tin người dùng, máy chủ có tên miền HTTPS).
 

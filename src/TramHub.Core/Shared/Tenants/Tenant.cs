@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Discovery;
 
 namespace TramHub.Core.Shared;
@@ -26,6 +27,23 @@ public class Tenant
     /// <summary>Điều khiển rửa xe tự động (ESP32).</summary>
     public bool EnableCarWashIoT { get; set; }
 
+    // ---- Gói dịch vụ & hạn dùng (trạng thái tính qua SubscriptionRules, đổi CHỈ qua BillingService) ----
+    public int? PlanId { get; set; }
+    /// <summary>Ngày CUỐI CÙNG còn dùng được (trọn ngày). Null = không giới hạn thời gian.</summary>
+    public DateTime? HetHan { get; set; }
+    public bool LaDungThu { get; set; }
+    /// <summary>Đã dùng quyền gia hạn dùng thử (tối đa 1 lần).</summary>
+    public bool DaGiaHanDungThu { get; set; }
+    /// <summary>Số trạm đã trả phí ở kỳ gần nhất.</summary>
+    public int SoTramDangKy { get; set; }
+
+    // Thông tin xuất hóa đơn
+    public string? HoaDonTenDonVi { get; set; }
+    public string? HoaDonMaSoThue { get; set; }
+    public string? HoaDonDiaChi { get; set; }
+    public string? HoaDonEmail { get; set; }
+
+    public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }
 

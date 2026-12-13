@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -130,7 +131,10 @@ public class ThongKeSacController : Controller
             Tab = tab,
             CoRuaXe = await _modules.IsEnabledAsync(SourceModule.CarWash),
         };
-        await LoadTabAsync(vm, from, to, stationId, ct);
+        // Tab thuộc gói cao hơn: hiện lời mời nâng gói thay cho số liệu.
+        var feature = tab switch { StatsTabs.LoiNhuan => PlanFeature.ThongKeLoiNhuan, StatsTabs.DoanhNghiep => PlanFeature.DoanhNghiep, _ => PlanFeature.None };
+        if (feature != PlanFeature.None && !await _modules.HasFeatureAsync(feature)) vm.TabCanNangGoi = PlanFeatures.Label(feature);
+        else await LoadTabAsync(vm, from, to, stationId, ct);
         return View(vm);
     }
 
@@ -198,7 +202,7 @@ public class ThongKeSacController : Controller
         }
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
     public async Task<IActionResult> LuuCauHinhLoiNhuan(IFormCollection form, CancellationToken ct = default)
     {
         var preset = form["Preset"].ToString();
@@ -320,7 +324,7 @@ public class ThongKeSacController : Controller
         return RedirectToIndex(preset, filterTuNgay, filterDenNgay, filterStationId);
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
     public async Task<IActionResult> XoaMocCauHinh(
         int id,
         string? preset = null,
@@ -345,7 +349,7 @@ public class ThongKeSacController : Controller
         return RedirectToIndex(preset, tuNgay, denNgay, stationId);
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
     public async Task<IActionResult> LuuSanLuongDienMatTroi(IFormCollection form, CancellationToken ct = default)
     {
         var preset = form["preset"].ToString();

@@ -1,3 +1,5 @@
+using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TramHub.Core.CarWash;
@@ -993,7 +995,7 @@ public sealed class CarWashService
         AppDbContext db, int tenantId, int bayId, int packageId, DateTime now, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct);
-        if (tenant is not { DangHoatDong: true })
+        if (tenant is not { DangHoatDong: true } || !SubscriptionRules.Evaluate(tenant, now).ChoDichVu)
             return (false, "Trạm đang tạm ngưng dịch vụ.", null, null);
         if (!TenantModules.IsEnabled(tenant, SourceModule.CarWash))
             return (false, TenantModules.DisabledMessage(SourceModule.CarWash), null, null);

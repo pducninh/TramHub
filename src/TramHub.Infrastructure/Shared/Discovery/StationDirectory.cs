@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Discovery;
 using TramHub.Core.Shared.Media;
@@ -93,12 +94,14 @@ public sealed class StationDirectory : IStationDirectory
         all.Select(s => s.TinhThanh).Where(t => t != null).Distinct().Count(),
         all.Select(s => s.TenantId).Distinct().Count());
 
-    /// <summary>Quy tắc hiện công khai: trạm bật HienThiCongKhai + đang hoạt động, chủ đầu tư đang hoạt động.</summary>
+    /// <summary>Quy tắc hiện công khai: trạm bật HienThiCongKhai + đang hoạt động, chủ đầu tư đang hoạt động, gói chưa tạm ngưng.</summary>
     private async Task<IReadOnlyList<PublicStation>> LoadAsync(CancellationToken ct)
     {
         await using var db = _dbf.Create();
+        var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
         var rows = await db.Stations.AsNoTracking().Include(s => s.Tenant).Include(s => s.Anh)
-            .Where(s => s.HienThiCongKhai && s.DangHoatDong && s.Tenant!.DangHoatDong)
+            .Where(s => s.HienThiCongKhai && s.DangHoatDong && s.Tenant!.DangHoatDong
+                && (s.Tenant.HetHan == null || s.Tenant.HetHan >= tamNgung))
             .ToListAsync(ct);
         return rows.Select(ToPublic).OrderBy(s => s.TenTram, StringComparer.CurrentCulture).ToList();
     }

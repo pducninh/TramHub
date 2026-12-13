@@ -135,7 +135,7 @@ builder.Services.AddRateLimiter(o =>
     };
 });
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(o => o.Filters.Add<SubscriptionGateFilter>());
 // Xuất tiếng Việt nguyên dạng (mặc định Razor đổi thành &#x...; làm trang nặng gấp đôi).
 builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
     o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
@@ -178,6 +178,26 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets().AllowAnonymous();
+
+// Kiểm tra sức khỏe cho dịch vụ giám sát (UptimeRobot…): gọi 5 phút/lần còn giữ ứng dụng IIS không ngủ,
+// để các tác vụ nền (Zalo, gia hạn, rửa xe) chạy đúng giờ. Không trả chi tiết lỗi ra ngoài.
+app.MapGet("/suc-khoe", async (TramHub.Infrastructure.Data.SystemDbFactory dbs, ILogger<Program> log, CancellationToken ct) =>
+{
+    var csdl = false;
+    try
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        await using var db = dbs.Create();
+        csdl = await db.Database.CanConnectAsync(cts.Token);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+    {
+        log.LogWarning(ex, "Kiểm tra sức khỏe: không kết nối được CSDL");
+    }
+    return Results.Json(new { ok = csdl, csdl, luc = DateTimeOffset.Now },
+        statusCode: csdl ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous().RequireRateLimiting(RateLimits.Public);
 
 app.MapControllerRoute("areas", "{area:exists}/{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();

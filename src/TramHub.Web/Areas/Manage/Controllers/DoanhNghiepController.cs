@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,7 @@ namespace TramHub.Web.Areas.Manage.Controllers;
 /// gợi ý xe sạc nhiều chưa thuộc doanh nghiệp nào, xuất báo cáo tháng (không có SĐT) gửi doanh nghiệp,
 /// và thưởng điểm (hệ số) cho tài xế — CHỈ theo SĐT do chủ trạm nhập.
 /// </summary>
-[Area("Manage"), Authorize(Policy = Policies.ChuDauTu), RequireModule(SourceModule.Loyalty)]
+[Area("Manage"), Authorize(Policy = Policies.ChuDauTu), RequireModule(SourceModule.Loyalty), RequireFeature(PlanFeature.DoanhNghiep)]
 public class DoanhNghiepController : Controller
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");

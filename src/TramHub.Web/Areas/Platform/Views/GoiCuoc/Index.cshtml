@@ -1,0 +1,104 @@
+@model GoiCuocIndexViewModel
+@{
+    ViewData["Title"] = "Gói cước";
+    var s = Model.Settings;
+}
+
+<h1 class="h4 mb-3"><i class="bi bi-box-seam text-ev"></i> Gói cước & thu phí</h1>
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-4">
+    @foreach (var p in Model.Plans)
+    {
+        <div class="col">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h2 class="h5 mb-1">@p.Ten</h2>
+                        <code class="small">@p.Ma</code>
+                    </div>
+                    <div class="mb-2">
+                        @if (p.LaDungThu) { <span class="badge text-bg-info">Dùng thử @p.SoNgayDungThu ngày</span> }
+                        else { <span class="h5 text-ev">@p.GiaTramThang.ToString("N0")</span> <span class="small text-secondary">đ/trạm/tháng</span> }
+                    </div>
+                    <div class="small mb-2">
+                        @if (p.DangBan) { <span class="badge text-bg-success">Đang bán</span> }
+                        @if (p.LienHe) { <span class="badge text-bg-warning">Báo giá riêng</span> }
+                        @if (!p.DangBan && !p.LienHe && !p.LaDungThu) { <span class="badge text-bg-secondary">Ẩn</span> }
+                        <span class="badge text-bg-light border">@Model.SoChuDauTuTheoGoi.GetValueOrDefault(p.Id) chủ đầu tư</span>
+                    </div>
+                    <ul class="list-unstyled small text-secondary mb-0">
+                        <li>Trạm: @(p.GioiHanTram?.ToString() ?? "không giới hạn")</li>
+                        <li>Phiếu AI/trạm/tháng: @(p.GioiHanPhieuAiTramThang?.ToString("N0") ?? "không giới hạn")</li>
+                        <li>Nhân viên/trạm: @(p.GioiHanNhanVienTram?.ToString() ?? "không giới hạn")</li>
+                        @foreach (var (f, ten) in PlanFeatures.All.Where(x => (p.TinhNang & x.Feature) == x.Feature))
+                        {
+                            <li class="text-success"><i class="bi bi-check2"></i> @ten</li>
+                        }
+                    </ul>
+                </div>
+                <div class="card-footer bg-white">
+                    <a class="btn btn-sm btn-outline-primary w-100" asp-action="SuaGoi" asp-route-id="@p.Id"><i class="bi bi-pencil"></i> Sửa gói</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<form asp-action="CaiDat" method="post" class="card shadow-sm" data-loading>
+    <div class="card-header bg-white fw-semibold"><i class="bi bi-bank text-ev"></i> Tài khoản nhận tiền & chính sách giá</div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="bin">Ngân hàng</label>
+                <select class="form-select form-select-lg" id="bin" name="Settings.NganHangBin">
+                    <option value="">— Chưa đặt —</option>
+                    @foreach (var b in VietBanks.All)
+                    {
+                        <option value="@b.Bin" selected="@(b.Bin == s.NganHangBin)">@b.ShortName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="stk">Số tài khoản</label>
+                <input class="form-control form-control-lg font-mono" id="stk" name="Settings.SoTaiKhoan" value="@s.SoTaiKhoan" inputmode="numeric" maxlength="32" />
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="ctk">Tên chủ tài khoản</label>
+                <input class="form-control form-control-lg" id="ctk" name="Settings.TenTaiKhoan" value="@s.TenTaiKhoan" maxlength="100" />
+            </div>
+            <div class="col-12 col-md-8">
+                <label class="form-label" for="ky">Kỳ trả trước (số tháng:% giảm)</label>
+                <input class="form-control font-mono" id="ky" name="Settings.KyThanhToan" value="@s.KyThanhToan" maxlength="200" required />
+                <div class="form-text">VD <code>1:0;3:0;6:5;12:15;24:25</code> — 12 tháng giảm 15%.</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label" for="vat">Thuế GTGT (%)</label>
+                <input class="form-control" id="vat" name="Settings.ThueSuatPhanTram" value="@s.ThueSuatPhanTram.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
+                <div class="form-text">Hỏi kế toán trước khi đặt.</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label" for="rx">Rửa xe (đ/khoang/tháng)</label>
+                <input class="form-control" id="rx" name="Settings.GiaRuaXeKhoangThang" value="@s.GiaRuaXeKhoangThang.ToString("0")" inputmode="numeric" />
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label" for="pos">POS (đ/trạm/tháng)</label>
+                <input class="form-control" id="pos" name="Settings.GiaPosTramThang" value="@s.GiaPosTramThang.ToString("0")" inputmode="numeric" />
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label" for="thieu">Chuyển thiếu tối đa (đ)</label>
+                <input class="form-control" id="thieu" name="Settings.TienThieuChoPhep" value="@s.TienThieuChoPhep.ToString("0")" inputmode="numeric" />
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="gc">Ghi chú dưới mã QR</label>
+                <input class="form-control" id="gc" name="Settings.GhiChuThanhToan" value="@s.GhiChuThanhToan" maxlength="500" placeholder="VD: Hỗ trợ thanh toán 0982 xxx xxx (8h–21h)" />
+            </div>
+        </div>
+    </div>
+    <div class="card-footer bg-white">
+        <button class="btn btn-success btn-lg w-100"><i class="bi bi-check2"></i> Lưu cấu hình</button>
+    </div>
+</form>
+</div>
+</div>

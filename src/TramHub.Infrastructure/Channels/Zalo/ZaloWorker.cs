@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Channels.Zalo;
@@ -172,6 +173,7 @@ public sealed class ZaloDailyJobs
     {
         if (now.Hour is >= 8 and < 12) await OnceAsync(db, "zalo-nhac-excel", now, () => ImportRemindersAsync(db, now, ct), ct);
         if (now.Hour is >= 9 and < 21) await OnceAsync(db, "zalo-nhac-ma", now, () => ExpiringCodesAsync(db, now, ct), ct);
+        if (now.Hour is >= 9 and < 21) await OnceAsync(db, "zalo-nhac-gia-han", now, () => RenewalRemindersAsync(db, now, ct), ct);
         if (now.Hour is >= 21 and < 24) await OnceAsync(db, "zalo-bao-cao", now, () => ReportsAsync(db, now, ct), ct);
     }
 
@@ -226,6 +228,22 @@ public sealed class ZaloDailyJobs
             ZaloNotify.Customer(db, r.TenantId, r.CustomerId, ZaloKinds.MaHetHan, ZaloText.ExpiringCode(r.MaKhuyenMai, r.TenQua, r.HetHan));
         }
         return $"Nhắc {codes.Count} mã";
+    }
+
+    /// <summary>Nhắc gia hạn gói theo lịch <see cref="SubscriptionRules.NenNhac"/> (trước hạn 15/7/3/1/0 ngày, mỗi ngày ân hạn…).</summary>
+    public async Task<string> RenewalRemindersAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    {
+        var tenants = await db.Tenants.AsNoTracking().Where(t => t.DangHoatDong && t.HetHan != null)
+            .Select(t => new { t.Id, t.Ten, t.HetHan, t.LaDungThu }).ToListAsync(ct);
+        var count = 0;
+        foreach (var t in tenants)
+        {
+            var a = SubscriptionRules.Evaluate(t.HetHan, t.LaDungThu, now);
+            if (!SubscriptionRules.NenNhac(a)) continue;
+            ZaloNotify.Owners(db, t.Id, ZaloKinds.GiaHan, ZaloText.RenewalReminder(t.Ten, a, _options.Url("/Manage/GoiDichVu")));
+            count++;
+        }
+        return $"Nhắc gia hạn {count} chủ đầu tư";
     }
 
     public static async Task<string> ReportsAsync(AppDbContext db, DateTime now, CancellationToken ct)

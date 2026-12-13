@@ -25,6 +25,8 @@ public sealed class ChargingStatsViewModel
 
     /// <summary>Tab đang xem (<see cref="StatsTabs"/>) — mỗi tab chỉ tải số liệu của tab đó.</summary>
     public string Tab { get; set; } = StatsTabs.TongQuan;
+    /// <summary>Tab đang xem thuộc gói cao hơn (tên tính năng) — hiện lời mời nâng gói.</summary>
+    public string? TabCanNangGoi { get; set; }
     public bool CoRuaXe { get; set; }
 
     // Tổng quan: chỉ số nhanh về khách (nhẹ, luôn tính ở tab Tổng quan).

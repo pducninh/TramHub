@@ -39,6 +39,15 @@ internal sealed class SharedModel :
         e.Property(x => x.DiaChi).HasMaxLength(300);
         // Cột mặc định trong CSDL: chủ đầu tư thêm bằng SQL tay vẫn có tích điểm.
         e.Property(x => x.EnableLoyalty).HasDefaultValue(true).HasSentinel(true);
+
+        // Gói dịch vụ: hạn là NGÀY (trọn ngày), lọc tạm ngưng bằng SQL nên cần chỉ mục.
+        e.Property(x => x.HetHan).HasColumnType("date");
+        e.HasIndex(x => x.HetHan);
+        e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        e.Property(x => x.HoaDonTenDonVi).HasMaxLength(200);
+        e.Property(x => x.HoaDonMaSoThue).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.HoaDonDiaChi).HasMaxLength(300);
+        e.Property(x => x.HoaDonEmail).HasMaxLength(150);
     }
 
     public void Configure(EntityTypeBuilder<Station> e)

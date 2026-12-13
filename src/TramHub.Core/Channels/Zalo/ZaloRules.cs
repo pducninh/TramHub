@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using TramHub.Core.Loyalty;
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Text;
 
@@ -201,6 +202,7 @@ public static class ZaloKinds
     public const string MaHetHan = "ma-het-han";
     public const string NhacExcel = "nhac-excel";
     public const string BaoCao = "bao-cao";
+    public const string GiaHan = "gia-han";
 
     /// <summary>Loại tin báo khách liên quan điểm — kèm số dư ví khi gửi.</summary>
     public static bool ShowsBalance(string loai) => loai is CongDiem or TuChoi or KhongTimThay;
@@ -208,7 +210,7 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
 }
@@ -508,6 +510,20 @@ public static class ZaloText
 
     public static string ToReview(string maPhien, string tenTram, string? vanDe) =>
         $"📝 Phiếu …{maPhien[^6..]} tại {tenTram} cần xem lại{(string.IsNullOrWhiteSpace(vanDe) ? "" : ": " + vanDe)}";
+
+    /// <summary>Nhắc chủ đầu tư gia hạn gói (ngắn, link cuối tin).</summary>
+    public static string RenewalReminder(string tenChuDauTu, TenantAccess a, string link)
+    {
+        var icon = a.TrangThai is TenantLifecycle.ChiXem or TenantLifecycle.TamNgung ? "⛔" : a.TrangThai == TenantLifecycle.AnHan ? "⚠️" : "🔔";
+        var action = a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói để tiếp tục dùng" : "Gia hạn";
+        return Truncate($"{icon} {tenChuDauTu}: {SubscriptionRules.Describe(a)}\n{action} (quét mã QR chuyển khoản, kích hoạt ngay khi nhận tiền): {link}");
+    }
+
+    public static string PaymentConfirmed(string maHoaDon, decimal soTien, string tenGoi, DateTime hetHan) =>
+        $"✅ Đã nhận {soTien:N0} đ cho hóa đơn {maHoaDon}. Gói {tenGoi} dùng đến hết {hetHan:dd/MM/yyyy}. Cảm ơn bạn!";
+
+    public static string PaymentPartial(string maHoaDon, decimal soTien, decimal conThieu, string link) =>
+        $"💳 Đã nhận {soTien:N0} đ cho hóa đơn {maHoaDon}, còn thiếu {conThieu:N0} đ. Chuyển nốt để kích hoạt gói: {link}";
 
     public static string ImportReminder(string tenChuDauTu, DateTime ngay, string link) =>
         $"📊 {tenChuDauTu}: chưa có dữ liệu phiên sạc ngày {ngay:dd/MM/yyyy}. Gửi thẳng file Excel (.xlsx) vào đây hoặc nhập trên web: {link}";

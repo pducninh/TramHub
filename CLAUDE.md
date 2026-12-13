@@ -26,6 +26,7 @@ src/TramHub.Core/                     quy tắc thuần + bảng (entity), KHÔN
   Shared/        nền tảng dùng chung   Tenancy (ITenantOwned, ITenantContext, Roles) · Tenants (Tenant, Station, StationPhoto, StaffStation)
                                        Customers (Customer, CustomerOtp, CustomerVehicle "xe của tôi") · Wallet (SourceModule, IWalletService, PointLedger, PointHold)
                                        Fleet (FleetCompany/FleetVehicle/FleetDriver — khách doanh nghiệp, VehiclePlate, FleetRules + FleetIndex)
+                                       Billing (Plan, Invoice, Payment, SubscriptionHistory, BillingSettings, SubscriptionRules, BillingRules) · Payments (VietQrBuilder)
                                        Modules/TenantModules (cờ module + Released) · Discovery (Provinces 34 tỉnh, GeoPoint, StationAmenity, StationDirectoryRules) · Media (StationPhotoRules) · Ai (AiKey, AiVisionTask) · Operations (AuditLog, ScheduledJobRun, ServiceResult) · Text
   Loyalty/       tích điểm sạc         Sessions (ChargingSession, ImportBatch, Charger, SessionIdDecoder) · Import (ExcelSessionParser)
                                        Claims (PointClaim, ClaimRules, StationMatcher, ReceiptData + ReceiptPrompt.AiTask) · Rewards (Reward + RewardCategory, Redemption, RedemptionCode, PointRules)
@@ -37,12 +38,13 @@ src/TramHub.Infrastructure/
   Shared/        SharedPlatform.AddSharedPlatform() · Wallet (WalletService, WalletLedger) · Ai (IAiVisionGateway xoay vòng khóa + tạm nghỉ 429/quota, 6 nhà cung cấp gồm OpenAI-Compatible)
                  Customers/CustomerAccountService + CustomerVehicles · Fleet/FleetLookup (hệ số điểm tài xế, chỉ mục biển số/SĐT) · Storage/StorageOptions · Persistence/SharedModel · Discovery (IStationDirectory + StationDirectoryCache)
                  Media (ImageProcessor — SkiaSharp: xoay EXIF, thu nhỏ, bỏ EXIF; StationPhotoService)
+                 Billing (BillingService, IBillableUnits, BillingWorker + DailyJob) · Persistence/BillingModel
   Loyalty/       LoyaltyModule.AddLoyaltyModule() · Claims (ClaimService + ClaimCredit, ClaimReconciler, ReceiptReader) · Import/SessionImportService · LoyaltyInsightQueries (dữ liệu tab thống kê)
                  Rewards (RedemptionService, LoyaltyWallets, LoyaltyCatalog) · Persistence/LoyaltyModel
   Channels/Zalo/ ZaloChannel.AddZaloChannel() · ZaloApi · ZaloOAuthService (OAuth v4 PKCE 1 chạm) · ZaloSender (+ ZaloNotify, ZaloOaResolver) · ZaloAccounts (liên kết, OTP)
                  ZaloConversationService (hội thoại menu số) · ZaloReports · ZaloWorker (+ ZaloOutboxProcessor, ZaloDailyJobs 8h/9h/21h) · Persistence/ZaloModel
 src/TramHub.Web/                      gốc ghép (composition root) — Program.cs gọi AddSharedPlatform / AddLoyaltyModule / AddZaloChannel
-  Areas/Platform (Super Admin: chủ đầu tư + gói dịch vụ, khóa AI + thử đọc ảnh phiếu sạc, OA chung) · Areas/Manage (chủ đầu tư/nhân viên; ThongKeSac chia tab, DoanhNghiep)
+  Areas/Platform (Super Admin: TongQuan doanh thu, HoaDon, GoiCuoc, chủ đầu tư + gói dịch vụ, khóa AI + thử đọc ảnh phiếu sạc, OA chung) · Areas/Manage (chủ đầu tư/nhân viên; GoiDichVu, ThongKeSac chia tab, DoanhNghiep)
   Controllers: Home (trang chào tramhub.vn, /quan-ly chuyển theo vai trò), TimTram (/tram, /tram/tim JSON, /tram/{mã}), Anh (/anh/tram/{trạm}/{tệp}.jpg), Seo (robots.txt, sitemap.xml),
                TaiKhoan (đăng nhập quản trị), TichDiem (công khai: gửi phiếu, /t/{mã trạm}), ZaloApp (Deep-Link Menu Zalo OA: /s/{slug}, /s/{slug}/rewards, /s/{slug}/carwash), Khach (ví, đổi quà, mã — cookie TramHub_Khach),
                ZaloWebhook (/webhook/oa, /zalo/webhook), ZaloOAuth (/oa/callback, /zalo/oauth/callback)
@@ -102,6 +104,13 @@ tests/TramHub.Tests/                  xUnit + EF InMemory; ArchitectureTests b�
 23. **Trang Thống kê sạc chia tab** (`?tab=`: tong-quan · sac-dien · loi-nhuan · khach-hang · dich-vu · doanh-nghiep, xem `StatsTabs`): mỗi tab chỉ tải số liệu của nó (`ThongKeSacController.LoadTabAsync`); bộ lọc / nút kỳ giữ tab; lưu cấu hình lợi nhuận quay về tab Lợi nhuận. Biểu đồ mới dùng `<canvas data-chart='{json}'>` (một trục tung, ≥ 2 dãy có chú giải).
 20. **Ghi lỗi trên hosting IIS (`FileErrorLog` + `web.config`)**:
     - Lỗi khởi động (`500.30`) ghi vào `App_Data/logs/startup-error.log` và `App_Data/logs/stdout_*.log` (`web.config` bật `stdoutLogEnabled="true"`). Lỗi 500 khi chạy ghi vào `App_Data/logs/error-yyyyMMdd.log`. `appsettings.Production.json` luôn nằm trong `.gitignore`.
+
+24. **Gói dịch vụ trả phí (Billing — `Shared/Billing`, xem `docs/lo-trinh-phat-trien.md` mục 3–4)**:
+    - Trạng thái chủ đầu tư tính THUẦN từ `Tenant.HetHan` (ngày cuối còn hiệu lực) + `LaDungThu` qua `SubscriptionRules.Evaluate`: Dùng thử / Hoạt động → Ân hạn (≤ 7 ngày quá hạn, dùng đủ) → Chỉ xem (8–97 ngày: chỉ đọc, khách vẫn gửi phiếu nhưng không đổi quà / rửa xe) → Tạm ngưng (> 97 ngày: ẩn trạm, không nhận phiếu). `HetHan = null` = không giới hạn. Truy vấn CSDL lọc tạm ngưng bằng `SubscriptionRules.TamNgungNeuHetHanTruoc(hôm nay)`.
+    - Gói, hạn, dùng thử, hóa đơn, thanh toán CHỈ đổi qua `BillingService` (`Infrastructure/Shared/Billing`) — mỗi lần đổi ghi `SubscriptionHistories`. Mã hóa đơn = nội dung chuyển khoản `TH{Id:D6}` (`BillingRules.ExtractInvoiceCode` đọc lại từ nội dung ngân hàng); mã giao dịch ngân hàng duy nhất chặn ghi nhận hai lần; mỗi chủ đầu tư tối đa 1 hóa đơn đang chờ. Đổi gói giữa kỳ quy đổi ngày còn lại theo giá (`QuyDoiNgayConLai`); trả tiền khi đang dùng thử giữ nguyên ngày dùng thử.
+    - Điểm chặn: `SubscriptionGateFilter` (toàn cục, vùng Manage: Tạm ngưng → về `/Manage/GoiDichVu`; Chỉ xem → chặn mọi POST trừ action gắn `[AllowWhenReadOnly]`); tính năng theo gói gắn `[RequireFeature(PlanFeature.X)]` (trang `CanNangGoi`). Luồng khách tự kiểm (`ClaimService.ActiveStations`, `StationDirectory`, `RedemptionService`, `CarWashService`). Module muốn tính phí theo đơn vị (VD khoang rửa xe) đăng ký `IBillableUnits` — `Shared` không tham chiếu module.
+    - `VietQrBuilder` ở `Core/Shared/Payments` (dùng chung gói cước và rửa xe). Tài khoản nhận tiền, VAT, kỳ thanh toán, giá module thêm ở `BillingSettings` (`/Platform/GoiCuoc`). Hóa đơn gia hạn tự tạo hằng ngày (`BillingWorker`, trước hạn 15 ngày); nhắc gia hạn qua Zalo (`ZaloDailyJobs`, `ZaloKinds.GiaHan`). Test: `BillingTests.cs`.
+    - Vận hành: `/suc-khoe` (JSON công khai, 503 khi mất CSDL) cho dịch vụ giám sát gọi định kỳ — giữ IIS không ngủ để các tác vụ nền chạy đúng giờ; sao lưu bằng `tools/sao-luu.ps1` (tệp PowerShell phải lưu UTF-8 CÓ BOM vì Windows PowerShell 5.1).
 
 ## Định hướng hệ sinh thái All-in-One (Mục 8 — chốt 09/12/2026)
 Nền tảng vận hành trạm sạc đa dịch vụ gồm 3 module liên thông: **(1) Tích điểm sạc (Loyalty — lõi)**, **(2) POS café / đồ ăn nhanh** (kiểu KiotViet), **(3) Rửa xe tự động IoT (ESP32)**. Hiện CHƯA làm giao diện POS / IoT, nhưng mọi thiết kế mới phải theo 4 nguyên tắc:

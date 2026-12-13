@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
@@ -48,7 +49,8 @@ public sealed class RedemptionService
         if (reward is not { DangMo: true }) return ServiceResult<Redemption>.Fail("Quà này hiện không còn mở đổi.");
         if (reward.SoLuongCon is <= 0) return ServiceResult<Redemption>.Fail("Quà này đã hết.");
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == reward.TenantId, ct);
-        if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.PartnerRedeem))
+        if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.PartnerRedeem)
+            || !SubscriptionRules.Evaluate(tenant, DateTime.Now).ChoDichVu)
             return ServiceResult<Redemption>.Fail("Trạm tạm ngưng đổi quà. Điểm của bạn vẫn được giữ nguyên.");
 
         var balance = await WalletLedger.AvailableAsync(db, customerId, reward.TenantId, ct);

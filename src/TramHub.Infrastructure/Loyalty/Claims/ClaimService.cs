@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
@@ -273,9 +274,16 @@ public sealed class ClaimService
         };
     }
 
-    /// <summary>Trạm còn nhận phiếu: trạm hoạt động, chủ đầu tư hoạt động VÀ bật module tích điểm.</summary>
-    private static IQueryable<Station> ActiveStations(AppDbContext db) =>
-        db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty);
+    /// <summary>
+    /// Trạm còn nhận phiếu: trạm hoạt động, chủ đầu tư hoạt động, bật module tích điểm VÀ gói chưa tạm ngưng
+    /// (gói quá hạn ở chế độ chỉ xem vẫn nhận phiếu để không ảnh hưởng uy tín trạm).
+    /// </summary>
+    private static IQueryable<Station> ActiveStations(AppDbContext db)
+    {
+        var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
+        return db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty
+            && (x.Tenant.HetHan == null || x.Tenant.HetHan >= tamNgung));
+    }
 
     private void MoveImage(string temp, string rel)
     {

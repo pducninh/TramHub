@@ -96,3 +96,33 @@
         syncPlateChips(input);
     });
 })();
+
+// Nút chép nhanh: <button data-copy="giá trị">Chép</button> — đổi chữ thành "Đã chép" trong 2 giây.
+(function () {
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-copy]');
+        if (!btn) return;
+        var value = btn.getAttribute('data-copy');
+        var done = function () {
+            var old = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-check2"></i> Đã chép';
+            setTimeout(function () { btn.innerHTML = old; }, 2000);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(value).then(done, function () { fallback(); });
+        } else {
+            fallback();
+        }
+        function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = value;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (err) { /* trình duyệt chặn */ }
+            document.body.removeChild(ta);
+        }
+    });
+})();

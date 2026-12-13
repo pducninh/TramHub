@@ -3,6 +3,7 @@ using TramHub.Core.CarWash;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Shared.Discovery;
@@ -44,6 +45,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AiKey> AiKeys => Set<AiKey>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ScheduledJobRun> ScheduledJobRuns => Set<ScheduledJobRun>();
+    // Gói dịch vụ & thu phí chủ đầu tư (nền tảng dùng chung)
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<BillingSettings> BillingSettings => Set<BillingSettings>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
 
     // ---- Module Tích điểm sạc ----
     public DbSet<Charger> Chargers => Set<Charger>();

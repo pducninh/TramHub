@@ -23,6 +23,13 @@ public static class DbInitializer
         await db.Database.MigrateAsync();
         await BackfillTenantSlugsAsync(db);
 
+        // Bảng gói mặc định + chuyển chủ đầu tư cũ (chưa có gói) sang gói tặng 60 ngày.
+        await using (var sys = sp.GetRequiredService<SystemDbFactory>().Create())
+        {
+            var n = await sp.GetRequiredService<TramHub.Infrastructure.Shared.Billing.BillingService>().EnsureSeedAsync(sys);
+            if (n > 0) log.LogInformation("Đã gán gói dịch vụ cho {Count} chủ đầu tư.", n);
+        }
+
         var roleManager = sp.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in Roles.All)
             if (!await roleManager.RoleExistsAsync(role))

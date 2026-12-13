@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Security.Cryptography;
 using System.Text.Json;
 using TramHub.Core.Loyalty;
@@ -276,6 +277,12 @@ public sealed class ZaloConversationService
         if (!TenantModules.IsEnabled(tenant, SourceModule.Loyalty))
         {
             await ReplyAsync(c, "Gói dịch vụ hiện tại chưa bật tính năng tích điểm sạc.");
+            return;
+        }
+        var goi = SubscriptionRules.Evaluate(tenant, DateTime.Now);
+        if (!goi.ChoGhi)
+        {
+            await ReplyAsync(c, ZaloText.Truncate("⚠️ " + SubscriptionRules.Describe(goi) + "\nGia hạn để nhập Excel và đối soát điểm cho khách: " + _options.Url("/Manage/GoiDichVu")));
             return;
         }
 

@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace TramHub.Web.Areas.Manage.Controllers;
 
 /// <summary>Chủ đầu tư / nhân viên liên kết Zalo của mình để nhận báo cáo, nhắc việc (nhắn "LK mã" tới OA).</summary>
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram)]
+// Liên kết Zalo vẫn làm được khi gói hết hạn / tạm ngưng: để nhận tin nhắc gia hạn.
+[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), AllowWhenReadOnly]
 public class ZaloCuaToiController : Controller
 {
     private readonly AppDbContext _db;

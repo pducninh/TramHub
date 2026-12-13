@@ -1,0 +1,71 @@
+using TramHub.Core.Shared;
+using TramHub.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace TramHub.Infrastructure.Shared.Billing;
+
+/// <summary>Việc chạy tối đa một lần mỗi ngày (chỉ mục duy nhất ScheduledJobRuns chặn chạy trùng).</summary>
+public static class DailyJob
+{
+    public static async Task<bool> RunOnceAsync(AppDbContext db, string key, DateTime now, Func<Task<string>> job, CancellationToken ct)
+    {
+        var day = now.Date;
+        if (await db.ScheduledJobRuns.AnyAsync(j => j.Khoa == key && j.Ngay == day, ct)) return false;
+        var run = new ScheduledJobRun { Khoa = key, Ngay = day, ChayLuc = now };
+        db.ScheduledJobRuns.Add(run);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(run).State = EntityState.Detached;
+            return false;
+        }
+        run.KetQua = await job();
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+}
+
+/// <summary>Tác vụ nền gói cước: mỗi ngày tạo sẵn hóa đơn gia hạn (nhắc qua Zalo do kênh Zalo đảm nhận).</summary>
+internal sealed class BillingWorker : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopes;
+    private readonly ILogger<BillingWorker> _log;
+
+    public BillingWorker(IServiceScopeFactory scopes, ILogger<BillingWorker> log)
+    {
+        _scopes = scopes;
+        _log = log;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(20), stoppingToken); }
+        catch (OperationCanceledException) { return; }
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                using var scope = _scopes.CreateScope();
+                var sp = scope.ServiceProvider;
+                await using var db = sp.GetRequiredService<SystemDbFactory>().Create();
+                var billing = sp.GetRequiredService<BillingService>();
+                var clock = sp.GetRequiredService<TimeProvider>();
+                await DailyJob.RunOnceAsync(db, "goi-hoa-don-gia-han", clock.GetLocalNow().DateTime,
+                    async () => $"Tạo {await billing.CreateRenewalInvoicesAsync(db, stoppingToken)} hóa đơn", stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                _log.LogError(ex, "Tác vụ nền gói cước lỗi");
+            }
+            try { await Task.Delay(TimeSpan.FromMinutes(10), stoppingToken); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+}

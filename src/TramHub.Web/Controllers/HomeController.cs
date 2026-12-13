@@ -43,7 +43,7 @@ public class HomeController : Controller
     public IActionResult QuanLy()
     {
         if (User.IsInRole(Roles.SuperAdmin))
-            return RedirectToAction("Index", "ChuDauTu", new { area = "Platform" });
+            return RedirectToAction("Index", "TongQuan", new { area = "Platform" });
         if (User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien))
             return RedirectToAction("Index", "Home", new { area = "Manage" });
         return Redirect("~/");

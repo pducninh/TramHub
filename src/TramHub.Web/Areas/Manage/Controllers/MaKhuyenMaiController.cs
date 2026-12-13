@@ -57,7 +57,8 @@ public class MaKhuyenMaiController : Controller
         return View(vm);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    // Chế độ chỉ xem vẫn xác nhận mã quà đã cấp — khách không mất quyền lợi.
+    [HttpPost, ValidateAntiForgeryToken, AllowWhenReadOnly]
     public async Task<IActionResult> XacNhan(long id, int stationId)
     {
         var allowed = await _scope.AllowedStationIdsAsync();

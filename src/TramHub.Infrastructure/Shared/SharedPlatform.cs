@@ -1,3 +1,4 @@
+using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Shared.Ai;
@@ -20,6 +21,8 @@ public static class SharedPlatform
         services.AddSingleton<StationDirectoryCache>();
         services.AddScoped<IStationDirectory, StationDirectory>();
         services.AddScoped<StationPhotoService>();
+        services.AddScoped<BillingService>();
+        services.AddHostedService<BillingWorker>();
 
         services.AddSingleton<AiKeyProtector>();
         services.AddHttpClient<GeminiVisionProvider>(c => c.Timeout = TimeSpan.FromSeconds(90));

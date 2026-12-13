@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace TramHub.Core.CarWash;
+namespace TramHub.Core.Shared.Payments;
 
 /// <summary>Danh sách ngân hàng phổ biến tại Việt Nam theo mã BIN chuẩn NAPAS VietQR.</summary>
 public sealed record VietBankInfo(string Bin, string ShortName, string FullName);

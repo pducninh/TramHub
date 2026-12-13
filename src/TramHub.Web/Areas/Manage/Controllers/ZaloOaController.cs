@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Security.Claims;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
@@ -155,7 +156,7 @@ public class ZaloOaController : Controller
     }
 
     /// <summary>Bắt đầu luồng OAuth v4 (1 chạm) — chuyển chủ trạm sang trang cấp quyền của Zalo.</summary>
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public IActionResult ConnectOAuth()
     {
         if (!_options.HasPlatformApp)
@@ -168,14 +169,15 @@ public class ZaloOaController : Controller
         return Redirect(url);
     }
 
-    [HttpGet]
+    // OA riêng thương hiệu trạm chỉ có ở gói có tính năng này (gói khác dùng OA chung của nền tảng).
+    [HttpGet, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Create()
     {
         if (await MineAsync() != null) return RedirectToAction(nameof(Edit));
         return View(FormView, new ZaloOaFormViewModel { WebhookUrl = ZaloOaAdmin.WebhookUrl(_options) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Create(ZaloOaFormViewModel vm)
     {
         vm.Id = null;
@@ -196,7 +198,7 @@ public class ZaloOaController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
+    [HttpGet, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Edit()
     {
         var oa = await MineAsync();
@@ -204,7 +206,7 @@ public class ZaloOaController : Controller
         return View(FormView, ZaloOaAdmin.ToForm(oa, _options));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Edit(ZaloOaFormViewModel vm)
     {
         var oa = await MineAsync();

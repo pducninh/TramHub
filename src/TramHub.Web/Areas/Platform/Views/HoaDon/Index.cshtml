@@ -1,0 +1,67 @@
+@model HoaDonListViewModel
+@{
+    ViewData["Title"] = "Hóa đơn";
+    string Tab(string? v) => Model.TrangThai == v ? "active" : "";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-receipt-cutoff text-ev"></i> Hóa đơn phí dịch vụ</h1>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">
+        <div class="card stat-card shadow-sm h-100"><div class="card-body py-3">
+            <div class="label">Chờ thanh toán</div>
+            <div class="value text-warning">@Model.SoCho</div>
+            <div class="small text-secondary">@BillingRules.Money(Model.TienCho)</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card stat-card shadow-sm h-100"><div class="card-body py-3">
+            <div class="label">Đã thu tháng này</div>
+            <div class="value text-ev">@BillingRules.Money(Model.DaThuThangNay)</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <ul class="nav nav-pills">
+        <li class="nav-item"><a class="nav-link @Tab("cho")" asp-route-trangThai="cho" asp-route-q="@Model.TuKhoa">Chờ thanh toán</a></li>
+        <li class="nav-item"><a class="nav-link @Tab("da")" asp-route-trangThai="da" asp-route-q="@Model.TuKhoa">Đã thanh toán</a></li>
+        <li class="nav-item"><a class="nav-link @Tab("huy")" asp-route-trangThai="huy" asp-route-q="@Model.TuKhoa">Đã hủy</a></li>
+        <li class="nav-item"><a class="nav-link @Tab("tat-ca")" asp-route-trangThai="tat-ca" asp-route-q="@Model.TuKhoa">Tất cả</a></li>
+    </ul>
+    <form method="get" class="ms-md-auto d-flex gap-2 flex-grow-1 flex-md-grow-0">
+        <input type="hidden" name="trangThai" value="@Model.TrangThai" />
+        <input class="form-control" name="q" value="@Model.TuKhoa" placeholder="Số hóa đơn, chủ đầu tư, SĐT" />
+        <button class="btn btn-outline-secondary" aria-label="Tìm"><i class="bi bi-search"></i></button>
+    </form>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-secondary">Không có hóa đơn.</p>
+}
+else
+{
+    <div class="list-group shadow-sm">
+        @foreach (var i in Model.Items)
+        {
+            <a class="list-group-item list-group-item-action py-3" asp-action="ChiTiet" asp-route-id="@i.Id">
+                <div class="d-flex justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="fw-semibold"><span class="font-mono">@i.Ma</span> · @i.Tenant?.Ten</div>
+                        <div class="small text-secondary">
+                            @i.TenGoi · @i.SoTram trạm · @BillingRules.KyLabel(i.SoThang) · tạo @i.NgayTao.ToString("dd/MM/yyyy")@(i.TuDongTao ? " (tự động)" : "")
+                            · hạn @i.HanThanhToan.ToString("dd/MM/yyyy")
+                        </div>
+                    </div>
+                    <div class="text-end text-nowrap">
+                        <div class="fw-semibold">@BillingRules.Money(i.TongTien)</div>
+                        <span class="badge @InvoiceStatuses.Badge(i.TrangThai)">@InvoiceStatuses.Label(i.TrangThai)</span>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}

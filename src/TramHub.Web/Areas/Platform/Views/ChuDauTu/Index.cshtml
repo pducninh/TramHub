@@ -180,8 +180,12 @@ else
                     <td>
                         @if (t.DangHoatDong) { <span class="badge bg-success">Đang hoạt động</span> }
                         else { <span class="badge bg-secondary">Tạm ngưng</span> }
+                        @{ var goi = SubscriptionRules.Evaluate(t.HetHan, t.LaDungThu, DateTime.Now); }
+                        <div class="small mt-1"><span class="badge @SubscriptionRules.Badge(goi.TrangThai)">@(t.TenGoi ?? "Chưa có gói") · @SubscriptionRules.Label(goi.TrangThai)</span></div>
+                        @if (t.HetHan != null) { <div class="small text-secondary">Hạn @t.HetHan?.ToString("dd/MM/yyyy")</div> }
                     </td>
                     <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-success" asp-action="Goi" asp-route-id="@t.Id"><i class="bi bi-credit-card"></i> Gói</a>
                         <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@t.Id"><i class="bi bi-pencil"></i> Sửa</a>
                         <form asp-action="ToggleActive" asp-route-id="@t.Id" method="post" class="d-inline">
                             @if (t.DangHoatDong)

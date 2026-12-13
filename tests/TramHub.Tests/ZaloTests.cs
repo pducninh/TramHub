@@ -947,7 +947,8 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal(1, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.MaHetHan));
         Assert.Equal(2, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.NhacExcel)); // cả 2 chủ đầu tư chưa nhập hôm qua
         Assert.True((await db2.Redemptions.SingleAsync()).DaNhacHetHan);
-        Assert.Equal(2, await db2.ScheduledJobRuns.CountAsync());
+        Assert.Equal(3, await db2.ScheduledJobRuns.CountAsync()); // nhắc Excel, nhắc mã, nhắc gia hạn
+        Assert.Equal(0, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.GiaHan)); // gói không giới hạn: không nhắc
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public class GoiRuaXeController : Controller
                 BankAccountNo = setting?.BankAccountNo,
                 BankAccountName = setting?.BankAccountName,
                 ChoPhepThanhToanHonHop = setting?.ChoPhepThanhToanHonHop ?? true,
-                GiaTriMotDiemVnd = setting?.GiaTriMotDiemVnd ?? 1000,
+                GiaTriMotDiemVnd = await PointValue.CurrentAsync(_db, ct),
                 DonGiaDienVnd = setting?.DonGiaDienVnd ?? 3858m,
             },
         };
@@ -64,12 +64,9 @@ public class GoiRuaXeController : Controller
             TempData["Error"] = "Đơn giá điện phải từ 0 đến 100.000 đ/kWh.";
         else
         {
-            var setting = await _db.CarWashSettings.FirstOrDefaultAsync(ct);
-            if (setting == null)
-            {
-                setting = new CarWashSetting();
-                _db.CarWashSettings.Add(setting);
-            }
+            // Giá trị điểm dùng chung bán hàng + rửa xe (một ví).
+            await PointValue.SetAsync(_db, vm.GiaTriMotDiemVnd, ct);
+            var setting = _db.CarWashSettings.Local.First();
 
             var bank = VietBanks.FindByBin(vm.BankBin);
             setting.BankBin = bank?.Bin;

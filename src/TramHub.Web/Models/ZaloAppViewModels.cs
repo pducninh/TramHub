@@ -54,6 +54,12 @@ public sealed class ZaloAppRewardsViewModel
     public int? SoDu { get; set; }
     public string? SoDienThoai { get; set; }
     public List<Reward> Qua { get; set; } = new();
+
+    /// <summary>Thực đơn đang bán (mọi trạm của chủ đầu tư).</summary>
+    public List<TramHub.Core.Pos.PosProduct> Mon { get; set; } = new();
+    /// <summary>Trạm nhận gọi món tại xe (link /goi-mon/{mã trạm}).</summary>
+    public List<Station> TramGoiMon { get; set; } = new();
+    public int GiaTriMotDiemVnd { get; set; } = 1000;
 }
 
 public sealed class ZaloAppCarWashViewModel

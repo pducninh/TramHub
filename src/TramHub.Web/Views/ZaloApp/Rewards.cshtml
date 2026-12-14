@@ -124,19 +124,53 @@ else
     @if (Model.Shell.EnablePos)
     {
         <div class="tab-pane fade @(!Model.Shell.EnableLoyalty ? "show active" : "")" id="tabPos" role="tabpanel">
-            <div class="card zalo-card shadow-sm text-center p-4">
-                <i class="bi bi-cup-hot-fill text-ev display-5"></i>
-                <h2 class="h5 fw-bold mt-2">Menu đồ uống & Gọi món tại xe</h2>
-                <p class="small text-secondary mb-3">
-                    Thực đơn café và đồ ăn nhanh của <strong>@Model.Shell.TenantName</strong> đang được cập nhật. Bạn có thể gọi trực tiếp tại quầy hoặc thanh toán bằng điểm tích lũy khi thực đơn mở bán.
-                </p>
-                @if (Model.Shell.EnableLoyalty)
+            @if (Model.Mon.Count == 0)
+            {
+                <div class="card zalo-card shadow-sm text-center p-4">
+                    <i class="bi bi-cup-hot-fill text-ev display-5"></i>
+                    <h2 class="h5 fw-bold mt-2">Thực đơn đang cập nhật</h2>
+                    <p class="small text-secondary mb-0">@Model.Shell.TenantName chưa mở bán món nào. Bạn quay lại sau nhé.</p>
+                </div>
+            }
+            else
+            {
+                @if (Model.TramGoiMon.Count > 0)
                 {
-                    <a class="btn btn-ev zalo-btn-main w-100" href="@Model.Shell.UrlTichDiem">
-                        <i class="bi bi-lightning-charge-fill"></i> Quay lại tích điểm sạc
-                    </a>
+                    <div class="card zalo-card shadow-sm p-3 mb-3">
+                        <div class="fw-bold mb-2"><i class="bi bi-car-front"></i> Gọi món mang ra xe</div>
+                        <div class="vstack gap-2">
+                            @foreach (var t in Model.TramGoiMon)
+                            {
+                                <a class="btn btn-ev zalo-btn-main w-100" href="/goi-mon/@Uri.EscapeDataString(t.MaTram)">
+                                    <i class="bi bi-cup-hot-fill"></i> Gọi món tại @t.TenTram
+                                </a>
+                            }
+                        </div>
+                        <div class="small text-secondary mt-2">Trả bằng tiền hoặc điểm khi nhân viên mang ra (1 điểm = @TramHub.Core.Pos.PosRules.Money(Model.GiaTriMotDiemVnd)).</div>
+                    </div>
                 }
-            </div>
+                <div class="card zalo-card shadow-sm">
+                    <ul class="list-group list-group-flush">
+                        @foreach (var g in Model.Mon.GroupBy(p => p.Nhom ?? "Khác"))
+                        {
+                            <li class="list-group-item bg-light small fw-semibold text-secondary">@g.Key</li>
+                            @foreach (var p in g)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold">@p.Ten</div>
+                                        @if (p.Station != null) { <div class="small text-secondary">Chỉ ở @p.Station.TenTram</div> }
+                                    </div>
+                                    <div class="text-end text-nowrap">
+                                        <div class="fw-bold text-ev">@TramHub.Core.Pos.PosRules.Money(p.Gia)</div>
+                                        <div class="small text-secondary">≈ @(Math.Ceiling(p.Gia / Math.Max(1, Model.GiaTriMotDiemVnd)).ToString("N0")) điểm</div>
+                                    </div>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            }
         </div>
     }
 </div>

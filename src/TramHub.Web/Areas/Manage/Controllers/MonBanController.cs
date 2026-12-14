@@ -124,13 +124,9 @@ public class MonBanController : Controller
             TempData["Error"] = "Giá trị 1 điểm từ 100 đ đến 100.000 đ; mức tích điểm từ 0 (không cộng điểm).";
             return RedirectToAction(nameof(Index));
         }
-        var s = await _db.PosSettings.FirstOrDefaultAsync(ct);
-        if (s == null)
-        {
-            s = new PosSetting();
-            _db.PosSettings.Add(s);
-        }
-        s.GiaTriMotDiemVnd = form.GiaTriMotDiemVnd;
+        // Giá trị điểm dùng chung bán hàng + rửa xe (một ví).
+        await PointValue.SetAsync(_db, form.GiaTriMotDiemVnd, ct);
+        var s = _db.PosSettings.Local.First();
         s.TichDiemMoiVnd = form.TichDiemMoiVnd;
         s.ChoGoiMonTaiXe = form.ChoGoiMonTaiXe;
         _audit.Add("Cấu hình bán hàng", $"1 điểm = {s.GiaTriMotDiemVnd:N0} đ · tích 1 điểm / {s.TichDiemMoiVnd:N0} đ · gọi món tại xe: {(s.ChoGoiMonTaiXe ? "bật" : "tắt")}");
@@ -148,7 +144,7 @@ public class MonBanController : Controller
             Items = await _db.PosProducts.AsNoTracking().Include(p => p.Station)
                 .OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten).ToListAsync(ct),
             Trams = trams,
-            Setting = new PosSettingForm { GiaTriMotDiemVnd = s.GiaTriMotDiemVnd, TichDiemMoiVnd = s.TichDiemMoiVnd, ChoGoiMonTaiXe = s.ChoGoiMonTaiXe },
+            Setting = new PosSettingForm { GiaTriMotDiemVnd = await PointValue.CurrentAsync(_db, ct), TichDiemMoiVnd = s.TichDiemMoiVnd, ChoGoiMonTaiXe = s.ChoGoiMonTaiXe },
             Qrs = trams.Select(t =>
             {
                 var url = _site.Url("/goi-mon/" + Uri.EscapeDataString(t.MaTram));

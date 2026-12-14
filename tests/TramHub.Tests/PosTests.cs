@@ -100,6 +100,12 @@ public class PosTests
 
         var lai = await _pos.PayAsync(db, o.Id, 0, null, null, PosMoneyMethod.TienMat, "NV");
         Assert.False(lai.Ok); // không thu hai lần
+
+        // webhook: đúng một sự kiện "ban-hang.thanh-toan" của chủ đầu tư
+        await using var sys = _dbf.Create();
+        var ev = Assert.Single(sys.WebhookEvents.Where(e => e.Loai == TramHub.Core.Shared.Integrations.WebhookEvents.BanHang));
+        Assert.Equal(Chu, ev.TenantId);
+        Assert.Contains(r.Value.SoHoaDon, ev.DuLieu);
     }
 
     [Fact]

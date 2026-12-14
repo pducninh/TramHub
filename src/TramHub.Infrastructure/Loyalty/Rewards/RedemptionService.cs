@@ -76,6 +76,8 @@ public sealed class RedemptionService
 
         WalletLedger.Add(db, reward.TenantId, customerId, LedgerType.Tru, -reward.SoDiem, SourceModule.PartnerRedeem, red.Id.ToString(),
             $"Đổi quà: {reward.Ten}", quaZalo ? "Khách hàng (Zalo)" : "Khách hàng", DateTime.Now);
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, reward.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.DoiQua,
+            new { maKhuyenMai = red.MaKhuyenMai, quaId = reward.Id, tenQua = reward.Ten, soDiem = reward.SoDiem, khachId = customerId, hetHan = red.HetHan });
         await db.SaveChangesAsync(ct);
         if (tx != null) await tx.CommitAsync(ct);
         return ServiceResult<Redemption>.Success(red);

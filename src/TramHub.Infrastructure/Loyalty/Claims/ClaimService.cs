@@ -50,9 +50,13 @@ public sealed class ClaimResult
 public static class ClaimCredit
 {
     /// <summary>ReferenceId = mã phiên (duy nhất toàn nền tảng) → CSDL chặn cộng điểm hai lần cho một phiên.</summary>
-    public static PointLedger Add(AppDbContext db, PointClaim claim, int points, string? userId = null, string? userName = null) =>
-        WalletLedger.Add(db, claim.TenantId, claim.CustomerId, LedgerType.Cong, points, SourceModule.Loyalty, claim.MaPhien,
+    public static PointLedger Add(AppDbContext db, PointClaim claim, int points, string? userId = null, string? userName = null)
+    {
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, claim.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.CongDiem,
+            new { maPhien = claim.MaPhien, tramId = claim.StationId, khachId = claim.CustomerId, soDiem = points });
+        return WalletLedger.Add(db, claim.TenantId, claim.CustomerId, LedgerType.Cong, points, SourceModule.Loyalty, claim.MaPhien,
             $"Phiên sạc {claim.MaPhien}", userName, DateTime.Now, userId);
+    }
 }
 
 /// <summary>Khách gửi ảnh phiếu sạc (không cần đăng nhập).</summary>

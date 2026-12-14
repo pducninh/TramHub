@@ -144,6 +144,13 @@ public sealed class PosService
             }
             else _log.LogWarning("Không cộng được điểm hóa đơn {So}: {Loi}", order.SoHoaDon, r.Error);
         }
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, order.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.BanHang, new
+        {
+            soHoaDon = order.SoHoaDon, tramId = order.StationId, tongTien = order.TongTien, tienMat = order.TienMat, chuyenKhoan = order.ChuyenKhoan,
+            soDiemTru = order.SoDiemTru, soDiemCong = order.SoDiemCong, khachId = order.CustomerId,
+            mon = order.Lines.Select(l => new { ten = l.TenMon, donGia = l.DonGia, soLuong = l.SoLuong }),
+        });
+        await db.SaveChangesAsync(ct);
         return ServiceResult<PosOrder>.Success(order);
     }
 

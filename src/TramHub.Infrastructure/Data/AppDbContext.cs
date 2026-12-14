@@ -54,6 +54,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<Core.Shared.Integrations.ApiKey> ApiKeys => Set<Core.Shared.Integrations.ApiKey>();
+    public DbSet<Core.Shared.Integrations.WebhookEndpoint> WebhookEndpoints => Set<Core.Shared.Integrations.WebhookEndpoint>();
+    public DbSet<Core.Shared.Integrations.WebhookEvent> WebhookEvents => Set<Core.Shared.Integrations.WebhookEvent>();
+    public DbSet<Core.Shared.Integrations.WebhookDelivery> WebhookDeliveries => Set<Core.Shared.Integrations.WebhookDelivery>();
     public DbSet<AgentCommission> AgentCommissions => Set<AgentCommission>();
     public DbSet<CashEntry> CashEntries => Set<CashEntry>();
     public DbSet<StationReview> StationReviews => Set<StationReview>();

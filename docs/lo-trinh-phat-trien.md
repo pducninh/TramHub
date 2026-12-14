@@ -301,6 +301,10 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Sổ thu chi cộng cả doanh thu rửa xe (lượt đang rửa / xong, trừ bật thử; chỉ phần tiền).
   - Chương trình đại lý `/Platform/DaiLy`: mã đại lý (chủ trạm nhập ở ô "Mã giới thiệu" hoặc link `/dang-ky?gt=MÃ`; Super Admin cũng gán tay được), hoa hồng mặc định 20% tiền gói chưa VAT trong 12 tháng kể từ khi gán — tự ghi khi hóa đơn trả đủ, Super Admin đánh dấu đã trả / hủy. Migration `DaiLy`, kịch bản `docs/sql/2026-12-14-DaiLy.sql`.
   - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), đối tác đổi điểm (cần chốt đối tác), giới thiệu khách qua Zalo OA; đại lý chưa có trang tự xem hoa hồng (Super Admin gửi bảng kê).
+- **8 — đang làm (bắt đầu 14/12/2026)**
+  - API mở + webhook `/Manage/TichHop` (chủ đầu tư, gói có tính năng "API mở & webhook" — gói Chuỗi): tối đa 10 khóa API (chỉ hiện một lần, lưu băm, thu hồi có hiệu lực ngay), API chỉ đọc `/api/v1` (trạm, phiên sạc, khách & điểm, hóa đơn bán hàng; 120 lượt / phút / khóa).
+  - Webhook tối đa 5 địa chỉ https: cộng điểm, đổi quà, thu tiền bán hàng, báo sự cố; ký HMAC-SHA256, gửi lại 5 lần (1 phút → 12 giờ), lỗi 50 lần liên tiếp tự tắt; chặn địa chỉ mạng nội bộ cả lúc lưu lẫn lúc kết nối; nhật ký giữ 30 ngày. Migration `TichHop`, kịch bản `docs/sql/2026-12-14-TichHop.sql`.
+  - **Tiếp theo:** báo cáo hợp nhất cho chuỗi. **Cần chủ sản phẩm chốt hạ tầng (VPS, tên miền phụ) trước:** OCPP 1.6J, trạng thái trụ thời gian thực, MQTT rửa xe, nhãn trắng.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

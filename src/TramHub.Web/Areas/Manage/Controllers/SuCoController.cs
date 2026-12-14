@@ -102,6 +102,10 @@ public class SuCoController : Controller
             ZaloNotify.Owners(_db, st.TenantId, ZaloKinds.SuCo,
                 $"🚨 {st.TenTram}: {i.TieuDe}{(i.Tru != null ? " (" + i.Tru + ")" : "")} — trụ không sạc được. Báo bởi {i.NguoiBao}. Xem: {_zalo.Url("/Manage/SuCo")}");
         _audit.Add(i.Loai == IncidentKind.SuCo ? "Báo sự cố" : "Lên lịch bảo trì", $"{st.TenTram}: {i.TieuDe}");
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(_db, st.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.SuCo, new
+        {
+            tramId = st.Id, maTram = st.MaTram, loai = i.Loai.ToString(), mucDo = i.MucDo.ToString(), tieuDe = i.TieuDe, tru = i.Tru, baoLuc = i.BaoLuc,
+        });
         await _db.SaveChangesAsync(ct);
         TempData["Success"] = i.Loai == IncidentKind.SuCo
             ? (i.MucDo == IncidentSeverity.Cao ? "Đã báo sự cố và nhắn Zalo cho chủ trạm." : "Đã ghi nhận sự cố.")

@@ -117,6 +117,13 @@ builder.Services.AddAuthorization(o => o.AddPolicy(CustomerAuth.Policy, p => p
     .RequireAuthenticatedUser()
     .RequireClaim(CustomerAuth.CustomerIdClaim)));
 
+// ---- API mở cho chủ đầu tư (khóa API, gói có tính năng API) ----
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, ApiKeyAuthHandler>(ApiKeyAuthHandler.Scheme, null);
+builder.Services.AddAuthorization(o => o.AddPolicy(ApiKeyAuthHandler.Policy, p => p
+    .AddAuthenticationSchemes(ApiKeyAuthHandler.Scheme)
+    .RequireAuthenticatedUser()
+    .RequireClaim(AppClaims.TenantId)));
+
 // Chống lạm dụng trang công khai (mỗi ảnh tốn một lượt gọi AI).
 builder.Services.AddRateLimiter(o =>
 {
@@ -129,6 +136,9 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(5) }));
     o.AddPolicy(RateLimits.Public, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(ApiKeyAuthHandler.RateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        TramHub.Core.Shared.Integrations.IntegrationRules.PrefixOf(ApiKeyAuthHandler.RawKey(ctx.Request)) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(RateLimits.Iot, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Request.Headers["X-Device-Id"].FirstOrDefault() ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",

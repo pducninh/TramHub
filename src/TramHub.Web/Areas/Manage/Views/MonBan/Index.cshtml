@@ -50,28 +50,6 @@
                 @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="Index">Thêm món mới</a> }
             </div>
         </form>
-
-        <form asp-action="CaiDat" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
-            <div class="card-header bg-white fw-semibold"><i class="bi bi-gear"></i> Điểm &amp; gọi món</div>
-            <div class="card-body">
-                <div class="mb-2">
-                    <label class="form-label" for="gtd">1 điểm trừ được (đ)</label>
-                    <input class="form-control form-control-lg" id="gtd" name="Setting.GiaTriMotDiemVnd" value="@Model.Setting.GiaTriMotDiemVnd" type="number" min="100" inputmode="numeric" />
-                    <div class="form-text">Dùng chung cho bán hàng và rửa xe — đổi ở đây là đổi cả hai.</div>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label" for="tdm">Cộng 1 điểm cho mỗi (đ) trả bằng tiền</label>
-                    <input class="form-control form-control-lg" id="tdm" name="Setting.TichDiemMoiVnd" value="@Model.Setting.TichDiemMoiVnd" type="number" min="0" inputmode="numeric" />
-                    <div class="form-text">Để 0 nếu không cộng điểm khi mua.</div>
-                </div>
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" role="switch" id="gm" name="Setting.ChoGoiMonTaiXe" value="true" checked="@Model.Setting.ChoGoiMonTaiXe" />
-                    <input type="hidden" name="Setting.ChoGoiMonTaiXe" value="false" />
-                    <label class="form-check-label" for="gm">Cho khách quét QR gọi món ra xe</label>
-                </div>
-                <button class="btn btn-outline-primary w-100" type="submit">Lưu cấu hình</button>
-            </div>
-        </form>
     </div>
 
     <div class="col-12 col-lg-7">
@@ -109,5 +87,45 @@
                 </div>
             }
         </div>
+        <details class="card shadow-sm mt-4 mb-3">
+            <summary class="card-header bg-white fw-semibold"><i class="bi bi-gear"></i> Cấu hình điểm &amp; gọi món tại xe <span class="small text-secondary fw-normal">(1 điểm = @PosRules.Money(Model.Setting.GiaTriMotDiemVnd))</span></summary>
+            <form asp-action="CaiDat" method="post" id="cai-dat" data-loading="Đang lưu...">
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label" for="gtd">1 điểm trừ được (đ)</label>
+                        <input class="form-control form-control-lg" id="gtd" name="Setting.GiaTriMotDiemVnd" value="@Model.Setting.GiaTriMotDiemVnd" type="number" min="100" inputmode="numeric" />
+                        <div class="form-text">Dùng chung cho bán hàng và rửa xe — đổi ở đây là đổi cả hai.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="tdm">Cộng 1 điểm cho mỗi (đ) trả bằng tiền</label>
+                        <input class="form-control form-control-lg" id="tdm" name="Setting.TichDiemMoiVnd" value="@Model.Setting.TichDiemMoiVnd" type="number" min="0" inputmode="numeric" />
+                        <div class="form-text">Để 0 nếu không cộng điểm khi mua.</div>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="gm" name="Setting.ChoGoiMonTaiXe" value="true" checked="@Model.Setting.ChoGoiMonTaiXe" />
+                        <input type="hidden" name="Setting.ChoGoiMonTaiXe" value="false" />
+                        <label class="form-check-label" for="gm">Cho khách quét QR gọi món ra xe</label>
+                    </div>
+                    <div class="alert alert-warning py-2 small d-none" id="cai-dat-nhac">Bạn đang nhập món <b></b> nhưng chưa lưu. Bấm <b>Lưu món</b> ở khung "Thêm món" trước, rồi mới lưu cấu hình.</div>
+                    <button class="btn btn-outline-primary w-100" type="submit">Lưu cấu hình điểm &amp; gọi món</button>
+                </div>
+            </form>
+        </details>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Chặn nhầm nút: đang nhập món mới (chưa lưu) mà bấm "Lưu cấu hình" thì món sẽ mất — nhắc bấm "Lưu món" trước.
+        document.getElementById('cai-dat')?.addEventListener('submit', function (e) {
+            var ten = document.getElementById('ten'), id = document.querySelector('input[name="Form.Id"]');
+            if (!ten || !ten.value.trim() || (id && id.value)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var nhac = document.getElementById('cai-dat-nhac');
+            nhac.querySelector('b').textContent = '"' + ten.value.trim() + '"';
+            nhac.classList.remove('d-none');
+            ten.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    </script>
+}

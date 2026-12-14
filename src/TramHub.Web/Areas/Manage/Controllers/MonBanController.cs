@@ -131,7 +131,9 @@ public class MonBanController : Controller
         s.ChoGoiMonTaiXe = form.ChoGoiMonTaiXe;
         _audit.Add("Cấu hình bán hàng", $"1 điểm = {s.GiaTriMotDiemVnd:N0} đ · tích 1 điểm / {s.TichDiemMoiVnd:N0} đ · gọi món tại xe: {(s.ChoGoiMonTaiXe ? "bật" : "tắt")}");
         await _db.SaveChangesAsync(ct);
-        TempData["Success"] = "Đã lưu cấu hình bán hàng.";
+        TempData["Success"] = await _db.PosProducts.AnyAsync(ct)
+            ? "Đã lưu cấu hình điểm & gọi món."
+            : "Đã lưu cấu hình điểm & gọi món. Thực đơn chưa có món nào — thêm món ở khung \"Thêm món\" rồi bấm \"Lưu món\".";
         return RedirectToAction(nameof(Index));
     }
 

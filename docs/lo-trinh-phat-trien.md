@@ -298,7 +298,9 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Đánh giá trạm 1–5 sao: chỉ khách đã sạc (phiếu xác nhận) hoặc đã mua hàng ở trạm; hiện trên trang trạm công khai (điểm trung bình từ 3 đánh giá); chủ đầu tư trả lời / ẩn ở `/Manage/DanhGia`. Migration `TangTruong`, kịch bản `docs/sql/2026-12-14-TangTruong.sql`.
   - Chiến dịch Zalo `/Manage/ChienDich` (chủ đầu tư): soạn tin ≤ 400 ký tự, chọn nhóm (tất cả · lâu chưa quay lại 30 ngày · điểm sắp hết hạn · hạng Vàng trở lên), xem trước số người nhận; chỉ gửi khách có ví ở chủ đầu tư, đã liên kết Zalo, còn trong hạn 7 ngày; tối đa 1 chiến dịch / ngày. Migration `ChienDichZalo`, kịch bản `docs/sql/2026-12-14-ChienDichZalo.sql`.
   - Sổ thu chi tính thêm doanh thu bán hàng (phần trả bằng tiền mặt + chuyển khoản; phần trả bằng điểm không tính là tiền vào).
-  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), đối tác đổi điểm, chương trình đại lý; liên kết giới thiệu qua Zalo OA; doanh thu rửa xe chưa vào sổ lãi/lỗ.
+  - Sổ thu chi cộng cả doanh thu rửa xe (lượt đang rửa / xong, trừ bật thử; chỉ phần tiền).
+  - Chương trình đại lý `/Platform/DaiLy`: mã đại lý (chủ trạm nhập ở ô "Mã giới thiệu" hoặc link `/dang-ky?gt=MÃ`; Super Admin cũng gán tay được), hoa hồng mặc định 20% tiền gói chưa VAT trong 12 tháng kể từ khi gán — tự ghi khi hóa đơn trả đủ, Super Admin đánh dấu đã trả / hủy. Migration `DaiLy`, kịch bản `docs/sql/2026-12-14-DaiLy.sql`.
+  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), đối tác đổi điểm (cần chốt đối tác), giới thiệu khách qua Zalo OA; đại lý chưa có trang tự xem hoa hồng (Super Admin gửi bảng kê).
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

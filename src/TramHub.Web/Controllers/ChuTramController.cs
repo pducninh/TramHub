@@ -72,17 +72,18 @@ public class ChuTramController : Controller
         if (!string.IsNullOrWhiteSpace(vm.TinhThanh) && !Provinces.All.Contains(vm.TinhThanh))
             ModelState.AddModelError(nameof(vm.TinhThanh), "Vui lòng chọn tỉnh / thành trong danh sách.");
 
-        int? refId = null;
+        int? refId = null, agentId = null;
         if (!string.IsNullOrWhiteSpace(vm.MaGioiThieu))
         {
             refId = await ReferrerAsync(vm.MaGioiThieu, ct) is { } rt ? rt.Id : null;
-            if (refId == null) ModelState.AddModelError(nameof(vm.MaGioiThieu), "Mã giới thiệu không đúng. Kiểm tra lại hoặc để trống.");
+            if (refId == null) agentId = (await AgentAsync(vm.MaGioiThieu, ct))?.Id;
+            if (refId == null && agentId == null) ModelState.AddModelError(nameof(vm.MaGioiThieu), "Mã giới thiệu không đúng. Kiểm tra lại hoặc để trống.");
         }
 
         var req = new NewTenantRequest
         {
             Ten = vm.TenDonVi, NguoiLienHe = vm.HoTen, SoDienThoai = vm.SoDienThoai, MatKhau = vm.MatKhau,
-            Email = vm.Email, DiaChi = vm.TinhThanh, TuDangKy = true, GioiThieuBoiId = refId,
+            Email = vm.Email, DiaChi = vm.TinhThanh, TuDangKy = true, GioiThieuBoiId = refId, DaiLyId = agentId,
         };
         foreach (var e in await _provisioner.ValidateAsync(req))
             ModelState.AddModelError(e.Field == nameof(req.Slug) ? nameof(vm.TenDonVi) : e.Field,
@@ -128,8 +129,25 @@ public class ChuTramController : Controller
         if (!s.ChoPhepTuDangKy) return View("DangKyDong");
         vm.SoNgayDungThu = await db.Plans.AsNoTracking().Where(p => p.Ma == PlanCodes.DungThu).Select(p => p.SoNgayDungThu).FirstOrDefaultAsync(ct);
         if (vm.SoNgayDungThu <= 0) vm.SoNgayDungThu = 30;
-        if (!string.IsNullOrWhiteSpace(vm.MaGioiThieu)) vm.TenNguoiGioiThieu = (await ReferrerAsync(vm.MaGioiThieu, ct))?.Ten;
+        if (!string.IsNullOrWhiteSpace(vm.MaGioiThieu))
+        {
+            vm.TenNguoiGioiThieu = (await ReferrerAsync(vm.MaGioiThieu, ct))?.Ten;
+            if (vm.TenNguoiGioiThieu == null && await AgentAsync(vm.MaGioiThieu, ct) is { } ag)
+            {
+                vm.TenNguoiGioiThieu = ag.Ten;
+                vm.LaDaiLy = true;
+            }
+        }
         return null;
+    }
+
+    /// <summary>Mã giới thiệu cũng có thể là mã đại lý (chương trình đại lý — hoa hồng cho đại lý, không thưởng ngày).</summary>
+    private async Task<Agent?> AgentAsync(string ma, CancellationToken ct)
+    {
+        var code = AgentRules.NormalizeCode(ma);
+        if (code == null) return null;
+        await using var db = _dbf.Create();
+        return await db.Agents.AsNoTracking().FirstOrDefaultAsync(a => a.Ma == code && a.DangHoatDong, ct);
     }
 
     /// <summary>Mã giới thiệu = đường dẫn ngắn (slug) của chủ đầu tư đang hoạt động.</summary>

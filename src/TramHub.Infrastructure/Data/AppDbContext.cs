@@ -53,6 +53,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<AgentCommission> AgentCommissions => Set<AgentCommission>();
     public DbSet<CashEntry> CashEntries => Set<CashEntry>();
     public DbSet<StationReview> StationReviews => Set<StationReview>();
     public DbSet<ZaloCampaign> ZaloCampaigns => Set<ZaloCampaign>();

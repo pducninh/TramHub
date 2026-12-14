@@ -1,0 +1,93 @@
+@using TramHub.Core.Shared.Billing
+@using TramHub.Web.Areas.Platform.Controllers
+@model DaiLyChiTietViewModel
+@{
+    var a = Model.Agent;
+    ViewData["Title"] = "Đại lý " + a.Ten;
+    string M(decimal v) => v.ToString("N0") + " đ";
+    var chuaTra = Model.HoaHong.Where(c => c.TrangThai == CommissionStatus.ChuaTra).Sum(c => c.SoTien);
+}
+
+<a class="btn btn-link px-0" asp-action="Index"><i class="bi bi-arrow-left"></i> Đại lý</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">@a.Ten <span class="badge text-bg-light">@a.Ma</span> @if (!a.DangHoatDong) { <span class="badge text-bg-secondary">Ngưng</span> }</h1>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-sua="@a.Id"><i class="bi bi-pencil"></i> Sửa</a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Hoa hồng</div><div class="fw-bold">@a.TyLeHoaHong.ToString("0.##")% · @a.SoThangHuong tháng</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Chủ đầu tư</div><div class="fw-bold">@Model.ChuDauTu.Count</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card border-danger"><div class="card-body py-2"><div class="small text-secondary">Chưa trả</div><div class="fw-bold text-danger">@M(chuaTra)</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đã trả</div><div class="fw-bold">@M(Model.HoaHong.Where(c => c.TrangThai == CommissionStatus.DaTra).Sum(c => c.SoTien))</div></div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-body small">
+    <div><strong>Link đăng ký của đại lý:</strong> <a href="@Model.LinkDangKy" target="_blank" rel="noopener" class="text-break">@Model.LinkDangKy</a></div>
+    @if (a.TaiKhoanNhan != null) { <div><strong>Tài khoản nhận:</strong> @a.TaiKhoanNhan</div> }
+    @if (a.SoDienThoai != null || a.Email != null) { <div><strong>Liên hệ:</strong> @a.SoDienThoai @a.Email</div> }
+</div></div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <h2 class="h6">Chủ đầu tư của đại lý</h2>
+        <div class="list-group mb-2">
+            @foreach (var t in Model.ChuDauTu)
+            {
+                <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold">@t.Ten</div>
+                        <div class="small text-secondary">Gán @t.DaiLyGanLuc?.ToString("dd/MM/yyyy") · hưởng đến @t.DaiLyGanLuc?.AddMonths(a.SoThangHuong).ToString("dd/MM/yyyy")</div>
+                    </div>
+                    <form asp-action="BoGan" asp-route-id="@a.Id" method="post" class="m-0" data-loading>
+                        <input type="hidden" name="tenantId" value="@t.Id" />
+                        <button class="btn btn-sm btn-outline-danger" data-confirm="Bỏ gán @t.Ten khỏi đại lý? Hóa đơn sau này sẽ không tính hoa hồng.">Bỏ gán</button>
+                    </form>
+                </div>
+            }
+        </div>
+        @if (Model.ChuaCoDaiLy.Count > 0)
+        {
+            <form asp-action="Gan" asp-route-id="@a.Id" method="post" class="input-group mb-3" data-loading>
+                <select class="form-select" name="tenantId" aria-label="Chủ đầu tư">
+                    @foreach (var t in Model.ChuaCoDaiLy) { <option value="@t.Id">@t.Ten</option> }
+                </select>
+                <button class="btn btn-outline-primary" type="submit">Gán</button>
+            </form>
+        }
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 mb-0">Hoa hồng</h2>
+            @if (chuaTra > 0)
+            {
+                <form asp-action="DaTra" asp-route-id="@a.Id" method="post" class="d-flex gap-2 m-0" data-loading>
+                    <input class="form-control form-control-sm" name="ghiChu" placeholder="Mã chuyển khoản" maxlength="300" />
+                    <button class="btn btn-sm btn-success text-nowrap" data-confirm="Đã chuyển @M(chuaTra) cho đại lý?">Đã trả @M(chuaTra)</button>
+                </form>
+            }
+        </div>
+        @if (Model.HoaHong.Count == 0) { <div class="text-secondary small">Chưa có hoa hồng. Hoa hồng tự ghi khi chủ đầu tư của đại lý trả đủ hóa đơn.</div> }
+        <div class="list-group">
+            @foreach (var c in Model.HoaHong)
+            {
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between">
+                        <span>@Model.TenChuDauTu.GetValueOrDefault(c.TenantId) · @Model.MaHoaDon.GetValueOrDefault(c.InvoiceId)</span>
+                        <span class="fw-bold">@M(c.SoTien)</span>
+                    </div>
+                    <div class="small text-secondary d-flex justify-content-between gap-2">
+                        <span>@c.TaoLuc.ToString("dd/MM/yyyy") · @M(c.TienTinh) × @c.TyLe.ToString("0.##")% · <span class="@(c.TrangThai == CommissionStatus.ChuaTra ? "text-danger" : "")">@AgentRules.Label(c.TrangThai)</span>@(c.TraLuc != null ? " " + c.TraLuc.Value.ToString("dd/MM/yyyy") : "") @c.GhiChu</span>
+                        @if (c.TrangThai == CommissionStatus.ChuaTra)
+                        {
+                            <form asp-action="Huy" method="post" class="m-0" data-loading>
+                                <input type="hidden" name="commissionId" value="@c.Id" />
+                                <button class="btn btn-link btn-sm p-0 text-danger" data-confirm="Hủy khoản hoa hồng này (VD hóa đơn bị hoàn tiền)?">Hủy</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

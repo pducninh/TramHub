@@ -256,10 +256,28 @@ public sealed class BillingService
             if (inv.MaGiamGia != null && await db.Coupons.FirstOrDefaultAsync(c => c.Ma == inv.MaGiamGia, ct) is { } coupon)
                 coupon.DaDung++;
             referrer = await RewardReferralAsync(db, inv.TenantId, s, ct);
+            await AccrueAgentCommissionAsync(db, inv, ct);
         }
         await db.SaveChangesAsync(ct);
         return ServiceResult<PaymentOutcome>.Success(new PaymentOutcome(inv, payment, activated, Math.Max(0, inv.DaTra - inv.TongTien),
             referrer, referrer != null ? s.NgayThuongGioiThieu : 0));
+    }
+
+    /// <summary>Hóa đơn của chủ đầu tư do đại lý mang về được trả đủ (trong thời hạn hưởng) → ghi một dòng hoa hồng (một hóa đơn một dòng).</summary>
+    private async Task AccrueAgentCommissionAsync(AppDbContext db, Invoice inv, CancellationToken ct)
+    {
+        var t = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == inv.TenantId, ct);
+        if (t.DaiLyId is not int agentId || t.DaiLyGanLuc is not DateTime gan) return;
+        var agent = await db.Agents.AsNoTracking().FirstOrDefaultAsync(a => a.Id == agentId, ct);
+        if (agent == null || !agent.DangHoatDong) return;
+        if (await db.AgentCommissions.AnyAsync(c => c.InvoiceId == inv.Id, ct)) return;
+        var tien = AgentRules.Commission(inv.TongTien, inv.TienThue, agent.TyLeHoaHong, gan, agent.SoThangHuong, Now);
+        if (tien == null) return;
+        db.AgentCommissions.Add(new AgentCommission
+        {
+            AgentId = agent.Id, TenantId = inv.TenantId, InvoiceId = inv.Id,
+            TienTinh = Math.Max(0, inv.TongTien - inv.TienThue), TyLe = agent.TyLeHoaHong, SoTien = tien.Value, TaoLuc = Now,
+        });
     }
 
     private async Task ActivateAsync(AppDbContext db, Invoice inv, string nguoi, CancellationToken ct)

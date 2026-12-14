@@ -225,6 +225,45 @@ public class BillingServiceTests
     }
 
     [Fact]
+    public void Agent_commission_rules()
+    {
+        var gan = new DateTime(2027, 1, 1);
+        Assert.Equal(200_000m, AgentRules.Commission(1_080_000, 80_000, 20, gan, 12, new DateTime(2027, 6, 1)));
+        Assert.Null(AgentRules.Commission(1_080_000, 80_000, 20, gan, 12, new DateTime(2028, 1, 1))); // hết thời hạn hưởng
+        Assert.Null(AgentRules.Commission(1_000_000, 0, 0, gan, 12, gan));
+        Assert.Equal("DLHCM01", AgentRules.NormalizeCode(" dl-hcm 01 "));
+        Assert.Null(AgentRules.NormalizeCode("ab"));
+    }
+
+    [Fact]
+    public async Task Paid_invoice_of_agent_tenant_accrues_commission_once()
+    {
+        int agentId;
+        await using (var db = _dbf.Create())
+        {
+            var ag = new Agent { Ma = "DLTEST", Ten = "Đại lý thử", TyLeHoaHong = 20, SoThangHuong = 12 };
+            db.Agents.Add(ag);
+            await db.SaveChangesAsync();
+            agentId = ag.Id;
+        }
+        var id = await NewTenantAsync(setup: t => { t.DaiLyId = agentId; t.DaiLyGanLuc = Today.AddDays(-10); });
+        var other = await NewTenantAsync();
+        var coBan = await PlanAsync(PlanCodes.CoBan);
+        await using var db2 = _dbf.Create();
+        foreach (var tid in new[] { id, other })
+        {
+            var inv = await _billing.CreateInvoiceAsync(db2, tid, coBan.Id, 1, "chu");
+            Assert.True(inv.Ok, inv.Error);
+            Assert.True((await _billing.RecordPaymentAsync(db2, inv.Value!.Id, inv.Value.TongTien, PaymentSource.XacNhanTay, null, null, "admin")).Ok);
+        }
+        var c = await db2.AgentCommissions.SingleAsync(); // chủ đầu tư không có đại lý → không có hoa hồng
+        var hd = await db2.Invoices.FirstAsync(i => i.Id == c.InvoiceId);
+        Assert.Equal(id, c.TenantId);
+        Assert.Equal(Math.Round((hd.TongTien - hd.TienThue) * 0.2m, 0, MidpointRounding.AwayFromZero), c.SoTien);
+        Assert.Equal(CommissionStatus.ChuaTra, c.TrangThai);
+    }
+
+    [Fact]
     public async Task Seed_creates_plans_and_gives_legacy_tenants_60_days_pro()
     {
         await using var db = _dbf.Create();

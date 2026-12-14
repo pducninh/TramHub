@@ -21,6 +21,7 @@ public sealed class NewTenantRequest
     public bool EnableCarWashIoT { get; init; }
     public bool TuDangKy { get; init; }
     public int? GioiThieuBoiId { get; init; }
+    public int? DaiLyId { get; init; }
 }
 
 /// <summary>Lỗi gắn với một ô nhập (Field = tên thuộc tính; rỗng = lỗi chung).</summary>
@@ -113,6 +114,8 @@ public sealed class TenantProvisioner
                 EnableCarWashIoT = r.EnableCarWashIoT,
                 TuDangKy = r.TuDangKy,
                 GioiThieuBoiId = r.GioiThieuBoiId,
+                DaiLyId = r.DaiLyId,
+                DaiLyGanLuc = r.DaiLyId != null ? DateTime.Now : null,
             };
             sys.Tenants.Add(tenant);
             await sys.SaveChangesAsync();

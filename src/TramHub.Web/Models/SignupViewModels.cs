@@ -44,6 +44,7 @@ public class DangKyViewModel
     public string? Website { get; set; }
 
     public string? TenNguoiGioiThieu { get; set; }
+    public bool LaDaiLy { get; set; }
     public int SoNgayDungThu { get; set; } = 30;
 }
 

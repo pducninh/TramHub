@@ -64,12 +64,20 @@ public class SoThuChiController : Controller
             .GroupBy(s => s.StationId)
             .ToDictionary(g => g.Key, g => g.Sum(x => (x.TongTien ?? 0) + x.TienPhatQuaGio));
 
-        // Doanh thu bán hàng (POS): chỉ phần trả bằng tiền (điểm là chi phí khuyến mãi, không phải tiền vào).
+        // Doanh thu dịch vụ = bán hàng (POS): chỉ phần trả bằng tiền (điểm là chi phí khuyến mãi, không phải tiền vào).
         var banHang = await _db.PosOrders.AsNoTracking()
             .Where(o => o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to)
             .GroupBy(o => o.StationId)
             .Select(g => new { g.Key, Tien = g.Sum(o => o.TienMat + o.ChuyenKhoan) })
             .ToDictionaryAsync(x => x.Key, x => x.Tien, ct);
+        // Doanh thu rửa xe: lượt chạy thật (đang rửa / xong), trừ bật thử; chỉ phần tiền.
+        var ruaXe = await _db.CarWashSessions.AsNoTracking()
+            .Where(s => (s.TrangThai == TramHub.Core.CarWash.CarWashSessionStatus.HoanThanh || s.TrangThai == TramHub.Core.CarWash.CarWashSessionStatus.DangRua)
+                        && s.HinhThucThanhToan != TramHub.Core.CarWash.CarWashPaymentMethod.BatThu && s.TaoLuc >= from && s.TaoLuc < to)
+            .GroupBy(s => s.StationId)
+            .Select(g => new { g.Key, Tien = g.Sum(s => s.SoTien) })
+            .ToDictionaryAsync(x => x.Key, x => x.Tien, ct);
+        foreach (var (k, v) in ruaXe) banHang[k] = banHang.GetValueOrDefault(k) + v;
 
         var items = await _db.CashEntries.AsNoTracking().Include(x => x.Station)
             .Where(x => x.Ngay >= from && x.Ngay < to)

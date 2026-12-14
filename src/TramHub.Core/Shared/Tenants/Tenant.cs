@@ -55,6 +55,10 @@ public class Tenant
     /// <summary>Khách giới thiệu khách: số điểm thưởng CHO MỖI BÊN khi bạn được giới thiệu sạc lần đầu ở chủ đầu tư này (null/0 = tắt).</summary>
     public int? ThuongGioiThieuDiem { get; set; }
 
+    /// <summary>Đại lý mang chủ đầu tư về (hưởng hoa hồng theo <see cref="Billing.Agent.SoThangHuong"/> tính từ <see cref="DaiLyGanLuc"/>).</summary>
+    public int? DaiLyId { get; set; }
+    public DateTime? DaiLyGanLuc { get; set; }
+
     public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }

@@ -86,6 +86,6 @@ public class CampaignTests
         var rows = ProfitRules.ByStation(new Dictionary<int, string> { [1] = "A" }, new Dictionary<int, decimal> { [1] = 1000 }, [],
             new Dictionary<int, decimal> { [1] = 500 });
         Assert.Equal(1500, rows[0].TongThu);
-        Assert.Equal(500, rows[^1].DoanhThuBanHang);
+        Assert.Equal(500, rows[^1].DoanhThuDichVu);
     }
 }

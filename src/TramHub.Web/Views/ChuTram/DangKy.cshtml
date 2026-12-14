@@ -13,7 +13,7 @@
 
         @if (Model.TenNguoiGioiThieu != null)
         {
-            <div class="alert alert-success py-2"><i class="bi bi-gift"></i> Bạn được <strong>@Model.TenNguoiGioiThieu</strong> giới thiệu — cả hai cùng được tặng thêm ngày dùng khi bạn trả phí lần đầu.</div>
+            <div class="alert alert-success py-2"><i class="bi bi-gift"></i> Bạn được <strong>@Model.TenNguoiGioiThieu</strong> giới thiệu@(Model.LaDaiLy ? " — đại lý sẽ hỗ trợ bạn cài đặt và sử dụng." : " — cả hai cùng được tặng thêm ngày dùng khi bạn trả phí lần đầu.")</div>
         }
 
         <form asp-controller="ChuTram" asp-action="DangKy" method="post" data-loading="Đang tạo tài khoản..." novalidate>

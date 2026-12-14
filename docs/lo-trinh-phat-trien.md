@@ -296,7 +296,9 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Migration `BanHang`, kịch bản SQL `docs/sql/2026-12-14-BanHang.sql`.
   - Khách giới thiệu khách: link `/TichDiem?gt=MÃ` trong ví khách; bạn mới được cộng điểm lần đầu ở trạm có chương trình → cả hai cùng nhận điểm (chủ đầu tư chọn 10–100 điểm ở trang Quà).
   - Đánh giá trạm 1–5 sao: chỉ khách đã sạc (phiếu xác nhận) hoặc đã mua hàng ở trạm; hiện trên trang trạm công khai (điểm trung bình từ 3 đánh giá); chủ đầu tư trả lời / ẩn ở `/Manage/DanhGia`. Migration `TangTruong`, kịch bản `docs/sql/2026-12-14-TangTruong.sql`.
-  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), chiến dịch Zalo, đối tác đổi điểm, chương trình đại lý; doanh thu POS chưa đưa vào sổ lãi/lỗ; liên kết giới thiệu chưa nhận qua Zalo OA (chỉ web).
+  - Chiến dịch Zalo `/Manage/ChienDich` (chủ đầu tư): soạn tin ≤ 400 ký tự, chọn nhóm (tất cả · lâu chưa quay lại 30 ngày · điểm sắp hết hạn · hạng Vàng trở lên), xem trước số người nhận; chỉ gửi khách có ví ở chủ đầu tư, đã liên kết Zalo, còn trong hạn 7 ngày; tối đa 1 chiến dịch / ngày. Migration `ChienDichZalo`, kịch bản `docs/sql/2026-12-14-ChienDichZalo.sql`.
+  - Sổ thu chi tính thêm doanh thu bán hàng (phần trả bằng tiền mặt + chuyển khoản; phần trả bằng điểm không tính là tiền vào).
+  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), đối tác đổi điểm, chương trình đại lý; liên kết giới thiệu qua Zalo OA; doanh thu rửa xe chưa vào sổ lãi/lỗ.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

@@ -566,6 +566,48 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.ToTable("CarWashSettings");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Channels.Zalo.ZaloCampaign", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DoiTuong")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("KemLinkDoiQua")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("SoNguoiNhan")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoQuaHan")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("ZaloCampaigns");
+                });
+
             modelBuilder.Entity("TramHub.Core.Channels.Zalo.ZaloFollower", b =>
                 {
                     b.Property<long>("Id")

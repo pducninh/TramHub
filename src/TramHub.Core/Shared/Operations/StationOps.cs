@@ -82,9 +82,9 @@ public static class CashCategories
 }
 
 /// <summary>Lãi lỗ một kỳ: doanh thu sạc (Excel) + thu khác − chi.</summary>
-public sealed record ProfitLine(string Ten, decimal DoanhThuSac, decimal ThuKhac, decimal Chi)
+public sealed record ProfitLine(string Ten, decimal DoanhThuSac, decimal ThuKhac, decimal Chi, decimal DoanhThuBanHang = 0)
 {
-    public decimal TongThu => DoanhThuSac + ThuKhac;
+    public decimal TongThu => DoanhThuSac + DoanhThuBanHang + ThuKhac;
     public decimal LaiLo => TongThu - Chi;
 }
 
@@ -97,7 +97,8 @@ public static class ProfitRules
     public static List<ProfitLine> ByStation(
         IReadOnlyDictionary<int, string> stations,
         IReadOnlyDictionary<int, decimal> doanhThuSac,
-        IEnumerable<CashEntry> entries)
+        IEnumerable<CashEntry> entries,
+        IReadOnlyDictionary<int, decimal>? doanhThuBanHang = null)
     {
         var list = entries.ToList();
         var n = Math.Max(1, stations.Count);
@@ -109,14 +110,16 @@ public static class ProfitRules
             s.Value,
             doanhThuSac.GetValueOrDefault(s.Key),
             list.Where(e => e.StationId == s.Key && e.Loai == CashKind.Thu).Sum(e => e.SoTien) + Math.Round(thuChung / n, 0),
-            list.Where(e => e.StationId == s.Key && e.Loai == CashKind.Chi).Sum(e => e.SoTien) + Math.Round(chiChung / n, 0)))
+            list.Where(e => e.StationId == s.Key && e.Loai == CashKind.Chi).Sum(e => e.SoTien) + Math.Round(chiChung / n, 0),
+            doanhThuBanHang?.GetValueOrDefault(s.Key) ?? 0))
             .OrderByDescending(r => r.LaiLo)
             .ToList();
 
         rows.Add(new ProfitLine("Tổng",
             doanhThuSac.Values.Sum(),
             list.Where(e => e.Loai == CashKind.Thu).Sum(e => e.SoTien),
-            list.Where(e => e.Loai == CashKind.Chi).Sum(e => e.SoTien)));
+            list.Where(e => e.Loai == CashKind.Chi).Sum(e => e.SoTien),
+            doanhThuBanHang?.Values.Sum() ?? 0));
         return rows;
     }
 }

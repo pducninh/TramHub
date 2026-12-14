@@ -20,7 +20,7 @@
     <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
         <div class="small text-secondary">Doanh thu sạc</div><div class="fw-bold">@M(tong.DoanhThuSac)</div></div></div></div>
     <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
-        <div class="small text-secondary">Thu khác</div><div class="fw-bold">@M(tong.ThuKhac)</div></div></div></div>
+        <div class="small text-secondary">Bán hàng + thu khác</div><div class="fw-bold">@M(tong.DoanhThuBanHang + tong.ThuKhac)</div>@if (tong.DoanhThuBanHang > 0) { <div class="small text-secondary">Bán hàng @M(tong.DoanhThuBanHang)</div> }</div></div></div>
     <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
         <div class="small text-secondary">Tổng chi</div><div class="fw-bold text-danger">@M(tong.Chi)</div></div></div></div>
     <div class="col-6 col-md-3"><div class="card h-100 @(tong.LaiLo >= 0 ? "border-success" : "border-danger")"><div class="card-body py-2">

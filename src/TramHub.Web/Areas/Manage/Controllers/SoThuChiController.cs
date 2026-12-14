@@ -64,6 +64,13 @@ public class SoThuChiController : Controller
             .GroupBy(s => s.StationId)
             .ToDictionary(g => g.Key, g => g.Sum(x => (x.TongTien ?? 0) + x.TienPhatQuaGio));
 
+        // Doanh thu bán hàng (POS): chỉ phần trả bằng tiền (điểm là chi phí khuyến mãi, không phải tiền vào).
+        var banHang = await _db.PosOrders.AsNoTracking()
+            .Where(o => o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to)
+            .GroupBy(o => o.StationId)
+            .Select(g => new { g.Key, Tien = g.Sum(o => o.TienMat + o.ChuyenKhoan) })
+            .ToDictionaryAsync(x => x.Key, x => x.Tien, ct);
+
         var items = await _db.CashEntries.AsNoTracking().Include(x => x.Station)
             .Where(x => x.Ngay >= from && x.Ngay < to)
             .OrderByDescending(x => x.Ngay).ThenByDescending(x => x.Id).ToListAsync(ct);
@@ -73,7 +80,7 @@ public class SoThuChiController : Controller
             Thang = from,
             Trams = trams,
             Items = items,
-            LaiLo = ProfitRules.ByStation(trams.ToDictionary(s => s.Id, s => s.TenTram), sessions, items),
+            LaiLo = ProfitRules.ByStation(trams.ToDictionary(s => s.Id, s => s.TenTram), sessions, items, banHang),
             ChiTheoMuc = items.Where(x => x.Loai == CashKind.Chi).GroupBy(x => x.DanhMuc)
                 .OrderByDescending(g => g.Sum(x => x.SoTien)).ToDictionary(g => g.Key, g => g.Sum(x => x.SoTien)),
             Form = new CashFormViewModel { Ngay = DateTime.Today >= from && DateTime.Today < to ? DateTime.Today : to.AddDays(-1) },

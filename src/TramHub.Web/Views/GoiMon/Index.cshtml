@@ -10,14 +10,46 @@
 
 @if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
 
-@if (Model.Menu.Count == 0)
+@if (Model.Sellers.Count == 0)
 {
     <div class="alert alert-info">Trạm chưa có món để bán. Bạn quay lại sau nhé.</div>
     return;
 }
 
+@if (Model.Seller == null)
+{
+    <p class="fw-semibold mb-2">Bạn muốn gọi món ở quán nào?</p>
+    <div class="list-group mb-4">
+        @foreach (var s in Model.Sellers)
+        {
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3"
+               href="/goi-mon/@Model.Tram.MaTram?quan=@TramHub.Web.Controllers.GoiMonViewModel.Key(s)@(Model.ViTri != null ? "&tru=" + Uri.EscapeDataString(Model.ViTri) : "")">
+                <i class="bi @s.Icon fs-3 text-primary"></i>
+                <span class="flex-grow-1 fw-semibold">@s.Ten</span>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
+        }
+    </div>
+    return;
+}
+
+@if (Model.Sellers.Count > 1)
+{
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="fw-semibold"><i class="bi @Model.Seller.Icon"></i> @Model.Seller.Ten</span>
+        <a class="small ms-auto" href="/goi-mon/@Model.Tram.MaTram@(Model.ViTri != null ? "?tru=" + Uri.EscapeDataString(Model.ViTri) : "")">Đổi quán</a>
+    </div>
+}
+
+@if (Model.Menu.Count == 0)
+{
+    <div class="alert alert-info">Quán chưa có món để bán. Bạn quay lại sau nhé.</div>
+    return;
+}
+
 <form method="post" action="/goi-mon/@Model.Tram.MaTram" id="gm-form" data-loading="Đang gửi đơn...">
     @Html.AntiForgeryToken()
+    <input type="hidden" name="quan" value="@TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller)" />
     <div class="list-group mb-3">
         @foreach (var g in Model.Menu.GroupBy(p => p.Nhom ?? "Khác"))
         {

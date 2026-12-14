@@ -66,7 +66,8 @@ public class SoThuChiController : Controller
 
         // Doanh thu dịch vụ = bán hàng (POS): chỉ phần trả bằng tiền (điểm là chi phí khuyến mãi, không phải tiền vào).
         var banHang = await _db.PosOrders.AsNoTracking()
-            .Where(o => o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to)
+            .Where(o => o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to
+                        && (o.ShopId == null || o.Shop!.LaCuaChuTram)) // quán của chủ khác không tính vào doanh thu chủ trạm (xem Đối soát quán)
             .GroupBy(o => o.StationId)
             .Select(g => new { g.Key, Tien = g.Sum(o => o.TienMat + o.ChuyenKhoan) })
             .ToDictionaryAsync(x => x.Key, x => x.Tien, ct);

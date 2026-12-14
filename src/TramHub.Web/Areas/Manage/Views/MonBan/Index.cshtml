@@ -2,12 +2,12 @@
 @using TramHub.Web.Areas.Manage.Controllers
 @model MonBanViewModel
 @{
-    ViewData["Title"] = "Món bán";
+    ViewData["Title"] = "Thực đơn";
     var f = Model.Form;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0"><i class="bi bi-cup-straw"></i> Món bán &amp; gọi món tại xe</h1>
+    <h1 class="h4 mb-0"><i class="bi bi-cup-straw"></i> @(Model.LaChuTram ? "Thực đơn & gọi món tại xe" : "Thực đơn quán")</h1>
     <a class="btn btn-success" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Mở màn hình bán hàng</a>
 </div>
 
@@ -35,10 +35,21 @@
                 </div>
                 <div class="row g-2 mb-3">
                     <div class="col-8">
-                        <label class="form-label" for="tram">Bán ở</label>
-                        <select class="form-select form-select-lg" id="tram" name="Form.StationId">
-                            <option value="">Mọi trạm</option>
-                            @foreach (var t in Model.Trams) { <option value="@t.Id" selected="@(t.Id == f.StationId)">@t.TenTram</option> }
+                        <label class="form-label" for="ban">Bán tại</label>
+                        <select class="form-select form-select-lg" id="ban" name="Form.Ban">
+                            @if (Model.LaChuTram)
+                            {
+                                <optgroup label="Quầy của trạm (chủ trạm bán)">
+                                    <option value="" selected="@(f.Ban == "")">Mọi trạm</option>
+                                    @foreach (var t in Model.Trams) { <option value="t@(t.Id)" selected="@(f.Ban == "t" + t.Id)">@t.TenTram</option> }
+                                </optgroup>
+                            }
+                            @if (Model.Shops.Count > 0)
+                            {
+                                <optgroup label="Quán tại trạm">
+                                    @foreach (var s in Model.Shops) { <option value="q@(s.Id)" selected="@(f.Ban == "q" + s.Id)">@s.Ten · @s.Station?.TenTram</option> }
+                                </optgroup>
+                            }
                         </select>
                     </div>
                     <div class="col-4">
@@ -63,7 +74,7 @@
                 <div class="list-group-item d-flex align-items-center gap-2 @(p.DangBan ? "" : "opacity-50")">
                     <div class="flex-grow-1">
                         <div class="fw-semibold">@p.Ten <span class="badge text-bg-light">@(p.Nhom ?? "Khác")</span></div>
-                        <div class="small text-secondary">@PosRules.Money(p.Gia) · @(p.Station?.TenTram ?? "Mọi trạm") @(p.DangBan ? "" : "· Ngưng bán")</div>
+                        <div class="small text-secondary">@PosRules.Money(p.Gia) · @(p.Shop != null ? p.Shop.Ten : TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram + " – " + (p.Station?.TenTram ?? "mọi trạm")) @(p.DangBan ? "" : "· Ngưng bán")</div>
                     </div>
                     <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-sua="@p.Id" aria-label="Sửa"><i class="bi bi-pencil"></i></a>
                     <form asp-action="BatTat" asp-route-id="@p.Id" method="post" class="m-0" data-loading>
@@ -73,6 +84,8 @@
             }
         </div>
 
+        @if (Model.LaChuTram)
+        {
         <h2 class="h6 mt-4"><i class="bi bi-qr-code"></i> Mã QR gọi món tại xe</h2>
         <p class="small text-secondary">In và dán ở từng trụ sạc. Khách quét, chọn món, nhập số trụ — đơn hiện ngay trên màn hình bán hàng.</p>
         <div class="row g-2">
@@ -111,6 +124,7 @@
                 </div>
             </form>
         </details>
+        }
     </div>
 </div>
 

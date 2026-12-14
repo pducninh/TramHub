@@ -51,7 +51,8 @@ public static class ChainMetrics
 
         // Dịch vụ: bán hàng + rửa xe, chỉ phần tiền (giống sổ thu chi).
         var pos = await db.PosOrders.AsNoTracking()
-            .Where(o => o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to)
+            .Where(o => o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from && o.ThanhToanLuc < to
+                        && (o.ShopId == null || o.Shop!.LaCuaChuTram)) // quán của chủ khác: tiền của quán, không phải của chủ trạm
             .GroupBy(o => o.StationId).Select(g => new { g.Key, Tien = g.Sum(o => o.TienMat + o.ChuyenKhoan) })
             .ToListAsync(ct);
         foreach (var x in pos) if (Of(x.Key) is { } m) m.DoanhThuDichVu += x.Tien;

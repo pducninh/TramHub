@@ -1,0 +1,97 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model QuanViewModel
+@{
+    ViewData["Title"] = "Quán tại trạm";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1 class="h4 mb-0"><i class="bi bi-shop"></i> Quán tại trạm</h1>
+    <a class="btn btn-success" asp-action="Tao"><i class="bi bi-plus-lg"></i> Thêm quán</a>
+</div>
+<p class="small text-secondary">
+    Quán café, quán ăn… đặt tại trạm — của bạn hoặc của chủ khác. Mỗi quán có thực đơn và nhân viên riêng; nhân viên quán chỉ thấy màn hình bán hàng của quán mình.
+    Khách dùng chung ví điểm (1 điểm = @PosRules.Money(Model.GiaTriMotDiemVnd)): quán của chủ khác được <a asp-controller="DoiSoatQuan" asp-action="Index">đối soát điểm</a> hằng tháng.
+</p>
+
+@if (Model.Shops.Count == 0)
+{
+    <div class="alert alert-info">
+        Chưa có quán nào. Nếu bạn tự bán café / đồ ăn thì không cần tạo quán — dùng "Quầy của trạm" ở mục Thực đơn.
+        Tạo quán khi tại trạm có <b>quán của chủ khác</b>, hoặc bạn có nhiều quán riêng với nhân viên riêng.
+    </div>
+}
+
+<div class="row g-3">
+    @foreach (var s in Model.Shops)
+    {
+        var nv = Model.NhanVien.GetValueOrDefault(s.Id) ?? [];
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100 @(s.DangHoatDong ? "" : "opacity-75")">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div>
+                            <div class="fw-semibold"><i class="bi @PosShopRules.KindIcon(s.Loai)"></i> @s.Ten</div>
+                            <div class="small text-secondary">@s.Station?.TenTram · @PosShopRules.KindLabel(s.Loai)</div>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary align-self-start" asp-action="Sua" asp-route-id="@s.Id" aria-label="Sửa quán"><i class="bi bi-pencil"></i></a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 my-2">
+                        @if (s.LaCuaChuTram) { <span class="badge text-bg-success">Của tôi</span> }
+                        else { <span class="badge text-bg-primary">Chủ khác@(s.ChuQuan != null ? ": " + s.ChuQuan : "")</span> }
+                        @if (!s.DangHoatDong) { <span class="badge text-bg-secondary">Tạm nghỉ</span> }
+                        <span class="badge text-bg-light border">@(s.TichDiemMoiVnd switch { null => "Cộng điểm theo cấu hình chung", 0 => "Không cộng điểm", var v => $"Cộng 1 điểm / {PosRules.Money(v.Value)}" })</span>
+                        @if (s.NhanGoiMonTaiXe) { <span class="badge text-bg-light border"><i class="bi bi-car-front"></i> Nhận gọi món tại xe</span> }
+                    </div>
+
+                    <div class="small fw-semibold mb-1">Nhân viên quán (@nv.Count)</div>
+                    <ul class="list-group list-group-flush small mb-2">
+                        @foreach (var r in nv)
+                        {
+                            <li class="list-group-item px-0">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        @r.User.HoTen <span class="text-secondary">@r.User.UserName</span>
+                                        @if (r.Link.LaQuanLy) { <span class="badge text-bg-warning">Quản lý</span> }
+                                        @if (!r.User.DangHoatDong) { <span class="badge text-bg-secondary">Đã khóa</span> }
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <form asp-action="QuanLy" asp-route-id="@r.Link.Id" method="post" class="m-0">
+                                            <button class="btn btn-sm btn-outline-secondary" type="submit" title="Quản lý được sửa thực đơn và xem đối soát của quán">@(r.Link.LaQuanLy ? "Bỏ QL" : "Cho QL")</button>
+                                        </form>
+                                        <form asp-action="GoNhanVien" asp-route-id="@r.Link.Id" method="post" class="m-0">
+                                            <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Gỡ @r.User.HoTen khỏi @s.Ten? Không còn quán nào thì tài khoản bị khóa." aria-label="Gỡ"><i class="bi bi-x-lg"></i></button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <details class="mt-1">
+                                    <summary class="text-secondary">Đặt lại mật khẩu</summary>
+                                    <form asp-action="MatKhau" method="post" class="d-flex gap-2 mt-1" data-loading>
+                                        <input type="hidden" name="userId" value="@r.User.Id" />
+                                        <input class="form-control" name="matKhau" type="text" minlength="8" placeholder="Mật khẩu mới (≥ 8 ký tự)" autocomplete="off" required />
+                                        <button class="btn btn-outline-primary text-nowrap" type="submit">Lưu</button>
+                                    </form>
+                                </details>
+                            </li>
+                        }
+                    </ul>
+
+                    <details>
+                        <summary class="btn btn-sm btn-outline-primary"><i class="bi bi-person-plus"></i> Cấp tài khoản nhân viên quán</summary>
+                        <form asp-action="ThemNhanVien" method="post" class="mt-2" data-loading="Đang tạo...">
+                            <input type="hidden" name="shopId" value="@s.Id" />
+                            <input class="form-control form-control-lg mb-2" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="off" placeholder="SĐT đăng nhập" required />
+                            <input class="form-control form-control-lg mb-2" name="hoTen" maxlength="150" placeholder="Họ tên (bỏ trống nếu SĐT đã có tài khoản quán)" />
+                            <input class="form-control form-control-lg mb-2" name="matKhau" type="text" minlength="8" autocomplete="off" placeholder="Mật khẩu (≥ 8 ký tự)" />
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="laQuanLy" value="true" id="ql-@s.Id" />
+                                <label class="form-check-label" for="ql-@s.Id">Quản lý quán (sửa thực đơn, xem đối soát)</label>
+                            </div>
+                            <button class="btn btn-primary btn-lg w-100" type="submit">Cấp tài khoản</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        </div>
+    }
+</div>

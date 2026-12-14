@@ -16,6 +16,13 @@ public class GoiMonViewModel
     public Station Tram { get; set; } = null!;
     public List<PosProduct> Menu { get; set; } = new();
     public string? ViTri { get; set; }
+    /// <summary>Các quầy / quán nhận gọi món tại trạm (≥ 2 thì cho khách chọn).</summary>
+    public List<PosSeller> Sellers { get; set; } = new();
+    /// <summary>Quầy / quán đang chọn; null = chưa chọn (hiện danh sách quán).</summary>
+    public PosSeller? Seller { get; set; }
+
+    /// <summary>Giá trị tham số <c>quan</c> của người bán: 0 = quầy của trạm.</summary>
+    public static int Key(PosSeller s) => s.ShopId ?? 0;
 }
 
 /// <summary>Khách quét QR tại trụ → chọn món → nhân viên mang ra xe, thu tiền khi giao. Không cần đăng nhập.</summary>
@@ -32,36 +39,49 @@ public class GoiMonController : Controller
     }
 
     [HttpGet("/goi-mon/{maTram}")]
-    public async Task<IActionResult> Index(string maTram, string? tru, CancellationToken ct)
+    public async Task<IActionResult> Index(string maTram, string? tru, int? quan, CancellationToken ct)
     {
         await using var db = _dbf.Create();
         var st = await PosService.OrderableStationAsync(db, maTram, DateTime.Now, ct);
         if (st == null) return View("TamDung");
+        var sellers = await PosSellers.ListAsync(db, [st], PosViewer.KhachGoiMon, ct: ct);
+        var seller = sellers.Count == 1 ? sellers[0]
+            : quan is { } q ? sellers.FirstOrDefault(s => GoiMonViewModel.Key(s) == q) : null;
         return View(new GoiMonViewModel
         {
             Tram = st,
-            Menu = await PosService.MenuAsync(db, st.TenantId, st.Id, ct),
+            Sellers = sellers,
+            Seller = seller,
+            Menu = seller == null ? [] : await PosService.MenuAsync(db, st.TenantId, st.Id, seller.ShopId, ct),
             ViTri = tru,
         });
     }
 
     [HttpPost("/goi-mon/{maTram}"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
-    public async Task<IActionResult> Dat(string maTram, List<CartItemInput>? items, string? viTri, string? soDienThoai, string? ghiChu, CancellationToken ct)
+    public async Task<IActionResult> Dat(string maTram, int? quan, List<CartItemInput>? items, string? viTri, string? soDienThoai, string? ghiChu, CancellationToken ct)
     {
         await using var db = _dbf.Create();
         var st = await PosService.OrderableStationAsync(db, maTram, DateTime.Now, ct);
         if (st == null) return View("TamDung");
+        var back = $"/goi-mon/{Uri.EscapeDataString(st.MaTram)}?quan={quan ?? 0}";
         if (string.IsNullOrWhiteSpace(viTri))
         {
             TempData["Error"] = "Vui lòng ghi số trụ hoặc vị trí xe để nhân viên mang món ra.";
-            return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}");
+            return Redirect(back);
+        }
+        var sellers = await PosSellers.ListAsync(db, [st], PosViewer.KhachGoiMon, ct: ct);
+        var seller = sellers.FirstOrDefault(s => GoiMonViewModel.Key(s) == (quan ?? 0));
+        if (seller == null)
+        {
+            TempData["Error"] = "Quán này đang tạm nghỉ nhận gọi món. Bạn chọn quán khác nhé.";
+            return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}?tru={Uri.EscapeDataString(viTri)}");
         }
         var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
-        var r = await _pos.CreateAsync(db, st, cart, PosOrderSource.TaiXe, viTri, soDienThoai, ghiChu, ct);
+        var r = await _pos.CreateAsync(db, st, seller.ShopId, cart, PosOrderSource.TaiXe, viTri, soDienThoai, ghiChu, ct);
         if (!r.Ok)
         {
             TempData["Error"] = r.Error;
-            return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}?tru={Uri.EscapeDataString(viTri)}");
+            return Redirect($"{back}&tru={Uri.EscapeDataString(viTri)}");
         }
         return Redirect($"/goi-mon/don/{r.Value!.SoHoaDon}");
     }
@@ -70,7 +90,7 @@ public class GoiMonController : Controller
     public async Task<IActionResult> Don(string soHoaDon, CancellationToken ct)
     {
         await using var db = _dbf.Create();
-        var o = await db.PosOrders.AsNoTracking().Include(x => x.Lines).Include(x => x.Station)
+        var o = await db.PosOrders.AsNoTracking().Include(x => x.Lines).Include(x => x.Station).Include(x => x.Shop)
             .FirstOrDefaultAsync(x => x.SoHoaDon == soHoaDon && x.Nguon == PosOrderSource.TaiXe, ct);
         return o == null ? NotFound() : View(o);
     }

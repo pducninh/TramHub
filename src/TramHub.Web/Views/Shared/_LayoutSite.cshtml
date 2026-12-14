@@ -6,7 +6,7 @@
     var fullTitle = string.IsNullOrEmpty(title) ? $"{Site.Ten} – {Site.KhauHieu}" : $"{title} – {Site.Ten}";
     var desc = ViewData["Description"] as string ?? "Tìm trạm sạc xe điện gần bạn, tích điểm mỗi lần sạc và đổi quà cà phê, rửa xe tại trạm.";
     var canonical = Site.Url((ViewData["CanonicalPath"] as string) ?? Context.Request.Path.Value ?? "/");
-    var staff = User.Identity?.IsAuthenticated == true && (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien));
+    var staff = User.Identity?.IsAuthenticated == true && (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien) || User.IsInRole(Roles.NhanVienQuan));
     var path = Context.Request.Path.Value ?? "/";
 }
 <!DOCTYPE html>

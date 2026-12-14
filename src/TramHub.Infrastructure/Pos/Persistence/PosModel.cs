@@ -9,7 +9,9 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosProduct>,
     IEntityTypeConfiguration<PosOrder>,
     IEntityTypeConfiguration<PosOrderLine>,
-    IEntityTypeConfiguration<PosSetting>
+    IEntityTypeConfiguration<PosSetting>,
+    IEntityTypeConfiguration<PosShop>,
+    IEntityTypeConfiguration<PosShopStaff>
 {
     public void Configure(EntityTypeBuilder<PosProduct> e)
     {
@@ -18,6 +20,8 @@ internal sealed class PosModel :
         e.Property(x => x.Gia).HasPrecision(14, 0);
         e.HasIndex(x => new { x.TenantId, x.DangBan, x.ThuTu });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => x.ShopId);
     }
 
     public void Configure(EntityTypeBuilder<PosOrder> e)
@@ -33,6 +37,8 @@ internal sealed class PosModel :
             e.Property(p).HasPrecision(14, 0);
         e.HasIndex(x => new { x.TenantId, x.StationId, x.TrangThai, x.TaoLuc });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.TenantId, x.ShopId, x.TrangThai, x.ThanhToanLuc });
         e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
     }
 
@@ -46,5 +52,22 @@ internal sealed class PosModel :
     public void Configure(EntityTypeBuilder<PosSetting> e)
     {
         e.HasIndex(x => x.TenantId).IsUnique();
+    }
+
+    public void Configure(EntityTypeBuilder<PosShop> e)
+    {
+        e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
+        e.Property(x => x.ChuQuan).HasMaxLength(150);
+        e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false);
+        e.HasIndex(x => new { x.TenantId, x.StationId });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<PosShopStaff> e)
+    {
+        e.Property(x => x.UserId).HasMaxLength(450).IsRequired();
+        e.HasIndex(x => new { x.ShopId, x.UserId }).IsUnique();
+        e.HasIndex(x => x.UserId);
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,6 +1,7 @@
 ﻿@inject Microsoft.Extensions.Configuration.IConfiguration ZaloCfg
 @inject ModuleAccess Modules
 @inject SiteOptions Site
+@inject PosAccess PosAcc
 @using TramHub.Core.Shared
 @using TramHub.Core.Shared.Wallet
 @using TramHub.Web.Infrastructure
@@ -12,11 +13,14 @@
     var isOwner = User.IsInRole(Roles.ChuDauTu);
     var isStaff = User.IsInRole(Roles.NhanVien);
     var hoTen = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name;
-    var role = isSuper ? Roles.SuperAdmin : isOwner ? Roles.ChuDauTu : isStaff ? Roles.NhanVien : null;
+    // Nhân viên quán (quán độc lập tại trạm): CHỈ thấy mục Bán hàng của quán mình.
+    var isShopStaff = !isOwner && !isStaff && User.IsInRole(Roles.NhanVienQuan);
+    var role = isSuper ? Roles.SuperAdmin : isOwner ? Roles.ChuDauTu : isStaff ? Roles.NhanVien : isShopStaff ? Roles.NhanVienQuan : null;
     // Menu theo gói dịch vụ: module chưa bật thì ẩn trang của module đó.
     var loyaltyOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
     var carWashOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.CarWash);
-    var posOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Pos);
+    var posOn = (isOwner || isStaff || isShopStaff) && await Modules.IsEnabledAsync(SourceModule.Pos);
+    var shopManager = isShopStaff && posOn && await PosAcc.CanManageAsync();
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -118,18 +122,15 @@
                                 </li>
                                 }
                                 if (posOn) {
-                                <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "MonBan" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
-                                    <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Màn hình bán hàng</a></li>
-                                        <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="DonHang"><i class="bi bi-list-ul"></i> Đơn bán hàng</a></li>
-                                        @if (isOwner) { <li><a class="dropdown-item" asp-area="Manage" asp-controller="MonBan" asp-action="Index"><i class="bi bi-cup-straw"></i> Món bán &amp; QR gọi món</a></li> }
-                                    </ul>
-                                </li>
+                                <partial name="_PosMenu" model="@((isOwner, shopManager))" />
                                 }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Tram")" asp-area="Manage" asp-controller="Tram" asp-action="Index"><i class="bi bi-geo-alt"></i> Trạm sạc</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "SuCo")" asp-area="Manage" asp-controller="SuCo" asp-action="Index"><i class="bi bi-wrench-adjustable"></i> Sự cố</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "DanhGia")" asp-area="Manage" asp-controller="DanhGia" asp-action="Index"><i class="bi bi-star"></i> Đánh giá</a></li>
+                            }
+                            @if (isShopStaff && posOn)
+                            {
+                                <partial name="_PosMenu" model="@((false, shopManager))" />
                             }
                             @if (isOwner)
                             {

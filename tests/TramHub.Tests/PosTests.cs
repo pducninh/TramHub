@@ -67,7 +67,7 @@ public class PosTests
     private async Task<PosOrder> CreateAsync(AppDbContext db, Dictionary<int, int> cart)
     {
         var st = await db.Stations.FirstAsync(s => s.Id == Tram);
-        var r = await _pos.CreateAsync(db, st, cart, PosOrderSource.TaiQuay, null, null, null);
+        var r = await _pos.CreateAsync(db, st, null, cart, PosOrderSource.TaiQuay, null, null, null);
         Assert.True(r.Ok, r.Error);
         return r.Value!;
     }
@@ -77,7 +77,7 @@ public class PosTests
     {
         await using var db = _dbf.Create();
         var st = await db.Stations.FirstAsync();
-        var r = await _pos.CreateAsync(db, st, new() { [BanhMi] = 1 }, PosOrderSource.TaiQuay, null, null, null);
+        var r = await _pos.CreateAsync(db, st, null, new() { [BanhMi] = 1 }, PosOrderSource.TaiQuay, null, null, null);
         Assert.False(r.Ok);
     }
 

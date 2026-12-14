@@ -21,7 +21,11 @@ public class PosProduct : ITenantOwned
     public bool DangBan { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
+    /// <summary>Quán bán món này; null = quầy của chủ trạm (khi đó <see cref="StationId"/> null = mọi trạm).</summary>
+    public int? ShopId { get; set; }
+
     public Station? Station { get; set; }
+    public PosShop? Shop { get; set; }
 }
 
 public enum PosOrderSource
@@ -78,7 +82,11 @@ public class PosOrder : ITenantOwned
     public string? NguoiThu { get; set; }
     public string? LyDoHuy { get; set; }
 
+    /// <summary>Quán bán hóa đơn này; null = quầy của chủ trạm.</summary>
+    public int? ShopId { get; set; }
+
     public Station? Station { get; set; }
+    public PosShop? Shop { get; set; }
     public List<PosOrderLine> Lines { get; set; } = [];
 }
 

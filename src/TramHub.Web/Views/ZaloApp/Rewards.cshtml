@@ -151,15 +151,21 @@ else
                 }
                 <div class="card zalo-card shadow-sm">
                     <ul class="list-group list-group-flush">
-                        @foreach (var g in Model.Mon.GroupBy(p => p.Nhom ?? "Khác"))
+                        @foreach (var g in Model.Mon.GroupBy(p => p.Shop == null ? "" : p.Shop.Ten + " · " + p.Shop.Station?.TenTram)
+                                                    .OrderBy(g => g.Key != "").ThenBy(g => g.Key))
                         {
-                            <li class="list-group-item bg-light small fw-semibold text-secondary">@g.Key</li>
-                            @foreach (var p in g)
+                            var coNhieuQuan = Model.Mon.Any(p => p.ShopId != null);
+                            @if (coNhieuQuan)
+                            {
+                                <li class="list-group-item bg-light small fw-semibold text-secondary"><i class="bi bi-shop"></i> @(g.Key == "" ? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram : g.Key)</li>
+                            }
+                            @foreach (var p in g.OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten))
                             {
                                 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                                     <div>
                                         <div class="fw-semibold">@p.Ten</div>
-                                        @if (p.Station != null) { <div class="small text-secondary">Chỉ ở @p.Station.TenTram</div> }
+                                        @if (p.Station != null && p.Shop == null) { <div class="small text-secondary">Chỉ ở @p.Station.TenTram</div> }
+                                        else if (!coNhieuQuan && p.Nhom != null) { <div class="small text-secondary">@p.Nhom</div> }
                                     </div>
                                     <div class="text-end text-nowrap">
                                         <div class="fw-bold text-ev">@TramHub.Core.Pos.PosRules.Money(p.Gia)</div>

@@ -101,8 +101,9 @@ public class ZaloAppController : Controller
         {
             var setting = await TramHub.Infrastructure.Pos.PosService.SettingAsync(db, tenant.Id, ct);
             vm.GiaTriMotDiemVnd = setting.GiaTriMotDiemVnd;
-            vm.Mon = await db.PosProducts.AsNoTracking().Include(p => p.Station)
-                .Where(p => p.TenantId == tenant.Id && p.DangBan && (p.StationId == null || p.Station!.DangHoatDong))
+            vm.Mon = await db.PosProducts.AsNoTracking().Include(p => p.Station).Include(p => p.Shop).ThenInclude(s => s!.Station)
+                .Where(p => p.TenantId == tenant.Id && p.DangBan && (p.StationId == null || p.Station!.DangHoatDong)
+                            && (p.ShopId == null || (p.Shop!.DangHoatDong && p.Shop.Station!.DangHoatDong)))
                 .OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten).ToListAsync(ct);
             if (setting.ChoGoiMonTaiXe && TramHub.Core.Shared.Billing.SubscriptionRules.Evaluate(tenant, DateTime.Now).ChoDichVu)
                 vm.TramGoiMon = await db.Stations.AsNoTracking()

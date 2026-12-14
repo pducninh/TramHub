@@ -129,7 +129,7 @@ public sealed class SubscriptionGateFilter : IAsyncActionFilter
         var area = context.RouteData.Values["area"]?.ToString();
         var controllerName = context.RouteData.Values["controller"]?.ToString();
         if (area != "Manage" || controllerName == BillingController
-            || !(http.User.IsInRole(Roles.ChuDauTu) || http.User.IsInRole(Roles.NhanVien)))
+            || !(http.User.IsInRole(Roles.ChuDauTu) || http.User.IsInRole(Roles.NhanVien) || http.User.IsInRole(Roles.NhanVienQuan)))
         {
             await next();
             return;

@@ -1,0 +1,66 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model DoiSoatQuanViewModel
+@{
+    ViewData["Title"] = "Đối soát quán";
+    var tong = Model.Rows.Sum(r => r.Kq.ChuTramTraQuan);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1 class="h4 mb-0"><i class="bi bi-arrow-left-right"></i> Đối soát điểm với quán</h1>
+    <form method="get" class="m-0">
+        <input class="form-control form-control-lg" type="month" name="thang" value="@Model.Thang.ToString("yyyy-MM")" max="@DateTime.Today.ToString("yyyy-MM")" onchange="this.form.submit()" aria-label="Tháng" />
+    </form>
+</div>
+<p class="small text-secondary">
+    Tháng @Model.Thang.ToString("MM/yyyy") · chỉ quán của chủ khác · hóa đơn đã thu.
+    Khách trả bằng điểm ở quán → <b>chủ trạm trả quán</b> số tiền điểm đã trừ. Quán cộng điểm cho khách → <b>quán trả chủ trạm</b> điểm × @PosRules.Money(Model.GiaTriMotDiemVnd).
+</p>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="alert alert-info">Chưa có quán của chủ khác. Quán của chính chủ trạm không cần đối soát.</div>
+    return;
+}
+
+@if (Model.LaChuTram && Model.Rows.Count > 1)
+{
+    <div class="alert @(tong >= 0 ? "alert-warning" : "alert-success")">
+        Tổng tháng: @(tong >= 0 ? "chủ trạm cần trả các quán" : "các quán cần trả chủ trạm") <b>@PosRules.Money(Math.Abs(tong))</b>.
+    </div>
+}
+
+<div class="row g-3">
+    @foreach (var (s, k) in Model.Rows)
+    {
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="fw-semibold"><i class="bi @PosShopRules.KindIcon(s.Loai)"></i> @s.Ten</div>
+                    <div class="small text-secondary mb-2">@s.Station?.TenTram@(s.ChuQuan != null ? " · " + s.ChuQuan : "")@(s.SoDienThoai != null ? " · " + s.SoDienThoai : "")</div>
+                    <ul class="list-group list-group-flush small mb-2">
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Hóa đơn đã thu</span><span>@k.SoDon · @PosRules.Money(k.DoanhThu)</span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Khách trả tiền (quán giữ)</span><span>@PosRules.Money(k.TienKhachTra)</span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Khách trả bằng điểm</span><span>@k.DiemTru.ToString("N0") điểm = <b>@PosRules.Money(k.TienTruBangDiem)</b></span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Quán cộng điểm cho khách</span><span>@k.DiemCong.ToString("N0") điểm = <b>@PosRules.Money(k.TienDiemCong)</b></span></li>
+                    </ul>
+                    @if (k.ChuTramTraQuan == 0)
+                    {
+                        <div class="text-secondary small">Không có khoản cần thanh toán.</div>
+                    }
+                    else
+                    {
+                        <div class="p-2 rounded @(k.ChuTramTraQuan > 0 ? "bg-warning-subtle" : "bg-success-subtle")">
+                            @(k.ChuTramTraQuan > 0 ? "Chủ trạm trả quán" : "Quán trả chủ trạm"):
+                            <span class="fw-bold fs-5">@PosRules.Money(Math.Abs(k.ChuTramTraQuan))</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+@if (Model.LaChuTram)
+{
+    <p class="small text-secondary mt-3">Thanh toán xong, ghi khoản này vào <a asp-controller="SoThuChi" asp-action="Index">sổ thu chi</a> để lãi lỗ khớp thực tế.</p>
+}

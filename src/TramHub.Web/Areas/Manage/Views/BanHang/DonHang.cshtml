@@ -10,11 +10,15 @@
     <h1 class="h4 mb-0"><i class="bi bi-list-ul"></i> Đơn bán hàng</h1>
     <form method="get" class="d-flex gap-2 m-0">
         <input type="date" name="ngay" class="form-control" value="@Model.Ngay.ToString("yyyy-MM-dd")" onchange="this.form.submit()" aria-label="Ngày" />
-        @if (Model.Trams.Count > 1)
+        @if (Model.Sellers.Count > 1)
         {
-            <select name="tram" class="form-select" onchange="this.form.submit()" aria-label="Trạm">
-                <option value="">Mọi trạm</option>
-                @foreach (var t in Model.Trams) { <option value="@t.Id" selected="@(t.Id == Model.StationId)">@t.TenTram</option> }
+            <select name="chon" class="form-select" onchange="this.form.submit()" aria-label="Quầy / quán">
+                <option value="">Tất cả quầy / quán</option>
+                @foreach (var s in Model.Sellers)
+                {
+                    var k = BanHangController.SellerKey(s);
+                    <option value="@k" selected="@(k == Model.Chon)">@s.Ten · @s.TenTram</option>
+                }
             </select>
         }
     </form>
@@ -40,7 +44,7 @@
                 <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
             </div>
             <div class="small text-secondary">
-                @o.TaoLuc.ToString("HH:mm") · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
+                @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
                 @if (o.Nguon == PosOrderSource.TaiXe) { <span>· tại xe @o.ViTri</span> }
                 @if (o.SoDiemCong > 0) { <span>· +@o.SoDiemCong điểm</span> }
                 @if (o.LyDoHuy != null) { <span>· Hủy: @o.LyDoHuy</span> }

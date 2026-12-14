@@ -118,13 +118,13 @@ public class ApiV1Controller : ControllerBase
         if (tram != null) q = q.Where(o => o.StationId == tram);
         var page = Math.Max(1, trang);
         var total = await q.CountAsync(ct);
-        var list = await q.OrderBy(o => o.ThanhToanLuc).Skip((page - 1) * PageSize).Take(PageSize).Include(o => o.Lines).ToListAsync(ct);
+        var list = await q.OrderBy(o => o.ThanhToanLuc).Skip((page - 1) * PageSize).Take(PageSize).Include(o => o.Lines).Include(o => o.Shop).ToListAsync(ct);
         return Ok(new
         {
             ok = true, trang = page, tongSo = total, coTrangSau = total > page * PageSize,
             duLieu = list.Select(o => new
             {
-                soHoaDon = o.SoHoaDon, tramId = o.StationId, thanhToanLuc = o.ThanhToanLuc, tongTien = o.TongTien, tienMat = o.TienMat,
+                soHoaDon = o.SoHoaDon, tramId = o.StationId, quanId = o.ShopId, tenQuan = o.Shop?.Ten, quanCuaChuTram = o.Shop == null || o.Shop.LaCuaChuTram, thanhToanLuc = o.ThanhToanLuc, tongTien = o.TongTien, tienMat = o.TienMat,
                 chuyenKhoan = o.ChuyenKhoan, soDiemTru = o.SoDiemTru, soDiemCong = o.SoDiemCong, khachId = o.CustomerId, nguon = o.Nguon.ToString(),
                 mon = o.Lines.Select(l => new { ten = l.TenMon, donGia = l.DonGia, soLuong = l.SoLuong }),
             }),

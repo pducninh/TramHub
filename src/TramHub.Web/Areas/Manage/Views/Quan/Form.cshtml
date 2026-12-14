@@ -1,0 +1,87 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model QuanFormViewModel
+@{
+    var f = Model.Form;
+    ViewData["Title"] = f.Id == null ? "Thêm quán" : "Sửa quán";
+}
+
+<a class="btn btn-link px-0 mb-2" asp-action="Index"><i class="bi bi-arrow-left"></i> Quán tại trạm</a>
+<h1 class="h4 mb-3"><i class="bi bi-shop"></i> @ViewData["Title"]</h1>
+
+<form asp-action="Luu" method="post" class="card shadow-sm" style="max-width:640px" data-loading="Đang lưu...">
+    <div class="card-body">
+        <input type="hidden" name="Form.Id" value="@f.Id" />
+        <div asp-validation-summary="All" class="text-danger small"></div>
+
+        <div class="mb-3">
+            <label class="form-label" for="tram">Trạm</label>
+            <select class="form-select form-select-lg" id="tram" name="Form.StationId" required>
+                <option value="">— Chọn trạm —</option>
+                @foreach (var t in Model.Trams) { <option value="@t.Id" selected="@(t.Id == f.StationId)">@t.TenTram</option> }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="ten">Tên quán</label>
+            <input class="form-control form-control-lg" id="ten" name="Form.Ten" value="@f.Ten" maxlength="120" placeholder="VD: Cà phê Hạt Nâu" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="loai">Loại quán</label>
+            <select class="form-select form-select-lg" id="loai" name="Form.Loai">
+                @foreach (var k in Enum.GetValues<PosShopKind>()) { <option value="@k" selected="@(k == f.Loai)">@PosShopRules.KindLabel(k)</option> }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <div class="form-label">Quán này của ai?</div>
+            <div class="form-check py-1">
+                <input class="form-check-input" type="radio" name="Form.LaCuaChuTram" id="chu-khac" value="false" checked="@(!f.LaCuaChuTram)" />
+                <label class="form-check-label" for="chu-khac"><b>Của chủ khác</b> (thuê mặt bằng / hợp tác) — doanh thu là của quán; điểm khách dùng ở quán được đối soát hằng tháng</label>
+            </div>
+            <div class="form-check py-1">
+                <input class="form-check-input" type="radio" name="Form.LaCuaChuTram" id="cua-toi" value="true" checked="@f.LaCuaChuTram" />
+                <label class="form-check-label" for="cua-toi"><b>Của tôi</b> — doanh thu tính vào sổ thu chi của trạm</label>
+            </div>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-md-7">
+                <label class="form-label" for="chuquan">Chủ quán / người liên hệ</label>
+                <input class="form-control form-control-lg" id="chuquan" name="Form.ChuQuan" value="@f.ChuQuan" maxlength="150" />
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label" for="sdt">SĐT liên hệ</label>
+                <input class="form-control form-control-lg" id="sdt" name="Form.SoDienThoai" value="@f.SoDienThoai" type="tel" inputmode="numeric" autocomplete="off" />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <div class="form-label">Cộng điểm khi khách mua ở quán</div>
+            <div class="form-check py-1">
+                <input class="form-check-input" type="radio" name="Form.CachTichDiem" id="td-khong" value="khong" checked="@(f.CachTichDiem == "khong")" />
+                <label class="form-check-label" for="td-khong">Không cộng điểm (khách vẫn trả bằng điểm được)</label>
+            </div>
+            <div class="form-check py-1">
+                <input class="form-check-input" type="radio" name="Form.CachTichDiem" id="td-chung" value="chung" checked="@(f.CachTichDiem == "chung")" />
+                <label class="form-check-label" for="td-chung">Theo cấu hình chung (@(Model.TichDiemChung > 0 ? $"1 điểm / {PosRules.Money(Model.TichDiemChung)}" : "đang tắt"))</label>
+            </div>
+            <div class="form-check py-1">
+                <input class="form-check-input" type="radio" name="Form.CachTichDiem" id="td-rieng" value="rieng" checked="@(f.CachTichDiem == "rieng")" />
+                <label class="form-check-label" for="td-rieng">Mức riêng: 1 điểm cho mỗi</label>
+                <input class="form-control mt-1" name="Form.TichDiemMoiVnd" value="@f.TichDiemMoiVnd" type="number" min="1000" inputmode="numeric" placeholder="VD: 20000" style="max-width:200px" />
+            </div>
+            <div class="form-text">Quán của chủ khác cộng điểm thì quán trả lại chủ trạm tiền tương ứng khi đối soát.</div>
+        </div>
+
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="goimon" name="Form.NhanGoiMonTaiXe" value="true" checked="@f.NhanGoiMonTaiXe" />
+            <input type="hidden" name="Form.NhanGoiMonTaiXe" value="false" />
+            <label class="form-check-label" for="goimon">Nhận đơn khách quét QR gọi món ra xe</label>
+        </div>
+        <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" role="switch" id="hd" name="Form.DangHoatDong" value="true" checked="@f.DangHoatDong" />
+            <input type="hidden" name="Form.DangHoatDong" value="false" />
+            <label class="form-check-label" for="hd">Đang hoạt động</label>
+        </div>
+        <button class="btn btn-primary btn-lg w-100" type="submit">Lưu quán</button>
+    </div>
+</form>

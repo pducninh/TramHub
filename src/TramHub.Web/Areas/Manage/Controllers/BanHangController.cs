@@ -21,8 +21,10 @@ public class CartItemInput
 
 public class PosScreenViewModel
 {
-    public List<Station> Trams { get; set; } = new();
-    public Station? Tram { get; set; }
+    /// <summary>Quầy / quán người này được bán.</summary>
+    public List<PosSeller> Sellers { get; set; } = new();
+    public PosSeller? Seller { get; set; }
+    public bool CoQuyenQuanLyMon { get; set; }
     public List<PosProduct> Menu { get; set; } = new();
     public List<PosOrder> ChoThanhToan { get; set; } = new();
     public int SoDonHomNay { get; set; }
@@ -48,24 +50,28 @@ public class PosOrdersViewModel
 {
     public DateTime Ngay { get; set; }
     public List<PosOrder> Orders { get; set; } = new();
-    public List<Station> Trams { get; set; } = new();
-    public int? StationId { get; set; }
+    public List<PosSeller> Sellers { get; set; } = new();
+    /// <summary>Bộ lọc người bán dạng "trạm-quán" (VD "3-0" quầy trạm 3, "3-7" quán 7); null = tất cả.</summary>
+    public string? Chon { get; set; }
 }
 
-/// <summary>Màn hình bán hàng tại quầy (nhân viên trạm, theo trạm được gán) + đơn khách gọi tại xe.</summary>
-[Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Pos)]
+/// <summary>
+/// Màn hình bán hàng theo người bán (quầy chủ trạm / từng quán tại trạm) + đơn khách gọi tại xe.
+/// Quyền theo <see cref="PosAccess"/>: nhân viên quán CHỈ thấy quán mình.
+/// </summary>
+[Area("Manage"), Authorize(Policy = Policies.BanHang), RequireModule(SourceModule.Pos)]
 public class BanHangController : Controller
 {
     private readonly AppDbContext _db;
-    private readonly StationScope _scope;
     private readonly PosService _pos;
     private readonly OtpService _otp;
     private readonly AuditWriter _audit;
+    private readonly PosAccess _access;
 
-    public BanHangController(AppDbContext db, StationScope scope, PosService pos, OtpService otp, AuditWriter audit)
+    public BanHangController(AppDbContext db, PosAccess access, PosService pos, OtpService otp, AuditWriter audit)
     {
         _db = db;
-        _scope = scope;
+        _access = access;
         _pos = pos;
         _otp = otp;
         _audit = audit;
@@ -73,18 +79,19 @@ public class BanHangController : Controller
 
     private string NguoiThu => User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Nhân viên";
 
-    public async Task<IActionResult> Index(int? tram, CancellationToken ct)
+    public async Task<IActionResult> Index(int? tram, int? quan, CancellationToken ct)
     {
-        var trams = await _scope.StationsAsync();
-        var st = trams.FirstOrDefault(s => s.Id == tram) ?? trams.FirstOrDefault();
-        var vm = new PosScreenViewModel { Trams = trams, Tram = st };
-        if (st != null)
+        var sellers = await _access.SellersAsync(ct);
+        var se = (tram != null ? PosSellers.Find(sellers, tram.Value, quan) : null) ?? sellers.FirstOrDefault();
+        var vm = new PosScreenViewModel { Sellers = sellers, Seller = se, CoQuyenQuanLyMon = await _access.CanManageAsync(ct) };
+        if (se != null)
         {
-            vm.Menu = await PosService.MenuAsync(_db, st.TenantId, st.Id, ct);
+            var tid = _db.CurrentTenantId ?? 0;
+            vm.Menu = await PosService.MenuAsync(_db, tid, se.StationId, se.ShopId, ct);
             vm.ChoThanhToan = await _db.PosOrders.AsNoTracking().Include(o => o.Lines)
-                .Where(o => o.StationId == st.Id && o.TrangThai == PosOrderStatus.ChoThanhToan && o.TaoLuc >= DateTime.Today.AddDays(-1))
+                .Where(o => o.StationId == se.StationId && o.ShopId == se.ShopId && o.TrangThai == PosOrderStatus.ChoThanhToan && o.TaoLuc >= DateTime.Today.AddDays(-1))
                 .OrderBy(o => o.TaoLuc).ToListAsync(ct);
-            var homNay = _db.PosOrders.Where(o => o.StationId == st.Id && o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= DateTime.Today);
+            var homNay = _db.PosOrders.Where(o => o.StationId == se.StationId && o.ShopId == se.ShopId && o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= DateTime.Today);
             vm.SoDonHomNay = await homNay.CountAsync(ct);
             vm.DoanhThuHomNay = await homNay.SumAsync(o => (decimal?)o.TongTien, ct) ?? 0;
         }
@@ -93,25 +100,26 @@ public class BanHangController : Controller
 
     /// <summary>Danh sách đơn chờ (trang tự tải lại để nhân viên thấy đơn khách gọi tại xe).</summary>
     [HttpGet]
-    public async Task<IActionResult> ChoCount(int tram, CancellationToken ct)
+    public async Task<IActionResult> ChoCount(int tram, int? quan, CancellationToken ct)
     {
-        if (!await AllowedAsync(tram)) return Forbid();
-        var n = await _db.PosOrders.CountAsync(o => o.StationId == tram && o.TrangThai == PosOrderStatus.ChoThanhToan
+        if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
+        var n = await _db.PosOrders.CountAsync(o => o.StationId == tram && o.ShopId == quan && o.TrangThai == PosOrderStatus.ChoThanhToan
                                                   && o.TaoLuc >= DateTime.Today.AddDays(-1), ct);
         return Json(new { n });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Tao(int tram, List<CartItemInput>? items, string? ghiChu, CancellationToken ct)
+    public async Task<IActionResult> Tao(int tram, int? quan, List<CartItemInput>? items, string? ghiChu, CancellationToken ct)
     {
-        var st = (await _scope.StationsAsync()).FirstOrDefault(s => s.Id == tram);
+        if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
+        var st = await _db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.Id == tram, ct);
         if (st == null) return Forbid();
         var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
-        var r = await _pos.CreateAsync(_db, st, cart, PosOrderSource.TaiQuay, null, null, ghiChu, ct);
+        var r = await _pos.CreateAsync(_db, st, quan, cart, PosOrderSource.TaiQuay, null, null, ghiChu, ct);
         if (!r.Ok)
         {
             TempData["Error"] = r.Error;
-            return RedirectToAction(nameof(Index), new { tram });
+            return RedirectToAction(nameof(Index), new { tram, quan });
         }
         return RedirectToAction(nameof(ThanhToan), new { id = r.Value!.Id });
     }
@@ -160,7 +168,7 @@ public class BanHangController : Controller
                 TempData["Success"] = $"Đã thu {PosRules.Money(o.TienMat + o.ChuyenKhoan)}"
                     + (o.SoDiemTru > 0 ? $" + {o.SoDiemTru:N0} điểm" : "")
                     + (o.SoDiemCong > 0 ? $". Khách được cộng {o.SoDiemCong:N0} điểm." : ".");
-                return RedirectToAction(nameof(Index), new { tram = o.StationId });
+                return RedirectToAction(nameof(Index), new { tram = o.StationId, quan = o.ShopId });
             }
             error = r.Error;
         }
@@ -184,37 +192,31 @@ public class BanHangController : Controller
         }
         TempData[r.Ok ? "Success" : "Error"] = r.Ok ? $"Đã hủy hóa đơn {order.SoHoaDon}." : r.Error;
         return daThu ? RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") })
-                     : RedirectToAction(nameof(Index), new { tram = order.StationId });
+                     : RedirectToAction(nameof(Index), new { tram = order.StationId, quan = order.ShopId });
     }
 
     [HttpGet]
-    public async Task<IActionResult> DonHang(string? ngay, int? tram, CancellationToken ct)
+    public async Task<IActionResult> DonHang(string? ngay, string? chon, CancellationToken ct)
     {
         var d = DateTime.TryParseExact(ngay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x) ? x : DateTime.Today;
-        var allowed = await _scope.AllowedStationIdsAsync();
-        var q = _db.PosOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Station)
-            .Where(o => o.TaoLuc >= d && o.TaoLuc < d.AddDays(1));
-        if (allowed != null) q = q.Where(o => allowed.Contains(o.StationId));
-        if (tram != null) q = q.Where(o => o.StationId == tram);
-        return View(new PosOrdersViewModel
-        {
-            Ngay = d,
-            StationId = tram,
-            Trams = await _scope.StationsAsync(),
-            Orders = await q.OrderByDescending(o => o.TaoLuc).ToListAsync(ct),
-        });
+        var sellers = await _access.SellersAsync(ct);
+        var orders = await _db.PosOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Station).Include(o => o.Shop)
+            .Where(o => o.TaoLuc >= d && o.TaoLuc < d.AddDays(1))
+            .OrderByDescending(o => o.TaoLuc).ToListAsync(ct);
+        // Chỉ đơn của người bán được phép (nhân viên quán không thấy đơn quán khác / quầy trạm).
+        var allowed = sellers.Select(SellerKey).ToHashSet();
+        orders = orders.Where(o => (_access.LaChuTram || allowed.Contains(SellerKey(o.StationId, o.ShopId)))
+                                   && (chon == null || SellerKey(o.StationId, o.ShopId) == chon)).ToList();
+        return View(new PosOrdersViewModel { Ngay = d, Chon = chon, Sellers = sellers, Orders = orders });
     }
 
-    private async Task<bool> AllowedAsync(int stationId)
-    {
-        var allowed = await _scope.AllowedStationIdsAsync();
-        return allowed == null || allowed.Contains(stationId);
-    }
+    public static string SellerKey(PosSeller s) => SellerKey(s.StationId, s.ShopId);
+    public static string SellerKey(int stationId, int? shopId) => $"{stationId}-{shopId ?? 0}";
 
     private async Task<PosOrder?> LoadAsync(long id, CancellationToken ct)
     {
-        var order = await _db.PosOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Station)
+        var order = await _db.PosOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Station).Include(o => o.Shop)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
-        return order != null && await AllowedAsync(order.StationId) ? order : null;
+        return order != null && (_access.LaChuTram || await _access.FindAsync(order.StationId, order.ShopId, ct) != null) ? order : null;
     }
 }

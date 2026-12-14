@@ -29,10 +29,11 @@ public sealed class PosService
     public static async Task<PosSetting> SettingAsync(AppDbContext db, int tenantId, CancellationToken ct = default) =>
         await db.PosSettings.FirstOrDefaultAsync(s => s.TenantId == tenantId, ct) ?? new PosSetting { TenantId = tenantId };
 
-    /// <summary>Món đang bán ở một trạm.</summary>
-    public static Task<List<PosProduct>> MenuAsync(AppDbContext db, int tenantId, int stationId, CancellationToken ct = default) =>
+    /// <summary>Món đang bán của một người bán: quán <paramref name="shopId"/>, hoặc quầy chủ trạm ở trạm <paramref name="stationId"/> (shopId null).</summary>
+    public static Task<List<PosProduct>> MenuAsync(AppDbContext db, int tenantId, int stationId, int? shopId, CancellationToken ct = default) =>
         db.PosProducts.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.DangBan && (p.StationId == null || p.StationId == stationId))
+            .Where(p => p.TenantId == tenantId && p.DangBan
+                        && (shopId != null ? p.ShopId == shopId : p.ShopId == null && (p.StationId == null || p.StationId == stationId)))
             .OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten)
             .ToListAsync(ct);
 
@@ -49,11 +50,13 @@ public sealed class PosService
         return setting.ChoGoiMonTaiXe ? st : null;
     }
 
-    public async Task<ServiceResult<PosOrder>> CreateAsync(AppDbContext db, Station station, Dictionary<int, int>? cart,
+    public async Task<ServiceResult<PosOrder>> CreateAsync(AppDbContext db, Station station, int? shopId, Dictionary<int, int>? cart,
         PosOrderSource nguon, string? viTri, string? phone, string? ghiChu, CancellationToken ct = default)
     {
         if (cart == null) return ServiceResult<PosOrder>.Fail("Chưa chọn món nào.");
-        var products = await MenuAsync(db, station.TenantId, station.Id, ct);
+        if (shopId != null && !await db.PosShops.AnyAsync(s => s.Id == shopId && s.StationId == station.Id && s.TenantId == station.TenantId && s.DangHoatDong, ct))
+            return ServiceResult<PosOrder>.Fail("Quán này đang tạm nghỉ.");
+        var products = await MenuAsync(db, station.TenantId, station.Id, shopId, ct);
         var byId = products.ToDictionary(p => p.Id);
         if (cart.Keys.Any(id => !byId.ContainsKey(id)))
             return ServiceResult<PosOrder>.Fail("Có món vừa ngừng bán. Vui lòng chọn lại.");
@@ -63,6 +66,7 @@ public sealed class PosService
         {
             TenantId = station.TenantId,
             StationId = station.Id,
+            ShopId = shopId,
             SoHoaDon = await NewNumberAsync(db, now, ct),
             Nguon = nguon,
             ViTri = Cut(viTri, 50),
@@ -97,6 +101,8 @@ public sealed class PosService
 
         var setting = await SettingAsync(db, order.TenantId, ct);
         var pay = PosRules.Split(order.TongTien, soDiem, setting.GiaTriMotDiemVnd);
+        var shop = order.ShopId is int sid ? await db.PosShops.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid, ct) : null;
+        var earnRate = PosShopRules.EarnRate(shop, setting);
         if (pay.SoDiem > 0 && verifiedCustomerId == null)
             return ServiceResult<PosOrder>.Fail("Muốn trừ điểm, khách cần đọc mã OTP nhận qua Zalo.");
 
@@ -105,7 +111,7 @@ public sealed class PosService
         else if (TextNormalizer.Phone(phone) is { } p)
         {
             customer = await db.Customers.FirstOrDefaultAsync(c => c.SoDienThoai == p, ct);
-            if (customer == null && PosRules.EarnPoints(pay.TienConLai, setting.TichDiemMoiVnd) > 0)
+            if (customer == null && PosRules.EarnPoints(pay.TienConLai, earnRate) > 0)
             {
                 customer = new Customer { SoDienThoai = p };
                 db.Customers.Add(customer);
@@ -132,7 +138,7 @@ public sealed class PosService
         order.NguoiThu = Cut(nguoiThu, 150);
         await db.SaveChangesAsync(ct);
 
-        var earn = PosRules.EarnPoints(pay.TienConLai, setting.TichDiemMoiVnd);
+        var earn = PosRules.EarnPoints(pay.TienConLai, earnRate);
         if (customer != null && earn > 0)
         {
             var r = await _wallet.EarnAsync(customer.Id, order.TenantId, earn, SourceModule.Pos, order.SoHoaDon,
@@ -146,7 +152,7 @@ public sealed class PosService
         }
         TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, order.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.BanHang, new
         {
-            soHoaDon = order.SoHoaDon, tramId = order.StationId, tongTien = order.TongTien, tienMat = order.TienMat, chuyenKhoan = order.ChuyenKhoan,
+            soHoaDon = order.SoHoaDon, tramId = order.StationId, quanId = order.ShopId, tongTien = order.TongTien, tienMat = order.TienMat, chuyenKhoan = order.ChuyenKhoan,
             soDiemTru = order.SoDiemTru, soDiemCong = order.SoDiemCong, khachId = order.CustomerId,
             mon = order.Lines.Select(l => new { ten = l.TenMon, donGia = l.DonGia, soLuong = l.SoLuong }),
         });

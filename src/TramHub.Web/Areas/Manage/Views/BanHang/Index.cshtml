@@ -3,30 +3,30 @@
 @model PosScreenViewModel
 @{
     ViewData["Title"] = "Bán hàng";
-    var st = Model.Tram;
+    var se = Model.Seller;
+    var nhieuTram = Model.Sellers.Select(s => s.StationId).Distinct().Count() > 1;
+    string Nhan(TramHub.Infrastructure.Pos.PosSeller s) => nhieuTram ? $"{s.Ten} · {s.TenTram}" : s.Ten;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 mb-0"><i class="bi bi-cup-hot"></i> Bán hàng</h1>
-    <div class="d-flex gap-2">
-        @if (Model.Trams.Count > 1)
+    <h1 class="h4 mb-0"><i class="bi @(se?.Icon ?? "bi-cup-hot")"></i> @(se == null ? "Bán hàng" : Nhan(se))</h1>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.Sellers.Count > 1)
         {
-            <form method="get" class="m-0">
-                <select name="tram" class="form-select" onchange="this.form.submit()" aria-label="Chọn trạm">
-                    @foreach (var t in Model.Trams)
-                    {
-                        <option value="@t.Id" selected="@(t.Id == st?.Id)">@t.TenTram</option>
-                    }
-                </select>
-            </form>
+            <select class="form-select" onchange="location.href=this.value" aria-label="Chọn quầy / quán">
+                @foreach (var s in Model.Sellers)
+                {
+                    <option value="@Url.Action("Index", new { tram = s.StationId, quan = s.ShopId })" selected="@(s == se)">@Nhan(s)</option>
+                }
+            </select>
         }
-        <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-tram="@st?.Id"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
+        <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-chon="@(se == null ? null : BanHangController.SellerKey(se))"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
     </div>
 </div>
 
-@if (st == null)
+@if (se == null)
 {
-    <div class="alert alert-info">Bạn chưa được gán trạm nào.</div>
+    <div class="alert alert-info">Bạn chưa được gán quầy / quán nào. Liên hệ chủ trạm để được gán.</div>
     return;
 }
 
@@ -35,7 +35,7 @@
     <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Doanh thu hôm nay</div><div class="fw-bold text-success">@PosRules.Money(Model.DoanhThuHomNay)</div></div></div></div>
 </div>
 
-<div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = st.Id })" data-n="@Model.ChoThanhToan.Count">
+<div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = se.StationId, quan = se.ShopId })" data-n="@Model.ChoThanhToan.Count">
     @if (Model.ChoThanhToan.Count > 0)
     {
         <h2 class="h6 text-secondary">Đơn chờ thu tiền (@Model.ChoThanhToan.Count)</h2>
@@ -63,7 +63,11 @@
 
 @if (Model.Menu.Count == 0)
 {
-    <div class="alert alert-warning">Chưa có món nào để bán. Chủ đầu tư thêm món ở mục <strong>Món bán</strong>.</div>
+    <div class="alert alert-warning">
+        Chưa có món nào để bán ở @se.Ten.
+        @if (Model.CoQuyenQuanLyMon) { <a asp-controller="MonBan" asp-action="Index" asp-route-ban="@(se.ShopId is int q ? "q" + q : "t" + se.StationId)">Thêm món ngay</a> }
+        else { <span>Nhờ chủ trạm / quản lý quán thêm món ở mục <strong>Thực đơn</strong>.</span> }
+    </div>
     return;
 }
 
@@ -86,7 +90,8 @@
 </div>
 
 <form asp-action="Tao" method="post" id="pos-cart" class="fixed-bottom bg-white border-top shadow p-2 d-none" data-loading="Đang tạo đơn...">
-    <input type="hidden" name="tram" value="@st.Id" />
+    <input type="hidden" name="tram" value="@se.StationId" />
+    <input type="hidden" name="quan" value="@se.ShopId" />
     <div id="pos-inputs"></div>
     <div class="container d-flex align-items-center gap-2">
         <button type="button" class="btn btn-outline-secondary btn-lg" id="pos-clear" aria-label="Xóa giỏ"><i class="bi bi-x-lg"></i></button>

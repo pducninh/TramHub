@@ -73,11 +73,13 @@ builder.Services.AddAuthorization(o =>
     o.AddPolicy(Policies.SuperAdmin, p => p.RequireRole(Roles.SuperAdmin));
     o.AddPolicy(Policies.ChuDauTu, p => p.RequireRole(Roles.ChuDauTu).RequireClaim(AppClaims.TenantId));
     o.AddPolicy(Policies.NhanVienTram, p => p.RequireRole(Roles.ChuDauTu, Roles.NhanVien).RequireClaim(AppClaims.TenantId));
+    o.AddPolicy(Policies.BanHang, p => p.RequireRole(Roles.ChuDauTu, Roles.NhanVien, Roles.NhanVienQuan).RequireClaim(AppClaims.TenantId));
     // Trang nào không khai báo quyền thì mặc định phải đăng nhập.
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 });
 
 builder.Services.AddScoped<StationScope>();
+builder.Services.AddScoped<PosAccess>();
 builder.Services.AddScoped<ModuleAccess>();
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<BillingNotifier>();

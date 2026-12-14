@@ -44,6 +44,8 @@ public class HomeController : Controller
     {
         if (User.IsInRole(Roles.SuperAdmin))
             return RedirectToAction("Index", "TongQuan", new { area = "Platform" });
+        if (User.IsInRole(Roles.NhanVienQuan) && !User.IsInRole(Roles.NhanVien) && !User.IsInRole(Roles.ChuDauTu))
+            return RedirectToAction("Index", "BanHang", new { area = "Manage" });
         if (User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien))
             return RedirectToAction("Index", "Home", new { area = "Manage" });
         return Redirect("~/");

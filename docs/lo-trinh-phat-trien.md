@@ -304,7 +304,8 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
 - **8 — đang làm (bắt đầu 14/12/2026)**
   - API mở + webhook `/Manage/TichHop` (chủ đầu tư, gói có tính năng "API mở & webhook" — gói Chuỗi): tối đa 10 khóa API (chỉ hiện một lần, lưu băm, thu hồi có hiệu lực ngay), API chỉ đọc `/api/v1` (trạm, phiên sạc, khách & điểm, hóa đơn bán hàng; 120 lượt / phút / khóa).
   - Webhook tối đa 5 địa chỉ https: cộng điểm, đổi quà, thu tiền bán hàng, báo sự cố; ký HMAC-SHA256, gửi lại 5 lần (1 phút → 12 giờ), lỗi 50 lần liên tiếp tự tắt; chặn địa chỉ mạng nội bộ cả lúc lưu lẫn lúc kết nối; nhật ký giữ 30 ngày. Migration `TichHop`, kịch bản `docs/sql/2026-12-14-TichHop.sql`.
-  - **Tiếp theo:** báo cáo hợp nhất cho chuỗi. **Cần chủ sản phẩm chốt hạ tầng (VPS, tên miền phụ) trước:** OCPP 1.6J, trạng thái trụ thời gian thực, MQTT rửa xe, nhãn trắng.
+  - Báo cáo hợp nhất `/Manage/BaoCaoChuoi` (gói Chuyên nghiệp trở lên): mọi trạm trên một trang — sạc, dịch vụ, thu chi, lãi lỗ, tỷ lệ tích điểm, quà đã dùng, sự cố, đánh giá — kỳ 1/3/6/12 tháng, so kỳ trước, gom theo tỉnh, danh sách trạm cần chú ý (lỗ, doanh thu giảm ≥ 20%, chưa nhập Excel, ít khách tích điểm, sự cố chưa xong, đánh giá thấp), tải Excel 2 trang tính.
+  - **Cần chủ sản phẩm chốt hạ tầng (VPS, tên miền phụ) trước:** OCPP 1.6J, trạng thái trụ thời gian thực, MQTT rửa xe, nhãn trắng.
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

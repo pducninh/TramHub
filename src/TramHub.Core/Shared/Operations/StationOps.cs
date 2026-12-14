@@ -82,7 +82,7 @@ public static class CashCategories
 }
 
 /// <summary>Lãi lỗ một kỳ: doanh thu sạc (Excel) + thu khác − chi.</summary>
-public sealed record ProfitLine(string Ten, decimal DoanhThuSac, decimal ThuKhac, decimal Chi, decimal DoanhThuDichVu = 0)
+public sealed record ProfitLine(string Ten, decimal DoanhThuSac, decimal ThuKhac, decimal Chi, decimal DoanhThuDichVu = 0, int? StationId = null)
 {
     public decimal TongThu => DoanhThuSac + DoanhThuDichVu + ThuKhac;
     public decimal LaiLo => TongThu - Chi;
@@ -111,7 +111,7 @@ public static class ProfitRules
             doanhThuSac.GetValueOrDefault(s.Key),
             list.Where(e => e.StationId == s.Key && e.Loai == CashKind.Thu).Sum(e => e.SoTien) + Math.Round(thuChung / n, 0),
             list.Where(e => e.StationId == s.Key && e.Loai == CashKind.Chi).Sum(e => e.SoTien) + Math.Round(chiChung / n, 0),
-            doanhThuDichVu?.GetValueOrDefault(s.Key) ?? 0))
+            doanhThuDichVu?.GetValueOrDefault(s.Key) ?? 0, s.Key))
             .OrderByDescending(r => r.LaiLo)
             .ToList();
 

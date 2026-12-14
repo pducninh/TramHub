@@ -56,6 +56,30 @@
 }
 <p class="small text-secondary">Điểm của mỗi chủ trạm chỉ đổi được quà của chủ trạm đó. Điểm có hạn 12 tháng kể từ ngày được cộng.</p>
 
+@if (Model.LinkGioiThieu != null)
+{
+    <div class="card shadow-sm mb-3" id="gioi-thieu">
+        <div class="card-body">
+            <div class="fw-semibold mb-1"><i class="bi bi-people text-success"></i> Giới thiệu bạn bè</div>
+            <div class="small text-secondary mb-2">Bạn bè gửi phiếu sạc đầu tiên qua link của bạn → cả hai cùng được thưởng điểm (ở trạm có chương trình). Mã của bạn: <strong>@Model.MaGioiThieu</strong>@(Model.SoBanDaGioiThieu > 0 ? $" · đã giới thiệu {Model.SoBanDaGioiThieu} bạn" : "")</div>
+            <div class="input-group">
+                <input class="form-control" id="gt-link" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
+                <button class="btn btn-success" type="button" id="gt-share" style="min-height:44px"><i class="bi bi-share"></i> Gửi</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById('gt-share').addEventListener('click', async () => {
+            const url = document.getElementById('gt-link').value;
+            try {
+                if (navigator.share) { await navigator.share({ title: 'Tích điểm sạc xe', url }); return; }
+                await navigator.clipboard.writeText(url);
+                document.getElementById('gt-share').innerHTML = '<i class="bi bi-check2"></i> Đã chép';
+            } catch { }
+        });
+    </script>
+}
+
 <div class="card shadow-sm mb-3" id="xe">
     <div class="card-body">
         <div class="fw-semibold mb-1"><i class="bi bi-car-front text-success"></i> Xe của tôi</div>

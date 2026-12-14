@@ -1,0 +1,41 @@
+@model TramHub.Core.Shared.StationReview
+@{
+    TramHub.Core.Shared.Station tram = ViewBag.Tram;
+    ViewData["Title"] = "Đánh giá " + tram.TenTram;
+    Layout = "_LayoutKhach";
+}
+
+<h1 class="h5 mb-1"><i class="bi bi-star"></i> Đánh giá trạm</h1>
+<p class="text-secondary small mb-3">@tram.TenTram</p>
+
+<form method="post" asp-action="DanhGia" asp-route-tram="@tram.MaTram" data-loading="Đang gửi...">
+    <div class="mb-3">
+        <div class="form-label">Bạn chấm mấy sao?</div>
+        <div class="d-flex gap-1 fs-1" role="radiogroup" aria-label="Số sao">
+            @for (var i = 1; i <= 5; i++)
+            {
+                <input type="radio" class="btn-check" name="soSao" id="s@(i)" value="@i" checked="@(Model.SoSao == i)" />
+                <label class="btn btn-link text-warning p-0 star" for="s@(i)" data-v="@i" aria-label="@i sao" style="min-width:44px;min-height:44px">★</label>
+            }
+        </div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="nx">Nhận xét <span class="text-secondary small">(không bắt buộc)</span></label>
+        <textarea class="form-control form-control-lg" id="nx" name="nhanXet" rows="4" maxlength="500" placeholder="Trụ sạc, chỗ đỗ, café, nhân viên…">@Model.NhanXet</textarea>
+    </div>
+    <button class="btn btn-success btn-lg w-100" type="submit">Gửi đánh giá</button>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const stars = document.querySelectorAll('.star');
+    function paint() {
+        const v = +(document.querySelector('input[name=soSao]:checked')?.value || 0);
+        stars.forEach(s => s.style.opacity = +s.dataset.v <= v ? 1 : .25);
+    }
+    document.querySelectorAll('input[name=soSao]').forEach(i => i.addEventListener('change', paint));
+    paint();
+})();
+</script>
+}

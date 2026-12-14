@@ -33,7 +33,12 @@ public class TramCongKhaiViewModel
     public IReadOnlyList<StationHit> GanDo { get; init; } = [];
     /// <summary>Khung giờ tính điểm đang bật áp cho trạm này (chung chủ đầu tư hoặc riêng trạm).</summary>
     public IReadOnlyList<PointRateRule> KhungGio { get; init; } = [];
+    public IReadOnlyList<PublicReview> DanhGia { get; init; } = [];
+    public double DiemTrungBinh { get; init; }
+    public int SoDanhGia { get; init; }
 }
+
+public sealed record PublicReview(string Ten, int SoSao, string? NhanXet, DateTime Ngay, string? PhanHoi);
 
 /// <summary>Bản ghi trạm trả cho bản đồ / ô tìm kiếm (JSON). Chỉ thông tin công khai.</summary>
 public sealed record StationJson(

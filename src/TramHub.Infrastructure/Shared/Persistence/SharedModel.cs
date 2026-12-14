@@ -108,6 +108,9 @@ internal sealed class SharedModel :
         e.Property(x => x.MatKhauHash).HasMaxLength(200);
         e.Property(x => x.KichHoatTokenHash).HasMaxLength(64).IsUnicode(false);
         e.Property(x => x.BaoMatStamp).HasMaxLength(32).IsUnicode(false);
+        e.Property(x => x.MaGioiThieu).HasMaxLength(10).IsUnicode(false);
+        e.HasIndex(x => x.MaGioiThieu).IsUnique().HasFilter("[MaGioiThieu] IS NOT NULL");
+        e.HasIndex(x => new { x.GioiThieuBoiId, x.ThuongGioiThieuLuc });
         e.Ignore(x => x.DaKichHoat);
     }
 

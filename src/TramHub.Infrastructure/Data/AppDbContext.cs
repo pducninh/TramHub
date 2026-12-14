@@ -54,6 +54,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<CashEntry> CashEntries => Set<CashEntry>();
+    public DbSet<StationReview> StationReviews => Set<StationReview>();
     public DbSet<PosProduct> PosProducts => Set<PosProduct>();
     public DbSet<PosOrder> PosOrders => Set<PosOrder>();
     public DbSet<PosOrderLine> PosOrderLines => Set<PosOrderLine>();

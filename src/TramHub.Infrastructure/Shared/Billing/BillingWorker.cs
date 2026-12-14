@@ -62,6 +62,8 @@ internal sealed class BillingWorker : BackgroundService
                 var now = clock.GetLocalNow().DateTime;
                 await DailyJob.RunOnceAsync(db, "diem-het-han", now,
                     async () => $"Trừ điểm hết hạn {await Wallet.PointExpiry.RunAsync(db, now, stoppingToken)} ví", stoppingToken);
+                await DailyJob.RunOnceAsync(db, "thuong-gioi-thieu", now,
+                    async () => $"Thưởng giới thiệu {await Wallet.Referrals.RunAsync(db, now, stoppingToken)} cặp", stoppingToken);
                 if (now.Hour is >= 9 and < 21)
                 {
                     var email = sp.GetRequiredService<Email.EmailQueue>();

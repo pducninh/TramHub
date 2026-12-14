@@ -109,6 +109,9 @@ public class KichHoatViewModel
 
 public class ViKhachViewModel
 {
+    public string? MaGioiThieu { get; set; }
+    public string? LinkGioiThieu { get; set; }
+    public int SoBanDaGioiThieu { get; set; }
     public string SoDienThoai { get; set; } = string.Empty;
     public string? HoTen { get; set; }
     public List<WalletInfo> Vi { get; set; } = new();

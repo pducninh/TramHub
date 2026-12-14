@@ -23,6 +23,9 @@ public sealed record ClaimSubmission
     public bool KhachSuaTay { get; init; }
     public int? StationIdFromLink { get; init; }
 
+    /// <summary>Mã giới thiệu bạn bè (chỉ dùng khi tạo khách mới).</summary>
+    public string? MaGioiThieu { get; init; }
+
     /// <summary>Chỉ nhận trạm của chủ đầu tư này (phiếu gửi qua Zalo OA riêng của chủ đầu tư).</summary>
     public int? TenantScope { get; init; }
     public required string TempImagePath { get; init; }
@@ -196,6 +199,7 @@ public sealed class ClaimService
         if (customer == null)
         {
             customer = new Customer { SoDienThoai = s.Phone, HoTen = Clean(s.HoTen) };
+            customer.GioiThieuBoiId = await Referrals.FindReferrerAsync(db, s.MaGioiThieu, ct);
             db.Customers.Add(customer);
         }
         else

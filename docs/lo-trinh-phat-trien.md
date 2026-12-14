@@ -294,7 +294,9 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
   - Thanh toán hỗn hợp điểm + tiền trên 1 hóa đơn; trừ điểm phải có OTP Zalo của khách; cộng điểm khi mua (mặc định 20.000 đ = 1 điểm); hủy trong ngày tự hoàn điểm.
   - Gọi món tại xe: in QR từng trạm → khách quét, chọn món, ghi số trụ → nhân viên thấy đơn ngay, mang ra và thu tiền.
   - Migration `BanHang`, kịch bản SQL `docs/sql/2026-12-14-BanHang.sql`.
-  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), chiến dịch Zalo, khách giới thiệu khách, đối tác đổi điểm, đánh giá trạm, chương trình đại lý; doanh thu POS chưa đưa vào sổ lãi/lỗ.
+  - Khách giới thiệu khách: link `/TichDiem?gt=MÃ` trong ví khách; bạn mới được cộng điểm lần đầu ở trạm có chương trình → cả hai cùng nhận điểm (chủ đầu tư chọn 10–100 điểm ở trang Quà).
+  - Đánh giá trạm 1–5 sao: chỉ khách đã sạc (phiếu xác nhận) hoặc đã mua hàng ở trạm; hiện trên trang trạm công khai (điểm trung bình từ 3 đánh giá); chủ đầu tư trả lời / ẩn ở `/Manage/DanhGia`. Migration `TangTruong`, kịch bản `docs/sql/2026-12-14-TangTruong.sql`.
+  - **Còn lại của GĐ 7:** hóa đơn điện tử máy tính tiền (cần nhà cung cấp HĐĐT), chiến dịch Zalo, đối tác đổi điểm, chương trình đại lý; doanh thu POS chưa đưa vào sổ lãi/lỗ; liên kết giới thiệu chưa nhận qua Zalo OA (chỉ web).
 
 ### 6.1 Chỉ số theo dõi (hiện trên bảng điều khiển Super Admin từ 5A)
 

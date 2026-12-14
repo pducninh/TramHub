@@ -27,9 +27,10 @@ public class KhachController : Controller
     private readonly ZaloLinkService _zaloLinks;
     private readonly ZaloOtpDelivery _otpDelivery;
     private readonly OtpService _otp;
+    private readonly SiteOptions _site;
 
     public KhachController(CustomerAccountService accounts, RedemptionService redeem, SystemDbFactory dbf, StorageOptions storage,
-        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp)
+        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp, SiteOptions site)
     {
         _accounts = accounts;
         _redeem = redeem;
@@ -38,6 +39,7 @@ public class KhachController : Controller
         _zaloLinks = zaloLinks;
         _otpDelivery = otpDelivery;
         _otp = otp;
+        _site = site;
     }
 
     private int Me => CustomerAuth.CustomerId(User) ?? throw new InvalidOperationException("Chưa đăng nhập.");
@@ -171,7 +173,59 @@ public class KhachController : Controller
         vm.ZaloDaLienKet = await _zaloLinks.LinkedOaNamesAsync(Me, null);
         vm.MaLienKetZalo = TempData["MaLienKetZalo"] as string;
         vm.Xe = await CustomerVehicles.ListAsync(db, Me);
+        vm.MaGioiThieu = await TramHub.Infrastructure.Shared.Wallet.Referrals.EnsureCodeAsync(db, Me);
+        vm.LinkGioiThieu = _site.Url("/TichDiem?gt=" + vm.MaGioiThieu);
+        vm.SoBanDaGioiThieu = await db.Customers.CountAsync(x => x.GioiThieuBoiId == Me);
         return View(vm);
+    }
+
+    // ---------------- Đánh giá trạm ----------------
+
+    /// <summary>Khách chỉ đánh giá trạm đã sạc (phiếu được xác nhận) hoặc đã mua hàng ở đó.</summary>
+    private static async Task<Station?> ReviewableStationAsync(AppDbContext db, string? maTram, int me, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(maTram)) return null;
+        var st = await db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.MaTram == maTram.Trim().ToUpper() && s.DangHoatDong, ct);
+        if (st == null) return null;
+        var daDung = await db.PointClaims.AnyAsync(c => c.CustomerId == me && c.StationId == st.Id && c.TrangThai == ClaimStatus.DaXacNhan, ct)
+                     || await db.PosOrders.AnyAsync(o => o.CustomerId == me && o.StationId == st.Id && o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan, ct);
+        return daDung ? st : null;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> DanhGia(string? tram, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var st = await ReviewableStationAsync(db, tram, Me, ct);
+        if (st == null)
+        {
+            TempData["Error"] = "Bạn chỉ đánh giá được trạm mình đã sạc (phiếu tích điểm đã được xác nhận) hoặc đã mua hàng.";
+            return RedirectToAction(nameof(Index));
+        }
+        var old = await db.StationReviews.AsNoTracking().FirstOrDefaultAsync(r => r.StationId == st.Id && r.CustomerId == Me, ct);
+        ViewBag.Tram = st;
+        return View(old ?? new StationReview { StationId = st.Id, SoSao = 5 });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> DanhGia(string? tram, int soSao, string? nhanXet, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var st = await ReviewableStationAsync(db, tram, Me, ct);
+        if (st == null || !ReviewRules.ValidStars(soSao)) return RedirectToAction(nameof(Index));
+        var r = await db.StationReviews.FirstOrDefaultAsync(x => x.StationId == st.Id && x.CustomerId == Me, ct);
+        if (r == null)
+        {
+            r = new StationReview { TenantId = st.TenantId, StationId = st.Id, CustomerId = Me };
+            db.StationReviews.Add(r);
+        }
+        else r.SuaLuc = DateTime.Now;
+        r.SoSao = soSao;
+        var text = nhanXet?.Trim();
+        r.NhanXet = string.IsNullOrEmpty(text) ? null : text.Length > ReviewRules.MaxNhanXet ? text[..ReviewRules.MaxNhanXet] : text;
+        await db.SaveChangesAsync(ct);
+        TempData["Success"] = "Cảm ơn bạn đã đánh giá!";
+        return Redirect("/tram/" + Uri.EscapeDataString(st.MaTram) + "#danh-gia");
     }
 
     // ---------------- Xe của tôi ----------------

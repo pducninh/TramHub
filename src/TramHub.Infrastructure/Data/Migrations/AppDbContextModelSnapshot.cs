@@ -2325,6 +2325,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<bool>("DangHoatDong")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("GioiThieuBoiId")
+                        .HasColumnType("int");
+
                     b.Property<string>("HoTen")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -2343,6 +2346,11 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<string>("MaGioiThieu")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
                     b.Property<string>("MatKhauHash")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -2359,10 +2367,19 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("SoLanSaiMatKhau")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ThuongGioiThieuLuc")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("MaGioiThieu")
+                        .IsUnique()
+                        .HasFilter("[MaGioiThieu] IS NOT NULL");
 
                     b.HasIndex("SoDienThoai")
                         .IsUnique();
+
+                    b.HasIndex("GioiThieuBoiId", "ThuongGioiThieuLuc");
 
                     b.ToTable("Customers");
                 });
@@ -2900,6 +2917,56 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.ToTable("StationPhotos");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Shared.StationReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("An")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NhanXet")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PhanHoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("PhanHoiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SoSao")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SuaLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId", "CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("StationReviews");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -2991,6 +3058,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ThuongGioiThieuDiem")
+                        .HasColumnType("int");
 
                     b.Property<bool>("TuDangKy")
                         .HasColumnType("bit");
@@ -3599,6 +3669,17 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .WithMany("Anh")
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.StationReview", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Station");

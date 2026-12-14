@@ -144,6 +144,32 @@
                         </div>
                     }
                 }
+                <h2 class="h6 fw-semibold mt-4" id="danh-gia">Đánh giá
+                    @if (Model.DiemTrungBinh > 0)
+                    {
+                        <span class="text-warning ms-1"><i class="bi bi-star-fill"></i> @Model.DiemTrungBinh.ToString("0.0")</span>
+                        <span class="small text-secondary fw-normal">(@Model.SoDanhGia đánh giá)</span>
+                    }
+                </h2>
+                @if (Model.DanhGia.Count == 0)
+                {
+                    <div class="small text-secondary mb-2">Chưa có đánh giá. Bạn đã sạc ở đây? Hãy là người đầu tiên.</div>
+                }
+                <div class="list-group mb-2">
+                    @foreach (var r in Model.DanhGia)
+                    {
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-semibold">@r.Ten</span>
+                                <span class="text-warning" aria-label="@r.SoSao sao">@(new string('★', r.SoSao))<span class="text-secondary opacity-50">@(new string('★', 5 - r.SoSao))</span></span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(r.NhanXet)) { <div class="small">@r.NhanXet</div> }
+                            <div class="small text-secondary">@r.Ngay.ToString("dd/MM/yyyy")</div>
+                            @if (!string.IsNullOrWhiteSpace(r.PhanHoi)) { <div class="small border-start border-3 ps-2 mt-1"><strong>Chủ trạm:</strong> @r.PhanHoi</div> }
+                        </div>
+                    }
+                </div>
+                <a class="btn btn-outline-warning mb-3" href="/Khach/DanhGia?tram=@Uri.EscapeDataString(s.MaTram)"><i class="bi bi-star"></i> Viết đánh giá</a>
             </div>
 
             <div class="col-12 col-lg-5">

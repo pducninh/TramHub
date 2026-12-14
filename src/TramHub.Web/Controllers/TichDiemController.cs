@@ -26,6 +26,7 @@ namespace TramHub.Web.Controllers;
 public class TichDiemController : Controller
 {
     private const long MaxImageBytes = 8 * 1024 * 1024;
+    public const string GioiThieuCookie = "TramHub_GioiThieu";
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
     private readonly ClaimService _claims;
@@ -47,8 +48,14 @@ public class TichDiemController : Controller
     }
 
     [HttpGet("/TichDiem"), HttpGet("/t/{maTram}")]
-    public async Task<IActionResult> Index(string? maTram)
+    public async Task<IActionResult> Index(string? maTram, string? gt)
     {
+        // Link giới thiệu bạn bè (?gt=MÃ): nhớ 30 ngày, dùng khi khách tạo tài khoản bằng phiếu đầu tiên.
+        if (ReferralRules.Normalize(gt) is { } ma)
+            Response.Cookies.Append(GioiThieuCookie, ma, new CookieOptions
+            {
+                MaxAge = TimeSpan.FromDays(30), HttpOnly = true, IsEssential = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps,
+            });
         var vm = new GuiPhieuViewModel();
         if (!string.IsNullOrWhiteSpace(maTram))
         {
@@ -220,6 +227,7 @@ public class TichDiemController : Controller
             Receipt = edited,
             KhachSuaTay = suaTay,
             StationIdFromLink = draft.StationId,
+            MaGioiThieu = Request.Cookies[GioiThieuCookie],
             TenantScope = draft.TenantScope,
             TempImagePath = temp,
             ImageSha256 = draft.Sha256,

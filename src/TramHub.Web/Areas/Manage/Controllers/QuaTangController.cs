@@ -28,6 +28,7 @@ public class QuaTangController : Controller
             .Select(g => new { g.Key, DaDoi = g.Count(r => r.TrangThai != RedemptionStatus.Huy), DaDung = g.Count(r => r.TrangThai == RedemptionStatus.DaDung) })
             .ToDictionaryAsync(x => x.Key);
         ViewBag.HanDiemThang = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.HanDiemThang).FirstOrDefaultAsync();
+        ViewBag.ThuongGioiThieu = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.ThuongGioiThieuDiem).FirstOrDefaultAsync();
         var list = await _db.Rewards.AsNoTracking().OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync();
         return View(list.Select(r => new RewardListItem
         {
@@ -47,6 +48,19 @@ public class QuaTangController : Controller
         _audit.Add("Đổi hạn điểm", thang == null ? "Không hết hạn" : $"{thang} tháng");
         await _db.SaveChangesAsync();
         TempData["Success"] = thang == null ? "Điểm của khách không hết hạn." : $"Điểm hết hạn sau {thang} tháng kể từ ngày cộng.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Khách giới thiệu khách: điểm thưởng cho mỗi bên (null = tắt).</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> ThuongGioiThieu(int? diem)
+    {
+        if (diem != null && !TramHub.Core.Shared.ReferralRules.MucThuong.Contains(diem.Value)) return BadRequest();
+        var t = await _db.Tenants.FirstAsync(x => x.Id == _db.CurrentTenantId);
+        t.ThuongGioiThieuDiem = diem;
+        _audit.Add("Đổi thưởng giới thiệu bạn bè", diem == null ? "Tắt" : $"{diem} điểm mỗi bên");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = diem == null ? "Đã tắt thưởng giới thiệu." : $"Khách giới thiệu bạn sạc lần đầu: mỗi bên được {diem} điểm.";
         return RedirectToAction(nameof(Index));
     }
 

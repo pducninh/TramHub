@@ -1,3 +1,4 @@
+using TramHub.Core.Shared;
 using TramHub.Core.Shared.Discovery;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
@@ -82,7 +83,21 @@ public class TimTramController : Controller
                 .OrderBy(r => r.TuGio)
                 .ToListAsync(ct);
         }
-        return View(new TramCongKhaiViewModel { Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio });
+        await using var rdb = _dbf.Create();
+        var stars = await rdb.StationReviews.AsNoTracking().Where(r => r.StationId == st.Id).Select(r => r.SoSao).ToListAsync(ct);
+        var (tb, sl) = ReviewRules.Summary(stars);
+        var reviews = (await rdb.StationReviews.AsNoTracking().Where(r => r.StationId == st.Id && !r.An)
+                .OrderByDescending(r => r.SuaLuc ?? r.TaoLuc).Take(10)
+                .Join(rdb.Customers, r => r.CustomerId, c => c.Id, (r, c) => new { r, c.HoTen, c.SoDienThoai })
+                .ToListAsync(ct))
+            .Select(x => new PublicReview(ReviewRules.PublicName(x.HoTen, x.SoDienThoai), x.r.SoSao, x.r.NhanXet, x.r.SuaLuc ?? x.r.TaoLuc, x.r.PhanHoi))
+            .OrderByDescending(x => x.Ngay)
+            .ToList();
+        return View(new TramCongKhaiViewModel
+        {
+            Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio,
+            DanhGia = reviews, DiemTrungBinh = sl >= ReviewRules.ToiThieuDeHien ? tb : 0, SoDanhGia = sl,
+        });
     }
 
     private static StationSearchQuery BuildQuery(string? q, string? tinh, StationService? dv, int ti,

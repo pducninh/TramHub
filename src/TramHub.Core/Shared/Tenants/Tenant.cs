@@ -52,6 +52,9 @@ public class Tenant
     /// <summary>Điểm hết hạn sau bao nhiêu tháng kể từ lúc cộng (null = không hết hạn). Chủ đầu tư tự bật.</summary>
     public int? HanDiemThang { get; set; }
 
+    /// <summary>Khách giới thiệu khách: số điểm thưởng CHO MỖI BÊN khi bạn được giới thiệu sạc lần đầu ở chủ đầu tư này (null/0 = tắt).</summary>
+    public int? ThuongGioiThieuDiem { get; set; }
+
     public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }

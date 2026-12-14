@@ -5,7 +5,8 @@
     ViewData["Title"] = "Thu tiền " + Model.Order.SoHoaDon;
     var o = Model.Order;
     var s = Model.Setting;
-    var diemToiDa = (int)Math.Ceiling(o.TongTien / Math.Max(1, s.GiaTriMotDiemVnd));
+    var diemToiDa = PosShopRules.MaxPoints(o.Shop, o.TongTien, s.GiaTriMotDiemVnd);
+    var mucCong = PosShopRules.EarnRate(o.Shop, s);
 }
 
 <div class="mx-auto" style="max-width: 520px">
@@ -36,16 +37,23 @@
                 <div class="mb-3">
                     <label class="form-label" for="sdt">SĐT khách <span class="text-secondary small">(để cộng điểm — không bắt buộc)</span></label>
                     <input class="form-control form-control-lg" id="sdt" name="SoDienThoai" value="@Model.Form.SoDienThoai" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" />
-                    @if (s.TichDiemMoiVnd > 0)
+                    @if (mucCong > 0)
                     {
-                        <div class="form-text">Cứ @PosRules.Money(s.TichDiemMoiVnd) trả bằng tiền được 1 điểm.</div>
+                        <div class="form-text">Cứ @PosRules.Money(mucCong) trả bằng tiền được 1 điểm.</div>
                     }
                 </div>
 
+                @if (diemToiDa > 0)
+                {
                 <div class="mb-3">
-                    <label class="form-label" for="diem">Trừ điểm <span class="text-secondary small">(1 điểm = @PosRules.Money(s.GiaTriMotDiemVnd), tối đa @diemToiDa)</span></label>
+                    <label class="form-label" for="diem">Trừ điểm <span class="text-secondary small">(1 điểm = @PosRules.Money(s.GiaTriMotDiemVnd), tối đa @diemToiDa.ToString("N0")@(o.Shop?.TraDiemToiDaPhanTram is int pct and < 100 ? $" — quán nhận điểm tối đa {pct}% hóa đơn" : ""))</span></label>
                     <input class="form-control form-control-lg" id="diem" name="SoDiem" value="@Model.Form.SoDiem" type="number" min="0" max="@diemToiDa" inputmode="numeric" data-gia="@s.GiaTriMotDiemVnd" />
                 </div>
+                }
+                else
+                {
+                    <div class="small text-secondary mb-3"><i class="bi bi-info-circle"></i> Quán này không nhận trả bằng điểm.</div>
+                }
                 <div class="mb-3 d-none" id="otp-box">
                     <label class="form-label" for="otp">Mã OTP của khách</label>
                     <input class="form-control form-control-lg" id="otp" name="Otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
@@ -88,7 +96,7 @@
     const tong = +document.getElementById('tong').dataset.v, gia = +diem.dataset.gia;
     const box = document.getElementById('otp-box'), out = document.getElementById('con-lai');
     function upd() {
-        const d = Math.max(0, +diem.value || 0);
+        const d = Math.min(+diem.max || Infinity, Math.max(0, +diem.value || 0));
         box.classList.toggle('d-none', d === 0);
         out.textContent = Math.max(0, tong - d * gia).toLocaleString('vi-VN') + ' đ' + (d > 0 ? ' + ' + d + ' điểm' : '');
     }

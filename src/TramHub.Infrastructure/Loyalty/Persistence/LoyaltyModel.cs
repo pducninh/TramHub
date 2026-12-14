@@ -76,7 +76,9 @@ internal sealed class LoyaltyModel :
     {
         e.Property(x => x.Ten).HasMaxLength(150).IsRequired();
         e.Property(x => x.MoTa).HasMaxLength(500);
+        e.Property(x => x.TraQuanVnd).HasPrecision(14, 0);
         e.HasIndex(x => x.TenantId);
+        e.HasIndex(x => x.QuanId); // không khóa ngoại sang bảng của module Bán hàng (ranh giới module)
     }
 
     public void Configure(EntityTypeBuilder<Redemption> e)

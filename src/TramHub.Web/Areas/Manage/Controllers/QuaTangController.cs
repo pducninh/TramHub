@@ -65,12 +65,13 @@ public class QuaTangController : Controller
     }
 
     [HttpGet, Authorize(Policy = Policies.ChuDauTu)]
-    public IActionResult Create() => View("Form", new RewardFormViewModel());
+    public async Task<IActionResult> Create() => View("Form", await WithShopsAsync(new RewardFormViewModel()));
 
     [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
     public async Task<IActionResult> Create(RewardFormViewModel vm)
     {
-        if (!ModelState.IsValid) return View("Form", vm);
+        await CheckShopAsync(vm);
+        if (!ModelState.IsValid) return View("Form", await WithShopsAsync(vm));
         var r = new Reward();
         Apply(r, vm);
         _db.Rewards.Add(r);
@@ -85,11 +86,12 @@ public class QuaTangController : Controller
     {
         var r = await _db.Rewards.FindAsync(id);
         if (r == null) return NotFound();
-        return View("Form", new RewardFormViewModel
+        return View("Form", await WithShopsAsync(new RewardFormViewModel
         {
             Id = r.Id, Ten = r.Ten, MoTa = r.MoTa, SoDiem = r.SoDiem, SoLuongCon = r.SoLuongCon,
             SoNgayHieuLuc = r.SoNgayHieuLuc, ThuTu = r.ThuTu, DangMo = r.DangMo, LoaiQua = r.LoaiQua,
-        });
+            QuanId = r.QuanId, TraQuanVnd = r.TraQuanVnd,
+        }));
     }
 
     [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
@@ -97,7 +99,8 @@ public class QuaTangController : Controller
     {
         var r = await _db.Rewards.FindAsync(id);
         if (r == null) return NotFound();
-        if (!ModelState.IsValid) return View("Form", vm);
+        await CheckShopAsync(vm);
+        if (!ModelState.IsValid) return View("Form", await WithShopsAsync(vm));
         Apply(r, vm);
         _audit.Add("Sửa quà đổi điểm", $"{r.Ten} – {r.SoDiem} điểm");
         await _db.SaveChangesAsync();
@@ -126,5 +129,22 @@ public class QuaTangController : Controller
         r.ThuTu = vm.ThuTu;
         r.DangMo = vm.DangMo;
         r.LoaiQua = vm.LoaiQua is { } loai && Enum.IsDefined(loai) ? loai : RewardCategories.Guess(r.Ten);
+        r.QuanId = vm.QuanId;
+        r.TraQuanVnd = vm.QuanId == null ? null : vm.TraQuanVnd;
+    }
+
+    /// <summary>Quán có thể gắn quà: quán đang hoạt động của chủ đầu tư (module Bán hàng bật mới có quán).</summary>
+    private async Task<RewardFormViewModel> WithShopsAsync(RewardFormViewModel vm)
+    {
+        vm.Shops = await _db.PosShops.AsNoTracking().Include(s => s.Station)
+            .Where(s => s.DangHoatDong || s.Id == vm.QuanId).OrderBy(s => s.Station!.TenTram).ThenBy(s => s.Ten).ToListAsync();
+        vm.GiaTriMotDiemVnd = await PointValue.CurrentAsync(_db, default);
+        return vm;
+    }
+
+    private async Task CheckShopAsync(RewardFormViewModel vm)
+    {
+        if (vm.QuanId is int q && !await _db.PosShops.AnyAsync(s => s.Id == q))
+            ModelState.AddModelError(nameof(vm.QuanId), "Quán không tồn tại.");
     }
 }

@@ -17,7 +17,7 @@
     var isShopStaff = !isOwner && !isStaff && User.IsInRole(Roles.NhanVienQuan);
     var role = isSuper ? Roles.SuperAdmin : isOwner ? Roles.ChuDauTu : isStaff ? Roles.NhanVien : isShopStaff ? Roles.NhanVienQuan : null;
     // Menu theo gói dịch vụ: module chưa bật thì ẩn trang của module đó.
-    var loyaltyOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
+    var loyaltyOn = (isOwner || isStaff || isShopStaff) && await Modules.IsEnabledAsync(SourceModule.Loyalty);
     var carWashOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.CarWash);
     var posOn = (isOwner || isStaff || isShopStaff) && await Modules.IsEnabledAsync(SourceModule.Pos);
     var shopManager = isShopStaff && posOn && await PosAcc.CanManageAsync();
@@ -122,7 +122,7 @@
                                 </li>
                                 }
                                 if (posOn) {
-                                <partial name="_PosMenu" model="@((isOwner, shopManager))" />
+                                <partial name="_PosMenu" model="@((isOwner, shopManager, isOwner && loyaltyOn))" />
                                 }
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Tram")" asp-area="Manage" asp-controller="Tram" asp-action="Index"><i class="bi bi-geo-alt"></i> Trạm sạc</a></li>
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "SuCo")" asp-area="Manage" asp-controller="SuCo" asp-action="Index"><i class="bi bi-wrench-adjustable"></i> Sự cố</a></li>
@@ -130,7 +130,7 @@
                             }
                             @if (isShopStaff && posOn)
                             {
-                                <partial name="_PosMenu" model="@((false, shopManager))" />
+                                <partial name="_PosMenu" model="@((false, shopManager, loyaltyOn))" />
                             }
                             @if (isOwner)
                             {

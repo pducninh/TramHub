@@ -44,6 +44,7 @@ public class MaKhuyenMaiController : Controller
                 else
                 {
                     vm.Customer = vm.Redemption.Customer;
+                    vm.QuanChuKhac = await ShopOfOtherOwnerAsync(vm.Redemption.RewardId);
                     if (vm.Redemption.StationIdDung is int sid)
                         vm.TenTramDung = await _db.Stations.Where(s => s.Id == sid).Select(s => s.TenTram).FirstOrDefaultAsync();
                 }
@@ -69,6 +70,12 @@ public class MaKhuyenMaiController : Controller
             TempData["Error"] = "Vui lòng chọn trạm bạn đang trực.";
             return RedirectToAction(nameof(Index), new { ma = code });
         }
+        var rewardId = await _db.Redemptions.Where(x => x.Id == id).Select(x => x.RewardId).FirstAsync();
+        if (await ShopOfOtherOwnerAsync(rewardId) is { } quan)
+        {
+            TempData["Error"] = $"Quà này nhận tại {quan} — khách đưa mã cho nhân viên quán xác nhận.";
+            return RedirectToAction(nameof(Index), new { ma = code });
+        }
         var r = await RedemptionService.UseAsync(_db, id, stationId, _tenant.UserId, _tenant.UserName);
         if (r.Ok)
         {
@@ -78,5 +85,13 @@ public class MaKhuyenMaiController : Controller
         }
         else TempData["Error"] = r.Error;
         return RedirectToAction(nameof(Index), new { ma = code });
+    }
+
+    /// <summary>Tên quán (của chủ khác) nơi khách nhận quà; null nếu quà nhận tại trạm / quán của chủ trạm.</summary>
+    private async Task<string?> ShopOfOtherOwnerAsync(int rewardId)
+    {
+        var quanId = await _db.Rewards.Where(x => x.Id == rewardId).Select(x => x.QuanId).FirstOrDefaultAsync();
+        return quanId == null ? null
+            : await _db.PosShops.Where(s => s.Id == quanId && !s.LaCuaChuTram).Select(s => s.Ten).FirstOrDefaultAsync();
     }
 }

@@ -58,7 +58,7 @@
             <div class="form-label">Cộng điểm khi khách mua ở quán</div>
             <div class="form-check py-1">
                 <input class="form-check-input" type="radio" name="Form.CachTichDiem" id="td-khong" value="khong" checked="@(f.CachTichDiem == "khong")" />
-                <label class="form-check-label" for="td-khong">Không cộng điểm (khách vẫn trả bằng điểm được)</label>
+                <label class="form-check-label" for="td-khong">Không cộng điểm</label>
             </div>
             <div class="form-check py-1">
                 <input class="form-check-input" type="radio" name="Form.CachTichDiem" id="td-chung" value="chung" checked="@(f.CachTichDiem == "chung")" />
@@ -70,6 +70,19 @@
                 <input class="form-control mt-1" name="Form.TichDiemMoiVnd" value="@f.TichDiemMoiVnd" type="number" min="1000" inputmode="numeric" placeholder="VD: 20000" style="max-width:200px" />
             </div>
             <div class="form-text">Quán của chủ khác cộng điểm thì quán trả lại chủ trạm tiền tương ứng khi đối soát.</div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="tradiem">Khách trả bằng điểm ở quán</label>
+            <select class="form-select form-select-lg" id="tradiem" name="Form.TraDiem">
+                <option value="" selected="@(f.TraDiem == null)">Nhận, không giới hạn</option>
+                @foreach (var p in TramHub.Web.Areas.Manage.Controllers.PosShopForm.MucTraDiem)
+                {
+                    <option value="@p" selected="@(f.TraDiem == p)">Nhận tối đa @p% hóa đơn</option>
+                }
+                <option value="0" selected="@(f.TraDiem == 0)">Không nhận điểm (chỉ thu tiền)</option>
+            </select>
+            <div class="form-text">Quán của chủ khác: tiền khách trả bằng điểm do chủ trạm trả lại quán khi đối soát.</div>
         </div>
 
         <div class="form-check form-switch mb-2">

@@ -26,6 +26,10 @@
                     <div>
                         <div class="fw-semibold">@q.Ten</div>
                         @if (!string.IsNullOrEmpty(q.MoTa)) { <div class="small text-secondary">@q.MoTa</div> }
+                        @if (q.QuanId is int qid && (ViewData[TramHub.Web.Infrastructure.RewardPlaces.ViewDataKey] as Dictionary<int, string>)?.GetValueOrDefault(qid) is { } noi)
+                        {
+                            <div class="small text-primary"><i class="bi bi-shop"></i> Nhận tại @noi</div>
+                        }
                         <div class="small">
                             <span class="badge bg-warning text-dark">@q.SoDiem.ToString("N0") điểm</span>
                             <span class="text-secondary">· mã dùng trong @q.SoNgayHieuLuc ngày</span>

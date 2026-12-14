@@ -1,4 +1,4 @@
-@model (bool ChuTram, bool QuanLyQuan)
+@model (bool ChuTram, bool QuanLyQuan, bool MaQua)
 @{
     // Menu Bán hàng: chủ đầu tư thấy mọi mục; nhân viên trạm chỉ màn hình bán + đơn;
     // nhân viên quán (quán độc lập) thấy quán của mình, quản lý quán thêm thực đơn + đối soát.
@@ -10,6 +10,10 @@
     <ul class="dropdown-menu">
         <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Màn hình bán hàng</a></li>
         <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="DonHang"><i class="bi bi-list-ul"></i> Đơn bán hàng</a></li>
+        @if (Model.MaQua)
+        {
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="MaQua"><i class="bi bi-gift"></i> Xác nhận mã quà tại quán</a></li>
+        }
         @if (quanLyMon)
         {
             <li><a class="dropdown-item" asp-area="Manage" asp-controller="MonBan" asp-action="Index"><i class="bi bi-cup-straw"></i> @(Model.ChuTram ? "Thực đơn & QR gọi món" : "Thực đơn")</a></li>

@@ -137,4 +137,6 @@ public class MaKhachItem
     public Redemption Ma { get; set; } = null!;
     public string TenChuDauTu { get; set; } = string.Empty;
     public string? QrDataUri { get; set; }
+    /// <summary>Quà nhận tại quán: "Tên quán · Tên trạm".</summary>
+    public string? NoiNhan { get; set; }
 }

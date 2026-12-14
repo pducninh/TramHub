@@ -306,6 +306,7 @@ public class KhachController : Controller
                 ? await LoyaltyCatalog.OpenRewards(db, id).ToListAsync()
                 : new(),
         };
+        ViewData[RewardPlaces.ViewDataKey] = await RewardPlaces.LoadAsync(db, vm.Qua.Select(q => q.QuanId));
         return View(vm);
     }
 
@@ -330,10 +331,14 @@ public class KhachController : Controller
             .OrderBy(r => r.TrangThai).ThenByDescending(r => r.NgayDoi).Take(100).ToListAsync();
         var tids = list.Select(r => r.TenantId).Distinct().ToList();
         var names = await db.Tenants.Where(t => tids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten);
+        var rids = list.Select(r => r.RewardId).Distinct().ToList();
+        var quanOf = await db.Rewards.Where(x => rids.Contains(x.Id) && x.QuanId != null).ToDictionaryAsync(x => x.Id, x => x.QuanId);
+        var places = await RewardPlaces.LoadAsync(db, quanOf.Values);
         return View(list.Select(r => new MaKhachItem
         {
             Ma = r,
             TenChuDauTu = names.GetValueOrDefault(r.TenantId, ""),
+            NoiNhan = quanOf.GetValueOrDefault(r.RewardId) is int q ? places.GetValueOrDefault(q) : null,
             QrDataUri = r.TrangThai == RedemptionStatus.ChuaDung ? QrImage.DataUri(RedemptionCode.Display(r.MaKhuyenMai), 6) : null,
         }).ToList());
     }

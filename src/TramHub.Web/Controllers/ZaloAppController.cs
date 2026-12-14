@@ -97,6 +97,8 @@ public class ZaloAppController : Controller
                 : new(),
         };
 
+        ViewData[RewardPlaces.ViewDataKey] = await RewardPlaces.LoadAsync(db, vm.Qua.Select(q => q.QuanId), ct);
+
         if (shell.EnablePos)
         {
             var setting = await TramHub.Infrastructure.Pos.PosService.SettingAsync(db, tenant.Id, ct);

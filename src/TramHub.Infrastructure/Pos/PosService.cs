@@ -100,8 +100,10 @@ public sealed class PosService
         if (order.TrangThai != PosOrderStatus.ChoThanhToan) return ServiceResult<PosOrder>.Fail("Hóa đơn này đã xử lý xong.");
 
         var setting = await SettingAsync(db, order.TenantId, ct);
-        var pay = PosRules.Split(order.TongTien, soDiem, setting.GiaTriMotDiemVnd);
         var shop = order.ShopId is int sid ? await db.PosShops.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid, ct) : null;
+        var maxDiem = PosShopRules.MaxPoints(shop, order.TongTien, setting.GiaTriMotDiemVnd);
+        if (soDiem > 0 && maxDiem == 0) return ServiceResult<PosOrder>.Fail("Quán này không nhận trả bằng điểm.");
+        var pay = PosRules.Split(order.TongTien, Math.Min(soDiem, maxDiem), setting.GiaTriMotDiemVnd);
         var earnRate = PosShopRules.EarnRate(shop, setting);
         if (pay.SoDiem > 0 && verifiedCustomerId == null)
             return ServiceResult<PosOrder>.Fail("Muốn trừ điểm, khách cần đọc mã OTP nhận qua Zalo.");

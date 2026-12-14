@@ -26,6 +26,9 @@ public class PosShopForm
     public string CachTichDiem { get; set; } = "khong";
     [Range(1000, 10_000_000, ErrorMessage = "Mức tích điểm từ 1.000 đ.")] public int? TichDiemMoiVnd { get; set; }
     public bool NhanGoiMonTaiXe { get; set; } = true;
+    /// <summary>Trả bằng điểm: null = không giới hạn · 0 = không nhận · số khác = tối đa % hóa đơn (một trong <see cref="MucTraDiem"/>).</summary>
+    public int? TraDiem { get; set; }
+    public static readonly int[] MucTraDiem = [10, 20, 30, 50, 70];
     public bool DangHoatDong { get; set; } = true;
 }
 
@@ -97,6 +100,7 @@ public class QuanController : Controller
             CachTichDiem = s.TichDiemMoiVnd switch { null => "chung", 0 => "khong", _ => "rieng" },
             TichDiemMoiVnd = s.TichDiemMoiVnd is > 0 ? s.TichDiemMoiVnd : null,
             NhanGoiMonTaiXe = s.NhanGoiMonTaiXe, DangHoatDong = s.DangHoatDong,
+            TraDiem = !s.NhanTraBangDiem ? 0 : s.TraDiemToiDaPhanTram,
         }, ct));
     }
 
@@ -126,6 +130,8 @@ public class QuanController : Controller
         s.SoDienThoai = phone;
         s.TichDiemMoiVnd = f.CachTichDiem switch { "chung" => null, "rieng" => f.TichDiemMoiVnd, _ => 0 };
         s.NhanGoiMonTaiXe = f.NhanGoiMonTaiXe;
+        s.NhanTraBangDiem = f.TraDiem != 0;
+        s.TraDiemToiDaPhanTram = f.TraDiem is int p && PosShopForm.MucTraDiem.Contains(p) ? p : null;
         s.DangHoatDong = f.DangHoatDong;
         _audit.Add(f.Id == null ? "Thêm quán tại trạm" : "Sửa quán tại trạm", $"{s.Ten} – {(s.LaCuaChuTram ? "của chủ trạm" : "chủ khác: " + (s.ChuQuan ?? "?"))}");
         await _db.SaveChangesAsync(ct);

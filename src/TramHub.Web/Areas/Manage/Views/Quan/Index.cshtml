@@ -41,6 +41,7 @@
                         else { <span class="badge text-bg-primary">Chủ khác@(s.ChuQuan != null ? ": " + s.ChuQuan : "")</span> }
                         @if (!s.DangHoatDong) { <span class="badge text-bg-secondary">Tạm nghỉ</span> }
                         <span class="badge text-bg-light border">@(s.TichDiemMoiVnd switch { null => "Cộng điểm theo cấu hình chung", 0 => "Không cộng điểm", var v => $"Cộng 1 điểm / {PosRules.Money(v.Value)}" })</span>
+                        <span class="badge text-bg-light border">@(!s.NhanTraBangDiem ? "Không nhận trả bằng điểm" : s.TraDiemToiDaPhanTram is int pct ? $"Trả điểm tối đa {pct}%" : "Nhận trả bằng điểm")</span>
                         @if (s.NhanGoiMonTaiXe) { <span class="badge text-bg-light border"><i class="bi bi-car-front"></i> Nhận gọi món tại xe</span> }
                     </div>
 

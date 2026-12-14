@@ -11,7 +11,8 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosOrderLine>,
     IEntityTypeConfiguration<PosSetting>,
     IEntityTypeConfiguration<PosShop>,
-    IEntityTypeConfiguration<PosShopStaff>
+    IEntityTypeConfiguration<PosShopStaff>,
+    IEntityTypeConfiguration<PosShopPayout>
 {
     public void Configure(EntityTypeBuilder<PosProduct> e)
     {
@@ -69,5 +70,17 @@ internal sealed class PosModel :
         e.HasIndex(x => new { x.ShopId, x.UserId }).IsUnique();
         e.HasIndex(x => x.UserId);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<PosShopPayout> e)
+    {
+        foreach (var p in new[] { nameof(PosShopPayout.DoanhThu), nameof(PosShopPayout.TienTruBangDiem), nameof(PosShopPayout.TienDiemCong),
+                                  nameof(PosShopPayout.TienQua), nameof(PosShopPayout.SoTien) })
+            e.Property<decimal>(p).HasPrecision(14, 0);
+        e.Property(x => x.GhiChu).HasMaxLength(300);
+        e.Property(x => x.NguoiChot).HasMaxLength(150);
+        e.HasIndex(x => new { x.ShopId, x.Thang }).IsUnique();   // mỗi quán chốt một lần / tháng
+        e.HasIndex(x => new { x.TenantId, x.Thang });
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
     }
 }

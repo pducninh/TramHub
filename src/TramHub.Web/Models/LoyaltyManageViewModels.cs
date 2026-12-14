@@ -123,6 +123,16 @@ public class RewardFormViewModel
     /// <summary>Loại quà — để thống kê khách đổi điểm sang rửa xe / cà phê / nước uống… Trống = tự nhận theo tên quà.</summary>
     [Display(Name = "Loại quà")]
     public RewardCategory? LoaiQua { get; set; }
+
+    /// <summary>Quà nhận tại quán nào ở trạm (null = tại quầy / trạm).</summary>
+    public int? QuanId { get; set; }
+
+    [Range(0, 10_000_000, ErrorMessage = "Số tiền không hợp lệ."), Display(Name = "Chủ trạm trả quán mỗi lượt (đ)")]
+    public decimal? TraQuanVnd { get; set; }
+
+    /// <summary>Quán đang hoạt động để chọn (chỉ khi bật Bán hàng và đã khai báo quán).</summary>
+    public List<TramHub.Core.Pos.PosShop> Shops { get; set; } = new();
+    public int GiaTriMotDiemVnd { get; set; }
 }
 
 public class RewardListItem
@@ -141,4 +151,6 @@ public class CodeCheckViewModel
     public List<Station> Trams { get; set; } = new();
     public string? TenTramDung { get; set; }
     public List<Redemption> DungHomNay { get; set; } = new();
+    /// <summary>Quà nhận tại quán của chủ khác: chỉ nhân viên quán xác nhận (để đối soát đúng quán đã giao).</summary>
+    public string? QuanChuKhac { get; set; }
 }

@@ -23,6 +23,15 @@ public class Reward : ITenantOwned
 
     /// <summary>Loại quà — để thống kê khách đổi điểm sang dịch vụ nào (rửa xe, cà phê, nước uống...).</summary>
     public RewardCategory LoaiQua { get; set; } = RewardCategory.Khac;
+
+    /// <summary>
+    /// Quà nhận tại một quán ở trạm (Id quán của module Bán hàng — chỉ lưu số, KHÔNG tham chiếu module khác).
+    /// null = nhận tại quầy / trạm như cũ. Quà của quán chủ khác: nhân viên quán xác nhận mã, chủ trạm trả quán khi đối soát.
+    /// </summary>
+    public int? QuanId { get; set; }
+
+    /// <summary>Số tiền chủ trạm trả quán cho mỗi lượt khách nhận quà. null = số điểm × giá trị 1 điểm.</summary>
+    public decimal? TraQuanVnd { get; set; }
 }
 
 /// <summary>Loại quà đổi điểm (giá trị lưu CSDL — chỉ thêm mới, không đổi số).</summary>

@@ -46,6 +46,15 @@ public class PosPayViewModel
     public PosPayForm Form { get; set; } = new();
 }
 
+public class ShopCodeViewModel
+{
+    public string? Ma { get; set; }
+    public string? Loi { get; set; }
+    public TramHub.Core.Loyalty.Redemption? Redemption { get; set; }
+    public PosShop? Quan { get; set; }
+    public List<TramHub.Core.Loyalty.Redemption> DungHomNay { get; set; } = new();
+}
+
 public class PosOrdersViewModel
 {
     public DateTime Ngay { get; set; }
@@ -209,6 +218,63 @@ public class BanHangController : Controller
                                    && (chon == null || SellerKey(o.StationId, o.ShopId) == chon)).ToList();
         return View(new PosOrdersViewModel { Ngay = d, Chon = chon, Sellers = sellers, Orders = orders });
     }
+
+    /// <summary>Nhân viên quán (và chủ đầu tư) xác nhận mã quà đổi điểm khách nhận TẠI QUÁN (quà gắn <c>Reward.QuanId</c>).</summary>
+    [HttpGet, RequireModule(SourceModule.Loyalty)]
+    public async Task<IActionResult> MaQua(string? ma, CancellationToken ct)
+    {
+        var shops = await ShopIdsAsync(ct);
+        var vm = new ShopCodeViewModel { Ma = ma };
+        if (!string.IsNullOrWhiteSpace(ma))
+        {
+            var code = TramHub.Core.Loyalty.RedemptionCode.Normalize(ma);
+            if (code == null) vm.Loi = "Mã không đúng định dạng (VD EV-AB12-CD34).";
+            else
+            {
+                await TramHub.Infrastructure.Loyalty.RedemptionService.ExpireOverdueAsync(_db);
+                var red = await _db.Redemptions.AsNoTracking().Include(r => r.Customer).Include(r => r.Reward)
+                    .FirstOrDefaultAsync(r => r.MaKhuyenMai == code, ct);
+                if (red?.Reward?.QuanId is not int q || !shops.Contains(q))
+                    vm.Loi = red == null ? "Không tìm thấy mã này." : "Mã này không phải quà nhận tại quán của bạn.";
+                else
+                {
+                    vm.Redemption = red;
+                    vm.Quan = await _db.PosShops.AsNoTracking().FirstOrDefaultAsync(s => s.Id == q, ct);
+                }
+            }
+        }
+        var today = DateTime.Today;
+        var rewardIds = await _db.Rewards.Where(r => r.QuanId != null && shops.Contains(r.QuanId.Value)).Select(r => r.Id).ToListAsync(ct);
+        vm.DungHomNay = await _db.Redemptions.AsNoTracking()
+            .Where(r => r.TrangThai == TramHub.Core.Loyalty.RedemptionStatus.DaDung && r.DungLuc >= today && rewardIds.Contains(r.RewardId))
+            .OrderByDescending(r => r.DungLuc).Take(50).ToListAsync(ct);
+        return View(vm);
+    }
+
+    // Chế độ chỉ xem vẫn xác nhận mã quà đã cấp — khách không mất quyền lợi.
+    [HttpPost, ValidateAntiForgeryToken, AllowWhenReadOnly, RequireModule(SourceModule.Loyalty)]
+    public async Task<IActionResult> DungQua(long id, CancellationToken ct)
+    {
+        var shops = await ShopIdsAsync(ct);
+        var red = await _db.Redemptions.AsNoTracking().Include(r => r.Reward).FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (red?.Reward?.QuanId is not int q || !shops.Contains(q)) return NotFound();
+        var stationId = await _db.PosShops.Where(s => s.Id == q).Select(s => s.StationId).FirstAsync(ct);
+        var uid = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var r = await TramHub.Infrastructure.Loyalty.RedemptionService.UseAsync(_db, id, stationId, uid, NguoiThu, ct);
+        if (r.Ok)
+        {
+            _audit.Add("Xác nhận dùng mã khuyến mãi", $"{TramHub.Core.Loyalty.RedemptionCode.Display(r.Value!.MaKhuyenMai)} – {r.Value.TenQua} (tại quán)");
+            await _db.SaveChangesAsync(ct);
+            TempData["Success"] = $"Đã xác nhận khách nhận \"{r.Value.TenQua}\". Mã không dùng lại được.";
+        }
+        else TempData["Error"] = r.Error;
+        return RedirectToAction(nameof(MaQua), new { ma = red.MaKhuyenMai });
+    }
+
+    /// <summary>Quán người dùng được bán (chủ đầu tư: mọi quán).</summary>
+    private async Task<HashSet<int>> ShopIdsAsync(CancellationToken ct) => _access.LaChuTram
+        ? (await _db.PosShops.Select(s => s.Id).ToListAsync(ct)).ToHashSet()
+        : (await _access.SellersAsync(ct)).Where(s => s.ShopId != null).Select(s => s.ShopId!.Value).ToHashSet();
 
     public static string SellerKey(PosSeller s) => SellerKey(s.StationId, s.ShopId);
     public static string SellerKey(int stationId, int? shopId) => $"{stationId}-{shopId ?? 0}";

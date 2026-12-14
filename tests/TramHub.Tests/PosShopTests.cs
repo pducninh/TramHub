@@ -108,6 +108,49 @@ public class PosShopTests
     }
 
     [Fact]
+    public void Max_points_follow_shop_policy()
+    {
+        Assert.Equal(455, PosShopRules.MaxPoints(null, 45500, 100));                                        // quầy: trả hết bằng điểm
+        Assert.Equal(0, PosShopRules.MaxPoints(new PosShop { NhanTraBangDiem = false }, 45500, 100));       // quán không nhận điểm
+        Assert.Equal(136, PosShopRules.MaxPoints(new PosShop { TraDiemToiDaPhanTram = 30 }, 45500, 100));   // 30% = 13.650 đ → 136 điểm
+        Assert.True(PosShopRules.CanClose(new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)));
+        Assert.False(PosShopRules.CanClose(new DateTime(2026, 12, 1), new DateTime(2026, 12, 31)));
+    }
+
+    [Fact]
+    public async Task Shop_point_policy_is_enforced_when_paying()
+    {
+        await _wallet.EarnAsync(Khach, Chu, 1000, SourceModule.Loyalty, "SAC-1");
+        await using var db = _dbf.Create();
+        var shop = await db.PosShops.FirstAsync(s => s.Id == QuanCaPhe);
+        shop.TraDiemToiDaPhanTram = 50;
+        await db.SaveChangesAsync();
+        var st = await TramAsync(db);
+
+        var o = (await _pos.CreateAsync(db, st, QuanCaPhe, new() { [MonCaPhe] = 1 }, PosOrderSource.TaiQuay, null, null, null)).Value!;
+        var r = await _pos.PayAsync(db, o.Id, 400, Khach, null, PosMoneyMethod.TienMat, "NV");
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(250, r.Value!.SoDiemTru);          // 50% của 50.000 đ = 25.000 đ = 250 điểm
+        Assert.Equal(25000, r.Value.TienTruBangDiem);
+        Assert.Equal(25000, r.Value.TienMat);
+
+        shop.NhanTraBangDiem = false;
+        await db.SaveChangesAsync();
+        var o2 = (await _pos.CreateAsync(db, st, QuanCaPhe, new() { [MonCaPhe] = 1 }, PosOrderSource.TaiQuay, null, null, null)).Value!;
+        Assert.False((await _pos.PayAsync(db, o2.Id, 10, Khach, null, PosMoneyMethod.TienMat, "NV")).Ok);
+        Assert.Equal(1000 - 250 + 5, await _wallet.GetAvailableAsync(Khach, Chu)); // + 5 điểm cộng cho 25.000 đ tiền mặt
+    }
+
+    [Fact]
+    public void Gifts_redeemed_at_shop_are_paid_by_station_owner()
+    {
+        var shop = new PosShop { Id = QuanCaPhe, Ten = "Cà phê Gió" };
+        var k = PosShopRules.Settle(shop, [], 100, soQua: 3, tienQua: 45000);
+        Assert.Equal(3, k.SoQua);
+        Assert.Equal(45000, k.ChuTramTraQuan);
+    }
+
+    [Fact]
     public void Settlement_nets_points_spent_against_points_earned()
     {
         var shop = new PosShop { Id = QuanCaPhe, Ten = "Cà phê Gió" };

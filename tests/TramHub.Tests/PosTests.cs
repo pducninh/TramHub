@@ -150,4 +150,16 @@ public class PosTests
         await db.SaveChangesAsync();
         Assert.Null(await PosService.OrderableStationAsync(db, "C.POS1", DateTime.Now));
     }
+
+    [Theory]
+    [InlineData("25000", 25000)]
+    [InlineData("25.000", 25000)]
+    [InlineData("25,000 đ", 25000)]
+    [InlineData(" 25 500 ", 25500)]
+    [InlineData("1.250.000 vnđ", 1250000)]
+    [InlineData("25k", null)]
+    [InlineData("", null)]
+    [InlineData("abc", null)]
+    public void Price_typed_in_common_formats_is_read(string s, int? expected) =>
+        Assert.Equal(expected, (int?)PosRules.ParseVnd(s));
 }

@@ -16,7 +16,10 @@ public class PosProductForm
     public int? Id { get; set; }
     [Required(ErrorMessage = "Nhập tên món."), StringLength(120)] public string Ten { get; set; } = "";
     [StringLength(50)] public string? Nhom { get; set; }
-    [Range(1000, 10_000_000, ErrorMessage = "Giá từ 1.000 đ.")] public decimal Gia { get; set; }
+    public decimal Gia { get; set; }
+
+    /// <summary>Giá như người dùng gõ ("25000", "25.000", "25.000 đ") — đọc bằng <see cref="PosRules.ParseVnd"/>.</summary>
+    [StringLength(30)] public string? GiaNhap { get; set; }
     public int? StationId { get; set; }
     public int ThuTu { get; set; }
 }
@@ -68,6 +71,9 @@ public class MonBanController : Controller
     public async Task<IActionResult> Luu([Bind(Prefix = "Form")] PosProductForm form, CancellationToken ct)
     {
         var trams = await _db.Stations.AsNoTracking().Select(s => s.Id).ToListAsync(ct);
+        form.Gia = PosRules.ParseVnd(form.GiaNhap) ?? 0;
+        if (form.Gia < 1000 || form.Gia > 10_000_000)
+            ModelState.AddModelError("Form.GiaNhap", "Giá phải từ 1.000 đ đến 10.000.000 đ — VD: 25000 hoặc 25.000.");
         if (form.StationId != null && !trams.Contains(form.StationId.Value))
             ModelState.AddModelError("Form.StationId", "Trạm không hợp lệ.");
         if (!ModelState.IsValid)

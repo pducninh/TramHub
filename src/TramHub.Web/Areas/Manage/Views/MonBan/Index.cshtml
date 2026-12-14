@@ -25,7 +25,7 @@
                 <div class="row g-2 mb-2">
                     <div class="col-6">
                         <label class="form-label" for="gia">Giá (đ)</label>
-                        <input class="form-control form-control-lg" id="gia" name="Form.Gia" value="@(f.Gia > 0 ? ((long)f.Gia).ToString() : "")" type="number" min="1000" step="1000" inputmode="numeric" required />
+                        <input class="form-control form-control-lg" id="gia" name="Form.GiaNhap" value="@(f.GiaNhap ?? (f.Gia > 0 ? ((long)f.Gia).ToString("N0").Replace(",", ".") : ""))" type="text" inputmode="numeric" autocomplete="off" placeholder="VD: 25.000" maxlength="30" required />
                     </div>
                     <div class="col-6">
                         <label class="form-label" for="nhom">Nhóm</label>

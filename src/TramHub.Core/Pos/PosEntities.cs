@@ -177,4 +177,13 @@ public static class PosRules
     };
 
     public static string Money(decimal v) => $"{v:N0} đ".Replace(',', '.');
+
+    /// <summary>Đọc số tiền người dùng gõ: "25000", "25.000", "25,000 đ", "25 000" → 25000. Null nếu không có chữ số hoặc có ký tự lạ.</summary>
+    public static decimal? ParseVnd(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        var t = s.Replace("vnđ", "", StringComparison.OrdinalIgnoreCase).Replace("vnd", "", StringComparison.OrdinalIgnoreCase).Trim().TrimEnd('đ', 'Đ');
+        var digits = new string(t.Where(c => !(c is '.' or ',' or ' ' or '\u00A0')).ToArray());
+        return digits.Length is > 0 and <= 12 && digits.All(char.IsAsciiDigit) ? decimal.Parse(digits) : null;
+    }
 }

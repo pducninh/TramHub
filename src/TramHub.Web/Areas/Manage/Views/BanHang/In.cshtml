@@ -56,7 +56,7 @@
         @if (Model.InThu) { <div class="c b">— IN THỬ —</div> }
         @if (o.Nguon == PosOrderSource.TaiXe)
         {
-            <div class="c @(Model.Bep ? "b huge" : "b")">Mang ra: @o.ViTri</div>
+            <div class="c @(Model.Bep ? "b huge" : "b")">@(o.ViTri == null ? "LẤY TẠI QUẦY" : "Mang ra: " + o.ViTri) · #@PosRules.SoGoi(o)</div>
         }
         <hr />
 

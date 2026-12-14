@@ -70,8 +70,17 @@
     </div>
 
     <div class="mb-2">
+        <div class="form-label">Nhận món</div>
+        <div class="btn-group w-100" role="group">
+            <input type="radio" class="btn-check" name="cachNhan" id="nhan-xe" value="xe" checked="@(Model.ViTri != null)" />
+            <label class="btn btn-outline-primary btn-lg" for="nhan-xe"><i class="bi bi-car-front"></i> Mang ra xe</label>
+            <input type="radio" class="btn-check" name="cachNhan" id="nhan-quay" value="quay" checked="@(Model.ViTri == null)" />
+            <label class="btn btn-outline-primary btn-lg" for="nhan-quay"><i class="bi bi-shop"></i> Tự lấy tại quầy</label>
+        </div>
+    </div>
+    <div class="mb-2" id="vitri-box">
         <label class="form-label" for="vitri">Số trụ / vị trí xe</label>
-        <input class="form-control form-control-lg" id="vitri" name="viTri" value="@Model.ViTri" maxlength="50" required placeholder="VD: Trụ 3" />
+        <input class="form-control form-control-lg" id="vitri" name="viTri" value="@Model.ViTri" maxlength="50" placeholder="VD: Trụ 3, xe trắng 51K…" />
     </div>
     <div class="mb-2">
         <label class="form-label" for="sdt">Số điện thoại <span class="text-secondary small">(để tích điểm, không bắt buộc)</span></label>
@@ -79,7 +88,7 @@
     </div>
     <div class="mb-3">
         <label class="form-label" for="gc">Ghi chú</label>
-        <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="VD: ít đá, không đường" />
+        <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="VD: ít đá, không đường · tên để gọi" />
     </div>
     <div id="gm-inputs"></div>
     <button type="submit" class="btn btn-success btn-lg w-100 mb-4" id="gm-submit" disabled>Gửi đơn <span id="gm-total"></span></button>
@@ -107,6 +116,14 @@
         r.querySelector('.gm-plus').addEventListener('click', () => { q.set(r.dataset.id, Math.min(99, (q.get(r.dataset.id) || 0) + 1)); render(); });
         r.querySelector('.gm-minus').addEventListener('click', () => { q.set(r.dataset.id, Math.max(0, (q.get(r.dataset.id) || 0) - 1)); render(); });
     });
+    // Tự lấy tại quầy: ẩn ô vị trí và không gửi; mang ra xe: bắt buộc ghi vị trí.
+    const viTri = document.getElementById('vitri'), viTriBox = document.getElementById('vitri-box');
+    function cachNhan() {
+        const xe = document.getElementById('nhan-xe').checked;
+        viTriBox.classList.toggle('d-none', !xe);
+        viTri.required = xe; viTri.disabled = !xe;
+    }
+    document.querySelectorAll('input[name=cachNhan]').forEach(r => r.addEventListener('change', cachNhan)); cachNhan();
     const sdt = document.getElementById('sdt');
     try { sdt.value = sdt.value || localStorage.getItem('th_sdt') || ''; } catch { }
     document.getElementById('gm-form').addEventListener('submit', () => { try { if (sdt.value) localStorage.setItem('th_sdt', sdt.value); } catch { } });

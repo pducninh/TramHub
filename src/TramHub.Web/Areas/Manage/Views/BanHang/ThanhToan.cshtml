@@ -26,7 +26,7 @@
         </ul>
         @if (o.Nguon == PosOrderSource.TaiXe)
         {
-            <div class="card-body py-2 small"><i class="bi bi-car-front"></i> Khách gọi tại xe: <strong>@o.ViTri</strong> @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
+            <div class="card-body py-2 small"><i class="bi bi-phone"></i> Khách tự gọi món: <strong>@PosRules.NoiGiao(o)</strong> · số <strong>#@PosRules.SoGoi(o)</strong> @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
         }
     </div>
 

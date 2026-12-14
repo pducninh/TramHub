@@ -197,6 +197,14 @@ public static class PosRules
 
     public static string Money(decimal v) => $"{v:N0} đ".Replace(',', '.');
 
+    public const string LayTaiQuay = "Lấy tại quầy";
+
+    /// <summary>Nơi giao món: vị trí xe khách ghi, hoặc "Lấy tại quầy" (khách vãng lai, không sạc).</summary>
+    public static string NoiGiao(PosOrder o) => string.IsNullOrWhiteSpace(o.ViTri) ? LayTaiQuay : o.ViTri;
+
+    /// <summary>Số gọi khách ngắn (4 ký tự cuối số hóa đơn) — đọc khi món xong.</summary>
+    public static string SoGoi(PosOrder o) => o.SoHoaDon.Length > 4 ? o.SoHoaDon[^4..] : o.SoHoaDon;
+
     /// <summary>Đọc số tiền người dùng gõ: "25000", "25.000", "25,000 đ", "25 000" → 25000. Null nếu không có chữ số hoặc có ký tự lạ.</summary>
     public static decimal? ParseVnd(string? s)
     {

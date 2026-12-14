@@ -10,7 +10,15 @@
     {
         <div class="display-6 text-success"><i class="bi bi-check-circle"></i></div>
         <h1 class="h5">Đã gửi đơn!</h1>
-        <p class="text-secondary">@(Model.Shop?.Ten ?? "Nhân viên") đang chuẩn bị và mang ra <strong>@Model.ViTri</strong>. Bạn trả tiền khi nhận món.</p>
+        @if (string.IsNullOrWhiteSpace(Model.ViTri))
+        {
+            <p class="text-secondary mb-1">@(Model.Shop?.Ten ?? "Quầy") đang chuẩn bị. Món xong, bạn đến quầy, đọc số đơn và trả tiền khi nhận.</p>
+            <div class="display-5 fw-bold mb-2">#@PosRules.SoGoi(Model)</div>
+        }
+        else
+        {
+            <p class="text-secondary">@(Model.Shop?.Ten ?? "Nhân viên") đang chuẩn bị và mang ra <strong>@Model.ViTri</strong>. Bạn trả tiền khi nhận món.</p>
+        }
     }
     else
     {

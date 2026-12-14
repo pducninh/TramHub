@@ -51,7 +51,7 @@
                         <span class="fw-semibold">
                             @if (o.Nguon == PosOrderSource.TaiXe)
                             {
-                                <span class="badge text-bg-info"><i class="bi bi-car-front"></i> Tại xe @o.ViTri</span>
+                                <span class="badge text-bg-info"><i class="bi @(o.ViTri == null ? "bi-shop" : "bi-car-front")"></i> @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span>
                             }
                             @o.SoHoaDon
                         </span>

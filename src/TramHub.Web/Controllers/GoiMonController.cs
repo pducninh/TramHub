@@ -64,24 +64,21 @@ public class GoiMonController : Controller
         var st = await PosService.OrderableStationAsync(db, maTram, DateTime.Now, ct);
         if (st == null) return View("TamDung");
         var back = $"/goi-mon/{Uri.EscapeDataString(st.MaTram)}?quan={quan ?? 0}";
-        if (string.IsNullOrWhiteSpace(viTri))
-        {
-            TempData["Error"] = "Vui lòng ghi số trụ hoặc vị trí xe để nhân viên mang món ra.";
-            return Redirect(back);
-        }
+        // Vị trí không bắt buộc: để trống = khách tự lấy tại quầy (khách vãng lai không sạc xe).
+        viTri = string.IsNullOrWhiteSpace(viTri) ? null : viTri.Trim();
         var sellers = await PosSellers.ListAsync(db, [st], PosViewer.KhachGoiMon, ct: ct);
         var seller = sellers.FirstOrDefault(s => GoiMonViewModel.Key(s) == (quan ?? 0));
         if (seller == null)
         {
             TempData["Error"] = "Quán này đang tạm nghỉ nhận gọi món. Bạn chọn quán khác nhé.";
-            return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}?tru={Uri.EscapeDataString(viTri)}");
+            return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}" + (viTri == null ? "" : $"?tru={Uri.EscapeDataString(viTri)}"));
         }
         var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
         var r = await _pos.CreateAsync(db, st, seller.ShopId, cart, PosOrderSource.TaiXe, viTri, soDienThoai, ghiChu, ct);
         if (!r.Ok)
         {
             TempData["Error"] = r.Error;
-            return Redirect($"{back}&tru={Uri.EscapeDataString(viTri)}");
+            return Redirect(back + (viTri == null ? "" : $"&tru={Uri.EscapeDataString(viTri)}"));
         }
         return Redirect($"/goi-mon/don/{r.Value!.SoHoaDon}");
     }

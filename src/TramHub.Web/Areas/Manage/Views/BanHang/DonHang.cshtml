@@ -45,7 +45,7 @@
             </div>
             <div class="small text-secondary">
                 @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
-                @if (o.Nguon == PosOrderSource.TaiXe) { <span>· tại xe @o.ViTri</span> }
+                @if (o.Nguon == PosOrderSource.TaiXe) { <span>· khách gọi: @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span> }
                 @if (o.SoDiemCong > 0) { <span>· +@o.SoDiemCong điểm</span> }
                 @if (o.LyDoHuy != null) { <span>· Hủy: @o.LyDoHuy</span> }
             </div>

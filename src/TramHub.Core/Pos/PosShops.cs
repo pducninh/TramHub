@@ -15,7 +15,7 @@ public enum PosShopKind
 /// hoặc của chủ khác thuê mặt bằng / hợp tác. Khách dùng chung ví điểm của chủ đầu tư; điểm trừ / cộng ở quán độc lập
 /// được đối soát tiền giữa chủ trạm và chủ quán (<see cref="PosShopRules.Settle"/>).
 /// </summary>
-public class PosShop : ITenantOwned
+public class PosShop : ITenantOwned, IPosCheckoutConfig
 {
     public int Id { get; set; }
     public int TenantId { get; set; }
@@ -41,6 +41,15 @@ public class PosShop : ITenantOwned
     /// <summary>Phần hóa đơn tối đa được trả bằng điểm (10–100 %). null = không giới hạn.</summary>
     public int? TraDiemToiDaPhanTram { get; set; }
 
+    // Thu tiền & in (riêng từng quán). Quán của chủ khác: tài khoản của CHỦ QUÁN — để trống thì không hiện QR.
+    public string? BankBin { get; set; }
+    public string? BankAccountNo { get; set; }
+    public string? BankAccountName { get; set; }
+    public int KhoGiayMm { get; set; } = 80;
+    public bool TuInHoaDon { get; set; }
+    public bool InPhieuBep { get; set; }
+    public string? ChanHoaDon { get; set; }
+
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
@@ -60,6 +69,28 @@ public class PosShopStaff : ITenantOwned
 
     public PosShop? Shop { get; set; }
 }
+
+/// <summary>Cấu hình thu tiền & in dùng chung kiểu cho quầy của trạm (<see cref="PosSetting"/>) và từng quán (<see cref="PosShop"/>).</summary>
+public interface IPosCheckoutConfig
+{
+    /// <summary>Mã BIN ngân hàng VietQR (6 số).</summary>
+    string? BankBin { get; set; }
+    string? BankAccountNo { get; set; }
+    string? BankAccountName { get; set; }
+    /// <summary>Khổ giấy máy in nhiệt: 58 hoặc 80 (mm).</summary>
+    int KhoGiayMm { get; set; }
+    /// <summary>Thu tiền xong tự mở bản in hóa đơn.</summary>
+    bool TuInHoaDon { get; set; }
+    /// <summary>Đơn khách gọi tại xe: tự in phiếu bếp khi đơn tới màn hình bán hàng.</summary>
+    bool InPhieuBep { get; set; }
+    /// <summary>Dòng cuối hóa đơn (VD "Cảm ơn quý khách – Wifi: ...").</summary>
+    string? ChanHoaDon { get; set; }
+}
+
+public sealed record PosBankAccount(string Bin, string AccountNo, string? AccountName);
+
+/// <summary>Cấu hình thu tiền & in đã áp cho một người bán.</summary>
+public sealed record PosCheckout(string TenNoiBan, PosBankAccount? Bank, int KhoGiayMm, bool TuInHoaDon, bool InPhieuBep, string? ChanHoaDon);
 
 /// <summary>Đối soát một quán độc lập trong kỳ.</summary>
 public sealed record PosShopSettlement(
@@ -136,6 +167,31 @@ public static class PosShopRules
         if (shop?.TraDiemToiDaPhanTram is int pct and < 100)
             return (int)Math.Floor(tongTien * Math.Clamp(pct, 0, 100) / 100m / gia);
         return (int)Math.Ceiling(tongTien / gia);
+    }
+
+    public static readonly int[] KhoGiay = [58, 80];
+
+    /// <summary>Tài khoản nhận tiền hợp lệ (BIN 6 số + số tài khoản) hoặc null.</summary>
+    public static PosBankAccount? BankOf(IPosCheckoutConfig? c)
+    {
+        var bin = c?.BankBin?.Trim();
+        var acc = c?.BankAccountNo?.Trim().Replace(" ", "");
+        if (bin is not { Length: 6 } || !bin.All(char.IsAsciiDigit) || string.IsNullOrEmpty(acc)) return null;
+        return new PosBankAccount(bin, acc, string.IsNullOrWhiteSpace(c!.BankAccountName) ? null : c.BankAccountName.Trim());
+    }
+
+    /// <summary>
+    /// Cấu hình thu tiền & in cho người bán: quán dùng cấu hình của quán, quầy dùng cấu hình chung.
+    /// Tài khoản nhận tiền: quán của chủ khác CHỈ dùng tài khoản của quán (không có thì không hiện QR — tiền không vào nhầm chủ trạm);
+    /// quầy / quán của chủ trạm thiếu tài khoản thì dùng tài khoản chung, rồi tới <paramref name="ownerFallback"/> (VD tài khoản rửa xe).
+    /// </summary>
+    public static PosCheckout Checkout(PosShop? shop, PosSetting setting, string tenQuay, PosBankAccount? ownerFallback = null)
+    {
+        IPosCheckoutConfig cfg = shop != null ? shop : setting;
+        var bank = BankOf(cfg);
+        if (bank == null && BelongsToOwner(shop)) bank = (shop != null ? BankOf(setting) : null) ?? ownerFallback;
+        return new PosCheckout(shop?.Ten ?? tenQuay, bank, cfg.KhoGiayMm == 58 ? 58 : 80, cfg.TuInHoaDon, cfg.InPhieuBep,
+            string.IsNullOrWhiteSpace(cfg.ChanHoaDon) ? null : cfg.ChanHoaDon.Trim());
     }
 
     /// <summary>Chỉ chốt được tháng đã kết thúc (hóa đơn tháng đó không còn đổi).</summary>

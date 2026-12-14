@@ -142,6 +142,37 @@ public class PosShopTests
     }
 
     [Fact]
+    public void Checkout_never_sends_independent_shop_money_to_station_owner()
+    {
+        var setting = new PosSetting { BankBin = "970436", BankAccountNo = "0011 22", BankAccountName = "CHU TRAM", KhoGiayMm = 58, TuInHoaDon = true };
+        var ruaXe = new PosBankAccount("970422", "999", "CHU TRAM");
+
+        var quay = PosShopRules.Checkout(null, setting, "Trạm A", ruaXe);
+        Assert.Equal("Trạm A", quay.TenNoiBan);
+        Assert.Equal(("970436", "001122"), (quay.Bank!.Bin, quay.Bank.AccountNo));
+        Assert.Equal(58, quay.KhoGiayMm);
+        Assert.True(quay.TuInHoaDon);
+
+        // Quầy chưa nhập tài khoản → tài khoản rửa xe của chủ trạm.
+        Assert.Equal("970422", PosShopRules.Checkout(null, new PosSetting(), "Trạm A", ruaXe).Bank!.Bin);
+
+        // Quán của chủ trạm chưa nhập → tài khoản chung; cấu hình in của riêng quán.
+        var quanChu = PosShopRules.Checkout(new PosShop { Ten = "Cơm", LaCuaChuTram = true, KhoGiayMm = 0, InPhieuBep = true }, setting, "Trạm A", ruaXe);
+        Assert.Equal("970436", quanChu.Bank!.Bin);
+        Assert.Equal(80, quanChu.KhoGiayMm);   // giá trị lạ → 80 mm
+        Assert.True(quanChu.InPhieuBep);
+        Assert.False(quanChu.TuInHoaDon);
+
+        // Quán chủ khác chưa nhập tài khoản → KHÔNG có QR (không lấy tài khoản chủ trạm).
+        Assert.Null(PosShopRules.Checkout(new PosShop { Ten = "Gió" }, setting, "Trạm A", ruaXe).Bank);
+        var quanKhac = PosShopRules.Checkout(new PosShop { Ten = "Gió", BankBin = "970415", BankAccountNo = "777" }, setting, "Trạm A", ruaXe);
+        Assert.Equal(("Gió", "970415"), (quanKhac.TenNoiBan, quanKhac.Bank!.Bin));
+
+        // BIN sai → coi như chưa có.
+        Assert.Null(PosShopRules.BankOf(new PosSetting { BankBin = "97A436", BankAccountNo = "1" }));
+    }
+
+    [Fact]
     public void Gifts_redeemed_at_shop_are_paid_by_station_owner()
     {
         var shop = new PosShop { Id = QuanCaPhe, Ten = "Cà phê Gió" };

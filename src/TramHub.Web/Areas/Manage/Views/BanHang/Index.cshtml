@@ -21,6 +21,10 @@
             </select>
         }
         <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-chon="@(se == null ? null : BanHangController.SellerKey(se))"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
+        @if (se != null && Model.CoQuyenCaiDat)
+        {
+            <a class="btn btn-outline-secondary" asp-action="CaiDat" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" title="Thu tiền & in" aria-label="Cài đặt thu tiền và in"><i class="bi bi-gear"></i></a>
+        }
     </div>
 </div>
 
@@ -127,6 +131,10 @@
         v.qty = Math.min(99, v.qty + 1); cart.set(b.dataset.id, v); render();
     }));
     document.getElementById('pos-clear').addEventListener('click', () => { cart.clear(); render(); });
+
+    // Bật "tự in phiếu bếp": đơn gọi tại xe chưa in → mở bản in phiếu bếp (in xong tự quay lại đây).
+    const inBep = @(Model.InBepId is long ib ? Html.Raw("'" + Url.Action("In", new { id = ib, bep = true, auto = true }) + "'") : Html.Raw("null"));
+    if (inBep) { location.replace(inBep); return; }
 
     // Có đơn mới khách gọi tại xe → tải lại trang (khi giỏ đang trống).
     const pending = document.getElementById('pos-pending');

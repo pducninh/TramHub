@@ -80,6 +80,9 @@ public class PosOrder : ITenantOwned
     public DateTime TaoLuc { get; set; } = DateTime.Now;
     public DateTime? ThanhToanLuc { get; set; }
     public string? NguoiThu { get; set; }
+
+    /// <summary>Đã tự in phiếu bếp (đơn khách gọi tại xe) — tránh in lặp khi màn hình bán hàng tải lại.</summary>
+    public DateTime? DaInBepLuc { get; set; }
     public string? LyDoHuy { get; set; }
 
     /// <summary>Quán bán hóa đơn này; null = quầy của chủ trạm.</summary>
@@ -103,8 +106,8 @@ public class PosOrderLine : ITenantOwned
     public decimal ThanhTien => DonGia * SoLuong;
 }
 
-/// <summary>Cấu hình bán hàng của chủ đầu tư (một dòng / chủ đầu tư).</summary>
-public class PosSetting : ITenantOwned
+/// <summary>Cấu hình bán hàng của chủ đầu tư (một dòng / chủ đầu tư). Phần thu tiền & in áp cho QUẦY của trạm.</summary>
+public class PosSetting : ITenantOwned, IPosCheckoutConfig
 {
     public int Id { get; set; }
     public int TenantId { get; set; }
@@ -117,6 +120,14 @@ public class PosSetting : ITenantOwned
 
     /// <summary>Cho khách quét QR tại trụ để gọi món ra xe.</summary>
     public bool ChoGoiMonTaiXe { get; set; } = true;
+
+    public string? BankBin { get; set; }
+    public string? BankAccountNo { get; set; }
+    public string? BankAccountName { get; set; }
+    public int KhoGiayMm { get; set; } = 80;
+    public bool TuInHoaDon { get; set; }
+    public bool InPhieuBep { get; set; }
+    public string? ChanHoaDon { get; set; }
 }
 
 public sealed record PosPayment(int SoDiem, decimal TienTruBangDiem, decimal TienConLai);

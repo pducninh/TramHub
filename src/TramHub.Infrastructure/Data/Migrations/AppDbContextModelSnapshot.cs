@@ -1534,6 +1534,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int?>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("DaInBepLuc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("GhiChu")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -1710,17 +1713,46 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("ChanHoaDon")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("ChoGoiMonTaiXe")
                         .HasColumnType("bit");
 
                     b.Property<int>("GiaTriMotDiemVnd")
                         .HasColumnType("int");
 
+                    b.Property<bool>("InPhieuBep")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("KhoGiayMm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(80);
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
                     b.Property<int>("TichDiemMoiVnd")
                         .HasColumnType("int");
+
+                    b.Property<bool>("TuInHoaDon")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 
@@ -1738,12 +1770,38 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("ChanHoaDon")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("ChuQuan")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<bool>("DangHoatDong")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("InPhieuBep")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("KhoGiayMm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(80);
 
                     b.Property<bool>("LaCuaChuTram")
                         .HasColumnType("bit");
@@ -1781,6 +1839,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.Property<int?>("TraDiemToiDaPhanTram")
                         .HasColumnType("int");
+
+                    b.Property<bool>("TuInHoaDon")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 

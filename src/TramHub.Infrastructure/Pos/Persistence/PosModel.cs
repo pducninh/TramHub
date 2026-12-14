@@ -53,6 +53,17 @@ internal sealed class PosModel :
     public void Configure(EntityTypeBuilder<PosSetting> e)
     {
         e.HasIndex(x => x.TenantId).IsUnique();
+        Checkout(e);
+    }
+
+    /// <summary>Cột thu tiền & in dùng chung cho quầy (PosSetting) và quán (PosShop).</summary>
+    private static void Checkout<T>(EntityTypeBuilder<T> e) where T : class, IPosCheckoutConfig
+    {
+        e.Property(x => x.BankBin).HasMaxLength(6).IsUnicode(false);
+        e.Property(x => x.BankAccountNo).HasMaxLength(32).IsUnicode(false);
+        e.Property(x => x.BankAccountName).HasMaxLength(100);
+        e.Property(x => x.ChanHoaDon).HasMaxLength(200);
+        e.Property(x => x.KhoGiayMm).HasDefaultValue(80);
     }
 
     public void Configure(EntityTypeBuilder<PosShop> e)
@@ -61,6 +72,7 @@ internal sealed class PosModel :
         e.Property(x => x.ChuQuan).HasMaxLength(150);
         e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false);
         e.HasIndex(x => new { x.TenantId, x.StationId });
+        Checkout(e);
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
     }
 

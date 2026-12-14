@@ -70,10 +70,31 @@
                     </div>
                 </div>
 
+                <div class="mb-3 text-center d-none" id="qr-box">
+                    @if (Model.Checkout.Bank is { } bank)
+                    {
+                        <img id="qr-img" data-src="@Url.Action("Qr", new { id = o.Id })" alt="Mã QR chuyển khoản" width="240" height="240" class="border rounded" style="image-rendering:pixelated;max-width:100%" />
+                        <div class="small mt-1">@TramHub.Web.Infrastructure.PosCheckouts.BankName(bank) · <span class="font-mono">@bank.AccountNo</span>@(bank.AccountName != null ? " · " + bank.AccountName : "")</div>
+                        <div class="small text-secondary">Nội dung: <span class="font-mono">@o.SoHoaDon</span> · thấy tiền về rồi mới bấm "Đã nhận tiền".</div>
+                    }
+                    else
+                    {
+                        <div class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> Chưa cài tài khoản nhận tiền nên không có mã QR. Chủ trạm / quản lý quán cài ở "Thu tiền & in".</div>
+                    }
+                </div>
+
                 <div class="d-flex justify-content-between fs-5 mb-3"><span>Khách trả</span><strong id="con-lai">@PosRules.Money(o.TongTien)</strong></div>
                 <button type="submit" class="btn btn-success btn-lg w-100">Đã nhận tiền</button>
             </div>
         </form>
+    }
+
+    <a class="btn btn-outline-primary btn-lg w-100 mb-3" asp-action="In" asp-route-id="@o.Id" asp-route-auto="true">
+        <i class="bi bi-printer"></i> @(o.TrangThai == PosOrderStatus.DaThanhToan ? "In hóa đơn" : "In phiếu tạm tính (có QR)")
+    </a>
+    @if (o.TrangThai == PosOrderStatus.ChoThanhToan && o.Nguon == PosOrderSource.TaiXe)
+    {
+        <a class="btn btn-outline-secondary w-100 mb-3" asp-action="In" asp-route-id="@o.Id" asp-route-bep="true" asp-route-auto="true"><i class="bi bi-receipt"></i> In phiếu bếp</a>
     }
 
     @if (o.TrangThai != PosOrderStatus.DaHuy)
@@ -91,16 +112,32 @@
 @section Scripts {
 <script>
 (function () {
+    const out = document.getElementById('con-lai');
+    if (!out) return;
     const diem = document.getElementById('diem');
-    if (!diem) return;
-    const tong = +document.getElementById('tong').dataset.v, gia = +diem.dataset.gia;
-    const box = document.getElementById('otp-box'), out = document.getElementById('con-lai');
+    const tong = +document.getElementById('tong').dataset.v, gia = diem ? +diem.dataset.gia : 1;
+    const otp = document.getElementById('otp-box'), qrBox = document.getElementById('qr-box'), qr = document.getElementById('qr-img');
+    const ck = document.getElementById('ck');
+    let timer = 0, lastSrc = '';
     function upd() {
-        const d = Math.min(+diem.max || Infinity, Math.max(0, +diem.value || 0));
-        box.classList.toggle('d-none', d === 0);
-        out.textContent = Math.max(0, tong - d * gia).toLocaleString('vi-VN') + ' đ' + (d > 0 ? ' + ' + d + ' điểm' : '');
+        const d = diem ? Math.min(+diem.max || Infinity, Math.max(0, +diem.value || 0)) : 0;
+        if (otp) otp.classList.toggle('d-none', d === 0);
+        const conLai = Math.max(0, tong - d * gia);
+        out.textContent = conLai.toLocaleString('vi-VN') + ' đ' + (d > 0 ? ' + ' + d + ' điểm' : '');
+        // QR chuyển khoản đúng số tiền còn lại (đổi số điểm thì tạo lại QR).
+        const showQr = ck.checked && conLai > 0;
+        qrBox.classList.toggle('d-none', !showQr);
+        if (showQr && qr) {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                const src = qr.dataset.src + '?diem=' + d;
+                if (src !== lastSrc) { qr.src = src; lastSrc = src; }
+            }, 300);
+        }
     }
-    diem.addEventListener('input', upd); upd();
+    if (diem) diem.addEventListener('input', upd);
+    document.querySelectorAll('input[name=HinhThuc]').forEach(r => r.addEventListener('change', upd));
+    upd();
 })();
 </script>
 }

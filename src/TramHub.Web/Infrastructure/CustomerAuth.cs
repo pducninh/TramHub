@@ -96,4 +96,12 @@ public static class QrImage
         var png = new PngByteQRCode(data).GetGraphic(pixelsPerModule);
         return "data:image/png;base64," + Convert.ToBase64String(png);
     }
+
+    /// <summary>Ảnh QR dạng PNG (trả thẳng cho thẻ img).</summary>
+    public static byte[] Png(string text, int pixelsPerModule = 8)
+    {
+        using var gen = new QRCodeGenerator();
+        using var data = gen.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        return new PngByteQRCode(data).GetGraphic(pixelsPerModule);
+    }
 }

@@ -183,18 +183,6 @@ public sealed class ZaloSender
         return r;
     }
 
-    /// <summary>Mời người dùng bấm chia sẻ số điện thoại (Zalo gửi về SĐT đã xác minh của tài khoản).</summary>
-    public async Task<ZaloApiResult> AskPhoneAsync(AppDbContext db, ZaloOa oa, ZaloFollower f, CancellationToken ct = default)
-    {
-        var r = await DeliverAsync(db, oa, t => _api.RequestUserInfoAsync(t, f.ZaloUserId,
-            "Liên kết số điện thoại tích điểm",
-            "Bấm Chia sẻ để Zalo gửi số điện thoại của bạn — dùng để tích điểm, xem điểm và nhận mã đăng nhập.",
-            _options.Url("/img/zalo-chia-se.png"), ct), ct);
-        Log(db, oa, f, "xin-sdt", "[Mời chia sẻ số điện thoại]", r);
-        await db.SaveChangesAsync(ct);
-        return r;
-    }
-
     private static void Log(AppDbContext db, ZaloOa oa, ZaloFollower f, string loai, string text, ZaloApiResult r) =>
         db.ZaloOutbounds.Add(new ZaloOutbound
         {

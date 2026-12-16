@@ -1,0 +1,51 @@
+@model TramHub.Web.Areas.Platform.Controllers.PlatformCustomerViewModel
+@{
+    ViewData["Title"] = "Hỗ trợ khách hàng";
+}
+
+<h1 class="h4 mb-1">Hỗ trợ khách hàng</h1>
+<p class="text-secondary small">Dùng khi khách tích điểm ở nhiều chuỗi trạm và chưa liên kết Zalo, nên nhân viên trạm không cấp mã được.</p>
+
+<form method="get" class="input-group input-group-lg mb-3">
+    <input class="form-control" name="sdt" value="@Model.Sdt" type="tel" inputmode="numeric" placeholder="Số điện thoại đầy đủ" aria-label="Số điện thoại khách" required />
+    <button class="btn btn-primary"><i class="bi bi-search"></i> Tìm</button>
+</form>
+
+@if (Model.Khach is { } k)
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="h5 mb-0 font-mono">@k.SoDienThoai</div>
+            <div>@k.HoTen</div>
+            <p class="mt-2">
+                <span class="badge @(k.DaKichHoat ? "bg-success" : "bg-light text-dark border")">@(k.DaKichHoat ? "Đã kích hoạt" : "Chưa kích hoạt")</span>
+                <span class="badge @(Model.DaLienKetZalo ? "bg-success" : "bg-light text-dark border")">@(Model.DaLienKetZalo ? "Đã liên kết Zalo" : "Chưa liên kết Zalo")</span>
+            </p>
+            @if (Model.MaLienKet != null)
+            {
+                <p class="mb-1">Khách nhắn vào Zalo OA của trạm:</p>
+                <div class="display-6 fw-bold font-mono">LK @Model.MaLienKet</div>
+                <div class="small text-danger">Dùng 1 lần, hết hạn sau 15 phút</div>
+            }
+            else
+            {
+                <p class="small text-secondary">Gọi tới đúng số này để xác nhận chủ số rồi mới đọc mã cho khách.</p>
+                <form asp-action="CapMa" method="post" data-loading="Đang tạo mã...">
+                    <input type="hidden" name="sdt" value="@k.SoDienThoai" />
+                    <button class="btn btn-primary btn-lg w-100">Cấp mã liên kết Zalo</button>
+                </form>
+                @if (Model.DaLienKetZalo)
+                {
+                    <form asp-action="GoLienKet" method="post" class="mt-2">
+                        <input type="hidden" name="sdt" value="@k.SoDienThoai" />
+                        <button class="btn btn-link text-danger w-100" data-confirm="Gỡ mọi Zalo đang liên kết với khách này?">Gỡ liên kết Zalo</button>
+                    </form>
+                }
+            }
+        </div>
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(Model.Sdt))
+{
+    <div class="alert alert-warning">Không tìm thấy khách có số này. Kiểm tra lại đủ 10 chữ số.</div>
+}

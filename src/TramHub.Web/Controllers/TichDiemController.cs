@@ -278,6 +278,7 @@ public class TichDiemController : Controller
         vm.AiDocDuoc = draft.AiOk;
         var c = await _claims.FindCustomerAsync(draft.Phone);
         vm.KhachMoi = c == null;
+        vm.DaKichHoat = c?.DaKichHoat == true;
         vm.TenKhachChe = c?.HoTen == null ? null : Masking.Name(c.HoTen);
         StationCandidate? st = draft.StationId is int sid ? await _claims.GetStationAsync(sid) : null;
         if (st != null) vm.TenTram = st.TenTram;

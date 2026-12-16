@@ -56,7 +56,7 @@ public class ZaloFollower
     public string ZaloUserId { get; set; } = string.Empty;
     public string? TenHienThi { get; set; }
 
-    /// <summary>Khách hàng đã xác minh (Zalo chia sẻ SĐT hoặc nhắn mã liên kết từ trang web).</summary>
+    /// <summary>Khách hàng đã xác minh (nhắn mã LK do trang web / nhân viên cấp, hoặc ví được tạo mới bằng chính phiếu gửi từ Zalo này).</summary>
     public int? CustomerId { get; set; }
 
     /// <summary>Tài khoản quản trị (chủ đầu tư / nhân viên) đã liên kết bằng mã.</summary>
@@ -94,6 +94,9 @@ public static class ZaloStates
     public const string ChonQua = "chon-qua";
     /// <summary>Đã chọn quà, chờ khách nhắn 1 để đổi.</summary>
     public const string XacNhanDoiQua = "xac-nhan-qua";
+
+    /// <summary>Khách tự kích hoạt: chờ SĐT rồi chờ ảnh các phiên sạc cũ.</summary>
+    public const string KichHoat = "kich-hoat";
 
     /// <summary>Trạng thái gửi phiếu (DuLieuTam là bản nháp phiếu có ảnh tạm).</summary>
     public static bool IsClaim(string? state) => state is ChoSoDienThoai or ChoXacNhanPhieu;

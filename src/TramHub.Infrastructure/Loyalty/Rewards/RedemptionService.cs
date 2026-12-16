@@ -16,7 +16,7 @@ public sealed class RedemptionService
     public RedemptionService(SystemDbFactory dbf) => _dbf = dbf;
 
     /// <param name="quaZaloDaXacMinh">
-    /// Khách đổi trên Zalo OA bằng Zalo ĐÃ liên kết từ nguồn xác minh (Zalo chia sẻ SĐT / mã LK từ trang đã đăng nhập)
+    /// Khách đổi trên Zalo OA bằng Zalo ĐÃ liên kết từ nguồn xác minh (mã LK từ trang đã đăng nhập / nhân viên cấp, ví tạo mới từ chính Zalo này)
     /// — coi như đã đăng nhập nên không cần mật khẩu web. KHÔNG truyền true cho SĐT khách tự gõ (SoDienThoaiTam).
     /// </param>
     public async Task<ServiceResult<Redemption>> RedeemAsync(int customerId, int rewardId, CancellationToken ct = default, bool quaZaloDaXacMinh = false)

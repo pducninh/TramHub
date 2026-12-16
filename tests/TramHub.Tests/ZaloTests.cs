@@ -63,12 +63,12 @@ public class ZaloRulesTests
         Assert.Contains("1️⃣ Xem điểm", khach);
         Assert.Contains("5️⃣ Hướng dẫn chụp ảnh", khach);
         Assert.DoesNotContain("6️⃣", khach);
-        Assert.Contains("Chia sẻ", khach);
+        Assert.Contains("Lần đầu dùng", khach);
 
         var quanTri = ZaloText.Help("TramHub", laQuanTri: true, daLienKet: true);
         Assert.StartsWith("👋 Chào bạn!", quanTri);
         Assert.Contains("6️⃣ Báo cáo hôm nay", quanTri);
-        Assert.DoesNotContain("Chia sẻ", quanTri);
+        Assert.DoesNotContain("Lần đầu dùng", quanTri);
     }
 
     [Fact]
@@ -270,7 +270,6 @@ public sealed class FakeZaloApi : IZaloApi
 {
     public List<(string Token, string User, string Text)> Texts { get; } = new();
     public List<(string User, string Caption)> Images { get; } = new();
-    public List<string> InfoRequests { get; } = new();
     public int Refreshes { get; private set; }
     public byte[]? Image { get; set; }
     public Func<string, ZaloApiResult>? TextResult { get; set; }
@@ -285,12 +284,6 @@ public sealed class FakeZaloApi : IZaloApi
     public Task<ZaloApiResult> SendImageAsync(string accessToken, string userId, byte[] png, string caption, CancellationToken ct)
     {
         Images.Add((userId, caption));
-        return Task.FromResult(ZaloApiResult.Success());
-    }
-
-    public Task<ZaloApiResult> RequestUserInfoAsync(string accessToken, string userId, string title, string subtitle, string imageUrl, CancellationToken ct)
-    {
-        InfoRequests.Add(userId);
         return Task.FromResult(ZaloApiResult.Success());
     }
 
@@ -419,10 +412,21 @@ public class ZaloFlowTests : IDisposable
         return await db.ZaloFollowers.AsNoTracking().SingleAsync(f => f.ZaloUserId == user && f.ZaloOaId == oa);
     }
 
-    private async Task<int> LinkAsync(string user, string phone = "0912345678")
+    /// <summary>Liên kết bằng mã LK (như nhân viên cấp tại quầy).</summary>
+    private async Task<int> LinkAsync(string user, string phone = "0912345678", int oa = OaChung)
     {
-        await SharePhoneAsync(user, phone);
-        return (await FollowerAsync(user)).CustomerId!.Value;
+        await SharePhoneAsync(user, phone, oa);     // biểu mẫu Zalo chỉ cho tên hiển thị, không liên kết
+        Assert.Null((await FollowerAsync(user, oa)).CustomerId);
+        int cid;
+        await using (var db = _dbf.Create())
+        {
+            var c = await db.Customers.FirstOrDefaultAsync(x => x.SoDienThoai == phone);
+            if (c == null) db.Customers.Add(c = new Customer { SoDienThoai = phone, HoTen = "Nguyễn Văn An" });
+            await db.SaveChangesAsync();
+            cid = c.Id;
+        }
+        await TextAsync(user, "LK " + await new ZaloLinkService(_dbf).CreateCodeAsync(cid, null), oa);
+        return (await FollowerAsync(user, oa)).CustomerId!.Value;
     }
 
     // ------------------------------------------------------------ chào + menu
@@ -563,7 +567,6 @@ public class ZaloFlowTests : IDisposable
         AiReads();
         await ImageAsync("u1");
         Assert.Contains("Nhắn SỐ ĐIỆN THOẠI", _api.AllTo("u1"));
-        Assert.Contains("u1", _api.InfoRequests);
         Assert.Equal(ZaloStates.ChoSoDienThoai, (await FollowerAsync("u1")).TrangThai);
 
         await TextAsync("u1", "0912 345 678");
@@ -571,18 +574,163 @@ public class ZaloFlowTests : IDisposable
 
         await TextAsync("u1", "1");
         Assert.Contains("Đã nhận phiếu", _api.LastText);
+        Assert.Contains("báo bạn qua Zalo", _api.LastText);
+        Assert.Contains("Ví chưa kích hoạt. Nhắn 4", _api.LastText);   // nhắc đặt mật khẩu
         await using var db = _dbf.Create();
         var claim = await db.PointClaims.Include(c => c.Customer).SingleAsync();
         Assert.Equal("0912345678", claim.Customer!.SoDienThoai);
         Assert.False(claim.KhachSuaTay);
 
         var f = await FollowerAsync("u1");
-        Assert.Null(f.CustomerId);                 // SĐT tự nhắn chưa xác minh → không liên kết
-        Assert.Equal("0912345678", f.SoDienThoaiTam);
+        Assert.Equal(claim.CustomerId, f.CustomerId);   // số mới, ví vừa tạo → liên kết luôn
         Assert.Null(f.TrangThai);
 
-        await TextAsync("u1", "diem");             // chưa xác minh → không cho xem điểm
+        await TextAsync("u1", "diem");
+        Assert.Contains("+47 chờ đối soát", _api.LastText);
+    }
+
+    [Fact]
+    public void Account_line_hides_name_until_zalo_is_linked()
+    {
+        Assert.Equal("👤 Khách hàng: Nguyễn Văn An – 0912 *** 678", ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: true));
+        Assert.Equal("👤 Khách hàng: Nguyễn V*** A*** – 0912 *** 678", ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: false));
+        Assert.Equal("👤 Khách hàng: 0912 *** 678", ZaloText.Account("0912345678", null, daXacMinh: true));
+    }
+
+    [Fact]
+    public async Task Typed_phone_claim_reply_shows_masked_customer()
+    {
+        await using (var db = _dbf.Create())
+        {
+            db.Customers.Add(new Customer { SoDienThoai = "0912345678", HoTen = "Nguyễn Văn An" });
+            await db.SaveChangesAsync();
+        }
+        AiReads();
+        await ImageAsync("u1");
+        await TextAsync("u1", "0912345678");
+        await TextAsync("u1", "1");
+        Assert.Contains("Đã nhận phiếu", _api.LastText);
+        Assert.Contains("👤 Khách hàng: Nguyễn V*** A*** – 0912 *** 678", _api.LastText);
+        Assert.DoesNotContain("Nguyễn Văn An", _api.LastText);
+        Assert.DoesNotContain("báo bạn qua Zalo", _api.LastText);   // chưa liên kết → không gửi tin báo được
+        Assert.Contains("nhắn KICH HOAT", _api.LastText);
+
+        Assert.Null((await FollowerAsync("u1")).CustomerId);         // ví đã có từ trước → không tự liên kết
+        await TextAsync("u1", "diem");
         Assert.Contains("chưa liên kết", _api.LastText);
+        await TextAsync("u1", "otp");
+        await using var db2 = _dbf.Create();
+        Assert.False(await db2.CustomerOtps.AnyAsync());
+    }
+
+    // ------------------------------------------------------------ tự kích hoạt bằng phiên sạc cũ
+
+    private string OldId(int i) => TestIds.For(_start.AddDays(-20 + i), "0123456789abcde" + i);
+
+    /// <summary>Ví mở bằng phiếu 0 trên web, thêm các phiếu 1..n-1 (đều đã cộng điểm).</summary>
+    private async Task<int> OldWalletAsync(int soPhieu, Action<Customer>? sua = null, ClaimStatus dau = ClaimStatus.DaXacNhan, int tenantCuoi = 1)
+    {
+        await using var db = _dbf.Create();
+        var mo = DateTime.Now.AddDays(-19);
+        var cus = new Customer { SoDienThoai = "0912345678", NgayTao = mo };
+        sua?.Invoke(cus);
+        db.Customers.Add(cus);
+        await db.SaveChangesAsync();
+        for (var i = 0; i < soPhieu; i++)
+        {
+            var tid = i == soPhieu - 1 ? tenantCuoi : 1;
+            db.PointClaims.Add(new PointClaim
+            {
+                TenantId = tid, StationId = await db.Stations.Where(s => s.TenantId == tid).Select(s => s.Id).FirstAsync(),
+                CustomerId = cus.Id, MaPhien = OldId(i), AnhPath = "x" + i, AnhSha256 = "sha" + i,
+                NgayGui = mo.AddDays(i), BatDauTheoMa = _start.AddDays(-20 + i), TrangThai = i == 0 ? dau : ClaimStatus.DaXacNhan,
+            });
+            await db.SaveChangesAsync();
+        }
+        return cus.Id;
+    }
+
+    [Fact]
+    public async Task Customer_activates_with_first_two_old_sessions()
+    {
+        var cid = await OldWalletAsync(3);
+        await TextAsync("u1", "Kích hoạt");
+        Assert.Contains("SỐ ĐIỆN THOẠI", _api.LastText);
+        await TextAsync("u1", "0912345678");
+        Assert.Contains(_start.AddDays(-20).ToString("dd/MM/yyyy"), _api.LastText);
+
+        AiReads(id: OldId(0));
+        await ImageAsync("u1");
+        Assert.Contains("Đúng rồi", _api.LastText);
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+        await ImageAsync("u1");                              // gửi lại đúng ảnh cũ → vẫn thiếu phiên thứ hai
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+
+        await TextAsync("u1", OldId(1));                     // dán mã thay ảnh cũng được
+        Assert.Equal(cid, (await FollowerAsync("u1")).CustomerId);
+        Assert.Contains("Đã xác minh", _api.AllTo("u1"));
+        await using var db = _dbf.Create();
+        Assert.Equal(1, await db.CustomerOtps.CountAsync(o => o.CustomerId == cid));
+        Assert.Equal(3, await db.PointClaims.CountAsync());  // ảnh xác minh không thành phiếu mới
+    }
+
+    [Fact]
+    public async Task Single_claim_wallet_needs_only_that_session()
+    {
+        var cid = await OldWalletAsync(1);
+        await TextAsync("u1", "kich hoat");
+        await TextAsync("u1", "0912345678");
+        await TextAsync("u1", OldId(0));
+        Assert.Equal(cid, (await FollowerAsync("u1")).CustomerId);
+    }
+
+    [Fact]
+    public async Task Later_claims_prove_nothing_and_wrong_attempts_are_limited()
+    {
+        await OldWalletAsync(4);
+        await TextAsync("ke-gian", "kich hoat");
+        await TextAsync("ke-gian", "0912345678");
+        // Kẻ gian tự gửi phiếu 2, 3 của mình vào số này rồi dùng chính chúng để xác minh.
+        for (var i = 0; i < 5; i++) await TextAsync("ke-gian", OldId(2 + i % 2));
+        Assert.Contains("không đúng phiên", _api.LastText);
+        await TextAsync("ke-gian", OldId(0));
+        Assert.Contains("quá nhiều lần", _api.LastText);
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+    }
+
+    [Theory]
+    [InlineData("mat-khau")]
+    [InlineData("zalo-khac")]
+    [InlineData("nhieu-chu")]
+    [InlineData("vi-mo-truoc")]
+    [InlineData("cho-doi-soat")]
+    public async Task Wallets_that_cannot_self_activate(string ca)
+    {
+        var cid = await OldWalletAsync(2,
+            c =>
+            {
+                if (ca == "mat-khau") { c.MatKhauHash = "x"; c.KichHoatLuc = DateTime.Now; }
+                if (ca == "vi-mo-truoc") c.NgayTao = c.NgayTao.AddDays(-3);
+            },
+            ca == "cho-doi-soat" ? ClaimStatus.ChoDoiSoat : ClaimStatus.DaXacNhan, ca == "nhieu-chu" ? 2 : 1);
+        if (ca == "zalo-khac") await LinkAsync("chu-that");
+        await TextAsync("u1", "kich hoat");
+        await TextAsync("u1", "0912345678");
+        Assert.Contains(ca == "cho-doi-soat" ? "đang chờ trạm đối soát" : "chưa tự kích hoạt", _api.LastText);
+        await TextAsync("u1", OldId(0));
+        await TextAsync("u1", OldId(1));
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+        await using var db = _dbf.Create();
+        Assert.False(await db.ZaloFollowers.AnyAsync(f => f.CustomerId == cid && f.ZaloUserId == "u1"));
+    }
+
+    [Fact]
+    public void Activation_nudge_only_when_something_is_missing()
+    {
+        Assert.Null(ZaloText.ActivationNudge(true, true));
+        Assert.Contains("Nhắn 4", ZaloText.ActivationNudge(true, false));
+        Assert.Contains("nhân viên", ZaloText.ActivationNudge(false, false));
+        Assert.Contains("Liên kết Zalo", ZaloText.ActivationNudge(false, true));
     }
 
     [Fact]
@@ -607,21 +755,20 @@ public class ZaloFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Shared_phone_links_account_and_submits_pending_draft()
+    public async Task Zalo_form_phone_never_takes_over_existing_wallet()
     {
+        var owner = await LinkAsync("chu-that");
+        await SharePhoneAsync("ke-gian", "84912345678");   // biểu mẫu Zalo sửa được số
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+        Assert.Equal(owner, (await FollowerAsync("chu-that")).CustomerId);
+
         AiReads();
-        await ImageAsync("u1");
-        await SharePhoneAsync("u1", "84912345678");
-
-        var f = await FollowerAsync("u1");
-        Assert.NotNull(f.CustomerId);
-        Assert.Equal("Nguyễn Văn An", f.TenHienThi);
-        await using var db = _dbf.Create();
-        Assert.Equal(f.CustomerId, (await db.PointClaims.SingleAsync()).CustomerId);
-        Assert.Contains("Đã liên kết", _api.AllTo("u1"));
-
-        await TextAsync("u1", "diem");
-        Assert.Contains("Chủ A: 0 điểm (+47 chờ đối soát)", _api.LastText);
+        await ImageAsync("ke-gian");
+        await SharePhoneAsync("ke-gian", "84912345678");   // đang chờ phiếu → chỉ như số tự gõ, phải xác nhận
+        Assert.Contains("Có đúng là bạn?", _api.LastText);
+        await TextAsync("ke-gian", "1");
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+        Assert.Equal(owner, (await FollowerAsync("chu-that")).CustomerId);
     }
 
     [Fact]
@@ -632,13 +779,17 @@ public class ZaloFlowTests : IDisposable
         await ImageAsync("u1");
         Assert.Contains("Đã nhận phiếu", _api.LastText);
         Assert.DoesNotContain(_api.Texts, t => t.Text.Contains("Nhắn 1"));
+        Assert.Contains("báo bạn qua Zalo", _api.LastText);
+        Assert.Contains("👤 Khách hàng: ", _api.LastText);   // nói rõ ghi cho khách nào
+        Assert.Contains("0912 *** 678", _api.LastText);
+        Assert.DoesNotContain("0912345678", _api.LastText);
     }
 
     [Fact]
     public async Task Tenant_oa_only_accepts_its_own_stations()
     {
         AiReads(); // ảnh trạm Lê Duẩn của chủ A gửi vào OA riêng của chủ B
-        await SharePhoneAsync("u9", "0912345678", OaB);
+        await LinkAsync("u9", oa: OaB);
         await ImageAsync("u9", OaB);
         Assert.Contains("Phiếu chưa được nhận", _api.LastText);
         Assert.Contains("chỉ nhận phiếu tại các trạm của Trạm B", _api.LastText);
@@ -798,6 +949,34 @@ public class ZaloFlowTests : IDisposable
         return await new ZaloOutboxProcessor(Sender(), _zo).RunAsync(db, now ?? DateTime.Now.AddMinutes(2));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Instant_credit_shows_balance_only_when_linked(bool daLienKet)
+    {
+        await ImportAsync(47.73m);                  // đã có Excel → cộng điểm ngay khi gửi
+        if (daLienKet) await LinkAsync("u1");
+        AiReads();
+        await ImageAsync("u1");
+        if (!daLienKet)
+        {
+            await using (var db = _dbf.Create())
+            {
+                db.Customers.Add(new Customer { SoDienThoai = "0912345678" });
+                await db.SaveChangesAsync();
+            }
+            await TextAsync("u1", "0912345678");
+            await TextAsync("u1", "1");
+        }
+        Assert.Contains("Đã cộng 47 điểm", _api.LastText);
+        if (daLienKet) Assert.Contains("Số dư Chủ A: 47 điểm", _api.LastText);
+        else
+        {
+            Assert.DoesNotContain("Số dư Chủ A", _api.LastText);
+            Assert.Contains("Ví chưa kích hoạt", _api.LastText);
+        }
+    }
+
     [Fact]
     public async Task Reconcile_credit_is_sent_once_with_balance()
     {
@@ -810,6 +989,8 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal(0, await RunOutboxAsync(DateTime.Now));       // chờ gom tin
         Assert.Equal(1, await RunOutboxAsync());
         Assert.Contains("Đã cộng 47 điểm", _api.LastText);
+        Assert.Contains("👤 Khách hàng: ", _api.LastText);
+        Assert.Contains("0912 *** 678", _api.LastText);
         Assert.Contains("Số dư Chủ A: 47 điểm", _api.LastText);
         Assert.Equal(0, await RunOutboxAsync());                     // không gửi lại
         await using var db = _dbf.Create();
@@ -893,7 +1074,8 @@ public class ZaloFlowTests : IDisposable
         await using (var db = _dbf.Create())
         {
             var c = await db.PointClaims.Include(x => x.Station).SingleAsync();
-            ZaloNotify.Customer(db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station!.TenTram, "Ảnh bị chỉnh sửa"));
+            ZaloNotify.Customer(db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station!.TenTram, "Ảnh bị chỉnh sửa",
+                ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: true)));
             await db.SaveChangesAsync();
         }
         await RunOutboxAsync();
@@ -1012,7 +1194,6 @@ public class ZaloFlowTests : IDisposable
 
         Assert.Contains("quá 7 ngày", _api.LastText);
         Assert.DoesNotContain("số điện thoại", _api.LastText, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(_api.InfoRequests);
         var follower = await FollowerAsync("u-expired");
         Assert.Null(follower.TrangThai);
     }

@@ -3,6 +3,8 @@ using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Data.Security;
+using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared;
 using TramHub.Web.Infrastructure;
@@ -24,12 +26,21 @@ public class KhachHangController : Controller
     private readonly AppDbContext _db;
     private readonly AuditWriter _audit;
     private readonly ITenantContext _tenant;
+    private readonly SystemDbFactory _dbf;
 
-    public KhachHangController(AppDbContext db, AuditWriter audit, ITenantContext tenant)
+    public KhachHangController(AppDbContext db, AuditWriter audit, ITenantContext tenant, SystemDbFactory dbf)
     {
         _db = db;
         _audit = audit;
         _tenant = tenant;
+        _dbf = dbf;
+    }
+
+    /// <summary>Khách còn dùng dịch vụ ở chủ đầu tư khác → không cấp mật khẩu tại quầy (chống chiếm ví chéo chủ đầu tư).</summary>
+    private async Task<bool> ResetBlockedAsync(int customerId)
+    {
+        await using var sys = _dbf.Create();
+        return await StaffCustomerReset.UsedByOtherTenantAsync(sys, customerId, _tenant.TenantId!.Value);
     }
 
     /// <summary>Khách có liên hệ với chủ đầu tư (phiếu sạc, sổ cái điểm hoặc lượt rửa xe).</summary>
@@ -158,6 +169,11 @@ public class KhachHangController : Controller
             TempData["Error"] = "Tài khoản khách đang bị khóa.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
+        if (await ResetBlockedAsync(c.Id))
+        {
+            TempData["Error"] = StaffCustomerReset.BlockedMessage;
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
         var token = CustomerAccountService.IssueActivation(c);
         _audit.Add(c.DaKichHoat ? "Cấp lại mật khẩu khách" : "Kích hoạt tài khoản khách", c.SoDienThoai);
         await _db.SaveChangesAsync();
@@ -167,6 +183,46 @@ public class KhachHangController : Controller
         vm.QrKichHoat = QrImage.DataUri(vm.LinkKichHoat!, 6);
         vm.HetHanKichHoat = c.KichHoatHetHan;
         return View(nameof(ChiTiet), vm);
+    }
+
+    /// <summary>
+    /// Cấp mã "LK" (dùng 1 lần, 15 phút) để khách nhắn vào Zalo OA → Zalo đó xem điểm, đổi quà, lấy OTP được.
+    /// Quyền ngang cấp mật khẩu nên cùng điều kiện chặn chéo chủ đầu tư.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> MaLienKetZalo(int id, [FromServices] ZaloLinkService links)
+    {
+        var c = await MyCustomers().FirstOrDefaultAsync(x => x.Id == id);
+        if (c == null) return NotFound();
+        if (!c.DangHoatDong || await ResetBlockedAsync(id))
+        {
+            TempData["Error"] = c.DangHoatDong ? StaffCustomerReset.BlockedMessage : "Tài khoản khách đang bị khóa.";
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
+        var code = await links.CreateCodeAsync(id, null);
+        _audit.Add("Cấp mã liên kết Zalo cho khách", c.SoDienThoai);
+        await _db.SaveChangesAsync();
+        var vm = (await DetailAsync(id))!;
+        vm.MaLienKetZalo = code;
+        return View(nameof(ChiTiet), vm);
+    }
+
+    /// <summary>Gỡ Zalo đang liên kết (chủ số báo Zalo lạ, khách đổi Zalo).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> GoLienKetZalo(int id, [FromServices] ZaloLinkService links)
+    {
+        var c = await MyCustomers().FirstOrDefaultAsync(x => x.Id == id);
+        if (c == null) return NotFound();
+        if (await ResetBlockedAsync(id))
+        {
+            TempData["Error"] = StaffCustomerReset.BlockedMessage;
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
+        await links.UnlinkCustomerAsync(id);
+        _audit.Add("Gỡ liên kết Zalo của khách", c.SoDienThoai);
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã gỡ liên kết Zalo của khách.";
+        return RedirectToAction(nameof(ChiTiet), new { id });
     }
 
     /// <summary>Chủ đầu tư cộng/trừ điểm thủ công (bắt buộc lý do, ghi sổ cái).</summary>
@@ -210,6 +266,8 @@ public class KhachHangController : Controller
             Diem12Thang = _db.CurrentTenantId is int tidHang ? await TramHub.Infrastructure.Shared.Wallet.PointExpiry.Earned12MonthsAsync(_db, id, tidHang, DateTime.Now) : 0,
             Phieu = await _db.PointClaims.AsNoTracking().Include(p => p.Station).Where(p => p.CustomerId == id).OrderByDescending(p => p.NgayGui).Take(50).ToListAsync(),
             Ma = await _db.Redemptions.AsNoTracking().Where(r => r.CustomerId == id).OrderByDescending(r => r.NgayDoi).Take(50).ToListAsync(),
+            DaLienKetZalo = await _db.ZaloFollowers.AnyAsync(f => f.CustomerId == id),
+            ChanCapMatKhau = await ResetBlockedAsync(id),
         };
     }
 }

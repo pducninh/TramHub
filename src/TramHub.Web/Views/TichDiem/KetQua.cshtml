@@ -55,10 +55,7 @@ else
 
     @if (!Model.DaKichHoat)
     {
-        <div class="alert alert-info small">
-            <i class="bi bi-gift"></i> Để đổi điểm lấy quà, lần tới đến trạm hãy nhờ nhân viên bấm <strong>Kích hoạt tài khoản</strong>
-            và quét mã QR để đặt mật khẩu.
-        </div>
+        <partial name="Site/_NhacKichHoat" />
     }
     <div class="d-grid gap-2">
         <a class="btn btn-success" href="@backUrl"><i class="bi bi-camera"></i> Gửi thêm phiếu</a>

@@ -80,6 +80,9 @@ public class CustomerListViewModel
 
 public class CustomerDetailViewModel
 {
+    public bool DaLienKetZalo { get; set; }
+    /// <summary>Mã LK vừa cấp (chỉ hiện một lần).</summary>
+    public string? MaLienKetZalo { get; set; }
     /// <summary>Điểm tích 12 tháng gần nhất (xếp hạng thành viên).</summary>
     public int Diem12Thang { get; set; }
     public Customer Customer { get; set; } = null!;
@@ -93,6 +96,9 @@ public class CustomerDetailViewModel
     public string? LinkKichHoat { get; set; }
     public string? QrKichHoat { get; set; }
     public DateTime? HetHanKichHoat { get; set; }
+
+    /// <summary>Khách còn dùng dịch vụ ở chủ đầu tư khác → nhân viên không cấp mật khẩu tại quầy (khách tự đặt qua OTP Zalo).</summary>
+    public bool ChanCapMatKhau { get; set; }
 }
 
 public class RewardFormViewModel

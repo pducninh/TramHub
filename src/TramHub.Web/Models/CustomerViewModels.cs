@@ -22,6 +22,8 @@ public class XacNhanPhieuViewModel
     public string SoDienThoai { get; set; } = string.Empty;
     public bool KhachMoi { get; set; }
     public string? TenKhachChe { get; set; }
+    /// <summary>Ví đã đặt mật khẩu — chưa thì trang nhắc khách kích hoạt.</summary>
+    public bool DaKichHoat { get; set; }
     public string? TenTram { get; set; }
     public bool AiDocDuoc { get; set; }
     public bool KhongCoKhoaAi { get; set; }

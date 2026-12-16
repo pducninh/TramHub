@@ -66,6 +66,11 @@ else if (!Model.AiDocDuocMaPhien)
         </div>
     </div>
 
+    @if (!Model.DaKichHoat)
+    {
+        <partial name="Site/_NhacKichHoat" />
+    }
+
     <div class="card shadow-sm mb-3">
         <div class="card-body">
             <label class="form-label fw-semibold mb-1" for="BienSo"><i class="bi bi-car-front text-success"></i> Xe sạc lần này</label>

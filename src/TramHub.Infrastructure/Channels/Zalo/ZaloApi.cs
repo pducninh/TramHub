@@ -24,9 +24,6 @@ public interface IZaloApi
     Task<ZaloApiResult> SendTextAsync(string accessToken, string userId, string text, CancellationToken ct);
     Task<ZaloApiResult> SendImageAsync(string accessToken, string userId, byte[] png, string caption, CancellationToken ct);
 
-    /// <summary>Tin mời người dùng chia sẻ thông tin (SĐT do Zalo cung cấp) → sự kiện user_submit_info.</summary>
-    Task<ZaloApiResult> RequestUserInfoAsync(string accessToken, string userId, string title, string subtitle, string imageUrl, CancellationToken ct);
-
     Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct);
 
     /// <summary>Đổi authorization_code (OAuth v4 PKCE) lấy access_token + refresh_token của OA.</summary>
@@ -98,24 +95,6 @@ public sealed class ZaloApiClient : IZaloApi
             },
         }, ct);
     }
-
-    public Task<ZaloApiResult> RequestUserInfoAsync(string accessToken, string userId, string title, string subtitle, string imageUrl, CancellationToken ct) =>
-        PostMessageAsync(accessToken, new
-        {
-            recipient = new { user_id = userId },
-            message = new
-            {
-                attachment = new
-                {
-                    type = "template",
-                    payload = new
-                    {
-                        template_type = "request_user_info",
-                        elements = new[] { new { title, subtitle, image_url = imageUrl } },
-                    },
-                },
-            },
-        }, ct);
 
     public Task<ZaloTokenResult> RefreshTokenAsync(string appId, string appSecret, string refreshToken, CancellationToken ct) =>
         RequestOAuthTokenAsync(appSecret, new Dictionary<string, string>

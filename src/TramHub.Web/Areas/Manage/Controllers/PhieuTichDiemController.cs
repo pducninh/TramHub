@@ -160,7 +160,7 @@ public class PhieuTichDiemController : Controller
         c.NguoiXuLyId = _tenant.UserId;
         c.NguoiXuLyTen = _tenant.UserName;
         ClaimCredit.Add(_db, c, points, _tenant.UserId, _tenant.UserName);
-        ZaloNotify.Customer(_db, c.TenantId, c.CustomerId, ZaloKinds.CongDiem, ZaloText.Credited(points, c.MaPhien, c.Station?.TenTram ?? "trạm"));
+        ZaloNotify.Customer(_db, c.TenantId, c.CustomerId, ZaloKinds.CongDiem, ZaloText.Credited(points, c.MaPhien, c.Station?.TenTram ?? "trạm", ZaloText.Account(c.Customer?.SoDienThoai, c.Customer?.HoTen, daXacMinh: true)));
         _audit.Add("Duyệt phiếu tích điểm", $"{c.MaPhien}: +{points} điểm cho {c.Customer?.SoDienThoai}");
         await _db.SaveChangesAsync();
         TempData["Success"] = $"Đã cộng {points:N0} điểm cho khách.";
@@ -188,7 +188,7 @@ public class PhieuTichDiemController : Controller
         c.NgayXuLy = DateTime.Now;
         c.NguoiXuLyId = _tenant.UserId;
         c.NguoiXuLyTen = _tenant.UserName;
-        ZaloNotify.Customer(_db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station?.TenTram ?? "trạm", lyDo.Trim()));
+        ZaloNotify.Customer(_db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station?.TenTram ?? "trạm", lyDo.Trim(), ZaloText.Account(c.Customer?.SoDienThoai, c.Customer?.HoTen, daXacMinh: true)));
         _audit.Add("Từ chối phiếu tích điểm", $"{c.MaPhien}: {lyDo.Trim()}");
         await _db.SaveChangesAsync();
         TempData["Success"] = "Đã từ chối phiếu.";

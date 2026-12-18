@@ -48,6 +48,10 @@ Bo ESP32-ETH01: cắm dây LAN thì dùng dây, sau 5 giây không có mạng LA
 
 > Sơ đồ đấu dây có hình (bo, relay, nút bấm, mạch 220V) để in cho thợ điện: [so-do-dau-noi.html](so-do-dau-noi.html).
 
+> Cài phần mềm, thư viện và nạp bo mới lần đầu (sơ đồ 11 bước): [huong-dan-lan-dau.html](huong-dan-lan-dau.html).
+
+> Sửa mã rồi nạp lại cho bo đang chạy (sơ đồ từng bước, nối dây USB–TTL, xử lý lỗi): [huong-dan-nap.html](huong-dan-nap.html).
+
 ---
 
 ## 2. Cài đặt trên Arduino IDE

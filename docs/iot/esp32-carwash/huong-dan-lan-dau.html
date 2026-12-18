@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cài phần mềm và nạp ESP32 lần đầu – khoang rửa xe</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101513);--ink:light-dark(#17211d,#edf3ef);--head:#ffd21f;--soft:light-dark(#f1f3f1,#1b2320);--line:light-dark(#c9d0cb,#3a4640);--red:light-dark(#b5121f,#ff8a91);--ok:light-dark(#0c7a53,#5fd3a4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Be Vietnam Pro',system-ui,sans-serif;overflow-x:clip}
+header,section{padding:clamp(24px,4vw,52px) max(4vw,16px)}header>*,section>*{max-width:1160px;margin-inline:auto}
+header{background:var(--head);color:#17211d;padding-bottom:28px}header a{color:inherit}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;font-weight:800;margin-block:0 12px}h2{font-size:clamp(23px,3vw,31px);line-height:1.2;margin-block:0 10px}h3{font-size:18px;margin:0 0 6px}
+p{margin-block:0 14px}a{color:inherit}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}nav a{font-weight:700;padding-block:8px}
+.scroll{overflow-x:auto}.paper{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin-block:16px}.paper svg{display:block;width:100%;min-width:820px;height:auto}
+.soft{background:var(--soft)}.stop{background:light-dark(#b5121f,#7d0d17);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+li{margin-bottom:8px}ol,ul{padding-left:22px;margin-block:0}
+code{font-family:ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.92em;word-break:break-all}
+.note{color:var(--red);font-weight:600}.good{color:var(--ok);font-weight:600}
+.step{border-left:6px solid var(--head);padding:4px 0 4px 16px;margin-block:0 26px}.step h3{font-size:20px}
+.num{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--head);color:#17211d;font-weight:800;margin-right:8px}
+.chk{list-style:none;padding:0}.chk li{display:flex;gap:10px}.chk li::before{content:"";flex:none;width:20px;height:20px;border:2px solid currentColor;border-radius:4px;margin-top:3px}
+.hint{display:none;font-size:14px}@media(max-width:860px){.hint{display:block}}
+@media(max-width:600px){th,td{font-size:14px;padding-right:8px}}
+@media print{@page{size:A4;margin:10mm}:root{color-scheme:light}header,section{padding:0 0 14px}nav,.hint{display:none}body{font-size:12px}.paper{border:0;padding:0}.paper svg{min-width:0;max-height:120mm}.fig{break-inside:avoid}.step,tr,li{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style></head><body>
+
+<header><h1>Cài phần mềm và nạp ESP32 lần đầu</h1>
+<p>Dành cho người lắp bo ESP32-ETH01 mới cho một khoang rửa xe. Làm một lần trên máy tính Windows: tải Arduino IDE, cài gói ESP32 và thư viện, nạp chương trình, rồi cài Wi-Fi bằng điện thoại. Mất khoảng 30–45 phút.</p>
+<p>Đã nạp rồi, chỉ cần sửa mã và nạp lại: xem <a href="huong-dan-nap.html">huong-dan-nap.html</a>. Đấu điện bo, relay, nút: xem <a href="so-do-dau-noi.html">so-do-dau-noi.html</a>.</p>
+<nav><a href="#so-do">Sơ đồ tổng quát</a><a href="#chuan-bi">Chuẩn bị</a><a href="#phan-mem">A. Cài phần mềm</a><a href="#nap">B. Nạp chương trình</a><a href="#wifi">C. Cài Wi-Fi</a><a href="#kiem-tra">Kiểm tra</a><a href="#loi">Gặp lỗi</a></nav></header>
+
+<section class="fig" id="so-do"><h2>Sơ đồ tổng quát: 11 bước</h2>
+<p>Ba chặng. Chặng A làm ở nhà hoặc văn phòng, chặng B và C làm tại tủ điện.</p>
+<p class="hint">Vuốt ngang để xem hết sơ đồ.</p>
+<div class="scroll paper"><svg viewBox="0 0 1000 520" role="img" aria-label="Sơ đồ 11 bước cài phần mềm và nạp ESP32 lần đầu" font-family="'Be Vietnam Pro',system-ui,sans-serif" font-size="14" fill="#1c1f1d">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c1f1d"/></marker></defs>
+<!-- Chặng A -->
+<rect x="10" y="10" width="980" height="150" rx="10" fill="#fff8dc" stroke="#a07800" stroke-width="2"/>
+<text x="24" y="34" font-weight="800">A. CÀI PHẦN MỀM (máy tính, cần Internet)</text>
+<g>
+<rect x="24" y="48" width="170" height="98" rx="8" fill="#fff" stroke="#a07800"/><text x="36" y="72" font-weight="700">1. Tải Arduino IDE</text><text x="36" y="96">arduino.cc/en/software</text><text x="36" y="118">bản Windows, cài đặt</text>
+<rect x="216" y="48" width="170" height="98" rx="8" fill="#fff" stroke="#a07800"/><text x="228" y="72" font-weight="700">2. Thêm địa chỉ gói</text><text x="228" y="96">File → Preferences →</text><text x="228" y="118">Additional boards URL</text>
+<rect x="408" y="48" width="170" height="98" rx="8" fill="#fff" stroke="#a07800"/><text x="420" y="72" font-weight="700">3. Cài gói esp32</text><text x="420" y="96">Boards Manager →</text><text x="420" y="118">"esp32" Espressif 3.x</text>
+<rect x="600" y="48" width="170" height="98" rx="8" fill="#fff" stroke="#a07800"/><text x="612" y="72" font-weight="700">4. Cài ArduinoJson</text><text x="612" y="96">Library Manager →</text><text x="612" y="118">bản 7.x (Blanchon)</text>
+<rect x="792" y="48" width="184" height="98" rx="8" fill="#fff" stroke="#a07800"/><text x="804" y="72" font-weight="700">5. Driver USB–TTL</text><text x="804" y="96">CH340 hoặc CP210x</text><text x="804" y="118">(theo chip trên mạch)</text>
+<path d="M194 97H213M386 97H405M578 97H597M770 97H789" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+</g>
+<path d="M884 146V172H109V188" fill="none" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+<!-- Chặng B -->
+<rect x="10" y="190" width="980" height="150" rx="10" fill="#e3eefb" stroke="#1769c9" stroke-width="2"/>
+<text x="24" y="214" font-weight="800">B. NẠP CHƯƠNG TRÌNH (máy tính + bo)</text>
+<g>
+<rect x="24" y="228" width="220" height="98" rx="8" fill="#fff" stroke="#1769c9"/><text x="36" y="252" font-weight="700">6. Tạo khoang trên web</text><text x="36" y="276">/Manage/KhoangRuaXe → Thêm</text><text x="36" y="298">ghi lại MÃ + KHÓA thiết bị</text>
+<rect x="266" y="228" width="220" height="98" rx="8" fill="#fff" stroke="#1769c9"/><text x="278" y="252" font-weight="700">7. Mở tệp .ino</text><text x="278" y="276">đổi SETUP_AP_PASSWORD</text><text x="278" y="298">bấm ✓ Verify, hết lỗi</text>
+<rect x="508" y="228" width="220" height="98" rx="8" fill="#fff" stroke="#1769c9"/><text x="520" y="252" font-weight="700">8. Nối dây nạp</text><text x="520" y="276">USB–TTL gạt 3V3, TX↔RX</text><text x="520" y="298">cắm cầu nối IO0 – GND</text>
+<rect x="750" y="228" width="226" height="98" rx="8" fill="#fff" stroke="#1769c9"/><text x="762" y="252" font-weight="700">9. Upload</text><text x="762" y="276">chọn ESP32 Dev Module + COM</text><text x="762" y="298">xong: THÁO IO0 – GND</text>
+<path d="M244 277H263M486 277H505M728 277H747" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+</g>
+<path d="M863 326V352H180V368" fill="none" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+<!-- Chặng C -->
+<rect x="10" y="370" width="980" height="140" rx="10" fill="#e8f5ee" stroke="#0c7a53" stroke-width="2"/>
+<text x="24" y="394" font-weight="800">C. CÀI WI-FI BẰNG ĐIỆN THOẠI VÀ KIỂM TRA (tại tủ điện)</text>
+<g>
+<rect x="24" y="406" width="460" height="92" rx="8" fill="#fff" stroke="#0c7a53"/><text x="36" y="430" font-weight="700">10. Cài đặt bằng điện thoại</text><text x="36" y="454">Vào Wi-Fi "RuaXe-..." → trang 192.168.4.1 → nhập Wi-Fi trạm,</text><text x="36" y="476">địa chỉ máy chủ, MÃ + KHÓA ở bước 6 → Lưu và kết nối</text>
+<rect x="516" y="406" width="460" height="92" rx="8" fill="#fff" stroke="#0c7a53"/><text x="528" y="430" font-weight="700">11. Kiểm tra</text><text x="528" y="454">Đèn bo sáng đứng · web báo khoang Trực tuyến, FW đúng bản</text><text x="528" y="476">Đấu relay, nút theo so-do-dau-noi.html · rửa thử 1 lượt</text>
+<path d="M484 452H513" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+</g>
+</svg></div></section>
+
+<section class="soft" id="chuan-bi"><h2>Chuẩn bị</h2><div class="cols">
+<div><h3>Thiết bị</h3><ul class="chk">
+<li>Máy tính Windows 10/11, có Internet.</li>
+<li>Bo ESP32-ETH01 (WT32-ETH01).</li>
+<li>Mạch USB–TTL có cầu nhảy 3V3/5V (CH340G, CP2102 hoặc FT232).</li>
+<li>Cáp USB <strong>truyền dữ liệu</strong> (không phải cáp chỉ sạc).</li>
+<li>5 dây cắm cái–cái (dupont).</li>
+<li>Điện thoại để cài Wi-Fi.</li>
+</ul></div>
+<div><h3>Thông tin cần có</h3><ul class="chk">
+<li>Tài khoản chủ đầu tư, đã được bật module <strong>Rửa xe IoT</strong>.</li>
+<li>Tên và mật khẩu Wi-Fi <strong>2.4 GHz</strong> của trạm (hoặc dây LAN).</li>
+<li>Địa chỉ máy chủ: <code>https://tramhub.vn</code></li>
+<li>Tệp chương trình <code>esp32-carwash.ino</code> (thư mục <code>docs/iot/esp32-carwash</code>).</li>
+</ul></div>
+</div></section>
+
+<section id="phan-mem"><h2>A. Cài phần mềm (làm một lần trên máy tính)</h2>
+
+<div class="step"><h3><span class="num">1</span>Tải và cài Arduino IDE</h3><ol>
+<li>Vào <a href="https://www.arduino.cc/en/software">arduino.cc/en/software</a>, chọn <strong>Arduino IDE 2.x – Windows (Win 10 and newer, 64 bits)</strong>.</li>
+<li>Trang hỏi quyên góp thì bấm <strong>Just Download</strong>.</li>
+<li>Chạy tệp vừa tải, bấm <strong>I Agree → Next → Install</strong>. Windows hỏi cài driver thì chọn <strong>Install</strong>.</li>
+<li>Mở Arduino IDE. Muốn giao diện tiếng Việt: <em>File → Preferences → Language → Tiếng Việt</em> (hướng dẫn này ghi tên menu tiếng Anh).</li>
+</ol></div>
+
+<div class="step"><h3><span class="num">2</span>Thêm địa chỉ gói bo mạch ESP32</h3><ol>
+<li>Vào <em>File → Preferences</em>.</li>
+<li>Ô <strong>Additional boards manager URLs</strong>, dán dòng sau rồi bấm <strong>OK</strong>:<br><code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code></li>
+</ol></div>
+
+<div class="step"><h3><span class="num">3</span>Cài gói "esp32"</h3><ol>
+<li>Bấm biểu tượng <strong>bo mạch</strong> ở thanh bên trái (hoặc <em>Tools → Board → Boards Manager</em>).</li>
+<li>Gõ <code>esp32</code>, tìm dòng <strong>esp32 by Espressif Systems</strong> (không phải "Arduino ESP32 Boards").</li>
+<li>Chọn phiên bản <strong>3.x trở lên</strong>, bấm <strong>Install</strong>. Gói nặng khoảng 500 MB, chờ 5–15 phút.</li>
+</ol></div>
+
+<div class="step"><h3><span class="num">4</span>Cài thư viện ArduinoJson</h3><ol>
+<li>Bấm biểu tượng <strong>sách</strong> ở thanh bên trái (hoặc <em>Sketch → Include Library → Manage Libraries</em>).</li>
+<li>Gõ <code>ArduinoJson</code>, chọn đúng tác giả <strong>Benoit Blanchon</strong>, bản <strong>7.x</strong>, bấm <strong>Install</strong>.</li>
+<li>Các thư viện còn lại (Wi-Fi, LAN, Preferences, WebServer…) đã có sẵn trong gói esp32, không cần cài thêm.</li>
+</ol></div>
+
+<div class="step"><h3><span class="num">5</span>Cài driver cho mạch USB–TTL</h3><ol>
+<li>Xem chữ trên con chip của mạch USB–TTL.</li>
+<li><strong>CH340</strong>: tải <em>CH341SER.EXE</em> ở <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html">wch-ic.com</a>, chạy, bấm <strong>INSTALL</strong>.<br><strong>CP2102</strong>: tải <em>CP210x Universal Windows Driver</em> ở <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">silabs.com</a>, giải nén, chuột phải tệp <code>.inf</code> → <strong>Install</strong>.<br><strong>FT232</strong>: Windows thường tự cài.</li>
+<li>Cắm mạch USB–TTL vào máy tính, mở <em>Device Manager → Ports (COM &amp; LPT)</em>: thấy dòng <code>USB-SERIAL CH340 (COM5)</code> hoặc tương tự là được. Ghi lại số COM.</li>
+</ol></div>
+</section>
+
+<section class="soft" id="nap"><h2>B. Nạp chương trình</h2>
+
+<div class="step"><h3><span class="num">6</span>Tạo khoang và thiết bị trên trang quản lý</h3><ol>
+<li>Đăng nhập tài khoản chủ đầu tư, vào <code>/Manage/KhoangRuaXe</code>, bấm <strong>Thêm khoang</strong>.</li>
+<li>Chọn trạm, đặt tên khoang, tick các máy đã lắp (xịt nước, bọt tuyết, hút bụi, đèn), lưu.</li>
+<li>Trang hiện <strong>Mã thiết bị</strong> (VD <code>CW-LDO-01</code>) và <strong>Khóa bí mật</strong> 48 ký tự. <span class="note">Khóa chỉ hiện MỘT lần</span> — bấm "Sao chép khóa", dán vào ghi chú điện thoại để dùng ở bước 10. Lỡ mất thì bấm <strong>Đổi khóa</strong> để lấy khóa mới.</li>
+</ol></div>
+
+<div class="step"><h3><span class="num">7</span>Mở tệp chương trình và chỉnh</h3><ol>
+<li>Chép cả thư mục <code>esp32-carwash</code> ra máy tính (tên thư mục phải trùng tên tệp <code>.ino</code>). Bấm đúp <code>esp32-carwash.ino</code> để mở bằng Arduino IDE.</li>
+<li>Kiểm tra phần đầu tệp:<table><tbody>
+<tr><td><code>#define BO_ETH01 1</code></td><td>Giữ 1 cho bo ESP32-ETH01 (0 = ESP32 DevKit thường).</td></tr>
+<tr><td><code>SETUP_AP_PASSWORD</code></td><td><strong>Đổi</strong> thành mật khẩu riêng 8–63 ký tự, ghi lên tờ giấy dán trong tủ điện.</td></tr>
+<tr><td><code>WIFI_SSID</code>, <code>WIFI_PASSWORD</code>, <code>DEVICE_ID</code>, <code>DEVICE_KEY</code></td><td>Không cần điền — nhập bằng điện thoại ở bước 10 (một bản nạp dùng cho mọi bo).</td></tr>
+<tr><td><code>ROOT_CA_PEM</code></td><td>Chạy thật trên HTTPS: dán chứng chỉ gốc của máy chủ (VD ISRG Root X1 nếu dùng Let's Encrypt).</td></tr>
+</tbody></table></li>
+<li>Vào <em>Tools</em>, chọn: <strong>Board → esp32 → ESP32 Dev Module</strong> · <strong>Upload Speed 921600</strong> · <strong>Erase All Flash Before Sketch Upload → Enabled</strong> (lần đầu nên xóa sạch bo mới).</li>
+<li>Bấm nút <strong>✓ Verify</strong>. Lần đầu biên dịch mất 2–5 phút. Phải thấy "Done compiling", không có dòng đỏ.</li>
+</ol></div>
+
+<div class="step"><h3><span class="num">8</span>Nối dây nạp</h3>
+<p class="note">Rút mọi nguồn điện của bo trước khi nối. Gạt cầu nhảy của mạch USB–TTL sang 3V3.</p>
+<div class="scroll paper"><svg viewBox="0 0 1000 300" role="img" aria-label="Nối mạch USB-TTL với ESP32-ETH01" font-family="'Be Vietnam Pro',system-ui,sans-serif" font-size="15" fill="#1c1f1d">
+<rect x="20" y="100" width="150" height="80" rx="10" fill="#e3eefb" stroke="#1c1f1d" stroke-width="2"/><text x="95" y="146" text-anchor="middle" font-weight="700">Máy tính</text>
+<path d="M170 140H260" stroke="#1c1f1d" stroke-width="6"/><text x="215" y="128" text-anchor="middle" font-size="13">cáp USB</text>
+<rect x="260" y="30" width="200" height="240" rx="10" fill="#d7e6f7" stroke="#1c1f1d" stroke-width="2"/><text x="360" y="58" text-anchor="middle" font-weight="700">USB–TTL</text>
+<rect x="290" y="70" width="140" height="30" rx="6" fill="#fff" stroke="#b5121f" stroke-width="2"/><text x="360" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#b5121f">Cầu nhảy: 3V3</text>
+<g font-weight="700"><text x="440" y="135" text-anchor="end">TXD</text><text x="440" y="170" text-anchor="end">RXD</text><text x="440" y="205" text-anchor="end">GND</text><text x="440" y="240" text-anchor="end">5V</text></g>
+<polyline points="460,130 590,130 630,165 700,165" fill="none" stroke="#1769c9" stroke-width="4"/>
+<polyline points="460,165 590,165 630,130 700,130" fill="none" stroke="#0c7a53" stroke-width="4"/>
+<polyline points="460,200 700,200" fill="none" stroke="#1c1f1d" stroke-width="4"/>
+<polyline points="460,235 700,235" fill="none" stroke="#d0202e" stroke-width="4"/>
+<g><circle cx="460" cy="130" r="7" fill="#1769c9"/><circle cx="460" cy="165" r="7" fill="#0c7a53"/><circle cx="460" cy="200" r="7" fill="#1c1f1d"/><circle cx="460" cy="235" r="7" fill="#d0202e"/></g>
+<rect x="700" y="20" width="200" height="270" rx="12" fill="#17211d"/><text x="800" y="62" text-anchor="middle" fill="#fff" font-weight="700" font-size="17">ESP32-ETH01</text>
+<g fill="#fff" font-size="14" font-weight="700"><text x="716" y="135">RX0</text><text x="716" y="170">TX0</text><text x="716" y="205">GND</text><text x="716" y="240">5V</text><text x="716" y="275">IO0</text></g>
+<g fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"><circle cx="700" cy="130" r="7"/><circle cx="700" cy="165" r="7"/><circle cx="700" cy="200" r="7"/><circle cx="700" cy="235" r="7"/><circle cx="700" cy="270" r="7"/></g>
+<polyline points="700,270 660,270 660,200" fill="none" stroke="#a07800" stroke-width="4" stroke-dasharray="8 5"/><circle cx="660" cy="200" r="6" fill="#1c1f1d"/>
+<text x="540" y="292" text-anchor="middle" font-size="13" font-weight="700" fill="#b5121f">IO0 – GND: cắm khi nạp, nạp xong tháo</text>
+<text x="545" y="118" text-anchor="middle" font-size="13">TX → RX0</text><text x="545" y="186" text-anchor="middle" font-size="13">RX → TX0</text>
+</svg></div>
+<p>RX0, TX0, IO0 nằm ở 4 chân trên cùng cạnh phải bo (nhìn mặt trước, ăng-ten ở trên). Đừng nhầm với RXD / TXD cạnh trái — hai chân đó để nối relay.</p></div>
+
+<div class="step"><h3><span class="num">9</span>Bấm Upload</h3><ol>
+<li>Đã cắm cầu nối IO0 – GND, giờ mới cắm USB vào máy tính (bo có điện từ mạch USB–TTL).</li>
+<li><em>Tools → Port</em>: chọn số COM đã ghi ở bước 5.</li>
+<li>Bấm nút <strong>→ Upload</strong>. Chờ dòng <code>Writing at ... (100 %)</code> rồi <code>Hard resetting via RTS pin...</code> là xong.</li>
+<li>Rút USB, <strong class="note">tháo cầu nối IO0 – GND</strong>, cắm lại USB.</li>
+<li>Mở <em>Tools → Serial Monitor</em>, chọn <strong>115200 baud</strong>: thấy dòng báo mở Wi-Fi cài đặt <code>RuaXe-...</code> là chương trình đã chạy.</li>
+<li>Từ lần nạp sau, đặt <em>Erase All Flash Before Sketch Upload</em> về <strong>Disabled</strong> để không mất Wi-Fi và khóa.</li>
+</ol></div>
+</section>
+
+<section id="wifi"><h2>C. Cài Wi-Fi bằng điện thoại</h2>
+<div class="step"><h3><span class="num">10</span>Nhập Wi-Fi, máy chủ, mã và khóa</h3><ol>
+<li>Lắp bo vào tủ, cấp nguồn 5V của tủ. Bo mới chưa có thông tin nên tự phát Wi-Fi <strong>RuaXe-...</strong></li>
+<li>Trên điện thoại, vào Wi-Fi <strong>RuaXe-...</strong>, nhập mật khẩu <code>SETUP_AP_PASSWORD</code> (bước 7). Điện thoại báo "không có Internet" thì chọn <strong>vẫn giữ kết nối</strong>.</li>
+<li>Trang cài đặt tự mở. Nếu không, mở trình duyệt vào <code>http://192.168.4.1</code>.</li>
+<li>Nhập: Wi-Fi của trạm (dùng dây LAN thì để trống) · địa chỉ máy chủ <code>https://tramhub.vn</code> · <strong>mã</strong> và <strong>khóa</strong> thiết bị ở bước 6.</li>
+<li>Bấm <strong>Lưu và kết nối</strong>. Đèn trên bo sáng đứng là đã vào mạng. Khoảng 1 phút sau Wi-Fi <strong>RuaXe-...</strong> lại hiện thì tên / mật khẩu Wi-Fi sai, vào nhập lại.</li>
+</ol>
+<p>ESP32 chỉ bắt Wi-Fi <strong>2.4 GHz</strong>, không dùng được Wi-Fi phải đăng nhập qua trang web. Sau này trạm đổi Wi-Fi: lúc máy không rửa, nối IO14 với GND 5 giây để mở lại chế độ cài đặt.</p></div>
+</section>
+
+<section class="soft" id="kiem-tra"><h2><span class="num">11</span>Kiểm tra</h2>
+<ul class="chk">
+<li>Đã tháo cầu nối IO0 – GND và dây USB–TTL.</li>
+<li>Trang <code>/Manage/KhoangRuaXe</code>: khoang báo <strong>Trực tuyến</strong>, dòng <strong>FW</strong> hiện đúng số <code>FIRMWARE_VERSION</code>.</li>
+<li>Đấu relay, nút bấm, contactor theo <a href="so-do-dau-noi.html">so-do-dau-noi.html</a> (phần 220V do thợ điện làm).</li>
+<li>Tạo một lượt rửa thử: máy bật đúng, nút / chọn máy trên điện thoại được, hết giờ máy tự tắt, bấm "Dừng khẩn cấp" trên web máy ngắt ngay.</li>
+<li>Ghi mật khẩu cài đặt và mã thiết bị lên tờ giấy dán trong tủ; khóa tủ điện.</li>
+<li>Không lưu Wi-Fi / khóa thật vào tệp <code>.ino</code> rồi đưa lên git.</li>
+</ul></section>
+
+<section id="loi"><h2>Gặp lỗi</h2>
+<table><thead><tr><th>Hiện tượng</th><th>Cách xử lý</th></tr></thead><tbody>
+<tr><td>Boards Manager không thấy "esp32 by Espressif"</td><td>Kiểm tra lại địa chỉ ở bước 2, đóng mở lại Arduino IDE, chờ tải danh sách xong.</td></tr>
+<tr><td>Verify báo <code>ArduinoJson.h: No such file</code></td><td>Chưa cài ArduinoJson (bước 4) hoặc cài nhầm bản 6.x.</td></tr>
+<tr><td>Verify báo lỗi <code>ETH</code> / <code>WebServer</code></td><td>Gói esp32 cũ (2.x). Cập nhật lên 3.x ở Boards Manager.</td></tr>
+<tr><td>Không có mục COM trong Tools → Port</td><td>Cài driver (bước 5), đổi cáp USB có truyền dữ liệu, cắm cổng USB khác.</td></tr>
+<tr><td><code>Failed to connect to ESP32: Wrong boot mode</code></td><td>Chưa cắm IO0 – GND, hoặc cắm khi bo đã có điện. Rút USB, cắm cầu nối, cắm lại USB, Upload.</td></tr>
+<tr><td><code>Timed out waiting for packet header</code></td><td>Đảo TX / RX; kiểm tra GND; hạ Upload Speed xuống 115200.</td></tr>
+<tr><td>Nạp xong bo không chạy, Serial Monitor im lặng</td><td>Còn cầu nối IO0 – GND. Tháo ra, cấp điện lại.</td></tr>
+<tr><td>Không thấy Wi-Fi <strong>RuaXe-...</strong></td><td>Bo đã có thông tin cũ: nối IO14 – GND 5 giây. Hoặc nạp lại với Erase All Flash = Enabled.</td></tr>
+<tr><td>Serial Monitor báo <code>[POLL] 401</code></td><td>Sai mã / khóa, khoang tạm ngưng, hoặc chủ đầu tư chưa được bật module Rửa xe IoT.</td></tr>
+<tr><td>Web báo khoang Ngoại tuyến</td><td>Sai Wi-Fi hoặc địa chỉ máy chủ; Wi-Fi 5 GHz; tường lửa chặn cổng 443.</td></tr>
+</tbody></table>
+<p>Tài liệu kỹ thuật đầy đủ: <a href="README.md">README.md</a></p>
+</section>
+</body></html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nạp lại chương trình ESP32 – khoang rửa xe</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101513);--ink:light-dark(#17211d,#edf3ef);--head:#ffd21f;--soft:light-dark(#f1f3f1,#1b2320);--line:light-dark(#c9d0cb,#3a4640);--red:light-dark(#b5121f,#ff8a91);--ok:light-dark(#0c7a53,#5fd3a4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Be Vietnam Pro',system-ui,sans-serif;overflow-x:clip}
+header,section{padding:clamp(24px,4vw,52px) max(4vw,16px)}header>*,section>*{max-width:1160px;margin-inline:auto}
+header{background:var(--head);color:#17211d;padding-bottom:28px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;font-weight:800;margin-block:0 12px}h2{font-size:clamp(23px,3vw,31px);line-height:1.2;margin-block:0 10px}h3{font-size:18px;margin:0 0 6px}
+p{margin-block:0 14px}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}nav a{color:inherit;font-weight:700;padding-block:8px}
+.scroll{overflow-x:auto}.paper{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin-block:16px}.paper svg{display:block;width:100%;min-width:820px;height:auto}
+.soft{background:var(--soft)}.stop{background:light-dark(#b5121f,#7d0d17);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+li{margin-bottom:8px}ol,ul{padding-left:22px;margin-block:0}
+code{font-family:ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.92em}
+.note{color:var(--red);font-weight:600}.good{color:var(--ok);font-weight:600}
+.chk{list-style:none;padding:0}.chk li{display:flex;gap:10px}.chk li::before{content:"";flex:none;width:20px;height:20px;border:2px solid currentColor;border-radius:4px;margin-top:3px}
+.hint{display:none;font-size:14px}@media(max-width:860px){.hint{display:block}}
+@media(max-width:600px){th,td{font-size:14px;padding-right:8px}}
+@media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}header,section{padding:0 0 14px}nav,.hint{display:none}body{font-size:12px}.paper{border:0;padding:0}.paper svg{min-width:0;max-height:150mm}.fig{break-before:page;break-inside:avoid}tr,li{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style></head><body>
+
+<header><h1>Nạp lại chương trình ESP32 khi sửa mã</h1>
+<p>Bo mới chưa nạp lần nào: xem <a href="huong-dan-lan-dau.html">huong-dan-lan-dau.html</a>.</p>
+<p>Bo ESP32-ETH01 trong tủ điện khoang rửa đã chạy. Khi sửa tệp <code>docs/iot/esp32-carwash/esp32-carwash.ino</code>, bạn phải <strong>đến tủ điện và nạp bằng dây</strong> qua mạch USB–TTL. Chương trình chưa có chức năng nạp qua mạng.</p>
+<p><strong>Tin vui:</strong> Wi-Fi, địa chỉ máy chủ, mã và khóa thiết bị đã lưu riêng trong bo. Nạp lại bình thường thì <strong>không mất</strong>, không phải cài lại bằng điện thoại.</p>
+<nav><a href="#so-do-1">Sơ đồ 1: toàn bộ quy trình</a><a href="#so-do-2">Sơ đồ 2: nối dây nạp</a><a href="#arduino">Cài trên Arduino IDE</a><a href="#kiem-tra">Kiểm tra sau khi nạp</a><a href="#loi">Gặp lỗi</a></nav></header>
+
+<section class="stop"><h2>Cấm làm</h2><div class="cols">
+<ul><li>Không nạp khi khoang đang có khách rửa. Xem trên trang <code>/Manage/KhoangRuaXe</code> trước.</li><li>Không để cầu nhảy mạch USB–TTL ở 5V: chân TX, RX của ESP32 chỉ chịu 3,3V.</li></ul>
+<ul><li>Không cấp nguồn 5V tủ điện và 5V của USB–TTL cùng lúc. Rút nguồn tủ trước khi cắm dây nạp.</li><li>Không bật "Erase All Flash" nếu không muốn cài lại Wi-Fi và khóa thiết bị.</li></ul>
+<ul><li>Không commit tệp <code>.ino</code> có tên, mật khẩu Wi-Fi hay khóa thiết bị thật lên git.</li><li>Không quên tháo cầu nối IO0–GND sau khi nạp: bo sẽ đứng ở chế độ nạp, không chạy.</li></ul>
+</div></section>
+
+<section class="fig" id="so-do-1"><h2>Sơ đồ 1: toàn bộ quy trình nạp lại</h2>
+<p>Đi từ trái sang phải, hàng trên rồi hàng dưới. Ô vàng làm ở máy tính, ô xanh làm tại tủ điện.</p>
+<p class="hint">Vuốt ngang để xem hết sơ đồ.</p>
+<div class="scroll paper"><svg viewBox="0 0 1000 470" role="img" aria-label="Sơ đồ 8 bước nạp lại chương trình ESP32" font-family="'Be Vietnam Pro',system-ui,sans-serif" font-size="14" fill="#1c1f1d">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c1f1d"/></marker></defs>
+<rect x="10" y="10" width="980" height="28" rx="6" fill="#fff3d0"/><text x="22" y="30" font-weight="700">TẠI MÁY TÍNH</text>
+<g>
+<rect x="20" y="52" width="220" height="150" rx="10" fill="#fff8dc" stroke="#a07800" stroke-width="2"/><circle cx="46" cy="78" r="16" fill="#ffd21f" stroke="#1c1f1d"/><text x="46" y="84" text-anchor="middle" font-weight="800">1</text>
+<text x="70" y="84" font-weight="700">Sửa mã</text><text x="34" y="114">Mở esp32-carwash.ino</text><text x="34" y="136">bằng Arduino IDE, sửa</text><text x="34" y="158">phần cần đổi.</text><text x="34" y="186" font-size="12" fill="#b5121f">Wi-Fi / khóa: để nguyên</text>
+<rect x="265" y="52" width="220" height="150" rx="10" fill="#fff8dc" stroke="#a07800" stroke-width="2"/><circle cx="291" cy="78" r="16" fill="#ffd21f" stroke="#1c1f1d"/><text x="291" y="84" text-anchor="middle" font-weight="800">2</text>
+<text x="315" y="84" font-weight="700">Tăng số phiên bản</text><text x="279" y="114">FIRMWARE_VERSION</text><text x="279" y="136">VD "1.3.0" → "1.3.1"</text><text x="279" y="158">để nhận ra bản mới</text><text x="279" y="180">trên trang quản lý.</text>
+<rect x="510" y="52" width="220" height="150" rx="10" fill="#fff8dc" stroke="#a07800" stroke-width="2"/><circle cx="536" cy="78" r="16" fill="#ffd21f" stroke="#1c1f1d"/><text x="536" y="84" text-anchor="middle" font-weight="800">3</text>
+<text x="560" y="84" font-weight="700">Biên dịch thử</text><text x="524" y="114">Bấm nút ✓ Verify.</text><text x="524" y="136">Phải báo "Done</text><text x="524" y="158">compiling", không lỗi</text><text x="524" y="180">mới mang ra tủ.</text>
+<rect x="755" y="52" width="225" height="150" rx="10" fill="#fff8dc" stroke="#a07800" stroke-width="2"/><circle cx="781" cy="78" r="16" fill="#ffd21f" stroke="#1c1f1d"/><text x="781" y="84" text-anchor="middle" font-weight="800">4</text>
+<text x="805" y="84" font-weight="700">Chọn lúc vắng</text><text x="769" y="114">Trang /Manage/KhoangRuaXe:</text><text x="769" y="136">khoang không có lượt</text><text x="769" y="158">đang rửa. Có thể tạm</text><text x="769" y="180">ngưng khoang khi nạp.</text>
+<path d="M240 127H262" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/><path d="M485 127H507" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/><path d="M730 127H752" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+</g>
+<path d="M867 202V226H130V252" fill="none" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="232" width="980" height="0" fill="none"/>
+<rect x="400" y="214" width="200" height="24" rx="6" fill="#d8f0e4"/><text x="500" y="231" text-anchor="middle" font-weight="700">TẠI TỦ ĐIỆN KHOANG RỬA</text>
+<g>
+<rect x="20" y="258" width="220" height="170" rx="10" fill="#e8f5ee" stroke="#0c7a53" stroke-width="2"/><circle cx="46" cy="284" r="16" fill="#5fd3a4" stroke="#1c1f1d"/><text x="46" y="290" text-anchor="middle" font-weight="800">5</text>
+<text x="70" y="290" font-weight="700">Rút điện, nối dây</text><text x="34" y="320">Ngắt aptomat tủ 5V.</text><text x="34" y="342">Nối USB–TTL theo</text><text x="34" y="364">sơ đồ 2 (gạt 3V3).</text><text x="34" y="386">Cắm cầu nối</text><text x="34" y="408" font-weight="700">IO0 – GND</text>
+<rect x="265" y="258" width="220" height="170" rx="10" fill="#e8f5ee" stroke="#0c7a53" stroke-width="2"/><circle cx="291" cy="284" r="16" fill="#5fd3a4" stroke="#1c1f1d"/><text x="291" y="290" text-anchor="middle" font-weight="800">6</text>
+<text x="315" y="290" font-weight="700">Bấm Upload</text><text x="279" y="320">Cắm USB vào laptop,</text><text x="279" y="342">chọn đúng cổng COM,</text><text x="279" y="364">bấm → Upload. Chờ</text><text x="279" y="386">"Hard resetting…"</text><text x="279" y="408">(khoảng 1 phút).</text>
+<rect x="510" y="258" width="220" height="170" rx="10" fill="#e8f5ee" stroke="#0c7a53" stroke-width="2"/><circle cx="536" cy="284" r="16" fill="#5fd3a4" stroke="#1c1f1d"/><text x="536" y="290" text-anchor="middle" font-weight="800">7</text>
+<text x="560" y="290" font-weight="700">Tháo cầu nối</text><text x="524" y="320">Rút USB.</text><text x="524" y="342" font-weight="700" fill="#b5121f">Tháo IO0 – GND.</text><text x="524" y="364">Tháo dây USB–TTL.</text><text x="524" y="386">Bật lại aptomat tủ.</text>
+<rect x="755" y="258" width="225" height="170" rx="10" fill="#e8f5ee" stroke="#0c7a53" stroke-width="2"/><circle cx="781" cy="284" r="16" fill="#5fd3a4" stroke="#1c1f1d"/><text x="781" y="290" text-anchor="middle" font-weight="800">8</text>
+<text x="805" y="290" font-weight="700">Kiểm tra</text><text x="769" y="320">Đèn bo sáng đứng.</text><text x="769" y="342">Trang quản lý: khoang</text><text x="769" y="364">"Trực tuyến", dòng FW</text><text x="769" y="386">hiện số bản mới.</text><text x="769" y="408">Rửa thử 1 lượt.</text>
+<path d="M240 343H262" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/><path d="M485 343H507" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/><path d="M730 343H752" stroke="#1c1f1d" stroke-width="2" marker-end="url(#a)"/>
+</g>
+<text x="500" y="458" text-anchor="middle" font-size="13">Nạp hỏng hoặc khoang không lên mạng? Nạp lại bản cũ (lấy từ git) theo đúng các bước 5–8.</text>
+</svg></div></section>
+
+<section class="fig" id="so-do-2"><h2>Sơ đồ 2: nối mạch USB–TTL để nạp</h2>
+<p>ESP32-ETH01 không có cổng USB. Dùng mạch USB–TTL (CH340, CP2102 hoặc FT232). Dây <strong>chéo nhau</strong>: TX nối RX, RX nối TX.</p>
+<p class="hint">Vuốt ngang để xem hết sơ đồ.</p>
+<div class="scroll paper"><svg viewBox="0 0 1000 400" role="img" aria-label="Sơ đồ nối mạch USB-TTL với bo ESP32-ETH01 để nạp chương trình" font-family="'Be Vietnam Pro',system-ui,sans-serif" font-size="15" fill="#1c1f1d">
+<rect x="20" y="120" width="160" height="90" rx="10" fill="#e3eefb" stroke="#1c1f1d" stroke-width="2"/><text x="100" y="160" text-anchor="middle" font-weight="700">Laptop</text><text x="100" y="184" text-anchor="middle" font-size="13">Arduino IDE</text>
+<path d="M180 165H260" stroke="#1c1f1d" stroke-width="6"/><text x="220" y="152" text-anchor="middle" font-size="13">cáp USB</text>
+<rect x="260" y="70" width="200" height="250" rx="10" fill="#d7e6f7" stroke="#1c1f1d" stroke-width="2"/><text x="360" y="100" text-anchor="middle" font-weight="700">Mạch USB–TTL</text>
+<rect x="290" y="112" width="140" height="34" rx="6" fill="#fff" stroke="#b5121f" stroke-width="2"/><text x="360" y="134" text-anchor="middle" font-size="13" font-weight="700" fill="#b5121f">Cầu nhảy: 3V3</text>
+<g font-weight="700"><text x="440" y="185" text-anchor="end">TXD</text><text x="440" y="225" text-anchor="end">RXD</text><text x="440" y="265" text-anchor="end">GND</text><text x="440" y="305" text-anchor="end">5V</text></g>
+<circle cx="460" cy="180" r="7" fill="#1769c9"/><circle cx="460" cy="220" r="7" fill="#0c7a53"/><circle cx="460" cy="260" r="7" fill="#1c1f1d"/><circle cx="460" cy="300" r="7" fill="#d0202e"/>
+<polyline points="460,180 600,180 640,220 700,220" fill="none" stroke="#1769c9" stroke-width="4"/>
+<polyline points="460,220 600,220 640,180 700,180" fill="none" stroke="#0c7a53" stroke-width="4"/>
+<polyline points="460,260 700,260" fill="none" stroke="#1c1f1d" stroke-width="4"/>
+<polyline points="460,300 700,300" fill="none" stroke="#d0202e" stroke-width="4"/>
+<rect x="700" y="40" width="200" height="320" rx="12" fill="#17211d"/><rect x="706" y="56" width="188" height="80" rx="5" fill="#cfd5d1"/><text x="800" y="102" text-anchor="middle" font-weight="700" font-size="18">ESP32-ETH01</text>
+<g fill="#fff" font-size="14" font-weight="700"><text x="716" y="185">RX0</text><text x="716" y="225">TX0</text><text x="716" y="265">GND</text><text x="716" y="305">5V</text><text x="716" y="345">IO0</text></g>
+<circle cx="700" cy="180" r="7" fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"/><circle cx="700" cy="220" r="7" fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"/><circle cx="700" cy="260" r="7" fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"/><circle cx="700" cy="300" r="7" fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"/><circle cx="700" cy="340" r="7" fill="#ffd21f" stroke="#1c1f1d" stroke-width="2"/>
+<polyline points="700,340 660,340 660,260" fill="none" stroke="#a07800" stroke-width="4" stroke-dasharray="8 5"/><circle cx="660" cy="260" r="6" fill="#1c1f1d"/>
+<text x="560" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#b5121f">Cầu nối IO0 – GND: chỉ cắm khi nạp, nạp xong phải tháo</text>
+<text x="920" y="185" font-size="13">(cạnh TX0)</text>
+<text x="560" y="160" text-anchor="middle" font-size="13">TX → RX</text><text x="560" y="243" text-anchor="middle" font-size="13">RX → TX</text>
+</svg></div>
+<div class="cols"><table><thead><tr><th>Mạch USB–TTL</th><th>Bo ESP32-ETH01</th></tr></thead><tbody><tr><td>TXD</td><td>RX0</td></tr><tr><td>RXD</td><td>TX0</td></tr><tr><td>GND</td><td>GND</td></tr><tr><td>5V</td><td>5V</td></tr><tr><td>(dây nối tạm)</td><td>IO0 nối GND</td></tr></tbody></table>
+<p class="note">RX0 / TX0 là 4 chân ở góc trên cạnh phải bo (chỉ dùng khi nạp). Đừng nhầm với RXD / TXD bên trái — hai chân đó đang nối relay đèn và hút bụi, không được rút.</p></div>
+</section>
+
+<section class="soft" id="arduino"><h2>Cài đặt trên Arduino IDE (chỉ kiểm tra lại, đã cài từ lần đầu)</h2><div class="cols">
+<div><h3>Menu Tools</h3><table><tbody>
+<tr><td>Board</td><td><strong>ESP32 Dev Module</strong></td></tr>
+<tr><td>Port</td><td>Cổng COM của USB–TTL (rút ra cắm lại xem cổng nào mất / hiện)</td></tr>
+<tr><td>Upload Speed</td><td>921600 (lỗi thì hạ 115200)</td></tr>
+<tr><td>Erase All Flash Before Sketch Upload</td><td class="good">Disabled — giữ Wi-Fi và khóa</td></tr>
+</tbody></table></div>
+<div><h3>Trong mã</h3><ul>
+<li><code>#define BO_ETH01 1</code> — giữ là 1.</li>
+<li><code>FIRMWARE_VERSION</code> — tăng mỗi lần nạp. Khoang nhiều máy cần từ 1.2.0, chọn máy trên điện thoại cần từ 1.3.0.</li>
+<li><code>WIFI_SSID</code>, <code>WIFI_PASSWORD</code>, <code>DEVICE_KEY</code> — không cần điền: bo dùng thông tin đã lưu, và thông tin đã lưu được ưu tiên hơn giá trị trong mã.</li>
+<li><code>SETUP_AP_PASSWORD</code> — đổi thì nhớ sửa tờ dán trong tủ điện.</li>
+</ul></div>
+<div><h3>Gói cần có</h3><ul><li>Bo mạch: <strong>esp32 by Espressif Systems</strong> 3.x trở lên.</li><li>Thư viện: <strong>ArduinoJson</strong> 7.x (Benoit Blanchon).</li><li>Driver USB–TTL (CH340 hoặc CP210x) nếu Windows không thấy cổng COM.</li></ul></div>
+</div></section>
+
+<section id="kiem-tra"><h2>Kiểm tra sau khi nạp</h2>
+<ul class="chk">
+<li>Đã tháo cầu nối IO0 – GND và dây USB–TTL, đóng tủ.</li>
+<li>Đèn trên bo sáng đứng (đã vào mạng). Nếu Wi-Fi <code>RuaXe-...</code> hiện ra: bo mất thông tin, cài lại bằng điện thoại theo README mục 3.</li>
+<li>Trang <code>/Manage/KhoangRuaXe</code>: khoang báo Trực tuyến, dòng <strong>FW</strong> đúng số phiên bản vừa đặt.</li>
+<li>Tạo một lượt rửa thử ngắn: máy bật, bấm nút / chọn máy trên điện thoại được, hết giờ máy tự tắt.</li>
+<li>Commit mã đã sửa lên git (nhớ xóa Wi-Fi, khóa thật trong tệp trước khi commit).</li>
+</ul></section>
+
+<section class="soft" id="loi"><h2>Gặp lỗi khi nạp</h2>
+<table><thead><tr><th>Thông báo / hiện tượng</th><th>Cách xử lý</th></tr></thead><tbody>
+<tr><td>Không thấy cổng COM</td><td>Cài driver CH340 / CP210x, đổi cáp USB (cáp chỉ sạc không truyền dữ liệu).</td></tr>
+<tr><td><code>Failed to connect to ESP32: Wrong boot mode</code></td><td>Chưa cắm IO0 – GND, hoặc cắm sau khi bo đã có điện. Rút USB, cắm cầu nối, cắm lại USB, bấm Upload.</td></tr>
+<tr><td><code>Timed out waiting for packet header</code></td><td>Đảo lại TX / RX; kiểm tra GND chung; hạ Upload Speed còn 115200.</td></tr>
+<tr><td>Nạp xong bo không chạy</td><td>Còn cầu nối IO0 – GND. Tháo ra rồi cấp điện lại.</td></tr>
+<tr><td>Khoang Ngoại tuyến sau khi nạp</td><td>Mở Serial Monitor 115200 baud xem lỗi; nếu do mã mới thì nạp lại bản cũ từ git.</td></tr>
+<tr><td>Web từ chối gói nhiều máy</td><td>Số <code>FIRMWARE_VERSION</code> thấp hơn 1.2.0 (chọn máy trên điện thoại cần 1.3.0).</td></tr>
+</tbody></table>
+<p>Hướng dẫn đầy đủ: <a href="README.md">README.md</a> · Sơ đồ đấu điện: <a href="so-do-dau-noi.html">so-do-dau-noi.html</a></p>
+</section>
+</body></html>

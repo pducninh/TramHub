@@ -158,6 +158,39 @@ public class KhachHangController : Controller
     public async Task<IActionResult> ChiTiet(int id) =>
         await DetailAsync(id) is { } vm ? View(vm) : NotFound();
 
+    /// <summary>
+    /// Tờ hướng dẫn khách mở ví điểm (kích hoạt tài khoản), in khổ A4 dán tại trạm. Chỉ in cách làm qua Zalo khi OA
+    /// phục vụ chủ đầu tư này đã kết nối API — OA chỉ có link thì không trả lời tin, khách làm theo sẽ bị kẹt.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> HuongDan(int? tram, [FromServices] StationScope scope, [FromServices] SiteOptions site, CancellationToken ct)
+    {
+        var tenantId = _tenant.TenantId!.Value;
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId, ct);
+        var stations = (await scope.StationsAsync()).Where(s => s.DangHoatDong).ToList();
+        var station = stations.FirstOrDefault(s => s.Id == tram) ?? (stations.Count == 1 ? stations[0] : null);
+
+        await using var sys = _dbf.Create();
+        var oa = await ZaloOaResolver.ForTenantAsync(sys, tenantId, ct);
+        var oaReady = oa is { OaSecretMaHoa: not null } && (oa.AccessTokenMaHoa != null || oa.RefreshTokenMaHoa != null);
+
+        var loginUrl = site.Url("/Khach/DangNhap");
+        return View(new ActivationGuideViewModel
+        {
+            TenNoiDan = station?.TenTram ?? tenant.Ten,
+            DiaChi = station?.DiaChi,
+            SoDienThoai = station?.SoDienThoai,
+            MauThuongHieu = tenant.MauThuongHieu,
+            Trams = stations,
+            TramId = station?.Id,
+            TenOa = oaReady ? oa!.Ten : null,
+            QrZalo = oaReady ? QrImage.DataUri("https://zalo.me/" + oa!.OaId, 10) : null,
+            QrDangNhap = QrImage.DataUri(loginUrl, 10),
+            LinkDangNhap = site.Host + "/Khach/DangNhap",
+            LinkDayDu = "/huong-dan/in" + (tenant.Slug == null ? "" : "?t=" + tenant.Slug),
+        });
+    }
+
     /// <summary>Cấp mã kích hoạt (cũng dùng để đặt lại mật khẩu khi khách quên).</summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> KichHoat(int id)

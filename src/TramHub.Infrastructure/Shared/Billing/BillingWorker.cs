@@ -64,6 +64,18 @@ internal sealed class BillingWorker : BackgroundService
                     async () => $"Trừ điểm hết hạn {await Wallet.PointExpiry.RunAsync(db, now, stoppingToken)} ví", stoppingToken);
                 await DailyJob.RunOnceAsync(db, "thuong-gioi-thieu", now,
                     async () => $"Thưởng giới thiệu {await Wallet.Referrals.RunAsync(db, now, stoppingToken)} cặp", stoppingToken);
+                await DailyJob.RunOnceAsync(db, "thuong-kich-hoat", now,
+                    async () => $"Thưởng kích hoạt {await Wallet.WelcomeBonus.RunActivatedAsync(db, now, stoppingToken)} khách", stoppingToken);
+                await DailyJob.RunOnceAsync(db, "het-mo-tam", now, async () =>
+                {
+                    var expired = await billing.ExpireProofsAsync(db, stoppingToken);
+                    if (expired.Count > 0 && sp.GetService<IPaymentProofNotifier>() is { } notifier)
+                    {
+                        foreach (var p in expired) await notifier.ProvisionExpiredAsync(db, p, stoppingToken);
+                        await db.SaveChangesAsync(stoppingToken);
+                    }
+                    return $"Hết hạn mở tạm {expired.Count} hóa đơn";
+                }, stoppingToken);
                 if (now.Hour is >= 9 and < 21)
                 {
                     var email = sp.GetRequiredService<Email.EmailQueue>();

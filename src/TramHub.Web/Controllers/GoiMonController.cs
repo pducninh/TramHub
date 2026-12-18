@@ -44,6 +44,7 @@ public class GoiMonController : Controller
         await using var db = _dbf.Create();
         var st = await PosService.OrderableStationAsync(db, maTram, DateTime.Now, ct);
         if (st == null) return View("TamDung");
+        ViewData["MauThuongHieu"] = st.Tenant?.MauThuongHieu;
         var sellers = await PosSellers.ListAsync(db, [st], PosViewer.KhachGoiMon, ct: ct);
         var seller = sellers.Count == 1 ? sellers[0]
             : quan is { } q ? sellers.FirstOrDefault(s => GoiMonViewModel.Key(s) == q) : null;
@@ -57,7 +58,7 @@ public class GoiMonController : Controller
         });
     }
 
-    [HttpPost("/goi-mon/{maTram}"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
+    [HttpPost("/goi-mon/{maTram}"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.GoiMon)]
     public async Task<IActionResult> Dat(string maTram, int? quan, List<CartItemInput>? items, string? viTri, string? soDienThoai, string? ghiChu, CancellationToken ct)
     {
         await using var db = _dbf.Create();
@@ -83,12 +84,20 @@ public class GoiMonController : Controller
         return Redirect($"/goi-mon/don/{r.Value!.SoHoaDon}");
     }
 
-    [HttpGet("/goi-mon/don/{soHoaDon}")]
+    [HttpGet("/goi-mon/don/{soHoaDon}"), EnableRateLimiting(RateLimits.Public)]
     public async Task<IActionResult> Don(string soHoaDon, CancellationToken ct)
     {
         await using var db = _dbf.Create();
         var o = await db.PosOrders.AsNoTracking().Include(x => x.Lines).Include(x => x.Station).Include(x => x.Shop)
             .FirstOrDefaultAsync(x => x.SoHoaDon == soHoaDon && x.Nguon == PosOrderSource.TaiXe, ct);
-        return o == null ? NotFound() : View(o);
+        if (o == null) return NotFound();
+        ViewData["MauThuongHieu"] = await db.Tenants.Where(t => t.Id == o.TenantId).Select(t => t.MauThuongHieu).FirstOrDefaultAsync(ct);
+        // Ảnh món của từng dòng (món đã xóa / đổi vẫn hiện tên đã lưu trên hóa đơn).
+        var ids = o.Lines.Where(l => l.ProductId != null).Select(l => l.ProductId!.Value).Distinct().ToList();
+        ViewData["Mon"] = await db.PosProducts.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && p.TenantId == o.TenantId)
+            .Select(p => new PosProduct { Id = p.Id, TenantId = p.TenantId, Ten = p.Ten, Nhom = p.Nhom, AnhTep = p.AnhTep })
+            .ToDictionaryAsync(p => p.Id, ct);
+        return View(o);
     }
 }

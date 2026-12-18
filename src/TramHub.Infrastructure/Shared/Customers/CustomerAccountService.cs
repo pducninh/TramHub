@@ -51,8 +51,8 @@ public sealed class CustomerAccountService
 
     public async Task<ServiceResult<Customer>> ActivateAsync(string token, string password)
     {
-        if (password.Length < 6 || !password.Any(char.IsDigit))
-            return ServiceResult<Customer>.Fail("Mật khẩu phải có ít nhất 6 ký tự và có chữ số.");
+        if (password.Length < 8 || !password.Any(char.IsDigit))
+            return ServiceResult<Customer>.Fail("Mật khẩu phải có ít nhất 8 ký tự và có chữ số.");
         var hash = HashToken(token);
         await using var db = _dbf.Create();
         var c = await db.Customers.FirstOrDefaultAsync(x => x.KichHoatTokenHash == hash);
@@ -67,6 +67,13 @@ public sealed class CustomerAccountService
         c.BaoMatStamp = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
         return ServiceResult<Customer>.Success(c);
+    }
+
+    /// <summary>Thưởng chào mừng khi khách kích hoạt ví (null = không thưởng). Lỗi không chặn việc kích hoạt.</summary>
+    public async Task<Wallet.WelcomeBonus.Granted?> GrantActivationBonusAsync(int customerId)
+    {
+        await using var db = _dbf.Create();
+        return await Wallet.WelcomeBonus.GrantAsync(db, customerId, WelcomeBonusKind.KichHoat, DateTime.Now);
     }
 
     public async Task<ServiceResult<Customer>> LoginAsync(string phone, string password)

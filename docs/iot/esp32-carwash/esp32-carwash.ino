@@ -8,6 +8,7 @@
  * Thư viện cần cài trong Arduino IDE (Library Manager):
  *   - ArduinoJson (v7.x của Benoit Blanchon)
  * Board: ESP32 Dev Module (esp32 by Espressif Systems >= 3.x)
+ * Mạng: cắm dây LAN (bo ESP32-ETH01) hoặc Wi-Fi; có dây LAN thì ưu tiên dây
  */
 
 #include <Arduino.h>
@@ -15,40 +16,66 @@
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <ETH.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
 #include <ArduinoJson.h>
 #include <esp_idf_version.h>
 #include <esp_task_wdt.h>
 
-// ======================== CẤU HÌNH CẦN SỬA ========================
-const char* WIFI_SSID       = "TEN_WIFI_TRAM";
+// ======================== LOẠI BO ========================
+// 1 = ESP32-ETH01 / WT32-ETH01 (có cổng mạng LAN) · 0 = ESP32 DevKit thường (chỉ Wi-Fi)
+#define BO_ETH01 1
+
+// ======================== CẤU HÌNH ========================
+// Cách thường dùng: ĐỂ TRỐNG 5 dòng dưới, nạp một bản chung cho mọi bo rồi cài bằng điện thoại (xem README mục 3).
+// Nếu điền sẵn thì đây chỉ là giá trị ban đầu: thông tin đã lưu bằng điện thoại luôn được ưu tiên.
+const char* WIFI_SSID       = "TEN_WIFI";
 const char* WIFI_PASSWORD   = "MAT_KHAU_WIFI";
+const char* SERVER_BASE_URL = "https://tramhub.vn";  // VD thử LAN: "http://192.168.1.10:5062" · chạy thật: "https://ten-mien-cua-ban.vn"
+const char* DEVICE_ID       = "CW-LDO-01";  // Lấy ở Quản lý -> Rửa xe IoT -> Khoang & Thiết bị
+const char* DEVICE_KEY      = "DAN_KHOA_BI_MAT_48_KY_TU_VAO_DAY";  // Khóa hiện 1 lần khi tạo / đổi khóa
 
-// Địa chỉ máy chủ (KHÔNG có dấu '/' ở cuối).
-// Máy thử nghiệm LAN: "http://192.168.1.10:5062"
-// Máy chủ thật HTTPS: "https://ten-mien-cua-ban.vn"
-const char* SERVER_BASE_URL = "http://192.168.1.10:5062";
+// Mật khẩu của Wi-Fi tạm do ESP32 phát khi cài đặt (8-63 ký tự). NÊN ĐỔI trước khi nạp.
+const char* SETUP_AP_PASSWORD = "caidat-ruaxe";
 
-// Lấy từ trang Quản lý -> Rửa xe IoT -> Khoang & Thiết bị (hiện 1 lần khi tạo / đổi khóa)
-const char* DEVICE_ID       = "CW-01";
-const char* DEVICE_KEY      = "DAN_KHOA_BI_MAT_48_KY_TU_VAO_DAY";
-
-const char* FIRMWARE_VERSION = "1.0.0";
+const char* FIRMWARE_VERSION = "1.3.0";
 
 // Chứng chỉ Root CA cho HTTPS sản xuất (để nullptr chỉ dùng khi thử nghiệm nội bộ).
 // Nên dán chứng chỉ Root CA (VD: ISRG Root X1 của Let's Encrypt) khi triển khai thực tế.
 const char* ROOT_CA_PEM     = nullptr;
 
 // ======================== CHÂN PHẦN CỨNG ========================
-constexpr uint8_t PIN_RELAY        = 26;   // Chân điều khiển cuộn relay / contactor máy rửa
 constexpr bool    RELAY_ACTIVE_LOW = true; // Đa số mạch relay quang 5V kích mức LOW (đổi false nếu kích mức HIGH)
-constexpr uint8_t PIN_LED          = 2;    // LED trạng thái trên bo ESP32
-constexpr uint8_t PIN_ESTOP        = 27;   // Nút dừng khẩn cấp vật lý (nối chân 27 với GND; không gắn nút vẫn chạy bình thường)
+#if BO_ETH01
+// Cổng LAN đã chiếm chân 0, 16, 18, 19, 21, 22, 23, 25, 26, 27: KHÔNG dùng cho việc khác
+// Relay theo thứ tự: xịt nước (chân in "CFG"), bọt tuyết ("485_EN"), hút bụi ("TXD"), đèn khoang ("RXD")
+constexpr uint8_t PIN_RELAYS[4]    = { 32, 33, 17, 5 };
+// Nút chọn máy, mỗi nút nối chân với GND: xịt nước, bọt tuyết, hút bụi. KHÔNG kéo chân IO12 lên 3V3 (bo sẽ không khởi động)
+constexpr uint8_t PIN_BUTTONS[3]   = { 15, 12, 2 };
+constexpr int8_t  PIN_LED          = -1;   // Không có đèn trạng thái trên bo này
+constexpr uint8_t PIN_ESTOP        = 4;    // Chân IO4: nút dừng khẩn cấp, nối với GND (tùy chọn)
+constexpr uint8_t PIN_SETUP        = 14;   // Chân IO14: nối với GND 5 giây để mở cài đặt bằng điện thoại
+#else
+constexpr uint8_t PIN_RELAYS[4]    = { 26, 25, 33, 32 }; // Xịt nước, bọt tuyết, hút bụi, đèn khoang
+constexpr uint8_t PIN_BUTTONS[3]   = { 13, 14, 4 };      // Nút chọn máy, nối với GND
+constexpr int8_t  PIN_LED          = 2;    // LED trạng thái trên bo ESP32
+constexpr uint8_t PIN_ESTOP        = 27;   // Nút dừng khẩn cấp vật lý, nối với GND (tùy chọn)
+constexpr uint8_t PIN_SETUP        = 0;    // Nút BOOT trên bo: giữ 5 giây (sau khi đã cấp nguồn) để mở cài đặt
+#endif
 
 // ======================== THAM SỐ AN TOÀN ========================
 constexpr uint32_t DEFAULT_POLL_MS   = 2000;  // Chu kỳ hỏi lệnh mặc định (server có thể điều chỉnh qua poll_ms)
 constexpr uint32_t HTTP_TIMEOUT_MS   = 4000;  // Timeout HTTP ngắn để kịp cửa sổ ACK
 constexpr uint32_t MAX_DURATION_SEC  = 3600;  // Giới hạn an toàn tối đa 60 phút
-constexpr uint32_t WIFI_RETRY_MS     = 5000;
+constexpr uint32_t WIFI_RETRY_MS     = 15000; // Đủ lâu cho bộ phát chậm cấp địa chỉ mạng
+constexpr uint32_t LAN_WAIT_MS       = 5000;  // Chờ dây LAN có mạng trước khi thử Wi-Fi
+constexpr uint32_t SETUP_HOLD_MS     = 5000;   // Giữ nút cài đặt bao lâu thì vào chế độ cài đặt
+constexpr uint32_t SETUP_TIMEOUT_MS  = 600000; // Không ai thao tác 10 phút thì thoát chế độ cài đặt
+constexpr uint32_t FIRST_CONNECT_MS  = 60000;  // Vừa lưu mà 60 giây chưa vào được mạng thì mở lại trang cài đặt
+constexpr uint32_t SWITCH_DELAY_MS   = 500;   // Nghỉ giữa hai máy khi khách đổi máy, tránh hai máy cùng đóng
+constexpr uint32_t DEBOUNCE_MS       = 50;    // Nút phải giữ yên chừng này mới tính (chống nhiễu do contactor)
 constexpr uint32_t WDT_TIMEOUT_SEC   = 15;    // Watchdog tự khởi động lại nếu treo mạch
 
 // ======================== TRẠNG THÁI CHẠY ========================
@@ -59,8 +86,33 @@ enum class WashState {
 
 WashState currentState   = WashState::Idle;
 String    activeSession  = "";
-uint32_t  washStartMs    = 0;
-uint32_t  washDurationMs = 0;
+
+// Tác vụ điều khiển (controlTask) là nơi DUY NHẤT đóng ngắt relay; chạy riêng nên nút bấm,
+// dừng khẩn cấp và hết giờ vẫn đúng khi mạng chậm. Vòng lặp chính chỉ đọc / ghi qua khóa washMux.
+enum class WashEnd : uint8_t { None, Timeout, Estop, Remote };
+constexpr uint8_t MASK_LIGHT    = 8;   // Bit đèn khoang; bit 0-2 là các máy khách chọn
+constexpr uint8_t MACHINE_COUNT = 3;
+const char* const MACHINE_NAMES[MACHINE_COUNT] = { "xịt nước", "bọt tuyết", "hút bụi" };
+
+struct WashRun {
+  bool     active     = false;
+  uint8_t  outputs    = 0;
+  bool     choose     = false;
+  int8_t   machine    = -1;    // Máy đang chọn, -1 = không máy nào
+  uint32_t startMs    = 0;
+  uint32_t durationMs = 0;
+  uint32_t switchMs   = 0;     // Lúc đổi máy gần nhất
+  uint32_t elapsedMs  = 0;
+  WashEnd  end        = WashEnd::None;
+};
+WashRun      run;
+portMUX_TYPE washMux = portMUX_INITIALIZER_UNLOCKED;
+
+struct Button {
+  bool     pressed   = false;  // Trạng thái đã lọc nhiễu
+  bool     lastRead  = false;
+  uint32_t changedMs = 0;
+};
 
 // Hàng đợi báo /done khi Wi-Fi tạm rớt đúng lúc máy rửa xong
 bool      pendingDoneReport = false;
@@ -69,29 +121,169 @@ bool      pendingDoneOk     = true;
 uint32_t  pendingDoneSec    = 0;
 String    pendingDoneReason = "";
 
+// Cấu hình đang dùng (đọc từ bộ nhớ của bo, còn nguyên khi mất điện)
+struct DeviceConfig {
+  String ssid, password, server, deviceId, deviceKey;
+};
+DeviceConfig cfg;
+bool      configJustSaved = false;  // Vừa lưu, chưa kết nối được lần nào
+
+// Chế độ cài đặt bằng điện thoại
+WebServer setupServer(80);
+DNSServer setupDns;
+bool      setupMode       = false;
+uint32_t  setupActivityMs = 0;
+uint32_t  restartAtMs     = 0;
+uint32_t  setupHoldMs     = 0;
+String    setupMessage    = "";
+String    wifiOptions     = "";
+
 uint32_t  pollIntervalMs  = DEFAULT_POLL_MS;
 uint32_t  lastPollMs      = 0;
+int       lastSelectSeq   = 0;  // Lệnh chọn máy từ điện thoại đã làm gần nhất trong lượt này
 uint32_t  lastWifiCheckMs = 0;
 uint32_t  lastLedToggleMs = 0;
 bool      ledState        = false;
 
+// ======================== MẠNG ========================
+bool lanConnected() {
+#if BO_ETH01
+  return ETH.hasIP();
+#else
+  return false;
+#endif
+}
+
+bool networkConnected() {
+  return lanConnected() || WiFi.status() == WL_CONNECTED;
+}
+
 // ======================== HÀM ĐIỀU KHIỂN PHẦN CỨNG ========================
-void setRelay(bool on) {
-  if (RELAY_ACTIVE_LOW) {
-    digitalWrite(PIN_RELAY, on ? LOW : HIGH);
-  } else {
-    digitalWrite(PIN_RELAY, on ? HIGH : LOW);
+void writeRelay(uint8_t index, bool on) {
+  digitalWrite(PIN_RELAYS[index], on != RELAY_ACTIVE_LOW ? HIGH : LOW);
+}
+
+void setLed(bool on) {
+  if (PIN_LED >= 0) digitalWrite(PIN_LED, on ? HIGH : LOW);
+}
+
+// Trả về true đúng một lần khi nút vừa được nhấn xuống
+bool updateButton(Button& b, uint8_t pin, uint32_t now) {
+  bool raw = digitalRead(pin) == LOW;
+  if (raw != b.lastRead) {
+    b.lastRead = raw;
+    b.changedMs = now;
   }
+  if (raw == b.pressed || now - b.changedMs < DEBOUNCE_MS) return false;
+  b.pressed = raw;
+  return raw;
+}
+
+// Chạy mỗi 10 ms, độc lập với mạng
+void controlTask(void*) {
+  static Button estop;
+  static Button buttons[MACHINE_COUNT];
+  esp_task_wdt_add(NULL);
+
+  for (;;) {
+    esp_task_wdt_reset();
+    uint32_t now = millis();
+    updateButton(estop, PIN_ESTOP, now);
+    int8_t clicked = -1;
+    for (uint8_t i = 0; i < MACHINE_COUNT; i++) {
+      if (updateButton(buttons[i], PIN_BUTTONS[i], now)) clicked = i;
+    }
+
+    uint8_t on = 0;
+    portENTER_CRITICAL(&washMux);
+    if (run.active) {
+      uint32_t elapsed = millis() - run.startMs; // Đọc lại trong khóa: lượt có thể vừa bắt đầu
+      if (estop.pressed || elapsed >= run.durationMs) {
+        run.active = false;
+        run.elapsedMs = elapsed;
+        run.end = estop.pressed ? WashEnd::Estop : WashEnd::Timeout;
+      } else {
+        // Bấm máy khác thì đổi, bấm lại máy đang chạy thì tạm dừng; máy không có trong gói thì bỏ qua
+        if (run.choose && clicked >= 0 && (run.outputs & (1 << clicked))) {
+          run.machine = run.machine == clicked ? -1 : clicked;
+          run.switchMs = millis();
+        }
+        on = run.outputs & MASK_LIGHT;
+        if (run.machine >= 0 && millis() - run.switchMs >= SWITCH_DELAY_MS) on |= 1 << run.machine;
+      }
+    }
+    portEXIT_CRITICAL(&washMux);
+
+    // Ngắt trước, đóng sau
+    for (uint8_t i = 0; i < 4; i++) if (!(on & (1 << i))) writeRelay(i, false);
+    for (uint8_t i = 0; i < 4; i++) if (on & (1 << i)) writeRelay(i, true);
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+void beginWash(uint8_t outputs, bool choose, uint32_t durationSec) {
+  int8_t first = -1;
+  if (!choose) {
+    for (uint8_t i = 0; i < MACHINE_COUNT && first < 0; i++) if (outputs & (1 << i)) first = i;
+  }
+  uint32_t now = millis();
+  portENTER_CRITICAL(&washMux);
+  run.outputs = outputs;
+  run.choose = choose;
+  run.machine = first;
+  run.startMs = now;
+  run.switchMs = now;
+  run.durationMs = durationSec * 1000UL;
+  run.elapsedMs = 0;
+  run.end = WashEnd::None;
+  run.active = true;
+  portEXIT_CRITICAL(&washMux);
+}
+
+// Máy chủ yêu cầu dừng: controlTask ngắt mọi relay ở nhịp kế tiếp (≤ 10 ms)
+void stopWash() {
+  portENTER_CRITICAL(&washMux);
+  if (run.active) {
+    run.active = false;
+    run.elapsedMs = millis() - run.startMs;
+    run.end = WashEnd::Remote;
+  }
+  portEXIT_CRITICAL(&washMux);
+}
+
+// Khách chọn máy trên điện thoại: output là bit của máy, 0 = tạm dừng. Máy không có trong gói thì bỏ qua.
+void selectMachine(uint8_t output) {
+  int8_t index = -1;
+  for (uint8_t i = 0; i < MACHINE_COUNT; i++) if (output == (1 << i)) index = i;
+  if (output != 0 && index < 0) return;
+  portENTER_CRITICAL(&washMux);
+  if (run.active && run.choose && run.machine != index && (index < 0 || (run.outputs & (1 << index)))) {
+    run.machine = index;
+    run.switchMs = millis();
+  }
+  portEXIT_CRITICAL(&washMux);
+}
+
+WashRun washSnapshot() {
+  portENTER_CRITICAL(&washMux);
+  WashRun copy = run;
+  portEXIT_CRITICAL(&washMux);
+  return copy;
 }
 
 void updateStatusLed() {
   uint32_t now = millis();
-  if (WiFi.status() != WL_CONNECTED) {
+  if (setupMode) {
+    // Chớp ngắn mỗi giây: đang chờ cài đặt bằng điện thoại
+    setLed((now % 1000) < 100);
+    return;
+  }
+  if (!networkConnected()) {
     // Nháy chậm 600ms: đang chờ Wi-Fi
     if (now - lastLedToggleMs >= 600) {
       lastLedToggleMs = now;
       ledState = !ledState;
-      digitalWrite(PIN_LED, ledState ? HIGH : LOW);
+      setLed(ledState);
     }
     return;
   }
@@ -101,11 +293,11 @@ void updateStatusLed() {
     if (now - lastLedToggleMs >= 150) {
       lastLedToggleMs = now;
       ledState = !ledState;
-      digitalWrite(PIN_LED, ledState ? HIGH : LOW);
+      setLed(ledState);
     }
   } else {
     // Sáng liên tục: đã kết nối Wi-Fi và sẵn sàng
-    digitalWrite(PIN_LED, HIGH);
+    setLed(true);
   }
 }
 
@@ -119,7 +311,7 @@ bool isEmergencyButtonPressed() {
 
 // ======================== GIAO TIẾP HTTP/HTTPS ========================
 bool beginRequest(HTTPClient& http, WiFiClient& plainClient, WiFiClientSecure& secureClient, const String& path) {
-  String url = String(SERVER_BASE_URL) + path;
+  String url = cfg.server + path;
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setReuse(false);
 
@@ -136,8 +328,8 @@ bool beginRequest(HTTPClient& http, WiFiClient& plainClient, WiFiClientSecure& s
   }
 
   if (ok) {
-    http.addHeader("X-Device-Id", DEVICE_ID);
-    http.addHeader("X-Device-Key", DEVICE_KEY);
+    http.addHeader("X-Device-Id", cfg.deviceId);
+    http.addHeader("X-Device-Key", cfg.deviceKey);
     http.addHeader("X-Firmware-Version", FIRMWARE_VERSION);
   }
   return ok;
@@ -145,7 +337,7 @@ bool beginRequest(HTTPClient& http, WiFiClient& plainClient, WiFiClientSecure& s
 
 // Gửi POST /api/v1/iot/ack và trả về true CHỈ KHI server trả HTTP 200 với allow=true và cmd="RUN"
 bool sendAck(const String& sessionCode, bool okFlag, const char* reason) {
-  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!networkConnected()) return false;
 
   WiFiClient plainClient;
   WiFiClientSecure secureClient;
@@ -189,7 +381,7 @@ bool sendAck(const String& sessionCode, bool okFlag, const char* reason) {
 
 // Gửi POST /api/v1/iot/done
 bool sendDone(const String& sessionCode, bool okFlag, uint32_t actualSec, const char* reason) {
-  if (WiFi.status() != WL_CONNECTED) return false;
+  if (!networkConnected()) return false;
 
   WiFiClient plainClient;
   WiFiClientSecure secureClient;
@@ -221,17 +413,14 @@ bool sendDone(const String& sessionCode, bool okFlag, uint32_t actualSec, const 
   return httpCode == 200;
 }
 
-// Kết thúc chu trình rửa an toàn: NGẮT RELAY TRƯỚC, sau đó báo server (tự gửi lại nếu mất Wi-Fi)
-void finishWash(bool okFlag, const char* reason) {
-  setRelay(false);
-  uint32_t elapsedSec = (millis() - washStartMs) / 1000UL;
+// Báo kết thúc lượt về máy chủ (relay đã được controlTask ngắt); tự gửi lại nếu mất mạng
+void finishWash(bool okFlag, const char* reason, uint32_t elapsedSec) {
   String finishedCode = activeSession;
 
   currentState = WashState::Idle;
   activeSession = "";
-  washDurationMs = 0;
 
-  Serial.printf("[WASH] Ngắt relay lượt %s (đã chạy %lus, ok=%d, lý do=%s)\n",
+  Serial.printf("[WASH] Đã ngắt mọi máy, lượt %s (đã chạy %lus, ok=%d, lý do=%s)\n",
                 finishedCode.c_str(), (unsigned long)elapsedSec, okFlag ? 1 : 0, reason ? reason : "Hoàn tất");
 
   if (!finishedCode.isEmpty()) {
@@ -246,9 +435,9 @@ void finishWash(bool okFlag, const char* reason) {
   }
 }
 
-void handleStartCommand(const String& sessionCode, uint32_t durationSec, int expiresInSec) {
+void handleStartCommand(const String& sessionCode, uint32_t durationSec, int expiresInSec, uint8_t outputs, bool choose) {
   // 1. Bảo vệ chống chạy lệnh cũ hoặc dữ liệu bất thường
-  if (sessionCode.isEmpty() || durationSec == 0 || durationSec > MAX_DURATION_SEC) {
+  if (sessionCode.isEmpty() || durationSec == 0 || durationSec > MAX_DURATION_SEC || (outputs & 7) == 0) {
     Serial.println("[START] Lệnh không hợp lệ -> bỏ qua.");
     return;
   }
@@ -268,30 +457,25 @@ void handleStartCommand(const String& sessionCode, uint32_t durationSec, int exp
     return;
   }
 
-  // 2. Đóng relay và gửi ACK ngay lập tức để server chốt trừ điểm (CommitAsync)
-  Serial.printf("[START] Đóng relay lượt %s trong %lus (còn hạn %ds)...\n",
-                sessionCode.c_str(), (unsigned long)durationSec, expiresInSec);
-  setRelay(true);
-
-  // 3. Nếu server từ chối (quá hạn Hold 8 giây) hoặc mất kết nối -> NGẮT RELAY NGAY
-  bool allowed = sendAck(sessionCode, true, nullptr);
-  if (!allowed) {
-    setRelay(false);
-    Serial.printf("[START] Server không cho phép chạy (allow=false/timeout) -> ĐÃ NGẮT RELAY lượt %s!\n",
-                  sessionCode.c_str());
+  // 2. Xin máy chủ chốt thanh toán TRƯỚC; bị từ chối hoặc mất mạng thì không máy nào được đóng điện
+  Serial.printf("[START] Nhận lượt %s, %lus, máy=%u, chọn bằng nút=%d (còn hạn %ds)...\n",
+                sessionCode.c_str(), (unsigned long)durationSec, outputs, choose ? 1 : 0, expiresInSec);
+  if (!sendAck(sessionCode, true, nullptr)) {
+    Serial.printf("[START] Máy chủ không cho phép chạy -> không bật máy, lượt %s!\n", sessionCode.c_str());
     return;
   }
 
-  // 4. Server đã chốt điểm thành công -> bắt đầu đếm giờ chạy máy
-  currentState   = WashState::Washing;
-  activeSession  = sessionCode;
-  washStartMs    = millis();
-  washDurationMs = durationSec * 1000UL;
-  Serial.printf("[WASH] Đang rửa lượt %s (%lus).\n", activeSession.c_str(), (unsigned long)durationSec);
+  // 3. Bắt đầu tính giờ
+  beginWash(outputs, choose, durationSec);
+  lastSelectSeq = 0;
+  currentState  = WashState::Washing;
+  activeSession = sessionCode;
+  Serial.printf("[WASH] Bắt đầu lượt %s (%lus).%s\n", activeSession.c_str(), (unsigned long)durationSec,
+                choose ? " Chờ khách bấm nút chọn máy." : "");
 }
 
 void pollServer() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (!networkConnected()) return;
 
   // Nếu còn báo cáo /done chưa gửi được ở lần trước thì ưu tiên gửi trước
   if (pendingDoneReport) {
@@ -312,12 +496,19 @@ void pollServer() {
     return;
   }
 
+  if (currentState == WashState::Washing) {
+    // Báo máy đang chạy thật để điện thoại khách hiện đúng, kể cả khi bấm nút tại khoang
+    WashRun now = washSnapshot();
+    http.addHeader("X-Wash-Session", activeSession);
+    http.addHeader("X-Wash-Machine", String(now.active && now.machine >= 0 ? 1 << now.machine : 0));
+  }
+
   int httpCode = http.GET();
   String payload = (httpCode > 0) ? http.getString() : "";
   http.end();
 
   if (httpCode == 401) {
-    Serial.println("[POLL] 401 Unauthorized — Kiểm tra lại DEVICE_ID, DEVICE_KEY hoặc gói Rửa xe IoT.");
+    Serial.println("[POLL] 401 Unauthorized — Kiểm tra lại mã thiết bị, khóa thiết bị hoặc gói Rửa xe IoT.");
     return;
   }
   if (httpCode != 200) {
@@ -339,47 +530,276 @@ void pollServer() {
     String code = doc["session_code"] | "";
     if (currentState == WashState::Washing && (code.isEmpty() || code == activeSession)) {
       Serial.println("[POLL] Nhận lệnh STOP khẩn cấp từ quản trị!");
-      finishWash(true, "Đã ngắt theo lệnh dừng khẩn cấp");
-    } else {
-      setRelay(false);
+      stopWash(); // loop() báo kết thúc về máy chủ
+    }
+  } else if (currentState == WashState::Washing && !doc["select"].isNull()) {
+    String code = doc["session_code"] | "";
+    int seq = doc["select_seq"] | 0;
+    // Máy chủ gửi lặp cùng một lệnh trong vài giây: chỉ làm một lần, để không đè lên nút khách bấm sau đó
+    if (code == activeSession && seq != lastSelectSeq) {
+      lastSelectSeq = seq;
+      selectMachine((uint8_t)(doc["select"] | 0));
     }
   } else if (strcmp(cmd, "START") == 0) {
     String code = doc["session_code"] | "";
     uint32_t durationSec = doc["duration_sec"] | 0;
     int expiresInSec = doc["expires_in_sec"] | 0;
-    handleStartCommand(code, durationSec, expiresInSec);
+    // Máy chủ bản cũ không gửi 2 trường này: chỉ chạy máy xịt nước như trước
+    uint8_t outputs = (uint8_t)((doc["outputs"] | 1) & 15);
+    bool choose = doc["choose"] | false;
+    handleStartCommand(code, durationSec, expiresInSec, outputs, choose);
   }
 }
 
 void ensureWifiConnected() {
-  if (WiFi.status() == WL_CONNECTED) return;
+  if (networkConnected() || cfg.ssid.isEmpty()) return;
 
   uint32_t now = millis();
   if (now - lastWifiCheckMs < WIFI_RETRY_MS) return;
   lastWifiCheckMs = now;
 
-  Serial.printf("[WIFI] Đang kết nối tới %s...\n", WIFI_SSID);
+  Serial.printf("[WIFI] Đang kết nối tới %s...\n", cfg.ssid.c_str());
   WiFi.disconnect(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(cfg.ssid.c_str(), cfg.password.c_str());
+}
+
+// ======================== CẤU HÌNH LƯU TRÊN BO ========================
+bool configComplete() {
+  return (BO_ETH01 || !cfg.ssid.isEmpty()) && !cfg.server.isEmpty() && !cfg.deviceId.isEmpty() && !cfg.deviceKey.isEmpty();
+}
+
+void loadConfig() {
+  cfg = { WIFI_SSID, WIFI_PASSWORD, SERVER_BASE_URL, DEVICE_ID, DEVICE_KEY };
+  configJustSaved = false;
+
+  Preferences prefs;
+  if (!prefs.begin("carwash", true)) return; // Chưa lưu lần nào
+  if (prefs.getBool("saved", false)) {
+    cfg.ssid      = prefs.getString("ssid", "");
+    cfg.password  = prefs.getString("pass", "");
+    cfg.server    = prefs.getString("server", "");
+    cfg.deviceId  = prefs.getString("devid", "");
+    cfg.deviceKey = prefs.getString("devkey", "");
+    configJustSaved = prefs.getBool("new", false);
+  }
+  prefs.end();
+}
+
+bool saveConfig(const DeviceConfig& c) {
+  Preferences prefs;
+  if (!prefs.begin("carwash", false)) return false;
+  prefs.putString("ssid", c.ssid);
+  prefs.putString("pass", c.password);
+  prefs.putString("server", c.server);
+  prefs.putString("devid", c.deviceId);
+  prefs.putString("devkey", c.deviceKey);
+  prefs.putBool("new", true);
+  bool ok = prefs.putBool("saved", true) == 1
+            && prefs.getString("ssid", "") == c.ssid
+            && prefs.getString("pass", "") == c.password
+            && prefs.getString("server", "") == c.server
+            && prefs.getString("devid", "") == c.deviceId
+            && prefs.getString("devkey", "") == c.deviceKey;
+  prefs.end();
+  return ok;
+}
+
+void clearNewFlag() {
+  configJustSaved = false;
+  Preferences prefs;
+  if (prefs.begin("carwash", false)) {
+    prefs.putBool("new", false);
+    prefs.end();
+  }
+}
+
+// ======================== CÀI ĐẶT BẰNG ĐIỆN THOẠI ========================
+String htmlEscape(const String& in) {
+  String out;
+  out.reserve(in.length() + 16);
+  for (size_t i = 0; i < in.length(); i++) {
+    char c = in[i];
+    if (c == '&') out += "&amp;";
+    else if (c == '<') out += "&lt;";
+    else if (c == '>') out += "&gt;";
+    else if (c == '"') out += "&quot;";
+    else if (c == '\'') out += "&#39;";
+    else out += c;
+  }
+  return out;
+}
+
+String setupPage(const DeviceConfig& v) {
+  String h = F("<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'>"
+               "<meta name='viewport' content='width=device-width,initial-scale=1'><title>Cài đặt khoang rửa xe</title>"
+               "<style>body{font:16px system-ui,sans-serif;max-width:440px;margin:0 auto;padding:16px}"
+               "label{display:block;margin:16px 0 4px;font-weight:600}small{display:block;margin-top:4px}"
+               "input,button{font-size:16px;width:100%;min-height:48px;padding:10px;box-sizing:border-box}"
+               "button{margin-top:24px;font-weight:700}.loi{border:2px solid;padding:12px}</style></head><body>"
+               "<h1>Cài đặt khoang rửa xe</h1>");
+  if (!setupMessage.isEmpty()) h += "<p class='loi'>" + htmlEscape(setupMessage) + "</p>";
+  h += F("<form method='post' action='/luu'><label for='s'>Tên Wi-Fi của trạm (cắm dây LAN thì bỏ trống)</label>"
+         "<input id='s' name='ssid' list='ds' maxlength='32' autocapitalize='none' autocorrect='off' value='");
+  h += htmlEscape(v.ssid);
+  h += "'><datalist id='ds'>" + wifiOptions + "</datalist>";
+  h += F("<small>Chọn trong danh sách hoặc gõ tay. Chỉ dùng được Wi-Fi 2.4 GHz.</small>"
+         "<label for='p'>Mật khẩu Wi-Fi</label>"
+         "<input id='p' name='pass' maxlength='63' autocomplete='off' autocapitalize='none' autocorrect='off'>"
+         "<small>Để trống nếu Wi-Fi không có mật khẩu.</small>"
+         "<label for='u'>Địa chỉ máy chủ</label>"
+         "<input id='u' name='server' type='url' maxlength='150' required placeholder='https://' value='");
+  h += htmlEscape(v.server);
+  h += F("'><label for='d'>Mã thiết bị</label>"
+         "<input id='d' name='devid' maxlength='64' required autocapitalize='characters' autocorrect='off' value='");
+  h += htmlEscape(v.deviceId);
+  h += F("'><label for='k'>Khóa thiết bị</label>"
+         "<input id='k' name='devkey' maxlength='128' autocomplete='off' autocapitalize='none' autocorrect='off'>");
+  if (!cfg.deviceKey.isEmpty()) h += F("<small>Để trống nếu giữ khóa đang dùng.</small>");
+  h += F("<button>Lưu và kết nối</button></form></body></html>");
+  return h;
+}
+
+void sendSetupPage(int code, const DeviceConfig& v) {
+  setupServer.sendHeader("Cache-Control", "no-store");
+  setupServer.send(code, "text/html; charset=utf-8", setupPage(v));
+}
+
+void handleSetupSave() {
+  setupActivityMs = millis();
+  DeviceConfig n;
+  n.ssid      = setupServer.arg("ssid");
+  n.password  = setupServer.arg("pass");
+  n.server    = setupServer.arg("server");
+  n.deviceId  = setupServer.arg("devid");
+  n.deviceKey = setupServer.arg("devkey");
+  n.server.trim();
+  n.deviceId.trim();
+  n.deviceKey.trim();
+  while (n.server.endsWith("/")) n.server.remove(n.server.length() - 1);
+
+  setupMessage = "";
+  if ((!BO_ETH01 && n.ssid.isEmpty()) || n.ssid.length() > 32) {
+    setupMessage = "Chưa có tên Wi-Fi, hoặc tên quá dài.";
+  } else if (!n.password.isEmpty() && (n.password.length() < 8 || n.password.length() > 63)) {
+    setupMessage = "Mật khẩu Wi-Fi phải từ 8 đến 63 ký tự.";
+  } else if (!n.server.startsWith("https://") && !n.server.startsWith("http://")) {
+    setupMessage = "Địa chỉ máy chủ phải bắt đầu bằng https://";
+  } else if (n.deviceId.isEmpty()) {
+    setupMessage = "Chưa nhập mã thiết bị.";
+  } else if (n.deviceKey.isEmpty()) {
+    // Không gửi khóa cũ sang máy chủ khác hay dùng cho khoang khác
+    if (cfg.deviceKey.isEmpty() || n.server != cfg.server || n.deviceId != cfg.deviceId) {
+      setupMessage = "Hãy nhập khóa thiết bị (bắt buộc khi cài lần đầu, đổi máy chủ hoặc đổi mã thiết bị).";
+    } else {
+      n.deviceKey = cfg.deviceKey;
+    }
+  }
+  if (!setupMessage.isEmpty()) {
+    sendSetupPage(400, n);
+    return;
+  }
+  if (!saveConfig(n)) {
+    setupMessage = "Chưa lưu được vào bộ nhớ của bo. Hãy bấm lưu lại.";
+    sendSetupPage(500, n);
+    return;
+  }
+
+  setupServer.send(200, "text/html; charset=utf-8",
+    F("<!DOCTYPE html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+      "<body style='font:18px system-ui,sans-serif;padding:16px'><h1>Đã lưu</h1>"
+      "<p>Thiết bị đang khởi động lại. Khoang hiện trực tuyến trên trang quản lý là đã có mạng.</p>"
+      "<p>Nếu sau khoảng 1 phút Wi-Fi cài đặt hiện lại thì thiết bị chưa có mạng: kiểm tra dây LAN, hoặc nhập lại tên và mật khẩu Wi-Fi.</p></body></html>"));
+  restartAtMs = millis() + 2000; // Chờ điện thoại nhận xong trang rồi mới khởi động lại
+  if (restartAtMs == 0) restartAtMs = 1;
+}
+
+void startSetupMode(const String& message) {
+  if (setupMode || currentState == WashState::Washing) return;
+  setupMode = true;
+  setupMessage = message;
+  Serial.println("[SETUP] Mở chế độ cài đặt bằng điện thoại.");
+
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(false);
+  delay(100);
+  esp_task_wdt_reset();
+  wifiOptions = "";
+  int found = WiFi.scanNetworks(false, false, false, 150);
+  for (int i = 0; i < found && i < 20; i++) {
+    if (!WiFi.SSID(i).isEmpty()) wifiOptions += "<option value='" + htmlEscape(WiFi.SSID(i)) + "'>";
+  }
+  WiFi.scanDelete();
+  esp_task_wdt_reset();
+
+  WiFi.mode(WIFI_AP);
+  String apName = "RuaXe-" + (cfg.deviceId.isEmpty() ? String((uint32_t)(ESP.getEfuseMac() >> 24), HEX) : cfg.deviceId);
+  if (apName.length() > 32) apName = apName.substring(0, 32);
+  if (!WiFi.softAP(apName.c_str(), SETUP_AP_PASSWORD)) {
+    Serial.println("[SETUP] Không phát được Wi-Fi cài đặt (SETUP_AP_PASSWORD phải từ 8 đến 63 ký tự).");
+  }
+  setupDns.start(53, "*", WiFi.softAPIP());
+
+  setupServer.on("/", HTTP_GET, []() {
+    setupActivityMs = millis();
+    sendSetupPage(200, cfg);
+  });
+  setupServer.on("/luu", HTTP_POST, handleSetupSave);
+  // Điện thoại tự dò mạng: chuyển mọi địa chỉ về trang cài đặt để trang tự bật lên
+  setupServer.onNotFound([]() {
+    setupServer.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    setupServer.send(302, "text/plain", "");
+  });
+  setupServer.begin();
+  setupActivityMs = millis();
+  Serial.printf("[SETUP] Wi-Fi: %s | Mở http://%s\n", apName.c_str(), WiFi.softAPIP().toString().c_str());
+}
+
+void runSetupMode() {
+  setupDns.processNextRequest();
+  setupServer.handleClient();
+  uint32_t now = millis();
+  bool saved = restartAtMs != 0 && (int32_t)(now - restartAtMs) >= 0;
+  bool timedOut = configComplete() && restartAtMs == 0 && now - setupActivityMs >= SETUP_TIMEOUT_MS;
+  if (saved || timedOut) {
+    Serial.println("[SETUP] Khởi động lại.");
+    ESP.restart();
+  }
+}
+
+// Chỉ nhận nút cài đặt khi máy KHÔNG rửa, để không ai làm gián đoạn lượt của khách
+void checkSetupButton() {
+  if (currentState == WashState::Washing || digitalRead(PIN_SETUP) != LOW) {
+    setupHoldMs = 0;
+    return;
+  }
+  uint32_t now = millis();
+  if (setupHoldMs == 0) setupHoldMs = now ? now : 1;
+  else if (now - setupHoldMs >= SETUP_HOLD_MS) startSetupMode("");
 }
 
 // ======================== SETUP & LOOP ========================
 void setup() {
   // ĐẶT RELAY TẮT ĐẦU TIÊN (ghi mức tắt trước pinMode để tránh xung kích ngắn khi vừa cấp nguồn)
-  setRelay(false);
-  pinMode(PIN_RELAY, OUTPUT);
-  setRelay(false);
+  for (uint8_t i = 0; i < 4; i++) {
+    writeRelay(i, false);
+    pinMode(PIN_RELAYS[i], OUTPUT);
+    writeRelay(i, false);
+  }
 
-  pinMode(PIN_LED, OUTPUT);
-  digitalWrite(PIN_LED, LOW);
+  if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
+  setLed(false);
+
+  for (uint8_t pin : PIN_BUTTONS) pinMode(pin, INPUT_PULLUP);
 
   pinMode(PIN_ESTOP, INPUT_PULLUP);
+  pinMode(PIN_SETUP, INPUT_PULLUP);
 
   Serial.begin(115200);
   delay(200);
   Serial.println();
   Serial.println("=== Khoi dong bo dieu khien rua xe IoT ===");
-  Serial.printf("Device ID: %s | Firmware: %s\n", DEVICE_ID, FIRMWARE_VERSION);
+  loadConfig();
+  Serial.printf("Device ID: %s | Firmware: %s\n", cfg.deviceId.c_str(), FIRMWARE_VERSION);
 
   // Kích hoạt Watchdog phần cứng (tương thích cả ESP32 Arduino Core 2.x và 3.x)
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
@@ -393,25 +813,77 @@ void setup() {
   esp_task_wdt_init(WDT_TIMEOUT_SEC, true);
 #endif
   esp_task_wdt_add(NULL);
+  if (xTaskCreatePinnedToCore(controlTask, "dieu-khien", 4096, nullptr, 3, nullptr, 1) != pdPASS) {
+    Serial.println("[LỖI] Không tạo được tác vụ điều khiển, khởi động lại.");
+    delay(1000);
+    ESP.restart();
+  }
 
+  WiFi.persistent(false); // Wi-Fi chỉ lưu ở một nơi: mục "carwash"
   WiFi.mode(WIFI_STA);
+  if (!configComplete()) {
+    startSetupMode("");
+    return;
+  }
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+#if BO_ETH01
+  // Địa chỉ PHY 1, MDC 23, MDIO 18, chân cấp xung 16, nhận xung nhịp ở GPIO0
+  if (!ETH.begin(ETH_PHY_LAN8720, 1, 23, 18, 16, ETH_CLOCK_GPIO0_IN)) {
+    Serial.println("[LAN] Không khởi động được cổng LAN, sẽ dùng Wi-Fi nếu có.");
+  }
+  lastWifiCheckMs = millis() - WIFI_RETRY_MS + LAN_WAIT_MS; // Chờ LAN trước, không có mới thử Wi-Fi
+#else
+  lastWifiCheckMs = millis() - WIFI_RETRY_MS; // Thử Wi-Fi ngay
+#endif
 }
 
 void loop() {
   esp_task_wdt_reset();
-  ensureWifiConnected();
   updateStatusLed();
+  if (setupMode) {
+    runSetupMode();
+    delay(5);
+    return;
+  }
+  checkSetupButton();
+  if (setupMode) return;
 
-  // 1. Kiểm tra đồng hồ đếm ngược & nút dừng khẩn cấp khi đang rửa (độc lập với Wi-Fi)
+  if (configJustSaved) {
+    if (networkConnected()) {
+      clearNewFlag();
+    } else if (millis() >= FIRST_CONNECT_MS) {
+      startSetupMode("Chưa có mạng. Hãy kiểm tra dây LAN, hoặc tên và mật khẩu Wi-Fi rồi lưu lại.");
+      return;
+    }
+  }
+  ensureWifiConnected();
+
+  static bool wasOnline = false;
+  bool online = networkConnected();
+  if (online != wasOnline) {
+    wasOnline = online;
+    if (!online) Serial.println("[MẠNG] Mất kết nối.");
+#if BO_ETH01
+    else if (lanConnected()) Serial.printf("[MẠNG] Đã có mạng qua dây LAN, IP %s\n", ETH.localIP().toString().c_str());
+#endif
+    else Serial.printf("[MẠNG] Đã có mạng qua Wi-Fi, IP %s\n", WiFi.localIP().toString().c_str());
+  }
+
+  // 1. Theo dõi lượt đang chạy (controlTask tự ngắt máy; ở đây chỉ ghi nhật ký và báo máy chủ)
   if (currentState == WashState::Washing) {
-    if (isEmergencyButtonPressed()) {
-      Serial.println("[ESTOP] Người dùng bấm nút dừng khẩn cấp tại khoang!");
-      finishWash(false, "Bấm nút dừng khẩn cấp tại khoang");
-    } else if ((millis() - washStartMs) >= washDurationMs) {
-      Serial.println("[WASH] Đã hết thời lượng rửa -> ngắt relay.");
-      finishWash(true, nullptr);
+    WashRun now = washSnapshot();
+    static int8_t shownMachine = -1;
+    if (now.active) {
+      if (now.machine != shownMachine) {
+        shownMachine = now.machine;
+        Serial.printf("[MÁY] %s\n", shownMachine >= 0 ? MACHINE_NAMES[shownMachine] : "tạm dừng");
+      }
+    } else {
+      shownMachine = -1;
+      uint32_t sec = now.elapsedMs / 1000UL;
+      if (now.end == WashEnd::Estop) finishWash(false, "Bấm nút dừng khẩn cấp tại khoang", sec);
+      else if (now.end == WashEnd::Remote) finishWash(true, "Đã ngắt theo lệnh dừng khẩn cấp", sec);
+      else finishWash(true, nullptr, sec);
     }
   }
 

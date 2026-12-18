@@ -6,8 +6,12 @@
     var quanLyMon = Model.ChuTram || Model.QuanLyQuan;
 }
 <li class="nav-item dropdown">
-    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "MonBan" or "Quan" or "DoiSoatQuan" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
+    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "MonBan" or "Quan" or "DoiSoatQuan" or "QuanCuaToi" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
     <ul class="dropdown-menu">
+        @if (quanLyMon)
+        {
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="QuanCuaToi" asp-action="Index"><i class="bi bi-shop"></i> Trang quán</a></li>
+        }
         <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="Index"><i class="bi bi-cup-hot"></i> Màn hình bán hàng</a></li>
         <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="DonHang"><i class="bi bi-list-ul"></i> Đơn bán hàng</a></li>
         @if (Model.MaQua)

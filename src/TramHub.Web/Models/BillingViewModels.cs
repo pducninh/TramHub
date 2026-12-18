@@ -54,6 +54,11 @@ public sealed class HoaDonViewModel
     public string? TenNganHang { get; init; }
     public List<Payment> Payments { get; init; } = new();
     public bool LaQuanTri { get; init; }
+    /// <summary>Ảnh chuyển khoản đã gửi cho hóa đơn (mới nhất trước).</summary>
+    public List<PaymentProof> Proofs { get; init; } = new();
+    /// <summary>Chủ đầu tư còn gửi được ảnh chuyển khoản (hóa đơn đang chờ, chưa mở tạm, chưa đủ số ảnh).</summary>
+    public bool ChoGuiAnh => !LaQuanTri && Invoice.DangCho && Settings.CoTaiKhoanNhanTien
+        && Proofs.All(p => p.TrangThai != PaymentProofStatus.TamKichHoat) && Proofs.Count < PaymentProofRules.SoAnhToiDaMoiHoaDon;
 }
 
 public sealed class ThongTinHoaDonViewModel
@@ -168,6 +173,16 @@ public sealed class BillingSettingsFormViewModel
     [StringLength(500)]
     [Display(Name = "Ghi chú dưới mã QR")]
     public string? GhiChuThanhToan { get; set; }
+
+    [StringLength(200), Display(Name = "Tên công ty / đơn vị vận hành")]
+    public string? TenDonVi { get; set; }
+
+    [StringLength(300), Display(Name = "Địa chỉ trụ sở")]
+    public string? DiaChiDonVi { get; set; }
+
+    [StringLength(20), RegularExpression(@"^[0-9]{10}(-[0-9]{3})?$", ErrorMessage = "Mã số thuế gồm 10 chữ số (chi nhánh: 10 số-3 số).")]
+    [Display(Name = "Mã số thuế")]
+    public string? MaSoThue { get; set; }
 }
 
 public sealed class GoiCuocIndexViewModel
@@ -217,6 +232,8 @@ public sealed class HoaDonListViewModel
     public int SoCho { get; init; }
     public decimal TienCho { get; init; }
     public decimal DaThuThangNay { get; init; }
+    /// <summary>Số ảnh chuyển khoản đang chờ Super Admin (mở tạm + chưa khớp).</summary>
+    public int SoAnhCho { get; init; }
 }
 
 public sealed class TaoHoaDonViewModel
@@ -273,3 +290,6 @@ public sealed class PlatformDashboardViewModel
 }
 
 public sealed record ExpiringTenant(int Id, string Ten, string? SoDienThoai, string TenGoi, TenantAccess Access, bool CoHoaDonCho);
+
+/// <summary>Pháp nhân vận hành nền tảng (từ BillingSettings) cho trang Điều khoản / Quyền riêng tư.</summary>
+public sealed record OperatorInfo(string? TenDonVi, string? DiaChi, string? MaSoThue);

@@ -23,6 +23,7 @@ public static class SharedPlatform
         services.AddScoped<StationPhotoService>();
         services.AddScoped<BillingService>();
         services.AddScoped<BankReconciler>();
+        services.AddScoped<PaymentProofService>();
         services.AddHostedService<BillingWorker>();
         services.AddScoped<Email.EmailQueue>();
         services.AddHostedService<Email.EmailWorker>();

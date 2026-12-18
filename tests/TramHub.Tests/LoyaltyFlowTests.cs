@@ -236,9 +236,10 @@ public class LoyaltyFlowTests : IDisposable
             token = CustomerAccountService.IssueActivation(await db.Customers.SingleAsync());
             await db.SaveChangesAsync();
         }
-        Assert.False((await accounts.ActivateAsync(token, "abcdef")).Ok); // thiếu chữ số
-        Assert.True((await accounts.ActivateAsync(token, "abc123")).Ok);
-        Assert.False((await accounts.ActivateAsync(token, "xyz789")).Ok); // mã dùng 1 lần
+        Assert.False((await accounts.ActivateAsync(token, "abcdefgh")).Ok); // thiếu chữ số
+        Assert.False((await accounts.ActivateAsync(token, "abc1234")).Ok); // dưới 8 ký tự
+        Assert.True((await accounts.ActivateAsync(token, "abc12345")).Ok);
+        Assert.False((await accounts.ActivateAsync(token, "xyz78901")).Ok); // mã dùng 1 lần
     }
 
     [Fact]

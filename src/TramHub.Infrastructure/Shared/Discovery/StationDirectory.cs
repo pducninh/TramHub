@@ -101,7 +101,7 @@ public sealed class StationDirectory : IStationDirectory
         var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
         var rows = await db.Stations.AsNoTracking().Include(s => s.Tenant).Include(s => s.Anh)
             .Where(s => s.HienThiCongKhai && s.DangHoatDong && s.Tenant!.DangHoatDong
-                && (s.Tenant.HetHan == null || s.Tenant.HetHan >= tamNgung))
+                && (s.Tenant.HetHan == null || s.Tenant.HetHan >= tamNgung || s.Tenant.TamKichHoatDen >= DateTime.Today))
             .ToListAsync(ct);
         return rows.Select(ToPublic).OrderBy(s => s.TenTram, StringComparer.CurrentCulture).ToList();
     }

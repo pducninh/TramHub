@@ -1,15 +1,20 @@
 @model HuongDanViewModel
 @{
-    ViewData["Title"] = "Hướng dẫn lấy ảnh phiên sạc để tích điểm";
-    ViewData["Description"] = "4 bước lấy ảnh chi tiết phiên sạc trên ứng dụng VinFast để tích điểm, đổi quà tại trạm sạc.";
+    ViewData["Title"] = "Hướng dẫn tích điểm và mở ví";
+    ViewData["Description"] = "Sạc xe, gửi ảnh phiên sạc, nhận điểm và kích hoạt ví để đổi quà: 3 bước ngắn gọn cho khách mới.";
     Layout = "_LayoutSite";
 }
 
 <section class="section pt-4">
     <div class="container" style="max-width: 1040px">
         <div class="mb-3">
-            <h1 class="h3 fw-bold mb-1"><i class="bi bi-camera-fill text-ev"></i> Lấy ảnh phiên sạc để tích điểm</h1>
-            <p class="text-secondary mb-0">Chỉ 4 bước trên ứng dụng VinFast, khoảng 30 giây.@(Model.TenChuDauTu != null ? $" Áp dụng tại {Model.TenChuDauTu}." : "")</p>
+            <h1 class="h3 fw-bold mb-1">Sạc xe, tích điểm, đổi quà</h1>
+            <p class="text-secondary mb-2">Khách mới làm 3 bước, những lần sau chỉ cần gửi ảnh.@(Model.TenChuDauTu != null ? $" Áp dụng tại {Model.TenChuDauTu}." : "")</p>
+            <nav class="d-flex flex-wrap gap-2" aria-label="Các bước">
+                <a class="btn btn-outline-primary" href="#chup-anh">1. Chụp ảnh</a>
+                <a class="btn btn-outline-primary" href="#gui-anh">2. Gửi ảnh</a>
+                <a class="btn btn-outline-primary" href="#kich-hoat">3. Kích hoạt ví</a>
+            </nav>
         </div>
 
         @if (Model.KhungGioUuDai.Count > 0 || Model.Qua.Count > 0)
@@ -53,20 +58,97 @@
             </div>
         }
 
+        <h2 class="h5 fw-bold mt-4" id="chup-anh">Bước 1. Chụp ảnh phiên sạc</h2>
         <partial name="Site/_HuongDanChupAnh" model="@(new GuideBlockModel("hd-trang", false))" />
 
-        <div class="card shadow-sm mt-3">
+        <h2 class="h5 fw-bold mt-4" id="gui-anh">Bước 2. Gửi ảnh để nhận điểm</h2>
+        <div class="card shadow-sm">
             <div class="card-body">
-                <div class="fw-semibold mb-2"><span class="guide-num me-1">5</span> Gửi ảnh để nhận điểm</div>
-                <a class="btn btn-ev btn-lg w-100 mb-2" href="@Model.UrlGuiPhieu"><i class="bi bi-send-fill"></i> Gửi ảnh tích điểm ngay</a>
-                <p class="small text-secondary mb-0">
-                    Nhập số điện thoại → chọn ảnh vừa chụp → kiểm tra và xác nhận. Điểm được cộng sau khi trạm đối soát dữ liệu sạc.
-                    @if (!string.IsNullOrEmpty(Model.ZaloOaUrl))
-                    {
-                        <span>Bấm <a href="@Model.ZaloOaUrl" target="_blank" rel="noopener">Quan tâm Zalo OA</a> để nhận thông báo cộng điểm và đổi quà ngay trên Zalo.</span>
-                    }
-                </p>
+                @if (Model.CoZalo)
+                {
+                    <ol class="mb-3 ps-3">
+                        <li>Mở Zalo <strong>@Model.TenOa</strong>, bấm <strong>Quan tâm</strong>.</li>
+                        <li>Gửi ảnh vừa chụp.</li>
+                        <li>Lần đầu: nhắn số điện thoại của bạn, rồi nhắn <strong>1</strong> để xác nhận.</li>
+                    </ol>
+                    <a class="btn btn-volt btn-lg w-100" href="@Model.LinkZalo" target="_blank" rel="noopener"><i class="bi bi-chat-dots-fill"></i> Mở Zalo gửi ảnh</a>
+                    <p class="text-center mt-2 mb-0">Không dùng Zalo? <a href="@Model.UrlGuiPhieu">Gửi ảnh trên web</a></p>
+                }
+                else
+                {
+                    <ol class="mb-3 ps-3">
+                        <li>Nhập số điện thoại của bạn.</li>
+                        <li>Chọn ảnh vừa chụp.</li>
+                        <li>Kiểm tra lại thông tin, bấm gửi.</li>
+                    </ol>
+                    <a class="btn btn-volt btn-lg w-100" href="@Model.UrlGuiPhieu"><i class="bi bi-send-fill"></i> Gửi ảnh tích điểm</a>
+                }
+                <p class="small text-secondary mt-3 mb-0">Điểm được cộng sau khi trạm đối soát, thường 1–2 ngày.</p>
             </div>
         </div>
+
+        <h2 class="h5 fw-bold mt-4" id="kich-hoat">Bước 3. Kích hoạt ví để đổi quà</h2>
+        <p class="text-secondary">Chưa kích hoạt thì điểm vẫn được cộng. Kích hoạt chỉ làm một lần, miễn phí. Chọn đúng trường hợp của bạn:</p>
+        <div class="d-grid gap-2">
+            @if (Model.CoZalo)
+            {
+                <details class="card shadow-sm" open>
+                    <summary class="card-body fw-semibold">Tôi gửi phiếu đầu tiên qua Zalo</summary>
+                    <div class="card-body pt-0">
+                        <p>Bạn xem điểm và đổi quà được ngay trên Zalo. Đặt thêm mật khẩu để giữ ví khi đổi Zalo:</p>
+                        <ol class="mb-0 ps-3">
+                            <li>Nhắn <strong>4</strong> vào Zalo để nhận mã 6 số.</li>
+                            <li>Bấm link trong tin, nhập số điện thoại và mã.</li>
+                            <li>Đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                        </ol>
+                    </div>
+                </details>
+                <details class="card shadow-sm">
+                    <summary class="card-body fw-semibold">Tôi đã có điểm nhưng Zalo báo chưa liên kết</summary>
+                    <div class="card-body pt-0">
+                        <ol class="mb-0 ps-3">
+                            <li>Nhắn <strong>KICH HOAT</strong> vào Zalo, rồi nhắn số điện thoại tích điểm.</li>
+                            <li>Zalo báo cần phiên sạc ngày nào, bạn chụp đúng phiên đó trong ứng dụng VinFast và gửi.</li>
+                            <li>Nhận mã 6 số, bấm link trong tin để đặt mật khẩu.</li>
+                        </ol>
+                        <p class="small text-secondary mt-2 mb-0">Cần phiếu đầu tiên đã được cộng điểm.</p>
+                    </div>
+                </details>
+                <details class="card shadow-sm">
+                    <summary class="card-body fw-semibold">Tôi đã có mật khẩu, muốn dùng thêm Zalo</summary>
+                    <div class="card-body pt-0">
+                        <ol class="mb-0 ps-3">
+                            <li><a href="/Khach">Đăng nhập ví điểm</a>, tìm mục Zalo, bấm <strong>Lấy mã liên kết Zalo</strong>.</li>
+                            <li>Nhắn <strong>LK</strong> và mã đó vào Zalo trong 15 phút.</li>
+                        </ol>
+                    </div>
+                </details>
+            }
+            <details class="card shadow-sm" open="@(!Model.CoZalo)">
+                <summary class="card-body fw-semibold">Tôi muốn nhân viên làm giúp tại trạm</summary>
+                <div class="card-body pt-0">
+                    <ol class="mb-0 ps-3">
+                        <li>Đọc số điện thoại tích điểm cho nhân viên.</li>
+                        <li>Quét mã trên máy nhân viên bằng camera điện thoại.</li>
+                        <li>Tự đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                    </ol>
+                </div>
+            </details>
+        </div>
+
+        <h2 class="h5 fw-bold mt-4">Xem điểm và đổi quà</h2>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                @if (Model.CoZalo)
+                {
+                    <p>Trên Zalo: nhắn <strong>1</strong> để xem điểm, <strong>2</strong> để đổi quà, <strong>3</strong> để xem lại mã quà.</p>
+                }
+                <p>Trên web: đăng nhập ví, chọn quà, bấm đổi.</p>
+                <p class="mb-3">Đưa mã quà cho nhân viên để nhận. Không đưa mật khẩu hay mã 6 số cho ai, kể cả nhân viên.</p>
+                <a class="btn btn-outline-primary btn-lg w-100" href="/Khach"><i class="bi bi-wallet2"></i> Mở ví điểm</a>
+            </div>
+        </div>
+
+        <p class="text-center mt-4 mb-0"><a href="@Model.UrlBanIn"><i class="bi bi-file-earmark-pdf"></i> Bản in hoặc lưu PDF</a></p>
     </div>
 </section>

@@ -26,7 +26,7 @@
                     <label class="form-label" for="SoDienThoai">Số điện thoại</label>
                     <input class="form-control form-control-lg" asp-for="SoDienThoai" type="tel" inputmode="numeric" autocomplete="tel" required />
                 </div>
-                <button class="btn btn-success btn-lg w-100"><i class="bi bi-send"></i> Gửi mã qua Zalo</button>
+                <button class="btn btn-volt btn-lg w-100"><i class="bi bi-send"></i> Gửi mã qua Zalo</button>
             </form>
         }
         else
@@ -40,7 +40,7 @@
                     <input class="form-control form-control-lg font-mono otp-input" asp-for="MaOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-describedby="otpHelp" required />
                     <div class="form-text text-center" id="otpHelp">Chỉ nhập 6 chữ số trong tin nhắn Zalo.</div>
                 </div>
-                <button class="btn btn-success btn-lg w-100">@(Model.DatLai ? "Tiếp tục đặt mật khẩu" : "Đăng nhập")</button>
+                <button class="btn btn-volt btn-lg w-100">@(Model.DatLai ? "Tiếp tục đặt mật khẩu" : "Đăng nhập")</button>
             </form>
             <form asp-action="GuiOtp" method="post" class="mt-2 text-center" data-loading="Đang gửi..." id="otpResendForm">
                 <input type="hidden" asp-for="SoDienThoai" />

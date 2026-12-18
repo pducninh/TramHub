@@ -1,6 +1,6 @@
 ﻿<#
   Sao lưu hằng ngày: CSDL SQL Server + 3 thư mục dữ liệu trong App_Data
-  (receipts = ảnh phiếu, station-photos = ảnh trạm, dp-keys = khóa giải mã khóa AI).
+  (receipts = ảnh phiếu, station-photos = ảnh trạm, pos-photos = ảnh món + logo quán, dp-keys = khóa giải mã khóa AI).
   Thiếu một trong bốn thứ này là KHÔNG khôi phục được hệ thống đầy đủ.
 
   Chạy tay:
@@ -57,7 +57,7 @@ try {
     Write-NhatKy "Đã sao lưu CSDL: $tepBak"
 
     # 2. Dữ liệu App_Data
-    $thuMuc = @("receipts", "station-photos", "dp-keys") |
+    $thuMuc = @("receipts", "station-photos", "pos-photos", "payment-proofs", "dp-keys") |
         ForEach-Object { Join-Path $AppData $_ } |
         Where-Object { Test-Path $_ }
     if ($thuMuc.Count -eq 0) { throw "Không thấy thư mục dữ liệu nào trong $AppData." }

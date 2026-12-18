@@ -94,6 +94,19 @@
                 <label class="form-label" for="gc">Ghi chú dưới mã QR</label>
                 <input class="form-control" id="gc" name="Settings.GhiChuThanhToan" value="@s.GhiChuThanhToan" maxlength="500" placeholder="VD: Hỗ trợ thanh toán 0982 xxx xxx (8h–21h)" />
             </div>
+            <div class="col-12"><div class="fw-semibold mt-2">Đơn vị vận hành <span class="small text-secondary fw-normal">— hiện ở Chính sách quyền riêng tư và Điều khoản sử dụng</span></div></div>
+            <div class="col-12 col-md-8">
+                <label class="form-label" for="tdv">Tên công ty / đơn vị</label>
+                <input class="form-control" id="tdv" name="Settings.TenDonVi" value="@s.TenDonVi" maxlength="200" placeholder="VD: Công ty TNHH ..." />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="mst">Mã số thuế</label>
+                <input class="form-control" id="mst" name="Settings.MaSoThue" value="@s.MaSoThue" maxlength="14" inputmode="numeric" placeholder="10 chữ số" />
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="dcdv">Địa chỉ trụ sở</label>
+                <input class="form-control" id="dcdv" name="Settings.DiaChiDonVi" value="@s.DiaChiDonVi" maxlength="300" />
+            </div>
             <div class="col-12 col-md-6">
                 <div class="form-check form-switch mt-md-4">
                     <input class="form-check-input" type="checkbox" role="switch" id="tdk" name="Settings.ChoPhepTuDangKy" value="true" @(s.ChoPhepTuDangKy ? "checked" : "") />
@@ -106,7 +119,7 @@
                 <input class="form-control" id="ngt" name="Settings.NgayThuongGioiThieu" value="@s.NgayThuongGioiThieu" inputmode="numeric" />
             </div>
             <div class="col-12 small text-secondary">
-                <i class="bi bi-lightning-charge"></i> Tự đối soát chuyển khoản: @(Model.WebhookBat ? "ĐANG BẬT" : "đang tắt (đặt Billing:WebhookApiKey trong appsettings)") — webhook SePay: <code>@Model.WebhookUrl</code>
+                <i class="bi bi-lightning-charge"></i> Tự nhận tiền chuyển khoản: @(Model.WebhookBat ? "đã đặt khóa" : "chưa kết nối"). <a href="#ket-noi-sepay">Xem hướng dẫn kết nối SePay</a>
             </div>
         </div>
     </div>
@@ -116,6 +129,8 @@
 </form>
 </div>
 </div>
+
+<partial name="_HuongDanSePay" model="Model" />
 
 <h2 class="h5 mt-4 mb-2" id="ma-giam-gia"><i class="bi bi-ticket-perforated text-ev"></i> Mã giảm giá</h2>
 <div class="row g-3">

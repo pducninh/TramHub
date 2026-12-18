@@ -24,6 +24,18 @@ public class PosProduct : ITenantOwned
     /// <summary>Quán bán món này; null = quầy của chủ trạm (khi đó <see cref="StationId"/> null = mọi trạm).</summary>
     public int? ShopId { get; set; }
 
+    /// <summary>
+    /// Ảnh món: 32 hex ngẫu nhiên, tệp ở App_Data/pos-photos/{TenantId}/{AnhTep}.jpg (+ "_t" bản thu nhỏ).
+    /// Null = chưa có ảnh (hiện ô màu theo nhóm). Đổi CHỈ qua <c>PosPhotos.SaveAsync</c>.
+    /// </summary>
+    public string? AnhTep { get; set; }
+
+    /// <summary>Mô tả ngắn cho khách (VD "Phin truyền thống, sữa đặc"), tối đa <see cref="PosPhotoRules.MaxMoTa"/> ký tự.</summary>
+    public string? MoTa { get; set; }
+
+    /// <summary>Món nổi bật / bán chạy — đứng đầu thực đơn của khách, có nhãn.</summary>
+    public bool NoiBat { get; set; }
+
     public Station? Station { get; set; }
     public PosShop? Shop { get; set; }
 }
@@ -128,6 +140,7 @@ public class PosSetting : ITenantOwned, IPosCheckoutConfig
     public bool TuInHoaDon { get; set; }
     public bool InPhieuBep { get; set; }
     public string? ChanHoaDon { get; set; }
+    public string? LogoTep { get; set; }
 }
 
 public sealed record PosPayment(int SoDiem, decimal TienTruBangDiem, decimal TienConLai);
@@ -161,10 +174,13 @@ public static class PosRules
 
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    public static string NewInvoiceNo(DateTime now, Random? rnd = null)
+    /// <summary>
+    /// Số hóa đơn = mã xem đơn công khai (/goi-mon/don/{số}) → đuôi 6 ký tự từ bộ sinh ngẫu nhiên mật mã
+    /// (~1 tỷ khả năng / ngày), người lạ không đoán được đơn của khách khác.
+    /// </summary>
+    public static string NewInvoiceNo(DateTime now)
     {
-        rnd ??= Random.Shared;
-        var tail = new string(Enumerable.Range(0, 4).Select(_ => Alphabet[rnd.Next(Alphabet.Length)]).ToArray());
+        var tail = System.Security.Cryptography.RandomNumberGenerator.GetString(Alphabet, 6);
         return $"POS{now:yyMMdd}{tail}";
     }
 

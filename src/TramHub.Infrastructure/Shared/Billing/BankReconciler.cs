@@ -15,7 +15,8 @@ public sealed record BankTxInput(
     string? NoiDung,
     string? SoTaiKhoan,
     string? MaThamChieu,
-    DateTime ThoiGian);
+    DateTime ThoiGian,
+    string? TaiKhoanPhu = null);
 
 public sealed record BankTxOutcome(BankTransaction Transaction, BillingService.PaymentOutcome? Payment);
 
@@ -137,7 +138,8 @@ public sealed class BankReconciler
             NoiDung: noiDung,
             SoTaiKhoan: Str(e, "accountNumber"),
             MaThamChieu: Str(e, "referenceCode"),
-            ThoiGian: time);
+            ThoiGian: time,
+            TaiKhoanPhu: Str(e, "subAccount"));
     }
 
     private static string? Str(JsonElement e, string name) =>

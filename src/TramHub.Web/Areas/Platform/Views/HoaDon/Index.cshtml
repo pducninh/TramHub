@@ -30,6 +30,7 @@
         <li class="nav-item"><a class="nav-link @Tab("cho")" asp-route-trangThai="cho" asp-route-q="@Model.TuKhoa">Chờ thanh toán</a></li>
         <li class="nav-item"><a class="nav-link @Tab("da")" asp-route-trangThai="da" asp-route-q="@Model.TuKhoa">Đã thanh toán</a></li>
         <li class="nav-item"><a class="nav-link @Tab("huy")" asp-route-trangThai="huy" asp-route-q="@Model.TuKhoa">Đã hủy</a></li>
+        <li class="nav-item"><a class="nav-link @Tab("anh")" asp-route-trangThai="anh" asp-route-q="@Model.TuKhoa">Ảnh chuyển khoản @if (Model.SoAnhCho > 0) { <span class="badge text-bg-warning">@Model.SoAnhCho</span> }</a></li>
         <li class="nav-item"><a class="nav-link @Tab("tat-ca")" asp-route-trangThai="tat-ca" asp-route-q="@Model.TuKhoa">Tất cả</a></li>
     </ul>
     <form method="get" class="ms-md-auto d-flex gap-2 flex-grow-1 flex-md-grow-0">

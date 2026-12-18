@@ -16,12 +16,13 @@
     var services = new[]
     {
         (SourceModule.Loyalty, "bi-lightning-charge", "Sạc xe & tích điểm", "Tích điểm theo số kWh sạc, nhiều trạm thưởng thêm điểm vào giờ vàng. Gửi ảnh phiên sạc qua Zalo hoặc web, điểm vào ví sau khi trạm đối soát."),
-        (SourceModule.Pos, "bi-cup-hot", "Cà phê – ăn nhẹ", "Gọi món ngay tại trạm trong lúc chờ sạc, thanh toán bằng tiền hoặc bằng điểm."),
+        (SourceModule.Pos, "bi-cup-hot", "Cà phê, ăn nhẹ", "Gọi món tại trạm hoặc ngay tại xe, trả bằng tiền hoặc điểm."),
         (SourceModule.CarWash, "bi-droplet-half", "Rửa xe tự động", "Kích hoạt máy rửa xe bằng điện thoại, trừ điểm hoặc thanh toán ngay."),
     };
 }
 @section Head {
     <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <script type="application/ld+json">
         @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
         {
@@ -39,125 +40,115 @@
     </script>
 }
 
-<section class="hero">
+<div class="lp">
+<section class="lp-hero">
     <div class="container">
-        <div class="row align-items-center g-4">
+        <div class="row g-4 align-items-center">
             <div class="col-12 col-lg-7">
-                <span class="hero-badge"><i class="bi bi-stars"></i> @Site.KhauHieu</span>
-                <h1 class="hero-title">Tìm trạm sạc, <span class="text-nowrap">tích điểm</span> và đổi quà ngay trên đường đi</h1>
-                <p class="hero-lead">Sạc xe điện tại các trạm trong hệ thống @Site.Ten, tích điểm mỗi lần sạc, đổi cà phê, rửa xe và nhiều ưu đãi khác.</p>
-                <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-light btn-lg fw-semibold" href="#tim-tram"><i class="bi bi-geo-alt-fill text-ev"></i> Tìm trạm gần tôi</a>
-                    <a class="btn btn-outline-light btn-lg" href="/TichDiem"><i class="bi bi-camera"></i> Gửi phiếu tích điểm</a>
+                <h1>Sạc ở đâu, tích điểm ở đó</h1>
+                <p class="lead-text">Tìm trạm sạc xe điện gần bạn. Mỗi lần sạc ở trạm @Site.Ten được cộng điểm, đổi cà phê, rửa xe ngay tại trạm.</p>
+                <div class="lp-actions">
+                    <a class="lp-btn-main" href="#tim-tram"><i class="bi bi-geo-alt-fill"></i> Tìm trạm gần tôi</a>
+                    <a class="lp-link-light" href="/TichDiem"><i class="bi bi-camera"></i> Gửi ảnh để tích điểm</a>
                 </div>
+                @if (t.SoTram > 0)
+                {
+                    <ul class="lp-facts">
+                        <li><b>@t.SoTram.ToString("N0")</b> trạm</li>
+                        <li><b>@t.SoTinh</b> tỉnh, thành</li>
+                        <li><b>@Model.SoTramTichDiem.ToString("N0")</b> trạm tích điểm</li>
+                    </ul>
+                }
             </div>
             <div class="col-12 col-lg-5">
-                <div class="hero-stats">
-                    <div><div class="v">@t.SoTram.ToString("N0")</div><div class="l">trạm trên hệ thống</div></div>
-                    <div><div class="v">@t.SoTinh</div><div class="l">tỉnh, thành phố</div></div>
-                    <div><div class="v">@Model.SoTramTichDiem.ToString("N0")</div><div class="l">trạm tích điểm, đổi quà</div></div>
-                </div>
+                <figure class="lp-meter m-0" aria-label="Ví dụ: sạc 42 kWh được khoảng 42 điểm">
+                    <p class="lp-meter-cap">Ví dụ một lần sạc</p>
+                    <div class="lp-battery" aria-hidden="true"><div class="lp-battery-fill"></div></div>
+                    <div class="lp-readout" aria-hidden="true">
+                        <div><span class="num">42</span><span class="unit">kWh đã sạc</span></div>
+                        <i class="bi bi-arrow-right arrow"></i>
+                        <div class="pts"><span class="num">42</span><span class="unit">điểm vào ví</span></div>
+                    </div>
+                    <figcaption class="lp-meter-cap mt-3 mb-0">Mặc định 1 kWh = 1 điểm. Có trạm cộng thêm vào giờ vắng.</figcaption>
+                </figure>
             </div>
         </div>
     </div>
 </section>
 
-<section id="tim-tram" class="section section-finder">
+<section id="tim-tram" class="lp-sec lp-finder">
     <div class="container">
-        <div class="section-head">
-            <h2>Tìm trạm</h2>
-            <p>Gõ tên trạm, đường, xã hoặc tỉnh – hoặc bấm <b>Gần tôi</b> để xem trạm gần nhất.</p>
+        <h2>Tìm trạm</h2>
+        <p class="sub">Gõ tên trạm, đường hoặc tỉnh. Bấm <b>Gần tôi</b> để xem trạm gần nhất.</p>
+        <div class="lp-finder-box">
+            <partial name="Site/_TramFinder" model="finder" />
         </div>
-        <partial name="Site/_TramFinder" model="finder" />
         @if (t.SoTram > 0)
         {
-            <div class="text-center mt-3"><a class="btn btn-outline-ev" href="/tram">Mở trang tìm trạm đầy đủ <i class="bi bi-arrow-right"></i></a></div>
+            <a class="lp-more mt-2" href="/tram">Xem bản đồ tất cả trạm <i class="bi bi-map"></i></a>
         }
     </div>
 </section>
 
-<section class="section bg-white">
+<section class="lp-sec bg-white">
     <div class="container">
-        <div class="section-head">
-            <h2>Tích điểm thế nào?</h2>
-            <p>Không cần cài ứng dụng. Chỉ cần số điện thoại và Zalo.</p>
-        </div>
-        <div class="row g-3 steps">
-            <div class="col-6 col-lg-3"><div class="step"><span class="n">1</span><i class="bi bi-ev-front"></i><h3>Sạc tại trạm</h3><p>Sạc xe như bình thường tại trạm có biểu tượng tích điểm.</p></div></div>
-            <div class="col-6 col-lg-3"><div class="step"><span class="n">2</span><i class="bi bi-phone"></i><h3>Gửi ảnh phiên sạc</h3><p>Chụp màn hình “Lịch sử sạc”, gửi qua Zalo của trạm hoặc trang web.</p></div></div>
-            <div class="col-6 col-lg-3"><div class="step"><span class="n">3</span><i class="bi bi-patch-check"></i><h3>Nhận điểm</h3><p>Trạm đối soát với dữ liệu sạc, điểm vào ví và báo qua Zalo.</p></div></div>
-            <div class="col-6 col-lg-3"><div class="step"><span class="n">4</span><i class="bi bi-gift"></i><h3>Đổi quà</h3><p>Đổi điểm lấy mã ưu đãi, đưa nhân viên quét khi sử dụng.</p></div></div>
-        </div>
+        <h2>Tích điểm thế nào?</h2>
+        <p class="sub">Không cần cài ứng dụng. Chỉ cần số điện thoại và Zalo.</p>
+        <ol class="lp-steps">
+            <li><h3>Sạc tại trạm</h3><p>Sạc như bình thường ở trạm có tích điểm.</p></li>
+            <li><h3>Gửi ảnh phiên sạc</h3><p>Chụp màn hình “Lịch sử sạc”, gửi qua Zalo của trạm hoặc trang web.</p></li>
+            <li><h3>Nhận điểm</h3><p>Trạm đối chiếu dữ liệu sạc, cộng điểm và báo bạn qua Zalo.</p></li>
+            <li><h3>Đổi quà</h3><p>Đổi điểm lấy mã ưu đãi, đưa nhân viên quét khi dùng.</p></li>
+        </ol>
     </div>
 </section>
 
-<section class="section">
+<section class="lp-sec">
     <div class="container">
-        <div class="section-head">
-            <h2>Dịch vụ tại trạm</h2>
-            <p>Trạm dừng xe điện không chỉ để sạc.</p>
-        </div>
-        <div class="row g-3">
+        <h2>Trong lúc chờ sạc</h2>
+        <p class="sub">Dùng điểm hoặc trả tiền cho các dịch vụ ngay tại trạm.</p>
+        <ul class="lp-services">
             @foreach (var (module, icon, title, text) in services)
             {
                 var live = TenantModules.Released.Contains(module);
-                <div class="col-12 col-md-4">
-                    <div class="service-card h-100">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <i class="bi @icon service-icon"></i>
-                            @if (live)
-                            {
-                                <span class="badge text-bg-success">Đang hoạt động</span>
-                            }
-                            else
-                            {
-                                <span class="badge text-bg-light border">Sắp ra mắt</span>
-                            }
-                        </div>
-                        <h3>@title</h3>
-                        <p>@text</p>
-                    </div>
-                </div>
+                <li>
+                    <i class="bi @icon ic" aria-hidden="true"></i>
+                    <h3>@title <span class="lp-state @(live ? "on" : "soon")">@(live ? "Đang có" : "Sắp có")</span></h3>
+                    <p>@text</p>
+                </li>
             }
-        </div>
+        </ul>
     </div>
 </section>
 
-<section id="chu-tram" class="section owner">
+<section id="chu-tram" class="lp-sec lp-owner">
     <div class="container">
-        <div class="row g-4 align-items-center">
-            <div class="col-12 col-lg-7">
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
                 <h2>Bạn là chủ trạm sạc?</h2>
-                <p class="lead">Đưa trạm lên @Site.Ten để khách tìm thấy bạn, quay lại sạc nhiều hơn nhờ tích điểm, và bán thêm dịch vụ tại trạm.</p>
-                <ul class="owner-list">
-                    <li><i class="bi bi-check-circle-fill"></i> Trạm hiện trên bản đồ tìm trạm với giờ mở cửa, tiện ích, chỉ đường.</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Tích điểm bằng AI đọc ảnh, đối soát tự động với dữ liệu sạc.</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Zalo OA riêng của trạm: báo điểm, đổi quà, chăm sóc khách.</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Quản lý nhiều trạm, nhiều nhân viên trên một tài khoản.</li>
-                </ul>
+                <p class="sub">Đưa trạm lên @Site.Ten để khách tìm thấy, quay lại sạc nhiều hơn và mua thêm tại trạm.</p>
             </div>
-            <div class="col-12 col-lg-5">
-                <div class="owner-cta">
-                    <div class="fw-semibold fs-5 mb-2">Đăng ký dùng thử 30 ngày</div>
-                    <p class="small text-secondary">Tự tạo tài khoản trong 1 phút, không cần thẻ. Cần hỗ trợ thì gọi chúng tôi.</p>
-                    <div class="d-grid gap-2">
-                        <a class="btn btn-ev btn-lg" href="/dang-ky"><i class="bi bi-rocket-takeoff"></i> Đăng ký dùng thử miễn phí</a>
-                        <a class="btn btn-outline-ev" href="/bang-gia"><i class="bi bi-tags"></i> Xem bảng giá</a>
-                        @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
-                        {
-                            <a class="btn btn-outline-secondary" href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> Gọi @Site.DienThoaiLienHe</a>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe))
-                        {
-                            <a class="btn btn-outline-secondary" href="mailto:@Site.EmailLienHe?subject=Đăng ký @Site.Ten"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a>
-                        }
-                        <a class="btn btn-outline-secondary" href="/TaiKhoan/DangNhap"><i class="bi bi-box-arrow-in-right"></i> Đã có tài khoản? Đăng nhập</a>
-                    </div>
+            <div class="col-12 col-lg-6">
+                <ul class="lp-owner-list">
+                    <li>Trạm hiện trên bản đồ, có giờ mở cửa, tiện ích, chỉ đường.</li>
+                    <li>AI đọc ảnh phiếu sạc, tự đối chiếu với dữ liệu sạc.</li>
+                    <li>Zalo OA của trạm báo điểm, đổi quà, chăm sóc khách.</li>
+                    <li>Quản lý nhiều trạm, nhiều nhân viên trong một tài khoản.</li>
+                </ul>
+                <a class="lp-btn-main" href="/dang-ky"><i class="bi bi-rocket-takeoff"></i> Dùng thử miễn phí 30 ngày</a>
+                <div class="lp-owner-links">
+                    <a href="/bang-gia"><i class="bi bi-tags"></i> Xem bảng giá</a>
+                    @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
+                    {
+                        <a href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> Gọi @Site.DienThoaiLienHe</a>
+                    }
+                    <a href="/TaiKhoan/DangNhap"><i class="bi bi-box-arrow-in-right"></i> Đăng nhập</a>
                 </div>
             </div>
         </div>
     </div>
 </section>
+</div>
 
 @section Scripts {
     <script src="~/lib/leaflet/leaflet.js"></script>

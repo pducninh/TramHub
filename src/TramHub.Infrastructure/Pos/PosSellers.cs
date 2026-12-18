@@ -19,7 +19,9 @@ public enum PosViewer
 }
 
 /// <summary>Một "người bán" tại trạm: quầy của chủ trạm (ShopId null) hoặc một quán.</summary>
-public sealed record PosSeller(int StationId, string TenTram, int? ShopId, string Ten, PosShopKind? Loai, bool CuaChuTram)
+/// <param name="LogoUrl">Logo bản nhỏ (quán chủ trạm chưa có logo thì dùng logo quầy — <see cref="PosShopRules.LogoOf"/>).</param>
+public sealed record PosSeller(int StationId, string TenTram, int? ShopId, string Ten, PosShopKind? Loai, bool CuaChuTram,
+    string? LogoUrl = null, string? MoTa = null, string? GioMoCua = null)
 {
     public string Icon => Loai is { } k ? PosShopRules.KindIcon(k) : "bi-shop-window";
 }
@@ -61,6 +63,9 @@ public static class PosSellers
         var allShops = viewer == PosViewer.NhanVienQuan ? [] : await db.PosShops.AsNoTracking()
             .Where(s => ids.Contains(s.StationId) && s.DangHoatDong).Select(s => s.StationId).Distinct().ToListAsync(ct);
 
+        var settings = await db.PosSettings.AsNoTracking().Where(s => tenantIds.Contains(s.TenantId)).ToListAsync(ct);
+        PosSetting? SettingOf(int tenantId) => settings.FirstOrDefault(s => s.TenantId == tenantId);
+
         var list = new List<PosSeller>();
         foreach (var st in stations.OrderBy(s => s.TenTram))
         {
@@ -68,10 +73,11 @@ public static class PosSellers
             {
                 var coMonQuay = counterProducts.Any(p => p.TenantId == st.TenantId && (p.StationId == null || p.StationId == st.Id));
                 if (coMonQuay || (viewer != PosViewer.KhachGoiMon && !allShops.Contains(st.Id)))
-                    list.Add(new PosSeller(st.Id, st.TenTram, null, TenQuayChuTram, null, true));
+                    list.Add(new PosSeller(st.Id, st.TenTram, null, TenQuayChuTram, null, true, PosShopRules.LogoOf(null, SettingOf(st.TenantId))));
             }
             list.AddRange(shops.Where(s => s.StationId == st.Id)
-                .Select(s => new PosSeller(st.Id, st.TenTram, s.Id, s.Ten, s.Loai, s.LaCuaChuTram)));
+                .Select(s => new PosSeller(st.Id, st.TenTram, s.Id, s.Ten, s.Loai, s.LaCuaChuTram,
+                    PosShopRules.LogoOf(s, SettingOf(st.TenantId)), s.MoTa, s.GioMoCua)));
         }
         return list;
     }

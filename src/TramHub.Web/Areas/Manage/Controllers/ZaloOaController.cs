@@ -76,6 +76,7 @@ public class ZaloOaController : Controller
             TenantSlug = slug,
             ZaloOaUrl = tenant.ZaloOaUrl,
             ZaloOaQrDataUri = string.IsNullOrWhiteSpace(tenant.ZaloOaUrl) ? null : QrImage.DataUri(tenant.ZaloOaUrl, 7),
+            MauThuongHieu = tenant.MauThuongHieu,
             UrlTichDiem = urlTichDiem,
             UrlRewards = urlRewards,
             UrlCarWash = urlCarWash,
@@ -152,6 +153,29 @@ public class ZaloOaController : Controller
         TempData["Success"] = normalized != null
             ? "Đã lưu link & tạo mã QR Zalo OA của chủ đầu tư."
             : "Đã xóa link Zalo OA của chủ đầu tư.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Màu thương hiệu trên trang khách của chủ đầu tư (/s/{slug}, /goi-mon). Trống = dùng màu nền tảng.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateBrandColor(string? mau)
+    {
+        var raw = BrandColor.Normalize(mau);
+        if (!string.IsNullOrWhiteSpace(mau) && raw == null)
+        {
+            TempData["Error"] = "Mã màu không hợp lệ. Chọn màu trong bảng màu hoặc nhập dạng #0b6e4f.";
+            return RedirectToAction(nameof(Index));
+        }
+        var readable = BrandColor.Readable(raw);
+        var tenant = await _db.Tenants.FirstAsync(t => t.Id == Me);
+        tenant.MauThuongHieu = readable;
+        _audit.Add("Đổi màu thương hiệu trang khách", readable ?? "(màu mặc định)");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = readable == null
+            ? "Trang khách đã về màu mặc định."
+            : readable != raw
+                ? $"Đã lưu màu {readable}. Màu bạn chọn hơi nhạt nên hệ thống làm đậm thêm để khách đọc chữ rõ."
+                : $"Đã lưu màu {readable} cho trang khách.";
         return RedirectToAction(nameof(Index));
     }
 

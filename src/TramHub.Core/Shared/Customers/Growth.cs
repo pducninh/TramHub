@@ -78,3 +78,39 @@ public static class ReviewRules
         return !string.IsNullOrEmpty(last) ? last : "Khách ***" + (soDienThoai.Length >= 3 ? soDienThoai[^3..] : "");
     }
 }
+
+/// <summary>Loại thưởng chào mừng khách mới.</summary>
+public enum WelcomeBonusKind
+{
+    /// <summary>Khách đặt mật khẩu ví (kích hoạt tài khoản).</summary>
+    KichHoat = 1,
+    /// <summary>Khách liên kết Zalo OA với ví (đã xác minh).</summary>
+    LienKetZalo = 2,
+}
+
+/// <summary>
+/// Thưởng chào mừng khách MỚI: kích hoạt ví và liên kết Zalo OA, mỗi loại MỘT lần cho mỗi khách trên toàn nền tảng.
+/// Chủ đầu tư nơi khách được cộng điểm thật đầu tiên (sạc / mua hàng) quyết định số điểm — chặn tạo tài khoản ảo lấy thưởng.
+/// </summary>
+public static class WelcomeBonusRules
+{
+    /// <summary>Chỉ thưởng khách tạo tài khoản trong vòng này.</summary>
+    public const int XetTrongNgay = 90;
+
+    public static readonly int[] MucThuong = [10, 20, 30, 50, 100];
+
+    public static bool ValidLevel(int? diem) => diem == null || MucThuong.Contains(diem.Value);
+
+    public static string Ref(WelcomeBonusKind kind, int customerId) =>
+        kind == WelcomeBonusKind.KichHoat ? $"KH-{customerId}" : $"ZL-{customerId}";
+
+    /// <summary>Bút toán thưởng (giới thiệu, chào mừng) — không tính là "điểm thật đầu tiên".</summary>
+    public static bool IsBonusRef(string referenceId) =>
+        referenceId.StartsWith("GT-") || referenceId.StartsWith("KH-") || referenceId.StartsWith("ZL-");
+
+    public static string Note(WelcomeBonusKind kind) =>
+        kind == WelcomeBonusKind.KichHoat ? "Thưởng kích hoạt tài khoản" : "Thưởng liên kết Zalo OA";
+
+    public static int? Points(Tenant t, WelcomeBonusKind kind) =>
+        kind == WelcomeBonusKind.KichHoat ? t.ThuongKichHoatDiem : t.ThuongLienKetZaloDiem;
+}

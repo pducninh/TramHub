@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Đơn " + Model.SoHoaDon;
     Layout = "_LayoutKhach";
+    var mon = ViewData["Mon"] as Dictionary<int, PosProduct> ?? new();
 }
 
 <div class="text-center mb-3">
@@ -30,7 +31,10 @@
 <ul class="list-group mb-3">
     @foreach (var l in Model.Lines)
     {
-        <li class="list-group-item d-flex justify-content-between"><span>@l.SoLuong× @l.TenMon</span><span>@PosRules.Money(l.ThanhTien)</span></li>
+        <li class="list-group-item d-flex align-items-center gap-2">
+            @if (l.ProductId is int pid && mon.TryGetValue(pid, out var p)) { @PosMenuHtml.Thumb(p, "thumb-48") }
+            <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon</span><span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
+        </li>
     }
     <li class="list-group-item d-flex justify-content-between fw-bold"><span>Tổng</span><span>@PosRules.Money(Model.TongTien)</span></li>
 </ul>
@@ -39,3 +43,10 @@
     <div class="alert alert-success">Bạn được cộng <strong>@Model.SoDiemCong điểm</strong>.</div>
 }
 <a class="btn btn-outline-primary btn-lg w-100" href="/goi-mon/@Model.Station?.MaTram?quan=@(Model.ShopId ?? 0)">Gọi thêm món</a>
+
+@section Scripts {
+<script>
+    // Đặt xong: xóa giỏ đã lưu tạm của trang gọi món (lần sau mở lại bắt đầu giỏ trống).
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('gm-cart:')).forEach(k => sessionStorage.removeItem(k)); } catch { }
+</script>
+}

@@ -145,7 +145,7 @@ else
                         <div class="vstack gap-2">
                             @foreach (var t in Model.TramGoiMon)
                             {
-                                <a class="btn btn-ev zalo-btn-main w-100" href="/goi-mon/@Uri.EscapeDataString(t.MaTram)">
+                                <a class="btn btn-volt btn-lg zalo-btn-main w-100" href="/goi-mon/@Uri.EscapeDataString(t.MaTram)">
                                     <i class="bi bi-cup-hot-fill"></i> Gọi món tại @t.TenTram
                                 </a>
                             }
@@ -166,8 +166,10 @@ else
                             @foreach (var p in g.OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten))
                             {
                                 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                                    <div>
-                                        <div class="fw-semibold">@p.Ten</div>
+                                    @TramHub.Web.Infrastructure.PosMenuHtml.Thumb(p, "thumb-64")
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-semibold">@if (p.NoiBat) { <i class="bi bi-star-fill text-warning" title="Món nổi bật"></i> }@p.Ten</div>
+                                        @if (p.MoTa != null) { <div class="small text-secondary text-truncate">@p.MoTa</div> }
                                         @if (p.Station != null && p.Shop == null) { <div class="small text-secondary">Chỉ ở @p.Station.TenTram</div> }
                                         else if (!coNhieuQuan && p.Nhom != null) { <div class="small text-secondary">@p.Nhom</div> }
                                     </div>

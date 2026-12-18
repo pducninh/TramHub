@@ -6,48 +6,93 @@ Thư mục này chứa mã nguồn firmware mẫu [`esp32-carwash.ino`](esp32-ca
 
 ## 1. Phần cứng & Đấu nối mặc định
 
-| Chân ESP32 | Chức năng | Ghi chú |
-|---|---|---|
-| **GPIO 26** (`PIN_RELAY`) | Điều khiển Relay / Contactor bơm rửa xe | Mặc định `RELAY_ACTIVE_LOW = true` (phù hợp module relay cách ly quang 5V phổ biến). Nếu mạch kích mức HIGH thì đổi sang `false`. |
-| **GPIO 2** (`PIN_LED`) | LED trạng thái trên bo | Nháy chậm: chờ Wi-Fi · Sáng đứng: trực tuyến sẵn sàng · Nháy nhanh: máy đang rửa. |
-| **GPIO 27** (`PIN_ESTOP`) | Nút dừng khẩn cấp vật lý (tùy chọn) | Nối công tắc thường mở (NO) giữa GPIO 27 và GND. Nhấn sẽ ngắt relay ngay lập tức và báo về máy chủ. |
+Chọn loại bo ở dòng `#define BO_ETH01` đầu tệp: `1` = ESP32-ETH01 / WT32-ETH01 (có cổng LAN), `0` = ESP32 DevKit thường (chỉ Wi-Fi).
+
+| Chức năng | ESP32-ETH01 | DevKit | Ghi chú |
+|---|---|---|---|
+| Relay 1 – xịt nước | **IO32** (in "CFG") | GPIO 26 | `RELAY_ACTIVE_LOW = true` cho module relay kích mức LOW; mạch kích mức HIGH thì đổi `false`. |
+| Relay 2 – bọt tuyết | **IO33** (in "485_EN") | GPIO 25 | Mỗi máy công suất lớn một contactor riêng. |
+| Relay 3 – hút bụi | **IO17** (in "TXD", KHÔNG phải TX0) | GPIO 33 | |
+| Relay 4 – đèn khoang | **IO5** (in "RXD", KHÔNG phải RX0) | GPIO 32 | Tự sáng suốt lượt rửa. |
+| Nút xịt nước | **IO15** – GND | GPIO 13 – GND | Nút nhấn nhả, thường mở. |
+| Nút bọt tuyết | **IO12** – GND | GPIO 14 – GND | CẤM nối IO12 lên 3V3: bo không khởi động được. |
+| Nút hút bụi | **IO2** – GND | GPIO 4 – GND | Thả nút này khi đang nạp chương trình. |
+| Đèn trạng thái (`PIN_LED`) | Không có | GPIO 2 | Chớp ngắn mỗi giây: chờ cài đặt · Nháy chậm: chờ mạng · Sáng đứng: sẵn sàng · Nháy nhanh: đang rửa. |
+| Dừng khẩn cấp (`PIN_ESTOP`) | **IO4** – GND | GPIO 27 – GND | Nút thường mở. Chỉ là lớp phụ: phải có nút cắt thẳng điện contactor. |
+| Nút cài đặt (`PIN_SETUP`) | **IO14** – GND | Nút BOOT (GPIO 0) | Giữ 5 giây khi máy không rửa. |
+
+### Khách chọn máy bằng nút
+
+- Khai báo máy của khoang ở `/Manage/KhoangRuaXe` và máy được dùng của từng gói ở `/Manage/GoiRuaXe`.
+- Khoang từ 2 máy trở lên: vào lượt chỉ đèn sáng, khách bấm nút để chạy máy; bấm nút khác để đổi, bấm lại để tạm dừng. Mỗi lúc một máy, cách nhau 0,5 giây. Thời gian chạy liên tục. Nút của máy không có trong gói không hoạt động.
+- Dự phòng khi nút hỏng hoặc chưa lắp: từ bản **1.3.0**, khách chọn máy được ngay trên màn hình đếm giờ của điện thoại, máy phản ứng sau khoảng 2 giây và cần có mạng.
+- Khoang 1 máy: máy tự chạy ngay, không cần nút.
+- Khoang nhiều máy cần chương trình **1.2.0** trở lên; bản cũ bị máy chủ từ chối trước khi thu tiền.
+
+Bo ESP32-ETH01: cắm dây LAN thì dùng dây, sau 5 giây không có mạng LAN mới thử Wi-Fi. Cổng LAN đã chiếm các chân 0, 16, 18, 19, 21, 22, 23, 25, 26, 27.
+
+### Nạp cho ESP32-ETH01 (không có USB, dùng mạch USB–TTL)
+
+| Mạch USB–TTL | ESP32-ETH01 |
+|---|---|
+| TXD | RX0 |
+| RXD | TX0 |
+| GND | GND |
+| 5V | 5V |
+
+1. Rút điện. Gạt cầu nối chọn mức điện áp của mạch USB–TTL sang **3V3** (TX/RX của ESP32 không chịu 5V).
+2. Cắm cầu nối **IO0 – GND**, rồi cắm USB và bấm Upload.
+3. Nạp xong: rút USB, **tháo cầu nối IO0 – GND**, cắm lại USB để chạy.
 
 > **An toàn điện:** Luôn điều khiển máy bơm rửa xe công suất lớn thông qua **relay trung gian + khởi động từ (contactor)** có aptomat chống giật (RCBO) riêng. Ngay khi cấp nguồn hoặc khởi động lại, ESP32 đặt `PIN_RELAY = TẮT` đầu tiên.
+
+> Sơ đồ đấu dây có hình (bo, relay, nút bấm, mạch 220V) để in cho thợ điện: [so-do-dau-noi.html](so-do-dau-noi.html).
 
 ---
 
 ## 2. Cài đặt trên Arduino IDE
 
-1. Cài gói bo mạch **esp32 by Espressif Systems** (phiên bản `3.x`) trong *Boards Manager*.
+1. Cài gói bo mạch **esp32 by Espressif Systems** (phiên bản `3.x` trở lên, đã biên dịch với `4.0.0`) trong *Boards Manager*.
 2. Cài thư viện **ArduinoJson** (phiên bản `7.x`, tác giả Benoit Blanchon) trong *Library Manager*.
 3. Mở tệp `esp32-carwash.ino`, chọn bo **ESP32 Dev Module**.
-4. Sửa 5 dòng cấu hình đầu tệp:
-   ```cpp
-   const char* WIFI_SSID       = "TEN_WIFI_TRAM";
-   const char* WIFI_PASSWORD   = "MAT_KHAU_WIFI";
-   const char* SERVER_BASE_URL = "https://ten-mien-cua-ban.vn"; // hoặc http://192.168.1.x:5062 khi thử LAN
-   const char* DEVICE_ID       = "CW-01";                       // Mã thiết bị tạo ở /Manage/KhoangRuaXe
-   const char* DEVICE_KEY      = "khoa-bi-mat-48-ky-tu";        // Khóa hiện 1 lần khi tạo / đổi khóa
-   ```
-   - Khi triển khai chạy thật trên HTTPS, nên điền chứng chỉ Root CA (VD: ISRG Root X1 của Let's Encrypt) vào hằng số `ROOT_CA_PEM` để xác thực TLS chặt chẽ.
+4. Đổi `SETUP_AP_PASSWORD` (mật khẩu Wi-Fi cài đặt, 8–63 ký tự) và ghi lại để dán trong tủ điện.
+   - Các dòng `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_BASE_URL`, `DEVICE_ID`, `DEVICE_KEY` cứ **để trống**: một bản nạp dùng chung cho mọi bo, thông tin riêng nhập bằng điện thoại ở mục 3.
+   - Khi chạy thật trên HTTPS, điền chứng chỉ Root CA của máy chủ (VD: ISRG Root X1 nếu dùng Let's Encrypt) vào `ROOT_CA_PEM`. Để `nullptr` thì ESP32 không kiểm tra được máy chủ thật hay giả.
 5. Nạp mã và mở **Serial Monitor (115200 baud)** để xem nhật ký kết nối.
 
 ---
 
-## 3. Cơ chế an toàn đã tích hợp sẵn
+## 3. Cài Wi-Fi bằng điện thoại
 
-1. **Không chạy lệnh quá hạn**: Khi nhận `START`, ESP32 kiểm tra `expires_in_sec > 0` mới đóng relay.
-2. **Không chạy máy khi chưa trừ điểm**: Ngay sau khi đóng relay, ESP32 gửi `POST /api/v1/iot/ack` (timeout 4 giây). Nếu máy chủ trả `allow = false` (quá hạn giữ điểm 8 giây) hoặc mất mạng, ESP32 **ngắt relay ngay lập tức**.
-3. **Mất Wi-Fi giữa chừng vẫn ngắt đúng giờ**: Đồng hồ đếm ngược chạy bằng `millis()` ngay trên ESP32 nên dù Wi-Fi rớt lúc đang rửa, máy vẫn ngắt điện đúng số giây đã mua; báo cáo `POST /api/v1/iot/done` sẽ tự gửi lại khi Wi-Fi có lại.
-4. **Dừng khẩn cấp từ xa & tại chỗ**: Trong lúc rửa, ESP32 vẫn tiếp tục hỏi `/poll` định kỳ — nếu quản trị bấm **Dừng khẩn cấp** trên web, máy ngắt ngay ở nhịp kết nối kế tiếp (~2 giây).
-5. **Watchdog phần cứng (15 giây)**: Nếu bo mạch treo vì nhiễu điện công suất lớn, Watchdog tự khởi động lại ESP32 và ngắt relay về trạng thái an toàn.
+**Lần đầu:** bo chưa có thông tin nên tự mở chế độ cài đặt. **Khi đổi Wi-Fi:** mở tủ điện, lúc máy không rửa, giữ nút cài đặt 5 giây (ESP32-ETH01: nối IO14 với GND; DevKit: nút BOOT) đến khi Wi-Fi `RuaXe-...` hiện ra.
+
+1. Trên điện thoại, vào Wi-Fi tên `RuaXe-...`, nhập mật khẩu `SETUP_AP_PASSWORD`.
+2. Trang cài đặt tự hiện. Nếu không, mở trình duyệt và vào `http://192.168.4.1` (điện thoại báo "không có Internet" thì chọn vẫn giữ kết nối).
+3. Nhập Wi-Fi của trạm (dùng dây LAN thì bỏ trống). Lần đầu nhập thêm địa chỉ máy chủ, mã và khóa thiết bị (tạo ở `/Manage/KhoangRuaXe`). Chỉ đổi Wi-Fi thì để trống ô khóa.
+4. Bấm **Lưu và kết nối**. Đèn sáng đứng là đã vào mạng. Khoảng 1 phút sau mà Wi-Fi `RuaXe-...` hiện lại thì tên hoặc mật khẩu chưa đúng, vào nhập lại.
+
+- ESP32 chỉ bắt được Wi-Fi **2.4 GHz**, không dùng được mạng phải đăng nhập qua trang web.
+- Trong lúc cài đặt, máy không nhận lượt rửa. Không ai thao tác 10 phút thì bo tự khởi động lại với thông tin cũ.
+- Thông tin còn nguyên khi mất điện và **được ưu tiên hơn** giá trị ghi trong mã. Muốn xóa sạch: chọn *Tools → Erase All Flash Before Sketch Upload → Enabled* rồi nạp lại.
+- Wi-Fi và khóa thiết bị lưu trên bo không mã hóa, nên tủ điện phải khóa. Mất bo thì đổi khóa thiết bị trên trang quản lý và đổi mật khẩu Wi-Fi của trạm.
 
 ---
 
-## 4. Xử lý nhanh các lỗi thường gặp trên Serial Monitor
+## 4. Cơ chế an toàn đã tích hợp sẵn
+
+1. **Không chạy lệnh quá hạn**: Khi nhận `START`, ESP32 kiểm tra `expires_in_sec > 0` mới đóng relay.
+2. **Không chạy máy khi chưa trừ điểm**: ESP32 gửi `POST /api/v1/iot/ack` (timeout 4 giây) TRƯỚC, chỉ khi máy chủ trả `allow = true` mới đóng relay. Bị từ chối, quá hạn giữ điểm hay mất mạng thì không máy nào chạy.
+3. **Mất Wi-Fi giữa chừng vẫn ngắt đúng giờ**: Đồng hồ đếm ngược chạy bằng `millis()` ngay trên ESP32 nên dù Wi-Fi rớt lúc đang rửa, máy vẫn ngắt điện đúng số giây đã mua; báo cáo `POST /api/v1/iot/done` sẽ tự gửi lại khi Wi-Fi có lại.
+4. **Dừng khẩn cấp từ xa & tại chỗ**: Trong lúc rửa, ESP32 vẫn tiếp tục hỏi `/poll` định kỳ — nếu quản trị bấm **Dừng khẩn cấp** trên web, máy ngắt ngay ở nhịp kết nối kế tiếp (~2 giây).
+5. **Điều khiển tách khỏi mạng**: nút bấm, dừng khẩn cấp và đồng hồ chạy ở tác vụ riêng mỗi 10 ms, mạng chậm không làm trễ việc ngắt máy.
+6. **Watchdog phần cứng (15 giây)**: Nếu bo mạch treo vì nhiễu điện công suất lớn, Watchdog tự khởi động lại ESP32 và ngắt relay về trạng thái an toàn.
+
+---
+
+## 5. Xử lý nhanh các lỗi thường gặp trên Serial Monitor
 
 | Thông báo | Nguyên nhân & Cách xử lý |
 |---|---|
-| `[POLL] 401 Unauthorized` | Sai `DEVICE_ID` / `DEVICE_KEY`, khoang đang bị tạm ngưng, hoặc chủ đầu tư chưa được Super Admin bật module **Rửa xe IoT**. |
-| `Khoang hiện Ngoại tuyến trên web` | Kiểm tra Wi-Fi, tường lửa máy chủ (cổng 80/443/5062) và địa chỉ `SERVER_BASE_URL` (không có dấu `/` cuối). |
-| `[START] Server không cho phép chạy -> ĐÃ NGẮT RELAY` | Mạng trễ vượt quá thời gian tạm giữ điểm (mặc định 8 giây). Điểm của khách chưa bị trừ; nếu Wi-Fi trạm yếu có thể tăng `CarWash:HoldTimeoutSeconds` trong `appsettings.json`. |
+| `[POLL] 401 Unauthorized` | Sai mã / khóa thiết bị, khoang đang bị tạm ngưng, hoặc chủ đầu tư chưa được Super Admin bật module **Rửa xe IoT**. |
+| `Khoang hiện Ngoại tuyến trên web` | Kiểm tra Wi-Fi, tường lửa máy chủ (cổng 80/443/5062) và địa chỉ máy chủ đã nhập. Trạm vừa đổi Wi-Fi thì cài lại theo mục 3. |
+| `[START] Máy chủ không cho phép chạy` | Mạng trễ vượt quá thời gian tạm giữ điểm (mặc định 8 giây). Điểm của khách chưa bị trừ; nếu Wi-Fi trạm yếu có thể tăng `CarWash:HoldTimeoutSeconds` trong `appsettings.json`. |

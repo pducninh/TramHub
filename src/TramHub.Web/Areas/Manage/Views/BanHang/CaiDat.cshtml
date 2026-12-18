@@ -14,6 +14,35 @@
     <h1 class="h4 mb-1"><i class="bi bi-gear"></i> Thu tiền & in</h1>
     <p class="text-secondary small mb-3"><i class="bi @Model.Seller.Icon"></i> @Model.Seller.Ten · @Model.Seller.TenTram</p>
 
+    <form asp-action="Logo" method="post" enctype="multipart/form-data" class="card shadow-sm mb-3" id="logo-form" data-loading="Đang tải logo...">
+        <input type="hidden" name="tram" value="@f.Tram" />
+        <input type="hidden" name="quan" value="@f.Quan" />
+        <div class="card-body d-flex gap-3 align-items-center">
+            <label class="position-relative d-block m-0" style="cursor:pointer" title="Đổi logo">
+                @PosMenuHtml.Logo(Model.LogoRieng ?? Model.Checkout.LogoUrl, Model.Seller.Ten, Model.Seller.Icon, "thumb-64")
+                <span class="pos-thumb-cam"><i class="bi bi-camera-fill"></i></span>
+                <input type="file" name="logo" accept="image/*" class="zalo-file-input" data-photo data-autosubmit aria-label="Chọn logo" />
+            </label>
+            <div class="min-w-0 flex-grow-1">
+                <div class="fw-semibold">Logo @(f.Quan == null ? "quầy của trạm" : "quán")</div>
+                <div class="small text-secondary">
+                    @if (Model.LogoRieng != null) { <span>In đầu hóa đơn, hiện trên thực đơn khách. Bấm vào logo để đổi.</span> }
+                    else if (Model.Checkout.LogoUrl != null) { <span>Đang dùng logo quầy của trạm. Bấm vào để đặt logo riêng cho quán.</span> }
+                    else { <span>Chưa có logo — bấm vào ô để chọn ảnh (vuông, nền trắng đẹp nhất).</span> }
+                </div>
+            </div>
+        </div>
+    </form>
+    @if (Model.LogoRieng != null)
+    {
+        <form asp-action="Logo" method="post" class="text-end mt-n2 mb-2">
+            <input type="hidden" name="tram" value="@f.Tram" />
+            <input type="hidden" name="quan" value="@f.Quan" />
+            <input type="hidden" name="xoa" value="true" />
+            <button class="btn btn-link btn-sm text-danger" type="submit" data-confirm="Bỏ logo này? Hóa đơn sẽ chỉ in tên."><i class="bi bi-trash"></i> Bỏ logo</button>
+        </form>
+    }
+
     <form method="post" data-loading="Đang lưu...">
         <input type="hidden" name="Form.Tram" value="@f.Tram" />
         <input type="hidden" name="Form.Quan" value="@f.Quan" />
@@ -97,3 +126,7 @@
         </ul>
     </details>
 </div>
+
+@section Scripts {
+    <script src="~/js/pos-menu.js" asp-append-version="true"></script>
+}

@@ -76,6 +76,51 @@ public class GrowthTests
     }
 
     [Fact]
+    public async Task Welcome_bonus_needs_real_points_and_is_granted_once_per_kind()
+    {
+        var now = DateTime.Now;
+        await using var db = _dbf.Create();
+        var t = await db.Tenants.FindAsync(Chu);
+        t!.ThuongKichHoatDiem = 50;
+        t.ThuongLienKetZaloDiem = 30;
+        var c = await db.Customers.FindAsync(Moi);
+        c!.MatKhauHash = "x";
+        c.KichHoatLuc = now;
+        await db.SaveChangesAsync();
+
+        // Chưa sạc thật → chưa thưởng (chặn tài khoản ảo).
+        Assert.Null(await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.KichHoat, now));
+
+        Earn(db, Chu, Moi, "PHIEN-W1", now);
+        await db.SaveChangesAsync();
+        Assert.Equal(1, await WelcomeBonus.RunActivatedAsync(db, now));
+        Assert.Equal(30, (await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.LienKetZalo, now))!.SoDiem);
+        Assert.Equal(10 + 50 + 30, Balance(db, Moi, Chu));
+
+        // Không thưởng lần hai.
+        Assert.Null(await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.KichHoat, now));
+        Assert.Null(await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.LienKetZalo, now));
+        Assert.Equal(0, await WelcomeBonus.RunActivatedAsync(db, now));
+
+        // Thưởng chào mừng không bị coi là "điểm thật đầu tiên" của thưởng giới thiệu.
+        Assert.True(WelcomeBonusRules.IsBonusRef(WelcomeBonusRules.Ref(WelcomeBonusKind.KichHoat, Moi)));
+    }
+
+    [Fact]
+    public async Task Welcome_bonus_off_or_not_activated_gives_nothing()
+    {
+        var now = DateTime.Now;
+        await using var db = _dbf.Create();
+        Earn(db, ChuTat, Moi, "PHIEN-W2", now);
+        await db.SaveChangesAsync();
+        Assert.Null(await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.LienKetZalo, now)); // chủ đầu tư tắt
+        (await db.Tenants.FindAsync(ChuTat))!.ThuongKichHoatDiem = 20;
+        await db.SaveChangesAsync();
+        Assert.Null(await WelcomeBonus.GrantAsync(db, Moi, WelcomeBonusKind.KichHoat, now)); // chưa đặt mật khẩu
+        Assert.False(WelcomeBonusRules.ValidLevel(7));
+    }
+
+    [Fact]
     public async Task Find_referrer_and_ensure_code()
     {
         await using var db = _dbf.Create();

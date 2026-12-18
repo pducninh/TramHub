@@ -10,6 +10,8 @@ public static class AppClaims
 {
     public const string TenantId = "evs:tenant";
     public const string HoTen = "evs:hoten";
+    /// <summary>Có khi tài khoản đã bật xác thực 2 lớp (TwoFactorGateFilter đọc claim này).</summary>
+    public const string HaiLop = "evs:2fa";
 }
 
 public static class Policies
@@ -50,6 +52,7 @@ public sealed class AppClaimsPrincipalFactory : UserClaimsPrincipalFactory<Appli
         var id = await base.GenerateClaimsAsync(user);
         id.AddClaim(new Claim(AppClaims.HoTen, user.HoTen));
         if (user.TenantId is int t) id.AddClaim(new Claim(AppClaims.TenantId, t.ToString()));
+        if (user.TwoFactorEnabled) id.AddClaim(new Claim(AppClaims.HaiLop, "1"));
         return id;
     }
 }

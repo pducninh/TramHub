@@ -32,6 +32,11 @@ public class BillingSettings
     /// <summary>Số ngày tặng cho CẢ người giới thiệu và người được giới thiệu khi người được giới thiệu trả phí lần đầu (0 = tắt).</summary>
     public int NgayThuongGioiThieu { get; set; } = 30;
 
+    /// <summary>Pháp nhân vận hành nền tảng — hiện ở Chính sách quyền riêng tư, Điều khoản sử dụng (trống thì chỉ hiện tên thương hiệu).</summary>
+    public string? TenDonVi { get; set; }
+    public string? DiaChiDonVi { get; set; }
+    public string? MaSoThue { get; set; }
+
     public DateTime CapNhatLuc { get; set; } = DateTime.Now;
 
     public bool CoTaiKhoanNhanTien =>
@@ -138,6 +143,9 @@ public enum SubscriptionChange
     DoiGoi = 5,
     ChuyenDoi = 6,
     ThuongGioiThieu = 7,
+    MoTam = 8,
+    HuyMoTam = 9,
+    HetMoTam = 10,
 }
 
 /// <summary>Lịch sử thay đổi gói / hạn dùng (chỉ thêm, không sửa).</summary>
@@ -167,6 +175,9 @@ public static class SubscriptionChanges
         SubscriptionChange.DoiGoi => "Đổi gói / hạn (quản trị)",
         SubscriptionChange.ChuyenDoi => "Chuyển sang tính phí",
         SubscriptionChange.ThuongGioiThieu => "Thưởng giới thiệu",
+        SubscriptionChange.MoTam => "Mở tạm theo ảnh chuyển khoản",
+        SubscriptionChange.HuyMoTam => "Hủy mở tạm (ảnh bị từ chối)",
+        SubscriptionChange.HetMoTam => "Hết hạn mở tạm",
         _ => c.ToString(),
     };
 }

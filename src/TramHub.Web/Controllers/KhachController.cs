@@ -1,7 +1,9 @@
+using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared.Text;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Data.Security;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared;
 using TramHub.Infrastructure.Channels.Zalo;
@@ -28,10 +30,12 @@ public class KhachController : Controller
     private readonly ZaloOtpDelivery _otpDelivery;
     private readonly OtpService _otp;
     private readonly SiteOptions _site;
+    private readonly ILogger<KhachController> _log;
 
     public KhachController(CustomerAccountService accounts, RedemptionService redeem, SystemDbFactory dbf, StorageOptions storage,
-        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp, SiteOptions site)
+        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp, SiteOptions site, ILogger<KhachController> log)
     {
+        _log = log;
         _accounts = accounts;
         _redeem = redeem;
         _dbf = dbf;
@@ -93,7 +97,10 @@ public class KhachController : Controller
             return View(vm);
         }
         await SignInAsync(r.Value!);
-        TempData["Success"] = "Đã kích hoạt tài khoản. Từ nay bạn đăng nhập bằng số điện thoại và mật khẩu vừa đặt.";
+        await NotifyPasswordChangedAsync(r.Value!.Id);
+        var thuong = await GrantActivationBonusAsync(r.Value!.Id);
+        TempData["Success"] = "Đã kích hoạt tài khoản. Từ nay bạn đăng nhập bằng số điện thoại và mật khẩu vừa đặt."
+            + (thuong == null ? "" : $" 🎁 Bạn được tặng {thuong.SoDiem} điểm chào mừng của {thuong.TenChuDauTu}.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -148,6 +155,34 @@ public class KhachController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>
+    /// Báo qua Zalo của chính khách mỗi khi mật khẩu được đặt (kích hoạt tại quầy / quên mật khẩu) — nếu ai khác làm
+    /// (nhân viên tự quét mã, người lấy được máy), khách biết ngay để lấy OTP đặt lại. Lỗi gửi không chặn việc kích hoạt.
+    /// </summary>
+    private async Task<TramHub.Infrastructure.Shared.Wallet.WelcomeBonus.Granted?> GrantActivationBonusAsync(int customerId)
+    {
+        try { return await _accounts.GrantActivationBonusAsync(customerId); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không cộng được thưởng kích hoạt cho khách {CustomerId}", customerId);
+            return null;
+        }
+    }
+
+    private async Task NotifyPasswordChangedAsync(int customerId)
+    {
+        try
+        {
+            await using var db = _dbf.Create();
+            var text = ZaloText.PasswordChanged(DateTime.Now, _site.Url("/Khach/DangNhapOtp?datLai=true"));
+            if (await ZaloSecurityNotice.PasswordChangedAsync(db, customerId, text) > 0) await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không xếp hàng được tin báo đổi mật khẩu cho khách {CustomerId}", customerId);
+        }
+    }
+
     private Task SignInAsync(Customer c) =>
         HttpContext.SignInAsync(CustomerAuth.Scheme, CustomerAuth.Principal(c), new AuthenticationProperties { IsPersistent = true });
 
@@ -191,6 +226,54 @@ public class KhachController : Controller
                      || await db.PosOrders.AnyAsync(o => o.CustomerId == me && o.StationId == st.Id && o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan, ct);
         return daDung ? st : null;
     }
+
+    // ---------------- Xóa tài khoản (quyền xóa dữ liệu cá nhân) ----------------
+
+    private async Task<XoaTaiKhoanViewModel> DeleteInfoAsync(AppDbContext db, Customer c) => new()
+    {
+        SoDienThoaiChe = Masking.Phone(c.SoDienThoai),
+        TongDiem = await db.PointLedgers.Where(l => l.CustomerId == c.Id).SumAsync(l => (int?)l.SoDiem) ?? 0,
+        SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung),
+    };
+
+    [HttpGet]
+    public async Task<IActionResult> XoaTaiKhoan()
+    {
+        await using var db = _dbf.Create();
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == Me);
+        return View(await DeleteInfoAsync(db, c));
+    }
+
+    /// <summary>Bắt buộc nhập lại mật khẩu (người cầm máy đang đăng nhập sẵn không xóa được tài khoản của người khác).</summary>
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> XoaTaiKhoan(string? matKhau, CancellationToken ct)
+    {
+        var me = Me;
+        string phone;
+        await using (var db = _dbf.Create())
+            phone = (await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct)).SoDienThoai;
+
+        var check = await _accounts.LoginAsync(phone, matKhau ?? string.Empty);
+        if (!check.Ok)
+        {
+            await using var db = _dbf.Create();
+            var vm = await DeleteInfoAsync(db, await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct));
+            vm.Loi = check.Error == "Số điện thoại hoặc mật khẩu không đúng." ? "Mật khẩu không đúng." : check.Error;
+            return View(vm);
+        }
+
+        List<string> files;
+        await using (var db = _dbf.Create())
+            files = await CustomerErasure.EraseAsync(db, _storage, me, DateTime.Now, ct);
+        CustomerErasure.DeleteFiles(files);
+        _log.LogInformation("Khách #{CustomerId} tự xóa tài khoản ({SoAnh} ảnh phiếu đã xóa)", me, files.Count);
+
+        await HttpContext.SignOutAsync(CustomerAuth.Scheme);
+        return RedirectToAction(nameof(DaXoaTaiKhoan));
+    }
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult DaXoaTaiKhoan() => View();
 
     [HttpGet]
     public async Task<IActionResult> DanhGia(string? tram, CancellationToken ct)

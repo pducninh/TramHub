@@ -17,6 +17,9 @@ public class CarWashPackage : ITenantOwned
     public string TenGoi { get; set; } = string.Empty;
     public string? MoTa { get; set; }
 
+    /// <summary>Các máy khách được dùng khi mua gói này (không gồm đèn — đèn theo khoang).</summary>
+    public CarWashMachines ThietBi { get; set; } = CarWashMachines.MayRua;
+
     /// <summary>Thời lượng đóng điện máy rửa (giây).</summary>
     public int ThoiLuongGiay { get; set; } = 180;
 

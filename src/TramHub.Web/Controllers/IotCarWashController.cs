@@ -32,7 +32,9 @@ public class IotCarWashController : ControllerBase
 
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var fw = Request.Headers["X-Firmware-Version"].FirstOrDefault();
-        var res = await _service.HandlePollAsync(bay.Id, bay.MaThietBi, ip, fw, ct);
+        var res = await _service.HandlePollAsync(bay.Id, bay.MaThietBi, ip, fw, ct,
+            Request.Headers["X-Wash-Session"].FirstOrDefault(),
+            int.TryParse(Request.Headers["X-Wash-Machine"].FirstOrDefault(), out var may) ? may : 0);
 
         return res.Kind switch
         {
@@ -42,12 +44,22 @@ public class IotCarWashController : ControllerBase
                 session_code = res.SessionCode,
                 duration_sec = res.DurationSec,
                 expires_in_sec = res.ExpiresInSec,
+                outputs = res.Outputs,
+                choose = res.ChonBangNut,
                 poll_ms = res.PollMs,
             }),
             IotPollCommandKind.Stop => Ok(new
             {
                 cmd = "STOP",
                 session_code = res.SessionCode,
+                poll_ms = res.PollMs,
+            }),
+            _ when res.SelectOutput is int chon => Ok(new
+            {
+                cmd = "IDLE",
+                session_code = res.SessionCode,
+                select = chon,
+                select_seq = res.SelectSeq,
                 poll_ms = res.PollMs,
             }),
             _ => Ok(new

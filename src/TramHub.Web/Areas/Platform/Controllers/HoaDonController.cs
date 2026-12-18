@@ -37,6 +37,7 @@ public class HoaDonController : Controller
             "cho" => query.Where(i => i.TrangThai == InvoiceStatus.ChoThanhToan || i.TrangThai == InvoiceStatus.MotPhan),
             "da" => query.Where(i => i.TrangThai == InvoiceStatus.DaThanhToan),
             "huy" => query.Where(i => i.TrangThai == InvoiceStatus.DaHuy),
+            "anh" => query.Where(i => _db.PaymentProofs.IgnoreQueryFilters().Any(p => p.InvoiceId == i.Id && (p.TrangThai == PaymentProofStatus.TamKichHoat || p.TrangThai == PaymentProofStatus.ChoXuLy))),
             _ => query,
         };
         var items = await query.OrderByDescending(i => i.Id).Take(500).ToListAsync(ct);
@@ -56,6 +57,7 @@ public class HoaDonController : Controller
             TuKhoa = q,
             SoCho = pending.Count,
             TienCho = pending.Sum(p => Math.Max(0, p.TongTien - p.DaTra)),
+            SoAnhCho = await _db.PaymentProofs.IgnoreQueryFilters().CountAsync(p => p.TrangThai == PaymentProofStatus.TamKichHoat || p.TrangThai == PaymentProofStatus.ChoXuLy, ct),
             DaThuThangNay = await _db.Payments.Where(p => p.ThoiGian >= monthStart).SumAsync(p => (decimal?)p.SoTien, ct) ?? 0,
         });
     }
@@ -95,6 +97,35 @@ public class HoaDonController : Controller
         return RedirectToAction(nameof(ChiTiet), new { id });
     }
 
+
+    /// <summary>Xem ảnh chuyển khoản chủ đầu tư gửi.</summary>
+    public async Task<IActionResult> AnhChuyenKhoan(long id, [FromServices] PaymentProofService proofs, CancellationToken ct)
+    {
+        var p = await _db.PaymentProofs.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var path = p == null ? null : proofs.FilePath(p);
+        if (path == null) return NotFound();
+        Response.Headers.CacheControl = "private, no-store";
+        return PhysicalFile(path, "image/jpeg");
+    }
+
+    /// <summary>Không thấy tiền về: từ chối ảnh (đang mở tạm thì đóng ngay). Đánh dấu gian lận → chủ đầu tư không được tự mở tạm nữa.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> TuChoiAnh(long id, string? lyDo, bool gianLan, CancellationToken ct)
+    {
+        var r = await _billing.RejectProofAsync(_db, id, lyDo ?? "", gianLan, User.Identity?.Name ?? "", ct);
+        if (!r.Ok)
+        {
+            TempData["Error"] = r.Error;
+            var invId = await _db.PaymentProofs.IgnoreQueryFilters().Where(x => x.Id == id).Select(x => (long?)x.InvoiceId).FirstOrDefaultAsync(ct);
+            return invId is long i ? RedirectToAction(nameof(ChiTiet), new { id = i }) : RedirectToAction(nameof(Index));
+        }
+        var p = r.Value!;
+        await _notify.ProofRejectedAsync(_db, p, ct);
+        _audit.Add("Từ chối ảnh chuyển khoản", $"{p.Invoice?.Ma}{(gianLan ? " – GIAN LẬN" : "")}: {p.LyDo}", p.TenantId);
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = "Đã từ chối ảnh chuyển khoản và báo chủ đầu tư qua Zalo.";
+        return RedirectToAction(nameof(ChiTiet), new { id = p.InvoiceId });
+    }
     /// <summary>Giao dịch ngân hàng báo về qua webhook (mặc định: chỉ những giao dịch chưa khớp được hóa đơn).</summary>
     public async Task<IActionResult> NganHang(bool tatCa = false, CancellationToken ct = default)
     {

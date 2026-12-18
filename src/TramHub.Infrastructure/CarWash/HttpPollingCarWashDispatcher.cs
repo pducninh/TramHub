@@ -53,17 +53,17 @@ public sealed class HttpPollingCarWashDispatcher : IIotCarWashDispatcher
         if (code == null) return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
 
         await using var db = _dbf.Create();
-        var bayId = await db.CarWashBays.AsNoTracking()
+        var bay = await db.CarWashBays.AsNoTracking()
             .Where(b => b.MaThietBi == code && b.DangHoatDong)
-            .Select(b => (int?)b.Id)
+            .Select(b => new { b.Id, b.ThietBi })
             .FirstOrDefaultAsync(ct);
-        if (bayId == null) return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
+        if (bay == null) return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
 
         var now = Now;
 
         // Ưu tiên 1: Lệnh dừng khẩn cấp cho lượt đang chạy.
         var stopping = await db.CarWashSessions.AsNoTracking()
-            .Where(s => s.BayId == bayId.Value && s.TrangThai == CarWashSessionStatus.DangRua && s.YeuCauDung)
+            .Where(s => s.BayId == bay.Id && s.TrangThai == CarWashSessionStatus.DangRua && s.YeuCauDung)
             .OrderByDescending(s => s.Id)
             .Select(s => s.MaLuot)
             .FirstOrDefaultAsync(ct);
@@ -72,17 +72,36 @@ public sealed class HttpPollingCarWashDispatcher : IIotCarWashDispatcher
 
         // Ưu tiên 2: Lệnh START đang chờ thiết bị và còn hạn.
         var pending = await db.CarWashSessions.AsNoTracking()
-            .Where(s => s.BayId == bayId.Value && s.TrangThai == CarWashSessionStatus.ChoThietBi && !s.YeuCauDung)
+            .Where(s => s.BayId == bay.Id && s.TrangThai == CarWashSessionStatus.ChoThietBi && !s.YeuCauDung)
             .OrderByDescending(s => s.Id)
-            .Select(s => new { s.MaLuot, s.ThoiLuongGiay, s.HetHanLenhLuc })
+            .Select(s => new { s.MaLuot, s.ThoiLuongGiay, s.HetHanLenhLuc, s.ThietBi })
             .FirstOrDefaultAsync(ct);
         if (pending != null)
         {
             var remaining = CarWashRules.RemainingCommandSeconds(pending.HetHanLenhLuc, now);
             if (remaining > 0)
-                return IotPollResponse.Start(pending.MaLuot, pending.ThoiLuongGiay, remaining, _options.EffectivePollIntervalMs);
+                return IotPollResponse.Start(pending.MaLuot, pending.ThoiLuongGiay, remaining, _options.EffectivePollIntervalMs,
+                    (int)pending.ThietBi, CarWashMachineRules.CanBamNut(bay.ThietBi));
+        }
+
+        // Ưu tiên 3: khách chọn máy trên điện thoại trong lượt đang chạy (hỏi dày hơn để máy ăn lệnh nhanh).
+        if (CarWashMachineRules.CanBamNut(bay.ThietBi))
+        {
+            var running = await db.CarWashSessions.AsNoTracking()
+                .Where(s => s.BayId == bay.Id && s.TrangThai == CarWashSessionStatus.DangRua)
+                .OrderByDescending(s => s.Id)
+                .Select(s => new { s.MaLuot, s.MayYeuCau, s.LenhChonMay, s.ChonMayLuc })
+                .FirstOrDefaultAsync(ct);
+            if (running != null)
+            {
+                return running.LenhChonMay > 0 && running.ChonMayLuc > now - CarWashMachineRules.HanLenhChonMay
+                    ? IotPollResponse.Select(running.MaLuot, (int)running.MayYeuCau, running.LenhChonMay, ActivePollMs)
+                    : IotPollResponse.Idle(ActivePollMs);
+            }
         }
 
         return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
     }
+
+    private const int ActivePollMs = 1000;
 }

@@ -4,6 +4,8 @@
 @{
     ViewData["Title"] = "Thực đơn";
     var f = Model.Form;
+    var groups = PosPhotoRules.Groups(Model.Items);
+    var coAnh = Model.Items.Count(p => p.AnhTep != null);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -13,11 +15,26 @@
 
 <div class="row g-3">
     <div class="col-12 col-lg-5 order-lg-2">
-        <form asp-action="Luu" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
+        <form asp-action="Luu" method="post" enctype="multipart/form-data" class="card shadow-sm mb-3" id="mon-form" data-loading="Đang lưu...">
             <div class="card-header bg-white fw-semibold">@(f.Id == null ? "Thêm món" : "Sửa món")</div>
             <div class="card-body">
                 <input type="hidden" name="Form.Id" value="@f.Id" />
+                <input type="hidden" name="Form.XoaAnh" id="anh-xoa" value="false" />
                 <div asp-validation-summary="All" class="text-danger small"></div>
+
+                <div class="d-flex gap-3 align-items-center mb-3">
+                    <label class="pos-thumb thumb-120 mon-anh-pick @(f.AnhUrl == null ? "is-empty" : "")" id="anh-xem" for="anh-input" title="Chọn hoặc chụp ảnh món">
+                        @if (f.AnhUrl != null) { <img src="@f.AnhUrl" alt="Ảnh @f.Ten" /> }
+                        else { <i class="bi bi-camera"></i><span class="ph">Thêm ảnh</span> }
+                    </label>
+                    <div class="min-w-0">
+                        <label class="btn btn-outline-primary mb-1" for="anh-input"><i class="bi bi-image"></i> Chọn / chụp ảnh</label>
+                        <button type="button" class="btn btn-link text-danger px-1 mb-1 @(f.AnhUrl == null ? "d-none" : "")" data-photo-remove="anh-input"><i class="bi bi-trash"></i> Bỏ ảnh</button>
+                        <div class="form-text mt-0">Ảnh vuông, chụp gần, nền gọn trông ngon nhất. Ảnh tự thu nhỏ trước khi gửi.</div>
+                    </div>
+                    <input type="file" name="anh" id="anh-input" accept="image/*" class="zalo-file-input" data-photo data-preview="anh-xem" data-remove="anh-xoa" />
+                </div>
+
                 <div class="mb-2">
                     <label class="form-label" for="ten">Tên món</label>
                     <input class="form-control form-control-lg" id="ten" name="Form.Ten" value="@f.Ten" maxlength="120" required />
@@ -30,10 +47,16 @@
                     <div class="col-6">
                         <label class="form-label" for="nhom">Nhóm</label>
                         <input class="form-control form-control-lg" id="nhom" name="Form.Nhom" value="@f.Nhom" list="nhom-goi-y" maxlength="50" />
-                        <datalist id="nhom-goi-y">@foreach (var n in PosRules.NhomGoiY) { <option value="@n"></option> }</datalist>
+                        <datalist id="nhom-goi-y">
+                            @foreach (var n in PosRules.NhomGoiY.Union(Model.Items.Where(p => p.Nhom != null).Select(p => p.Nhom!)).Distinct()) { <option value="@n"></option> }
+                        </datalist>
                     </div>
                 </div>
-                <div class="row g-2 mb-3">
+                <div class="mb-2">
+                    <label class="form-label" for="mota">Mô tả ngắn <span class="text-secondary small">(khách thấy khi gọi món)</span></label>
+                    <textarea class="form-control" id="mota" name="Form.MoTa" rows="2" maxlength="@PosPhotoRules.MaxMoTa" style="font-size:16px" placeholder="VD: Phin truyền thống, sữa đặc, ít ngọt">@f.MoTa</textarea>
+                </div>
+                <div class="row g-2 mb-2">
                     <div class="col-8">
                         <label class="form-label" for="ban">Bán tại</label>
                         <select class="form-select form-select-lg" id="ban" name="Form.Ban">
@@ -57,32 +80,118 @@
                         <input class="form-control form-control-lg" id="thutu" name="Form.ThuTu" value="@f.ThuTu" type="number" inputmode="numeric" />
                     </div>
                 </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="noibat" name="Form.NoiBat" value="true" checked="@f.NoiBat" />
+                    <input type="hidden" name="Form.NoiBat" value="false" />
+                    <label class="form-check-label" for="noibat"><i class="bi bi-star-fill text-warning"></i> Món nổi bật — đứng đầu thực đơn của khách</label>
+                </div>
                 <button class="btn btn-primary btn-lg w-100" type="submit">Lưu món</button>
                 @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="Index">Thêm món mới</a> }
             </div>
         </form>
+        <details class="card shadow-sm mb-3" id="nhap-excel">
+            <summary class="card-header bg-white fw-semibold"><i class="bi bi-file-earmark-excel text-success"></i> Nhập nhiều món từ Excel</summary>
+            <form asp-action="NhapExcel" method="post" enctype="multipart/form-data" class="card-body" data-loading="Đang đọc file...">
+                <ol class="small text-secondary ps-3 mb-3">
+                    <li><a asp-action="MauExcel">Tải file mẫu</a>, điền mỗi món một dòng: tên, nhóm, giá, mô tả…</li>
+                    <li>Chọn file đã điền — bạn sẽ xem trước trước khi lưu.</li>
+                </ol>
+                <div class="mb-3">
+                    <label class="form-label" for="nhap-ban">Nhập vào</label>
+                    <select class="form-select form-select-lg" id="nhap-ban" name="ban">
+                        @if (Model.LaChuTram)
+                        {
+                            <optgroup label="Quầy của trạm (chủ trạm bán)">
+                                <option value="" selected="@(f.Ban == "")">Mọi trạm</option>
+                                @foreach (var t in Model.Trams) { <option value="t@(t.Id)" selected="@(f.Ban == "t" + t.Id)">@t.TenTram</option> }
+                            </optgroup>
+                        }
+                        @if (Model.Shops.Count > 0)
+                        {
+                            <optgroup label="Quán tại trạm">
+                                @foreach (var s in Model.Shops) { <option value="q@(s.Id)" selected="@(f.Ban == "q" + s.Id)">@s.Ten · @s.Station?.TenTram</option> }
+                            </optgroup>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="nhap-file">File Excel (.xlsx)</label>
+                    <input class="form-control form-control-lg" id="nhap-file" name="file" type="file" required
+                           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="nhap-capnhat" name="capNhat" value="true" checked />
+                    <label class="form-check-label" for="nhap-capnhat">Món trùng tên thì cập nhật giá, nhóm, mô tả</label>
+                </div>
+                <button class="btn btn-outline-success btn-lg w-100" type="submit"><i class="bi bi-eye"></i> Xem trước</button>
+            </form>
+        </details>
     </div>
 
     <div class="col-12 col-lg-7">
         @if (Model.Items.Count == 0)
         {
-            <div class="alert alert-info">Chưa có món nào. Thêm món đầu tiên ở khung bên cạnh.</div>
+            <div class="alert alert-info">Chưa có món nào. Thêm món đầu tiên ở khung bên cạnh — nhớ kèm ảnh để khách dễ chọn.</div>
         }
-        <div class="list-group mb-3">
-            @foreach (var p in Model.Items)
-            {
-                <div class="list-group-item d-flex align-items-center gap-2 @(p.DangBan ? "" : "opacity-50")">
-                    <div class="flex-grow-1">
-                        <div class="fw-semibold">@p.Ten <span class="badge text-bg-light">@(p.Nhom ?? "Khác")</span></div>
-                        <div class="small text-secondary">@PosRules.Money(p.Gia) · @(p.Shop != null ? p.Shop.Ten : TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram + " – " + (p.Station?.TenTram ?? "mọi trạm")) @(p.DangBan ? "" : "· Ngưng bán")</div>
+        else
+        {
+            <div data-menu-filter>
+                <div class="pos-toolbar">
+                    <div class="menu-search mb-2">
+                        <i class="bi bi-search"></i>
+                        <input type="search" class="form-control" placeholder="Tìm món…" data-menu-search aria-label="Tìm món" />
                     </div>
-                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-sua="@p.Id" aria-label="Sửa"><i class="bi bi-pencil"></i></a>
-                    <form asp-action="BatTat" asp-route-id="@p.Id" method="post" class="m-0" data-loading>
-                        <button class="btn btn-sm @(p.DangBan ? "btn-outline-warning" : "btn-outline-success")" type="submit">@(p.DangBan ? "Ngưng" : "Mở bán")</button>
-                    </form>
+                    @if (groups.Count > 1)
+                    {
+                        <div class="menu-chips" role="group" aria-label="Lọc theo nhóm">
+                            <button type="button" class="menu-chip active" data-menu-chip="" aria-pressed="true">Tất cả <span class="cnt">@Model.Items.Count</span></button>
+                            @foreach (var g in groups)
+                            {
+                                <button type="button" class="menu-chip" data-menu-chip="@g.Key" aria-pressed="false">@g.Key <span class="cnt">@g.Count()</span></button>
+                            }
+                        </div>
+                    }
+                    @if (coAnh < Model.Items.Count)
+                    {
+                        <div class="small text-secondary mt-1"><i class="bi bi-camera"></i> @(Model.Items.Count - coAnh) món chưa có ảnh — bấm vào ô ảnh để chụp / chọn ảnh ngay.</div>
+                    }
                 </div>
-            }
-        </div>
+                @foreach (var g in groups)
+                {
+                    <div data-menu-group>
+                        <h2 class="h6 text-secondary mt-3 mb-2">@g.Key</h2>
+                        <div class="list-group mb-2">
+                            @foreach (var p in g)
+                            {
+                                <div class="list-group-item d-flex align-items-center gap-2 @(p.DangBan ? "" : "opacity-50") @(p.Id == f.Id ? "list-group-item-primary" : "")"
+                                     id="mon-@p.Id" data-menu-item data-key="@p.Ten @p.Nhom @p.Shop?.Ten" data-nhom="@g.Key">
+                                    <form asp-action="Anh" asp-route-id="@p.Id" method="post" enctype="multipart/form-data" class="m-0" data-loading>
+                                        <label class="position-relative d-block m-0" style="cursor:pointer" title="Đổi ảnh @p.Ten">
+                                            @PosMenuHtml.Thumb(p, "thumb-64")
+                                            <span class="pos-thumb-cam"><i class="bi bi-camera-fill"></i></span>
+                                            <input type="file" name="anh" accept="image/*" class="zalo-file-input" data-photo data-autosubmit aria-label="Đổi ảnh @p.Ten" />
+                                        </label>
+                                    </form>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-semibold text-truncate">
+                                            @if (p.NoiBat) { <i class="bi bi-star-fill text-warning" title="Món nổi bật"></i> }
+                                            @p.Ten
+                                        </div>
+                                        <div class="small"><span class="fw-semibold text-primary">@PosRules.Money(p.Gia)</span> <span class="text-secondary">· @(p.Shop != null ? p.Shop.Ten : TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram + " – " + (p.Station?.TenTram ?? "mọi trạm")) @(p.DangBan ? "" : "· Ngưng bán")</span></div>
+                                        @if (p.MoTa != null) { <div class="small text-secondary text-truncate">@p.MoTa</div> }
+                                    </div>
+                                    <a class="btn btn-sm btn-outline-secondary btn-icon" asp-action="Index" asp-route-sua="@p.Id" aria-label="Sửa @p.Ten"><i class="bi bi-pencil"></i></a>
+                                    <form asp-action="BatTat" asp-route-id="@p.Id" method="post" class="m-0" data-loading>
+                                        <button class="btn btn-sm @(p.DangBan ? "btn-outline-warning" : "btn-outline-success")" style="min-height:44px" type="submit">@(p.DangBan ? "Ngưng" : "Mở bán")</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                <div class="pos-empty-search text-center text-secondary py-4" data-menu-empty><i class="bi bi-search"></i> Không thấy món phù hợp.</div>
+            </div>
+        }
 
         @if (Model.LaChuTram)
         {
@@ -129,7 +238,9 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/pos-menu.js" asp-append-version="true"></script>
     <script>
+        if (location.hash === "#nhap-excel") { const d = document.getElementById("nhap-excel"); d.open = true; d.scrollIntoView(); }
         // Chặn nhầm nút: đang nhập món mới (chưa lưu) mà bấm "Lưu cấu hình" thì món sẽ mất — nhắc bấm "Lưu món" trước.
         document.getElementById('cai-dat')?.addEventListener('submit', function (e) {
             var ten = document.getElementById('ten'), id = document.querySelector('input[name="Form.Id"]');

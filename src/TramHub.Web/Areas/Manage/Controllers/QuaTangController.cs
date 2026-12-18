@@ -1,4 +1,5 @@
 using TramHub.Core.Loyalty;
+using TramHub.Core.Shared;
 using TramHub.Infrastructure.Data;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -29,6 +30,7 @@ public class QuaTangController : Controller
             .ToDictionaryAsync(x => x.Key);
         ViewBag.HanDiemThang = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.HanDiemThang).FirstOrDefaultAsync();
         ViewBag.ThuongGioiThieu = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.ThuongGioiThieuDiem).FirstOrDefaultAsync();
+        ViewBag.ChaoMung = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => new int?[] { x.ThuongKichHoatDiem, x.ThuongLienKetZaloDiem }).FirstOrDefaultAsync();
         var list = await _db.Rewards.AsNoTracking().OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).ToListAsync();
         return View(list.Select(r => new RewardListItem
         {
@@ -61,6 +63,21 @@ public class QuaTangController : Controller
         _audit.Add("Đổi thưởng giới thiệu bạn bè", diem == null ? "Tắt" : $"{diem} điểm mỗi bên");
         await _db.SaveChangesAsync();
         TempData["Success"] = diem == null ? "Đã tắt thưởng giới thiệu." : $"Khách giới thiệu bạn sạc lần đầu: mỗi bên được {diem} điểm.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Thưởng chào mừng khách mới: kích hoạt ví / liên kết Zalo OA (null = tắt).</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> ThuongChaoMung(int? kichHoat, int? zalo)
+    {
+        if (!WelcomeBonusRules.ValidLevel(kichHoat) || !WelcomeBonusRules.ValidLevel(zalo)) return BadRequest();
+        var t = await _db.Tenants.FirstAsync(x => x.Id == _db.CurrentTenantId);
+        t.ThuongKichHoatDiem = kichHoat;
+        t.ThuongLienKetZaloDiem = zalo;
+        _audit.Add("Đổi thưởng chào mừng khách mới",
+            $"Kích hoạt ví: {(kichHoat == null ? "tắt" : $"{kichHoat} điểm")} · Liên kết Zalo: {(zalo == null ? "tắt" : $"{zalo} điểm")}");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã lưu thưởng chào mừng khách mới.";
         return RedirectToAction(nameof(Index));
     }
 

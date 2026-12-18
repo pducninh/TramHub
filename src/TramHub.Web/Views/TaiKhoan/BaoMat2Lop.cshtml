@@ -1,0 +1,84 @@
+@model TwoFactorSetupViewModel
+@{
+    ViewData["Title"] = "Xác thực 2 lớp";
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <h1 class="h4 mb-1"><i class="bi bi-shield-lock"></i> Xác thực 2 lớp</h1>
+        <p class="text-secondary small mb-3">Khi đăng nhập, ngoài mật khẩu bạn nhập thêm mã 6 số đổi mỗi 30 giây trên điện thoại của mình — người lấy được mật khẩu cũng không vào được.</p>
+
+        @if (Model.DaBat)
+        {
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <p class="mb-2"><span class="badge bg-success"><i class="bi bi-check-circle"></i> Đang bật</span></p>
+                    <p class="small mb-0">Còn <strong>@Model.SoMaDuPhongConLai</strong> mã dự phòng chưa dùng.@if (Model.SoMaDuPhongConLai <= 3) { <span class="text-danger"> Nên tạo lại bộ mã mới.</span> }</p>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">Tạo lại mã dự phòng</div>
+                <div class="card-body">
+                    <p class="small text-secondary">Bộ mã cũ hết dùng được. Nhập mã 6 số đang hiện trong ứng dụng để xác nhận.</p>
+                    <form asp-action="TaoLaiMaDuPhong" method="post" data-loading>
+                        <input name="ma" class="form-control form-control-lg text-center font-mono mb-2" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Mã 6 số" required />
+                        <button class="btn btn-outline-primary w-100">Tạo bộ mã mới</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3 border-danger-subtle">
+                <div class="card-header bg-white fw-semibold">@(Model.BatBuoc ? "Đổi điện thoại" : "Tắt xác thực 2 lớp")</div>
+                <div class="card-body">
+                    <p class="small text-secondary">
+                        @if (Model.BatBuoc)
+                        {
+                            <text>Tài khoản của bạn bắt buộc dùng 2 lớp. Đổi điện thoại: nhập mã từ điện thoại cũ để hủy khóa cũ, rồi quét mã mới bằng điện thoại mới ngay sau đó.</text>
+                        }
+                        else
+                        {
+                            <text>Tắt thì đăng nhập chỉ cần mật khẩu. Nhập mã 6 số đang hiện trong ứng dụng để xác nhận.</text>
+                        }
+                    </p>
+                    <form asp-action="TatHaiLop" method="post">
+                        <input name="ma" class="form-control form-control-lg text-center font-mono mb-2" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Mã 6 số" required />
+                        <button class="btn btn-outline-danger w-100" data-confirm="@(Model.BatBuoc ? "Hủy khóa trên điện thoại cũ để quét lại bằng điện thoại mới?" : "Tắt xác thực 2 lớp cho tài khoản này?")">@(Model.BatBuoc ? "Hủy khóa cũ" : "Tắt xác thực 2 lớp")</button>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            @if (Model.BatBuoc)
+            {
+                <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> Tài khoản của bạn bắt buộc bật xác thực 2 lớp trước khi dùng trang quản trị.</div>
+            }
+            @if (Model.Loi != null)
+            {
+                <div class="alert alert-danger small py-2">@Model.Loi</div>
+            }
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <ol class="small ps-3 mb-3">
+                        <li class="mb-1">Cài ứng dụng <strong>Google Authenticator</strong> hoặc <strong>Microsoft Authenticator</strong> trên điện thoại.</li>
+                        <li class="mb-1">Trong ứng dụng bấm <strong>+</strong> → <strong>Quét mã QR</strong> và quét mã dưới đây.</li>
+                        <li>Nhập mã 6 số ứng dụng hiện ra để hoàn tất.</li>
+                    </ol>
+                    <div class="text-center mb-2">
+                        <img class="qr-img" src="@Model.QrCode" alt="Mã QR xác thực 2 lớp" width="220" height="220" />
+                    </div>
+                    <p class="small text-secondary text-center mb-1">Không quét được? Chọn "Nhập khóa thiết lập" và gõ:</p>
+                    <div class="input-group input-group-sm mb-3">
+                        <input class="form-control font-mono text-center" value="@Model.KhoaHienThi" readonly />
+                        <button class="btn btn-outline-secondary" type="button" data-copy="@Model.KhoaHienThi?.Replace(" ", "")"><i class="bi bi-copy"></i> Chép</button>
+                    </div>
+                    <form asp-action="BatHaiLop" method="post" data-loading="Đang kiểm tra...">
+                        <input name="ma" class="form-control form-control-lg text-center font-mono mb-2" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Mã 6 số" required autofocus />
+                        <button class="btn btn-primary btn-lg w-100">Bật xác thực 2 lớp</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

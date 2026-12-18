@@ -51,7 +51,7 @@ public static class Referrals
             var first = await db.PointLedgers.AsNoTracking()
                 .Where(l => l.CustomerId == c.Id && l.Loai == LedgerType.Cong && l.SoDiem > 0
                             && (l.SourceModule == SourceModule.Loyalty || l.SourceModule == SourceModule.Pos)
-                            && !l.ReferenceId.StartsWith("GT-"))
+                            && !l.ReferenceId.StartsWith("GT-") && !l.ReferenceId.StartsWith("KH-") && !l.ReferenceId.StartsWith("ZL-"))
                 .OrderBy(l => l.ThoiGian).FirstOrDefaultAsync(ct);
             if (first == null)
             {

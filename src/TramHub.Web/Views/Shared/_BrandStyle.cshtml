@@ -1,0 +1,16 @@
+@model string?
+@using TramHub.Core.Shared
+@{
+    // Màu thương hiệu chủ đầu tư: chỉ đổi lớp màu xanh của tokens.css; vàng sạc (nút chính phía khách) giữ nguyên.
+    // Giá trị đi qua BrandColor.Palette (chỉ "#rrggbb") nên chèn thẳng vào <style> an toàn.
+    var p = BrandColor.Palette(Model);
+}
+@if (p != null)
+{
+    <style>
+        :root {
+            --th-green: @p.Main; --th-green-hover: @p.Hover; --th-green-deep: @p.Deep; --th-green-soft: @p.Soft;
+            --bs-primary-rgb: @p.Rgb; --bs-link-color-rgb: @p.Rgb; --bs-focus-ring-color: rgba(@p.Rgb, .25);
+        }
+    </style>
+}

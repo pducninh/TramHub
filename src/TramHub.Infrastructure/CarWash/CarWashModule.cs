@@ -15,6 +15,7 @@ public static class CarWashModule
         services.AddSingleton(options);
         services.AddScoped<IIotCarWashDispatcher, HttpPollingCarWashDispatcher>();
         services.AddScoped<CarWashService>();
+        services.AddScoped<CarWashPaymentService>();
         services.AddScoped<IBillableUnits, CarWashBillableUnits>();
         services.AddHostedService<CarWashCleanupWorker>();
         return services;

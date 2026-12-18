@@ -18,6 +18,10 @@ public enum TenantLifecycle
 /// <summary>Quyền của chủ đầu tư theo vòng đời gói.</summary>
 public sealed record TenantAccess(TenantLifecycle TrangThai, DateTime? HetHan, int? SoNgayConLai, int? SoNgayQuaHan)
 {
+    /// <summary>Đang mở tạm nhờ ảnh chuyển khoản (đến hết ngày này) — gói thật vẫn quá hạn.</summary>
+    public DateTime? TamKichHoatDen { get; init; }
+    public bool LaTamKichHoat => TamKichHoatDen != null;
+
     /// <summary>Chủ đầu tư / nhân viên được thêm, sửa, nhập dữ liệu.</summary>
     public bool ChoGhi => TrangThai is TenantLifecycle.KhongGioiHan or TenantLifecycle.DungThu or TenantLifecycle.HoatDong or TenantLifecycle.AnHan;
 
@@ -66,7 +70,15 @@ public static class SubscriptionRules
         return new(state, h, null, qua);
     }
 
-    public static TenantAccess Evaluate(Tenant t, DateTime now) => Evaluate(t.HetHan, t.LaDungThu, now);
+    public static TenantAccess Evaluate(Tenant t, DateTime now) => Evaluate(t.HetHan, t.LaDungThu, now, t.TamKichHoatDen);
+
+    /// <summary>Gói quá hạn nhưng đang mở tạm (ảnh chuyển khoản khớp, chờ đối soát) → dùng đủ như đang hoạt động đến hết <paramref name="tamKichHoatDen"/>.</summary>
+    public static TenantAccess Evaluate(DateTime? hetHan, bool laDungThu, DateTime today, DateTime? tamKichHoatDen)
+    {
+        var a = Evaluate(hetHan, laDungThu, today);
+        if (a.ChoGhi || tamKichHoatDen is not DateTime tam || tam.Date < today.Date) return a;
+        return a with { TrangThai = TenantLifecycle.HoatDong, SoNgayConLai = (tam.Date - today.Date).Days, TamKichHoatDen = tam.Date };
+    }
 
     /// <summary>Chủ đầu tư có ngày hết hạn TRƯỚC ngày này là đang tạm ngưng (dùng trong truy vấn SQL).</summary>
     public static DateTime TamNgungNeuHetHanTruoc(DateTime today) => today.Date.AddDays(-(SoNgayAnHan + SoNgayChiXem));
@@ -102,6 +114,7 @@ public static class SubscriptionRules
     /// <summary>Hôm nay có cần nhắc chủ đầu tư qua Zalo không.</summary>
     public static bool NenNhac(TenantAccess a)
     {
+        if (a.LaTamKichHoat) return false; // đang chờ đối soát hóa đơn đã chuyển — không nhắc gia hạn
         switch (a.TrangThai)
         {
             case TenantLifecycle.DungThu:
@@ -142,7 +155,9 @@ public static class SubscriptionRules
     };
 
     /// <summary>Câu mô tả ngắn cho banner / thẻ gói.</summary>
-    public static string Describe(TenantAccess a) => a.TrangThai switch
+    public static string Describe(TenantAccess a) => a.LaTamKichHoat
+        ? $"Gói đang MỞ TẠM đến hết {a.TamKichHoatDen:dd/MM/yyyy} theo ảnh chuyển khoản, chờ nền tảng đối soát tiền về."
+        : a.TrangThai switch
     {
         TenantLifecycle.KhongGioiHan => "Gói không giới hạn thời gian.",
         TenantLifecycle.DungThu or TenantLifecycle.HoatDong when a.SoNgayConLai == 0 =>

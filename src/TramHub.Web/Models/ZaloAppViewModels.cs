@@ -18,6 +18,8 @@ public sealed class ZaloAppShell
     /// <summary>Tab đang chọn: "tich-diem" | "rewards" | "carwash".</summary>
     public string ActiveTab { get; set; } = "tich-diem";
     public bool DaDangNhap { get; set; }
+    /// <summary>Màu thương hiệu chủ đầu tư (đã qua BrandColor.Readable) — null = màu nền tảng.</summary>
+    public string? MauThuongHieu { get; set; }
 
     public string UrlTichDiem => $"/s/{TenantSlug}";
     public string UrlRewards => $"/s/{TenantSlug}/rewards";
@@ -33,6 +35,7 @@ public sealed class ZaloAppShell
         EnableCarWashIoT = TenantModules.IsAvailable(t, SourceModule.CarWash),
         ActiveTab = activeTab,
         DaDangNhap = daDangNhap,
+        MauThuongHieu = BrandColor.Readable(t.MauThuongHieu),
     };
 }
 
@@ -51,6 +54,8 @@ public sealed class ZaloAppRewardsViewModel
 {
     public ZaloAppShell Shell { get; set; } = null!;
     public bool DaDangNhap { get; set; }
+    /// <summary>Màu thương hiệu chủ đầu tư (đã qua BrandColor.Readable) — null = màu nền tảng.</summary>
+    public string? MauThuongHieu { get; set; }
     public int? SoDu { get; set; }
     public string? SoDienThoai { get; set; }
     public List<Reward> Qua { get; set; } = new();
@@ -66,6 +71,8 @@ public sealed class ZaloAppCarWashViewModel
 {
     public ZaloAppShell Shell { get; set; } = null!;
     public bool DaDangNhap { get; set; }
+    /// <summary>Màu thương hiệu chủ đầu tư (đã qua BrandColor.Readable) — null = màu nền tảng.</summary>
+    public string? MauThuongHieu { get; set; }
     public int? SoDu { get; set; }
     public List<Station> TramHoatDong { get; set; } = new();
     public List<CarWashBayView> Khoang { get; set; } = new();

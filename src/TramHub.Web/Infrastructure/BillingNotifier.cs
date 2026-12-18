@@ -21,15 +21,67 @@ public sealed class BankWebhookOptions
 /// Báo tin về gói dịch vụ cho chủ đầu tư qua Zalo (tin chủ đầu tư) và email (nếu có cấu hình SMTP + email nhận).
 /// Chỉ xếp hàng — người gọi tự SaveChanges.
 /// </summary>
-public sealed class BillingNotifier
+public sealed class BillingNotifier : IPaymentProofNotifier
 {
     private readonly EmailQueue _email;
     private readonly ZaloOptions _zalo;
+    private readonly SiteOptions _site;
 
-    public BillingNotifier(EmailQueue email, ZaloOptions zalo)
+    public BillingNotifier(EmailQueue email, ZaloOptions zalo, SiteOptions site)
     {
         _email = email;
         _zalo = zalo;
+        _site = site;
+    }
+
+    /// <summary>Chủ đầu tư vừa gửi ảnh chuyển khoản: báo chủ đầu tư (mở tạm hay chờ kiểm) + email Super Admin (<c>Site:EmailLienHe</c>) để đối soát.</summary>
+    public async Task ProofSubmittedAsync(AppDbContext db, Invoice inv, PaymentProof p, CancellationToken ct = default)
+    {
+        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().FirstAsync(t => t.Id == inv.TenantId, ct);
+        var link = _zalo.Url($"/Manage/GoiDichVu/HoaDon/{inv.Id}");
+        if (p.TrangThai == PaymentProofStatus.TamKichHoat)
+        {
+            var text = $"🧾 Đã nhận ảnh chuyển khoản hóa đơn {inv.Ma}. Gói được MỞ TẠM đến hết {p.TamKichHoatDen:dd/MM/yyyy} trong lúc chờ đối soát "
+                + $"(tối đa {PaymentProofRules.SoNgayLamViec} ngày làm việc). Nếu không thấy tiền về, gói trở lại trạng thái cũ.\n{link}";
+            ZaloNotify.Owners(db, tenant.Id, ZaloKinds.GiaHan, text);
+        }
+        else
+        {
+            ZaloNotify.Owners(db, tenant.Id, ZaloKinds.GiaHan,
+                $"🧾 Đã nhận ảnh chuyển khoản hóa đơn {inv.Ma}. Ảnh chưa khớp đủ thông tin nên chưa mở tạm — quản trị sẽ kiểm tra và báo lại.\n{link}");
+        }
+
+        var tieuDe = p.TrangThai == PaymentProofStatus.TamKichHoat
+            ? $"[Đối soát] {tenant.Ten} mở tạm theo ảnh chuyển khoản {inv.Ma}"
+            : $"[Kiểm tra] {tenant.Ten} gửi ảnh chuyển khoản {inv.Ma} (chưa khớp)";
+        _email.Add(db, _site.EmailLienHe, "anh-chuyen-khoan", tieuDe, new[]
+        {
+            $"Chủ đầu tư: {tenant.Ten} · Hóa đơn {inv.Ma} · Cần trả {BillingRules.Money(inv.ConThieu)}.",
+            $"AI đọc: số tiền {(p.SoTienDoc is decimal t ? BillingRules.Money(t) : "—")} · nội dung \"{p.NoiDungDoc ?? "—"}\" · tài khoản nhận {p.SoTaiKhoanDoc ?? "—"}.",
+            p.KetQuaKiem is { Length: > 0 } k ? $"Chưa khớp: {k}." : $"Khớp — đã mở tạm đến hết {p.TamKichHoatDen:dd/MM/yyyy}. Đối chiếu sao kê rồi xác nhận hoặc từ chối.",
+        }, "Mở hóa đơn", _site.Url($"/Platform/HoaDon/ChiTiet/{inv.Id}"));
+    }
+
+    /// <summary>Super Admin từ chối ảnh chuyển khoản.</summary>
+    public async Task ProofRejectedAsync(AppDbContext db, PaymentProof p, CancellationToken ct = default)
+    {
+        var ma = p.Invoice?.Ma ?? await db.Invoices.IgnoreQueryFilters().Where(i => i.Id == p.InvoiceId).Select(i => i.Ma).FirstOrDefaultAsync(ct);
+        ZaloNotify.Owners(db, p.TenantId, ZaloKinds.GiaHan,
+            $"⚠️ Chưa xác nhận được khoản chuyển cho hóa đơn {ma}: {p.LyDo}. Gói trở lại trạng thái trước khi mở tạm. Vui lòng kiểm tra lại hoặc gọi hỗ trợ.\n{_zalo.Url("/Manage/GoiDichVu")}");
+    }
+
+    public async Task ProvisionExpiredAsync(AppDbContext db, PaymentProof p, CancellationToken ct = default)
+    {
+        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().FirstAsync(t => t.Id == p.TenantId, ct);
+        var ma = p.Invoice?.Ma;
+        var text = $"⏰ Hết thời gian mở tạm cho hóa đơn {ma} mà nền tảng chưa nhận được tiền. Gói trở lại trạng thái trước đó (dữ liệu vẫn giữ nguyên). "
+            + "Nếu bạn đã chuyển khoản, vui lòng gọi hỗ trợ kèm ảnh giao dịch.";
+        ZaloNotify.Owners(db, tenant.Id, ZaloKinds.GiaHan, text + "\n" + _zalo.Url("/Manage/GoiDichVu"));
+        _email.Add(db, await BillingService.OwnerEmailAsync(db, tenant, ct), "het-mo-tam", $"Hết thời gian mở tạm hóa đơn {ma}",
+            new[] { $"Xin chào {tenant.Ten},", text[2..].Trim() }, "Xem gói dịch vụ", _zalo.Url("/Manage/GoiDichVu"), tenant.Id);
+        _email.Add(db, _site.EmailLienHe, "het-mo-tam", $"[Hết mở tạm] {tenant.Ten} – {ma}",
+            new[] { $"{tenant.Ten}: hết {PaymentProofRules.SoNgayLamViec} ngày làm việc mở tạm, hóa đơn {ma} chưa ghi nhận tiền." },
+            "Mở hóa đơn", _site.Url($"/Platform/HoaDon/ChiTiet/{p.InvoiceId}"));
     }
 
     public async Task PaymentAsync(AppDbContext db, BillingService.PaymentOutcome o, decimal soTien, CancellationToken ct = default)

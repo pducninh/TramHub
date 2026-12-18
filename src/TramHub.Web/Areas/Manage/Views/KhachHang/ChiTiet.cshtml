@@ -58,7 +58,7 @@
                     }
                     else
                     {
-                        <p class="small text-secondary">Khách vẫn được cộng điểm khi chưa kích hoạt. Bấm nút dưới đây để hiện mã QR, khách quét rồi tự đặt mật khẩu.</p>
+                        <p class="small text-secondary">Khách vẫn được cộng điểm khi chưa kích hoạt. Bấm nút dưới đây để hiện mã QR, khách quét rồi tự đặt mật khẩu. <a asp-action="HuongDan">In hướng dẫn cho khách</a></p>
                         <p class="small text-secondary">Kiểm tra khách đúng là chủ số điện thoại (gọi thử / xem ứng dụng VinFast) trước khi cấp mã.</p>
                         <form asp-action="KichHoat" asp-route-id="@c.Id" method="post">
                             <button class="btn btn-success w-100"><i class="bi bi-qr-code"></i> @(c.DaKichHoat ? "Cấp lại mật khẩu" : "Kích hoạt tài khoản")</button>

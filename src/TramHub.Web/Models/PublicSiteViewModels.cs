@@ -92,4 +92,11 @@ public sealed class HuongDanViewModel
     public IReadOnlyList<Reward> Qua { get; init; } = [];
     public string UrlGuiPhieu { get; init; } = "/TichDiem";
     public string? ZaloOaUrl { get; init; }
+    public string? MauThuongHieu { get; init; }
+
+    /// <summary>OA trả lời tin tự động được (đã kết nối API) — chưa thì không hướng dẫn khách làm qua Zalo.</summary>
+    public bool CoZalo { get; init; }
+    public string? TenOa { get; init; }
+    public string? LinkZalo { get; init; }
+    public string UrlBanIn => "/huong-dan/in" + (TenantSlug == null ? "" : "?t=" + TenantSlug);
 }

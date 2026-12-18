@@ -11,6 +11,7 @@ internal sealed class BillingModel :
     IEntityTypeConfiguration<BillingSettings>,
     IEntityTypeConfiguration<Invoice>,
     IEntityTypeConfiguration<Payment>,
+    IEntityTypeConfiguration<PaymentProof>,
     IEntityTypeConfiguration<SubscriptionHistory>,
     IEntityTypeConfiguration<Coupon>,
     IEntityTypeConfiguration<BankTransaction>,
@@ -37,6 +38,9 @@ internal sealed class BillingModel :
         e.Property(x => x.GiaPosTramThang).HasPrecision(14, 0);
         e.Property(x => x.TienThieuChoPhep).HasPrecision(14, 0);
         e.Property(x => x.GhiChuThanhToan).HasMaxLength(500);
+        e.Property(x => x.TenDonVi).HasMaxLength(200);
+        e.Property(x => x.DiaChiDonVi).HasMaxLength(300);
+        e.Property(x => x.MaSoThue).HasMaxLength(20).IsUnicode(false);
         e.Ignore(x => x.CoTaiKhoanNhanTien);
     }
 
@@ -78,6 +82,25 @@ internal sealed class BillingModel :
         e.Property(x => x.NguoiXacNhan).HasMaxLength(150);
         e.Property(x => x.GhiChu).HasMaxLength(500);
         e.HasIndex(x => x.TenantId);
+        e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<PaymentProof> e)
+    {
+        e.Property(x => x.AnhPath).HasMaxLength(300).IsRequired();
+        e.Property(x => x.AnhSha256).HasMaxLength(64).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.AnhSha256).IsUnique();
+        e.Property(x => x.SoTienDoc).HasPrecision(14, 0);
+        e.Property(x => x.NoiDungDoc).HasMaxLength(500);
+        e.Property(x => x.SoTaiKhoanDoc).HasMaxLength(40);
+        e.Property(x => x.MaGiaoDichDoc).HasMaxLength(100);
+        e.Property(x => x.AiNhaCungCap).HasMaxLength(100);
+        e.Property(x => x.KetQuaKiem).HasMaxLength(500);
+        e.Property(x => x.TamKichHoatDen).HasColumnType("date");
+        e.Property(x => x.NguoiGui).HasMaxLength(150);
+        e.Property(x => x.NguoiXuLy).HasMaxLength(150);
+        e.Property(x => x.LyDo).HasMaxLength(500);
+        e.HasIndex(x => new { x.TenantId, x.TrangThai });
         e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
     }
 

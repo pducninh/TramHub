@@ -87,6 +87,8 @@ public class PosCheckoutViewModel
     public PosSeller Seller { get; set; } = null!;
     /// <summary>Quán của chủ khác — tài khoản phải là của chủ quán.</summary>
     public bool QuanChuKhac { get; set; }
+    /// <summary>Logo riêng của quầy / quán đang sửa (null = chưa có; quán chủ trạm khi đó dùng logo quầy — xem Checkout.LogoUrl).</summary>
+    public string? LogoRieng { get; set; }
     /// <summary>Tài khoản đang thực dùng (sau khi áp tài khoản chung / rửa xe).</summary>
     public PosCheckout Checkout { get; set; } = null!;
 }
@@ -122,13 +124,16 @@ public class BanHangController : Controller
     private readonly AuditWriter _audit;
     private readonly PosAccess _access;
 
-    public BanHangController(AppDbContext db, PosAccess access, PosService pos, OtpService otp, AuditWriter audit)
+    private readonly PosPhotos _photos;
+
+    public BanHangController(AppDbContext db, PosAccess access, PosService pos, OtpService otp, AuditWriter audit, PosPhotos photos)
     {
         _db = db;
         _access = access;
         _pos = pos;
         _otp = otp;
         _audit = audit;
+        _photos = photos;
     }
 
     private string NguoiThu => User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Nhân viên";
@@ -349,6 +354,7 @@ public class BanHangController : Controller
         {
             Seller = se,
             QuanChuKhac = !se.CuaChuTram,
+            LogoRieng = PosPhotoRules.LogoUrl(tid, cfg.LogoTep, thumb: false),
             Checkout = await PosCheckouts.ForAsync(_db, tid, tram, quan, ct),
             Form = new PosCheckoutForm
             {
@@ -396,6 +402,34 @@ public class BanHangController : Controller
         await _db.SaveChangesAsync(ct);
         TempData["Success"] = "Đã lưu cài đặt thu tiền & in.";
         return RedirectToAction(nameof(CaiDat), new { tram = f.Tram, quan = f.Quan });
+    }
+
+    /// <summary>Đổi / bỏ logo in đầu hóa đơn: quầy của trạm (logo chung mọi quầy — chỉ chủ đầu tư) hoặc quán (chủ đầu tư / quản lý quán).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(PosPhotoRules.MaxUploadBytes + 256 * 1024), RequestFormLimits(MultipartBodyLengthLimit = PosPhotoRules.MaxUploadBytes + 256 * 1024)]
+    public async Task<IActionResult> Logo(int tram, int? quan, IFormFile? logo, bool xoa, CancellationToken ct)
+    {
+        var se = await _access.FindAsync(tram, quan, ct);
+        if (se == null || !await CanConfigureAsync(quan, ct)) return Forbid();
+        var back = RedirectToAction(nameof(CaiDat), new { tram, quan });
+        if (logo is not { Length: > 0 } && !xoa)
+        {
+            TempData["Error"] = "Bạn chưa chọn logo.";
+            return back;
+        }
+        await using var stream = logo is { Length: > 0 } ? logo.OpenReadStream() : null;
+        var upload = stream == null ? null : new TramHub.Infrastructure.Shared.Media.PhotoUpload(stream, logo!.Length, logo.FileName);
+        _audit.Add(stream == null ? "Bỏ logo bán hàng" : "Đổi logo bán hàng", se.Ten);
+        ServiceResult<bool> r;
+        if (quan is int q) r = await _photos.SaveLogoAsync(await _db.PosShops.FirstAsync(s => s.Id == q, ct), upload, xoa, ct);
+        else
+        {
+            var setting = await PosService.SettingAsync(_db, _db.CurrentTenantId ?? 0, ct);
+            if (setting.Id == 0) _db.PosSettings.Add(setting);
+            r = await _photos.SaveLogoAsync(setting, upload, xoa, ct);
+        }
+        TempData[r.Ok ? "Success" : "Error"] = r.Ok ? (stream == null ? "Đã bỏ logo." : "Đã cập nhật logo.") : r.Error;
+        return back;
     }
 
     /// <summary>Quầy của trạm: chỉ chủ đầu tư. Quán: chủ đầu tư hoặc quản lý quán đó.</summary>

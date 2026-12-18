@@ -30,10 +30,12 @@
             <div class="card shadow-sm h-100 @(s.DangHoatDong ? "" : "opacity-75")">
                 <div class="card-body">
                     <div class="d-flex justify-content-between gap-2">
-                        <div>
-                            <div class="fw-semibold"><i class="bi @PosShopRules.KindIcon(s.Loai)"></i> @s.Ten</div>
+                        @PosMenuHtml.Logo(PosPhotoRules.LogoUrl(s.TenantId, s.LogoTep), s.Ten, PosShopRules.KindIcon(s.Loai), "thumb-48")
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold">@s.Ten</div>
                             <div class="small text-secondary">@s.Station?.TenTram · @PosShopRules.KindLabel(s.Loai)</div>
                         </div>
+                        @if (s.DangHoatDong) { <a class="btn btn-sm btn-outline-primary align-self-start text-nowrap" asp-controller="QuanCuaToi" asp-action="Index" asp-route-quan="@s.Id"><i class="bi bi-shop"></i> Trang quán</a> }
                         <a class="btn btn-sm btn-outline-secondary align-self-start" asp-action="Sua" asp-route-id="@s.Id" aria-label="Sửa quán"><i class="bi bi-pencil"></i></a>
                     </div>
                     <div class="d-flex flex-wrap gap-1 my-2">

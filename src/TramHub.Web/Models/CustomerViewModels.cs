@@ -100,7 +100,7 @@ public class KichHoatViewModel
     public string? SoDienThoaiChe { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
-    [DataType(DataType.Password), Display(Name = "Mật khẩu mới (ít nhất 6 ký tự, có chữ số)")]
+    [DataType(DataType.Password), Display(Name = "Mật khẩu mới (ít nhất 8 ký tự, có chữ số)")]
     public string MatKhau { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu.")]
@@ -141,4 +141,13 @@ public class MaKhachItem
     public string? QrDataUri { get; set; }
     /// <summary>Quà nhận tại quán: "Tên quán · Tên trạm".</summary>
     public string? NoiNhan { get; set; }
+}
+
+/// <summary>Trang khách tự xóa tài khoản.</summary>
+public class XoaTaiKhoanViewModel
+{
+    public string SoDienThoaiChe { get; set; } = string.Empty;
+    public int TongDiem { get; set; }
+    public int SoMaChuaDung { get; set; }
+    public string? Loi { get; set; }
 }

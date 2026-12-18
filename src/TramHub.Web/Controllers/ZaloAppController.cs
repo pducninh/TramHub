@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using TramHub.Core.CarWash;
 using TramHub.Core.Shared;
@@ -183,12 +184,16 @@ public class ZaloAppController : Controller
             }
             else if (customerId is int loggedCid)
             {
+                var conBatDuoc = DateTime.Now.Subtract(CarWashPaymentRules.HanBatMay);
                 // Nếu khách đang có lượt rửa dở hoặc chờ thanh toán tại chuỗi này thì hiện lại màn hình theo dõi ngay.
                 var runningCode = await db.CarWashSessions.AsNoTracking()
                     .Where(s => s.TenantId == tenant.Id && s.CustomerId == loggedCid &&
                                 (s.TrangThai == CarWashSessionStatus.DangRua ||
                                  s.TrangThai == CarWashSessionStatus.ChoThietBi ||
-                                 s.TrangThai == CarWashSessionStatus.ChoThanhToan))
+                                 s.TrangThai == CarWashSessionStatus.ChoThanhToan ||
+                                 // đã trả tiền nhưng máy chưa chạy — khớp CarWashPaymentRules.CoTheBatMay
+                                 (s.NhanTienLuc > conBatDuoc && s.BatDauLuc == null &&
+                                  (s.TrangThai == CarWashSessionStatus.QuaHan || s.TrangThai == CarWashSessionStatus.ThatBai))))
                     .OrderByDescending(s => s.Id)
                     .Select(s => s.MaLuot)
                     .FirstOrDefaultAsync(ct);
@@ -203,7 +208,7 @@ public class ZaloAppController : Controller
         return View(vm);
     }
 
-    [HttpPost("/s/{tenantSlug}/carwash/bat-dau"), ValidateAntiForgeryToken]
+    [HttpPost("/s/{tenantSlug}/carwash/bat-dau"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Public)]
     public async Task<IActionResult> CarWashStart(
         string tenantSlug,
         int bayId,
@@ -304,8 +309,38 @@ public class ZaloAppController : Controller
             conLaiGiay = status.ConLaiGiay,
             daKetThuc = status.DaKetThuc,
             lyDoLoi = status.LyDoLoi,
+            mayDangChay = (int)status.MayDangChay,
+            daNhanTien = status.DaNhanTien,
+            coTheBatMay = status.CoTheBatMay,
             soDu,
         });
+    }
+
+    /// <summary>Bật máy cho lượt đã nhận tiền chuyển khoản nhưng máy chưa chạy được (khoang bận, mất mạng).</summary>
+    [HttpPost("/s/{tenantSlug}/carwash/bat-may/{maLuot}"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> CarWashStartPaid(string tenantSlug, string maLuot, CancellationToken ct = default)
+    {
+        var customerId = await TryGetCustomerIdAsync();
+        await using var db = _dbf.Create();
+        var tenant = await FindTenantAsync(db, tenantSlug, ct);
+        if (tenant == null || !TenantModules.IsAvailable(tenant, SourceModule.CarWash)) return NotFound();
+
+        var res = await _carWash.StartPaidByCustomerAsync(tenant.Id, customerId, maLuot, ct);
+        if (!res.Ok) TempData["CarWashError"] = res.Error;
+        return RedirectToAction(nameof(CarWash), new { tenantSlug = tenant.Slug, luot = maLuot });
+    }
+
+    /// <summary>Chọn máy trên điện thoại trong lượt đang rửa (0 = tạm dừng).</summary>
+    [HttpPost("/s/{tenantSlug}/carwash/chon-may/{maLuot}"), ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.ChonMay)]
+    public async Task<IActionResult> CarWashSelect(string tenantSlug, string maLuot, int may, CancellationToken ct = default)
+    {
+        var customerId = await TryGetCustomerIdAsync();
+        await using var db = _dbf.Create();
+        var tenant = await FindTenantAsync(db, tenantSlug, ct);
+        if (tenant == null || !TenantModules.IsAvailable(tenant, SourceModule.CarWash)) return NotFound();
+
+        var (ok, error) = await _carWash.SelectMachineAsync(tenant.Id, customerId, maLuot, (CarWashMachines)may, ct);
+        return Json(new { ok, error });
     }
 
     private static async Task<Tenant?> FindTenantAsync(AppDbContext db, string tenantSlug, CancellationToken ct)

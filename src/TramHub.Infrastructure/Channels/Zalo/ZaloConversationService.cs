@@ -153,9 +153,12 @@ public sealed class ZaloConversationService
             await c.Db.SaveChangesAsync(c.Ct);
             state = null;
         }
+        var laChuTram = c.F.UserId != null
+            && ZaloMenu.Choice(text, laChuTram: true) == ZaloCommandKind.BaoCao
+            && await ZaloReports.OwnerTenantIdAsync(c.Db, c.F.UserId, c.Oa.TenantId, c.Ct) != null;
         // Số menu 1–6. Khi đang chờ xác nhận phiếu, "1" vẫn là XÁC NHẬN (không phải mục 1 của menu).
         if (!(state == ZaloStates.ChoXacNhanPhieu && cmd.Kind == ZaloCommandKind.XacNhan)
-            && ZaloMenu.Choice(text, c.F.UserId != null) is { } chon)
+            && ZaloMenu.Choice(text, laChuTram) is { } chon)
             cmd = new ZaloCommand(chon);
         switch (cmd.Kind)
         {
@@ -205,7 +208,7 @@ public sealed class ZaloConversationService
                 await VehicleAsync(c, cmd.Value);
                 return;
             case ZaloCommandKind.BaoCao when c.F.UserId != null:
-                await ReportAsync(c);
+                await ReportAsync(c, cmd.Value);
                 return;
             case ZaloCommandKind.CachTichDiem:
                 var guidePath = "/huong-dan";
@@ -247,7 +250,8 @@ public sealed class ZaloConversationService
             thongTinTichDiem = "Điểm tùy theo giờ sạc và cấu hình của từng trạm; số điểm chính thức được xác nhận sau khi đối soát phiên.";
         }
 
-        var help = ZaloText.Help(c.Oa.Ten, c.F.UserId != null, c.F.CustomerId != null, TenGoi(c.F.TenHienThi), thongTinTichDiem);
+        var laChuTram = await ZaloReports.OwnerTenantIdAsync(c.Db, c.F.UserId, c.Oa.TenantId, c.Ct) != null;
+        var help = ZaloText.Help(c.Oa.Ten, laChuTram, c.F.CustomerId != null, TenGoi(c.F.TenHienThi), thongTinTichDiem);
         await ReplyAsync(c, nhacTruoc == null ? help : nhacTruoc + "\n\n" + help);
     }
 
@@ -569,11 +573,13 @@ public sealed class ZaloConversationService
             AiProvider = draft.AiProvider,
             AiModel = draft.AiModel,
         }, c.Ct);
+        var thuongZalo = "";
         // Số mới hoàn toàn: ví vừa tạo bằng chính phiếu này, chưa có gì của người khác → liên kết luôn.
         if (result.KhachMoi && result.Customer != null && c.F.CustomerId == null)
         {
             await ZaloLinkService.LinkCustomerAsync(c.Db, c.F, result.Customer.Id, c.Ct);
             await c.Db.SaveChangesAsync(c.Ct);
+            thuongZalo = await LinkBonusLineAsync(c, result.Customer.Id);
         }
         // SĐT khách tự gõ chưa xác minh → che tên và không báo số dư ví (có thể là số của người khác).
         var daXacMinh = result.Customer != null && c.F.CustomerId == result.Customer.Id;
@@ -583,6 +589,7 @@ public sealed class ZaloConversationService
         if (result.Decision.BiTuChoi && c.Oa.TenantId != null
             && result.Decision.LyDoTuChoi.Any(x => x.Contains("trạm", StringComparison.OrdinalIgnoreCase)))
             text += $"\n(Kênh Zalo này chỉ nhận phiếu tại các trạm của {c.Oa.Ten}.)";
+        text += thuongZalo;
         await ReplyAsync(c, text);
     }
 
@@ -884,7 +891,7 @@ public sealed class ZaloConversationService
                 await c.Db.SaveChangesAsync(c.Ct);
                 await ReplyAsync(c, "Đã thôi kích hoạt ví. Khi nào cần, nhắn KICH HOAT.");
                 return true;
-            case ZaloCommandKind.Khac when ZaloMenu.Choice(text, laQuanTri: true) == null:
+            case ZaloCommandKind.Khac when ZaloMenu.Choice(text, laChuTram: true) == null:
                 if (LoadProof(c.F)?.Phone == null) await ReplyAsync(c, ZaloText.ProofAskPhone);
                 else await ReplyAsync(c, "🔐 Đang chờ ảnh phiên sạc cũ để kích hoạt ví. Gửi ảnh vào đây, hoặc nhắn 0 để thôi.");
                 return true;
@@ -979,7 +986,7 @@ public sealed class ZaloConversationService
         await ZaloLinkService.LinkCustomerAsync(c.Db, c.F, plan.CustomerId, c.Ct);
         await c.Db.SaveChangesAsync(c.Ct);
         _log.LogInformation("Khách {CustomerId} tự liên kết Zalo bằng phiên sạc cũ", plan.CustomerId);
-        await ReplyAsync(c, "🎉 Đã xác minh! Zalo này xem điểm (nhắn 1) và đổi quà (nhắn 2) được rồi.\nBước cuối: dùng mã dưới đây để đặt mật khẩu ví.");
+        await ReplyAsync(c, "🎉 Đã xác minh! Zalo này xem điểm (nhắn 1) và đổi quà (nhắn 2) được rồi." + await LinkBonusLineAsync(c, plan.CustomerId) + "\nBước cuối: dùng mã dưới đây để đặt mật khẩu ví.");
         await OtpAsync(c);
     }
 
@@ -1032,7 +1039,7 @@ public sealed class ZaloConversationService
             await ZaloLinkService.LinkCustomerAsync(c.Db, c.F, cid, c.Ct);
             await c.Db.SaveChangesAsync(c.Ct);
             var phone = await c.Db.Customers.Where(x => x.Id == cid).Select(x => x.SoDienThoai).FirstAsync(c.Ct);
-            await ReplyAsync(c, $"🔗 Đã liên kết Zalo với tài khoản {Masking.Phone(phone)}. Gửi ảnh phiếu sạc để tích điểm, nhắn \"diem\" để xem điểm.");
+            await ReplyAsync(c, $"🔗 Đã liên kết Zalo với tài khoản {Masking.Phone(phone)}. Gửi ảnh phiếu sạc để tích điểm, nhắn \"diem\" để xem điểm." + await LinkBonusLineAsync(c, cid));
         }
         else if (link.UserId != null)
         {
@@ -1049,25 +1056,43 @@ public sealed class ZaloConversationService
         }
     }
 
-    private async Task ReportAsync(Ctx c)
+    private async Task ReportAsync(Ctx c, string? arg = null)
     {
-        var user = await c.Db.Users.Where(u => u.Id == c.F.UserId && u.DangHoatDong).Select(u => new { u.Id, u.TenantId }).FirstOrDefaultAsync(c.Ct);
-        if (user?.TenantId is not int tid)
-        {
-            await HelpAsync(c);
-            return;
-        }
-        var owners = await ZaloReports.OwnerUserIdsAsync(c.Db, tid, c.Ct);
-        if (!owners.Contains(user.Id))
+        var tenantId = await ZaloReports.OwnerTenantIdAsync(c.Db, c.F.UserId, c.Oa.TenantId, c.Ct);
+        if (tenantId is not int tid)
         {
             await ReplyAsync(c, "Báo cáo ngày chỉ dành cho tài khoản chủ đầu tư.");
             return;
         }
-        var report = await ZaloReports.BuildAsync(c.Db, tid, DateTime.Today, c.Ct);
+        var day = ZaloCommandParser.ParseReportDay(arg, DateTime.Today);
+        if (day == null)
+        {
+            await ReplyAsync(c, "Ngày báo cáo không hợp lệ. Nhắn \"bc\", \"bc hôm qua\" hoặc \"bc 14/12\".");
+            return;
+        }
+        var report = await ZaloReports.BuildAsync(c.Db, tid, day.Value, c.Ct);
         await ReplyAsync(c, ZaloText.Report(report));
     }
 
     // ---------------------------------------------------------------- tiện ích
+
+    /// <summary>
+    /// Thưởng chào mừng khi Zalo vừa liên kết ví (gọi SAU khi đã lưu liên kết). Trả dòng báo cho khách ("" nếu không thưởng —
+    /// khách chưa có điểm thật thì việc hằng ngày "zalo-thuong-lien-ket" xét lại). Lỗi không chặn trả lời.
+    /// </summary>
+    private async Task<string> LinkBonusLineAsync(Ctx c, int customerId)
+    {
+        try
+        {
+            var g = await WelcomeBonus.GrantAsync(c.Db, customerId, WelcomeBonusKind.LienKetZalo, DateTime.Now, c.Ct);
+            return g == null ? "" : $"\n🎁 Tặng bạn {g.SoDiem} điểm vì đã liên kết Zalo với ví {g.TenChuDauTu}.";
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không cộng được thưởng liên kết Zalo cho khách {CustomerId}", customerId);
+            return "";
+        }
+    }
 
     private Task ReplyAsync(Ctx c, string text) => _sender.ReplyAsync(c.Db, c.Oa, c.F, text, ZaloKinds.TraLoi, c.Ct);
 

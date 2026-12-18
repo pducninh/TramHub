@@ -33,6 +33,7 @@
         table { width: 100%; border-collapse: collapse; }
         td { vertical-align: top; padding: .3mm 0; }
         td.n { text-align: right; white-space: nowrap; padding-left: 1mm; }
+        .receipt-logo { display: block; margin: 0 auto 1mm; max-width: 60%; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.2); }
         .qr { display: block; margin: 1mm auto; width: @(kho == 58 ? "30mm" : "38mm"); height: auto; image-rendering: pixelated; }
         .tools { display: flex; gap: 8px; justify-content: center; padding: 12px; font-family: system-ui, sans-serif; }
         .tools a, .tools button { font-size: 16px; padding: 12px 18px; border-radius: 8px; border: 1px solid #198754; background: #198754; color: #fff; text-decoration: none; cursor: pointer; min-height: 44px; }
@@ -48,6 +49,7 @@
     </div>
 
     <div class="r">
+        @if (c.LogoUrl != null && !Model.Bep) { <img class="receipt-logo" src="@c.LogoUrl" alt="" /> }
         <div class="c b big">@c.TenNoiBan</div>
         @if (c.TenNoiBan != Model.TenTram && Model.TenTram != "") { <div class="c muted">@Model.TenTram</div> }
         <hr />

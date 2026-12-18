@@ -51,6 +51,11 @@ public static class RateLimits
     public const string Public = "public";
     /// <summary>API thiết bị rửa xe IoT (ESP32 poll/ack/done).</summary>
     public const string Iot = "iot";
+    public const string ChonMay = "chon-may-rua-xe";
+    /// <summary>SePay báo tiền rửa xe (mọi chủ trạm chung vài IP của SePay → chia theo từng chủ trạm).</summary>
+    public const string TienVe = "tien-ve";
+    /// <summary>Khách đặt món tại xe (mức riêng, rộng hơn đăng nhập vì khách 4G hay chung IP).</summary>
+    public const string GoiMon = "goi-mon";
 }
 
 /// <summary>Bản nháp phiếu giữa bước "gửi ảnh" và bước "xác nhận" — mã hóa, hạn 30 phút, không lưu CSDL.</summary>

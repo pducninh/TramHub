@@ -19,6 +19,8 @@ internal sealed class PosModel :
         e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
         e.Property(x => x.Nhom).HasMaxLength(50);
         e.Property(x => x.Gia).HasPrecision(14, 0);
+        e.Property(x => x.AnhTep).HasMaxLength(32).IsUnicode(false);
+        e.Property(x => x.MoTa).HasMaxLength(PosPhotoRules.MaxMoTa);
         e.HasIndex(x => new { x.TenantId, x.DangBan, x.ThuTu });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
@@ -63,6 +65,7 @@ internal sealed class PosModel :
         e.Property(x => x.BankAccountNo).HasMaxLength(32).IsUnicode(false);
         e.Property(x => x.BankAccountName).HasMaxLength(100);
         e.Property(x => x.ChanHoaDon).HasMaxLength(200);
+        e.Property(x => x.LogoTep).HasMaxLength(32).IsUnicode(false);
         e.Property(x => x.KhoGiayMm).HasDefaultValue(80);
     }
 
@@ -70,6 +73,8 @@ internal sealed class PosModel :
     {
         e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
         e.Property(x => x.ChuQuan).HasMaxLength(150);
+        e.Property(x => x.MoTa).HasMaxLength(PosPhotoRules.MaxMoTa);
+        e.Property(x => x.GioMoCua).HasMaxLength(PosPhotoRules.MaxGioMoCua);
         e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false);
         e.HasIndex(x => new { x.TenantId, x.StationId });
         Checkout(e);

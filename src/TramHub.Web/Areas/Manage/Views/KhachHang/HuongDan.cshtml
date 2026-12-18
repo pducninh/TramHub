@@ -1,0 +1,147 @@
+@model ActivationGuideViewModel
+@inject SiteOptions Site
+@{
+    Layout = null;
+    var coZalo = Model.QrZalo != null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hướng dẫn mở ví điểm – @Model.TenNoiDan</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <partial name="_BrandStyle" model="Model.MauThuongHieu" />
+    <style>
+        @@page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); color: var(--th-ink); background: var(--th-paper); line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+        .tools { max-width: 210mm; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+        .tools-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .tools a.btn, .tools button, .tools select { font: inherit; font-size: 16px; min-height: 44px; padding: 8px 18px; border-radius: var(--th-radius-sm); border: 1px solid var(--th-green); background: var(--th-surface); color: var(--th-green); text-decoration: none; display: inline-flex; align-items: center; max-width: 100%; }
+        .tools button { background: var(--th-green); color: var(--th-surface); font-weight: 600; cursor: pointer; }
+        .tools select { border-color: var(--th-line); color: var(--th-ink); }
+        .tools p { margin: 0; color: var(--th-muted); }
+        .tools p a { color: var(--th-green); }
+
+        .sheet { background: var(--th-surface); max-width: 210mm; margin: 0 auto 24px; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+        .place { font-weight: 600; color: var(--th-green); }
+        h1 { font-size: 32px; line-height: 1.15; font-weight: 800; margin: 4px 0 8px; text-wrap: balance; }
+        .lead { margin: 0; font-size: 17px; }
+        .way { border: 2px solid var(--th-line); border-radius: var(--th-radius-lg); padding: 18px; display: grid; gap: 16px; }
+        .way.main { border-color: var(--th-green); }
+        h2 { font-size: 22px; line-height: 1.25; font-weight: 700; margin: 0 0 4px; }
+        .sub { margin: 0 0 12px; color: var(--th-muted); }
+        ol { margin: 0; padding-left: 1.4em; font-size: 17px; }
+        li { margin-bottom: 8px; padding-left: 4px; }
+        li::marker { font-weight: 800; color: var(--th-green); }
+        .qr { text-align: center; }
+        .qr img { width: 180px; height: 180px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+        .qr div { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+        .note { background: var(--th-green-soft); border-radius: var(--th-radius); padding: 14px 18px; }
+        .note p { margin: 0; }
+        .note p + p { margin-top: 6px; }
+        footer { color: var(--th-muted); font-size: 14px; }
+
+        @@media (min-width: 640px) {
+            .way { grid-template-columns: 1fr 200px; align-items: center; }
+        }
+        @@media print {
+            .tools { display: none; }
+            body { background: none; }
+            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 14mm; gap: 7mm; overflow: hidden; }
+            h1 { font-size: 34pt; }
+            .place { font-size: 15pt; }
+            .lead { font-size: 15pt; }
+            .way { grid-template-columns: 1fr 48mm; align-items: center; padding: 6mm; gap: 6mm; break-inside: avoid; }
+            h2 { font-size: 18pt; }
+            .sub { font-size: 12pt; margin-bottom: 3mm; }
+            ol { font-size: 14pt; }
+            li { margin-bottom: 2mm; }
+            .qr img { width: 46mm; height: 46mm; }
+            .qr div { font-size: 10pt; }
+            .note { font-size: 12.5pt; }
+            footer { margin-top: auto; font-size: 11pt; }
+            .solo ol { font-size: 17pt; }
+            .solo li { margin-bottom: 5mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <div class="tools-row">
+            <button type="button" onclick="window.print()">In tờ hướng dẫn (A4)</button>
+            <a class="btn" href="@Model.LinkDayDu" target="_blank">Bản đầy đủ cho khách (2 trang)</a>
+            <a class="btn" asp-action="Index">Về trang Khách hàng</a>
+        </div>
+        @if (Model.Trams.Count > 1)
+        {
+            <form method="get" class="tools-row">
+                <label for="tram">Tên in trên tờ giấy</label>
+                <select id="tram" name="tram" onchange="this.form.submit()">
+                    <option value="">Tên chung của chủ trạm</option>
+                    @foreach (var s in Model.Trams)
+                    {
+                        <option value="@s.Id" selected="@(s.Id == Model.TramId)">@s.TenTram</option>
+                    }
+                </select>
+            </form>
+        }
+        <p>Muốn lưu thành tệp PDF để gửi khách: bấm In rồi chọn "Lưu dưới dạng PDF".</p>
+        @if (!coZalo)
+        {
+            <p>Zalo OA chưa kết nối nên tờ này chỉ có cách làm tại quầy. Kết nối xong, mở lại trang này sẽ có thêm cách tự làm qua Zalo.</p>
+        }
+    </div>
+
+    <main class="sheet @(coZalo ? "" : "solo")">
+        <header>
+            <div class="place">@Model.TenNoiDan</div>
+            <h1>Mở ví điểm để đổi quà</h1>
+            <p class="lead">Sạc xe tại trạm là có điểm. Mở ví một lần để xem điểm và đổi quà@(coZalo ? ", chọn một trong hai cách:" : ":")</p>
+        </header>
+
+        @if (coZalo)
+        {
+            <section class="way main">
+                <div>
+                    <h2>Cách 1: Dùng ngay trên Zalo</h2>
+                    <p class="sub">Không cần mật khẩu</p>
+                    <ol>
+                        <li>Mở Zalo, quét mã trong khung này và bấm <strong>Quan tâm</strong>.</li>
+                        <li>Lần đầu tích điểm: gửi ảnh phiếu sạc rồi nhắn số điện thoại. Đã có điểm: nhắn <strong>KICH HOAT</strong> và làm theo hướng dẫn.</li>
+                        <li>Nhắn số <strong>1</strong> để xem điểm, số <strong>2</strong> để đổi quà.</li>
+                    </ol>
+                </div>
+                <div class="qr"><img src="@Model.QrZalo" alt="Mã QR Zalo OA @Model.TenOa" /><div>Zalo: @Model.TenOa</div></div>
+            </section>
+        }
+
+        <section class="way @(coZalo ? "" : "main")">
+            <div>
+                <h2>@(coZalo ? "Cách 2: Nhờ nhân viên tại trạm" : "Nhờ nhân viên tại trạm")</h2>
+                <p class="sub">Để dùng ví điểm trên trang web</p>
+                <ol>
+                    <li>Đọc cho nhân viên số điện thoại bạn dùng để tích điểm.</li>
+                    <li>Quét mã trên máy của nhân viên bằng camera điện thoại, trong vòng 10 phút.</li>
+                    <li>Tự đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                    <li>Những lần sau, quét mã trong khung này để đăng nhập.</li>
+                </ol>
+            </div>
+            <div class="qr"><img src="@Model.QrDangNhap" alt="Mã QR trang đăng nhập ví điểm" /><div>@Model.LinkDangNhap</div></div>
+        </section>
+
+        <section class="note">
+            <p><strong>Chưa mở ví?</strong> Bạn vẫn được tích điểm bình thường bằng số điện thoại.</p>
+            <p><strong>Giữ an toàn:</strong> không đưa mật khẩu ví cho bất kỳ ai, kể cả nhân viên trạm.</p>
+        </section>
+
+        <footer>
+            @if (!string.IsNullOrWhiteSpace(Model.SoDienThoai)) { <span>Cần hỗ trợ, gọi <strong>@Model.SoDienThoai</strong>. </span> }
+            @if (!string.IsNullOrWhiteSpace(Model.DiaChi)) { <span>@Model.DiaChi. </span> }
+            <span>@Site.Ten – @Site.Host</span>
+        </footer>
+    </main>
+</body>
+</html>

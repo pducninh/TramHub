@@ -46,6 +46,7 @@ else
                     <tr class="@(p.DangMo ? "" : "text-secondary")">
                         <td class="fw-semibold">
                             @p.TenGoi
+                            <div class="small text-ev fw-normal">@CarWashMachineRules.Labels(p.ThietBi)</div>
                             @if (!string.IsNullOrEmpty(p.MoTa))
                             {
                                 <div class="small text-secondary fw-normal">@p.MoTa</div>
@@ -108,7 +109,12 @@ else
     </div>
 }
 
-<div class="card shadow-sm">
+@if (isOwner)
+{
+    <a class="btn btn-outline-success btn-lg w-100 mb-3" asp-controller="TienRuaXe" asp-action="Index"><i class="bi bi-lightning-charge"></i> Tự nhận tiền chuyển khoản qua SePay</a>
+}
+
+<div class="card shadow-sm" id="vietqr">
     <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
         <span><i class="bi bi-qr-code text-ev"></i> Cấu hình VietQR, Quy đổi điểm &amp; Đơn giá điện rửa xe</span>
         @if (!string.IsNullOrWhiteSpace(Model.Setting.BankBin) && !string.IsNullOrWhiteSpace(Model.Setting.BankAccountNo))

@@ -101,6 +101,25 @@ public class CustomerDetailViewModel
     public bool ChanCapMatKhau { get; set; }
 }
 
+/// <summary>Tờ hướng dẫn khách mở ví điểm, in dán tại trạm (/Manage/KhachHang/HuongDan).</summary>
+public sealed class ActivationGuideViewModel
+{
+    public string TenNoiDan { get; init; } = string.Empty;
+    public string? DiaChi { get; init; }
+    public string? SoDienThoai { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<Station> Trams { get; init; } = [];
+    public int? TramId { get; init; }
+
+    /// <summary>null = Zalo OA chưa kết nối → tờ in chỉ có cách làm tại quầy.</summary>
+    public string? TenOa { get; init; }
+    public string? QrZalo { get; init; }
+    public string QrDangNhap { get; init; } = string.Empty;
+    public string LinkDangNhap { get; init; } = string.Empty;
+    /// <summary>Bản hướng dẫn đầy đủ 2 trang (công khai).</summary>
+    public string LinkDayDu { get; init; } = "/huong-dan/in";
+}
+
 public class RewardFormViewModel
 {
     public int? Id { get; set; }

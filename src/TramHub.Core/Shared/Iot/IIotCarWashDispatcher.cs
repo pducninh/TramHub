@@ -26,19 +26,31 @@ public enum IotPollCommandKind
     Stop = 2,
 }
 
-/// <summary>Phản hồi khi ESP32 hỏi lệnh định kỳ (HTTP Polling).</summary>
+/// <summary>
+/// Phản hồi khi ESP32 hỏi lệnh định kỳ (HTTP Polling). <c>Outputs</c>: các máy được phép chạy (mỗi bit một máy);
+/// <c>ChonBangNut</c>: khách bấm nút tại khoang để chọn máy, false = chạy ngay.
+/// </summary>
 public sealed record IotPollResponse(
     IotPollCommandKind Kind,
     string? SessionCode = null,
     int? DurationSec = null,
     int? ExpiresInSec = null,
-    int PollMs = 2000)
+    int PollMs = 2000,
+    int Outputs = 1,
+    bool ChonBangNut = false,
+    int? SelectOutput = null,
+    int SelectSeq = 0)
 {
     public static IotPollResponse Idle(int pollMs = 2000) =>
         new(IotPollCommandKind.Idle, PollMs: pollMs);
 
-    public static IotPollResponse Start(string sessionCode, int durationSec, int expiresInSec, int pollMs = 2000) =>
-        new(IotPollCommandKind.Start, sessionCode, durationSec, expiresInSec, pollMs);
+    /// <summary>Đang rửa và khách vừa chọn máy trên điện thoại (0 = tạm dừng).</summary>
+    public static IotPollResponse Select(string sessionCode, int output, int seq, int pollMs) =>
+        new(IotPollCommandKind.Idle, sessionCode, PollMs: pollMs, SelectOutput: output, SelectSeq: seq);
+
+    public static IotPollResponse Start(string sessionCode, int durationSec, int expiresInSec, int pollMs = 2000,
+        int outputs = 1, bool chonBangNut = false) =>
+        new(IotPollCommandKind.Start, sessionCode, durationSec, expiresInSec, pollMs, outputs, chonBangNut);
 
     public static IotPollResponse Stop(string sessionCode, int pollMs = 2000) =>
         new(IotPollCommandKind.Stop, sessionCode, PollMs: pollMs);

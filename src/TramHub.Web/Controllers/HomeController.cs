@@ -44,8 +44,10 @@ public class HomeController : Controller
     {
         if (User.IsInRole(Roles.SuperAdmin))
             return RedirectToAction("Index", "TongQuan", new { area = "Platform" });
+        // Nhân viên quán: chủ quán (quản lý quán) vào Trang quán; nhân viên thường vào thẳng màn hình bán hàng
+        // (Trang quán tự chuyển về bán hàng nếu người này không quản lý quán nào).
         if (User.IsInRole(Roles.NhanVienQuan) && !User.IsInRole(Roles.NhanVien) && !User.IsInRole(Roles.ChuDauTu))
-            return RedirectToAction("Index", "BanHang", new { area = "Manage" });
+            return RedirectToAction("Index", "QuanCuaToi", new { area = "Manage" });
         if (User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien))
             return RedirectToAction("Index", "Home", new { area = "Manage" });
         return Redirect("~/");

@@ -64,11 +64,15 @@ public class KhoangRuaXeController : Controller
 
         // Yêu cầu thanh toán Tiền / VietQR / Hỗn hợp đang chờ nhân viên đối chiếu duyệt bật máy.
         var unpaidCutoff = now.Subtract(CarWashService.UnpaidRequestTimeout);
+        var paidCutoff = now.Subtract(CarWashPaymentRules.HanBatMay);
         var pendingQuery = _db.CarWashSessions.AsNoTracking()
             .Include(s => s.Bay)
             .Include(s => s.Station)
             .Include(s => s.Customer)
-            .Where(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.TaoLuc > unpaidCutoff);
+            .Where(s => (s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.NhanTienLuc == null && s.TaoLuc > unpaidCutoff)
+                // Đã nhận tiền qua SePay nhưng máy chưa chạy (khoang bận, mất mạng) — khớp CarWashPaymentRules.CoTheBatMay.
+                || (s.NhanTienLuc > paidCutoff && s.BatDauLuc == null && (s.TrangThai == CarWashSessionStatus.ChoThanhToan
+                    || s.TrangThai == CarWashSessionStatus.QuaHan || s.TrangThai == CarWashSessionStatus.ThatBai)));
         if (allowed != null) pendingQuery = pendingQuery.Where(s => allowed.Contains(s.StationId));
         var pendingPayments = await pendingQuery.OrderByDescending(s => s.Id).Take(30).ToListAsync(ct);
 
@@ -129,6 +133,7 @@ public class KhoangRuaXeController : Controller
         {
             Stations = stations,
             StationId = stations.FirstOrDefault()?.Id ?? 0,
+            ThietBi = [CarWashMachines.MayRua],
         });
     }
 
@@ -146,6 +151,10 @@ public class KhoangRuaXeController : Controller
         if (code != null && await _db.CarWashBays.IgnoreQueryFilters().AnyAsync(b => b.MaThietBi == code, ct))
             ModelState.AddModelError(nameof(vm.MaThietBi), $"Mã thiết bị \"{code}\" đã được sử dụng. Vui lòng chọn mã khác.");
 
+        var thietBi = CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon | CarWashMachines.DenKhoang);
+        if ((thietBi & CarWashMachineRules.KhachChon) == 0)
+            ModelState.AddModelError(nameof(vm.ThietBi), "Chọn ít nhất một máy cho khách dùng.");
+
         if (!ModelState.IsValid) return View("Form", vm);
 
         var secret = CarWashRules.GenerateDeviceSecret();
@@ -155,6 +164,7 @@ public class KhoangRuaXeController : Controller
             MaThietBi = code!,
             TenKhoang = vm.TenKhoang.Trim(),
             MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim(),
+            ThietBi = thietBi,
             DeviceSecretHash = CarWashRules.HashDeviceSecret(secret),
             DangHoatDong = vm.DangHoatDong,
             NgayTao = DateTime.Now,
@@ -183,6 +193,7 @@ public class KhoangRuaXeController : Controller
             MaThietBi = bay.MaThietBi,
             TenKhoang = bay.TenKhoang,
             MoTa = bay.MoTa,
+            ThietBi = CarWashMachineRules.Split(bay.ThietBi).ToList(),
             DangHoatDong = bay.DangHoatDong,
             Stations = await _scope.StationsAsync(),
         });
@@ -203,14 +214,19 @@ public class KhoangRuaXeController : Controller
         if (code != null && await _db.CarWashBays.IgnoreQueryFilters().AnyAsync(b => b.Id != id && b.MaThietBi == code, ct))
             ModelState.AddModelError(nameof(vm.MaThietBi), $"Mã thiết bị \"{code}\" đã được sử dụng.");
 
+        var thietBi = CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon | CarWashMachines.DenKhoang);
+        if ((thietBi & CarWashMachineRules.KhachChon) == 0)
+            ModelState.AddModelError(nameof(vm.ThietBi), "Chọn ít nhất một máy cho khách dùng.");
+
         if (!ModelState.IsValid) return View("Form", vm);
 
         bay.StationId = vm.StationId;
         bay.MaThietBi = code!;
         bay.TenKhoang = vm.TenKhoang.Trim();
         bay.MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim();
+        bay.ThietBi = thietBi;
         bay.DangHoatDong = vm.DangHoatDong;
-        _audit.Add("Cập nhật khoang rửa xe IoT", $"{bay.TenKhoang} ({bay.MaThietBi})");
+        _audit.Add("Cập nhật khoang rửa xe IoT", $"{bay.TenKhoang} ({bay.MaThietBi}) · {CarWashMachineRules.Labels(bay.ThietBi)}");
         await _db.SaveChangesAsync(ct);
 
         TempData["Success"] = $"Đã lưu khoang {bay.TenKhoang}.";

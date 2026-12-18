@@ -20,6 +20,7 @@ public static class BillingViews
             if (payload != null) qr = QrImage.DataUri(payload, 6);
         }
         var payments = await db.Payments.AsNoTracking().Where(p => p.InvoiceId == inv.Id).OrderBy(p => p.Id).ToListAsync(ct);
+        var proofs = await db.PaymentProofs.AsNoTracking().Where(p => p.InvoiceId == inv.Id).OrderByDescending(p => p.Id).ToListAsync(ct);
         var ten = await db.Tenants.AsNoTracking().Where(t => t.Id == inv.TenantId).Select(t => t.Ten).FirstOrDefaultAsync(ct) ?? "";
         return new HoaDonViewModel
         {
@@ -31,6 +32,7 @@ public static class BillingViews
             TenNganHang = VietBanks.FindByBin(settings.NganHangBin)?.ShortName,
             Payments = payments,
             LaQuanTri = laQuanTri,
+            Proofs = proofs,
         };
     }
 }

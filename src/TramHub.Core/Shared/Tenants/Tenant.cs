@@ -12,6 +12,8 @@ public class Tenant
     public string? Slug { get; set; }
     /// <summary>Link Zalo OA công khai của chủ đầu tư (VD https://zalo.me/...), dùng để tạo QR và cho khách tương tác.</summary>
     public string? ZaloOaUrl { get; set; }
+    /// <summary>Màu thương hiệu "#rrggbb" trên trang khách của chủ đầu tư (/s/{slug}, /goi-mon); null = màu nền tảng. Chuẩn hóa CHỈ qua BrandColor.Readable.</summary>
+    public string? MauThuongHieu { get; set; }
     public string? NguoiLienHe { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Email { get; set; }
@@ -32,6 +34,8 @@ public class Tenant
     /// <summary>Ngày CUỐI CÙNG còn dùng được (trọn ngày). Null = không giới hạn thời gian.</summary>
     public DateTime? HetHan { get; set; }
     public bool LaDungThu { get; set; }
+    /// <summary>Mở tạm đến hết ngày này (đã gửi ảnh chuyển khoản khớp hóa đơn, chờ đối soát). Không đổi HetHan.</summary>
+    public DateTime? TamKichHoatDen { get; set; }
     /// <summary>Đã dùng quyền gia hạn dùng thử (tối đa 1 lần).</summary>
     public bool DaGiaHanDungThu { get; set; }
     /// <summary>Số trạm đã trả phí ở kỳ gần nhất.</summary>
@@ -54,6 +58,12 @@ public class Tenant
 
     /// <summary>Khách giới thiệu khách: số điểm thưởng CHO MỖI BÊN khi bạn được giới thiệu sạc lần đầu ở chủ đầu tư này (null/0 = tắt).</summary>
     public int? ThuongGioiThieuDiem { get; set; }
+
+    /// <summary>Thưởng chào mừng khi khách mới đặt mật khẩu ví (null/0 = tắt). Xem <see cref="WelcomeBonusRules"/>.</summary>
+    public int? ThuongKichHoatDiem { get; set; }
+
+    /// <summary>Thưởng chào mừng khi khách mới liên kết Zalo OA với ví (null/0 = tắt).</summary>
+    public int? ThuongLienKetZaloDiem { get; set; }
 
     /// <summary>Đại lý mang chủ đầu tư về (hưởng hoa hồng theo <see cref="Billing.Agent.SoThangHuong"/> tính từ <see cref="DaiLyGanLuc"/>).</summary>
     public int? DaiLyId { get; set; }

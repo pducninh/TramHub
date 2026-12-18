@@ -32,6 +32,9 @@ public class CarWashBay : ITenantOwned
     /// <summary>Băm SHA-256 của khóa bí mật thiết bị (không bao giờ lưu khóa gốc).</summary>
     public string DeviceSecretHash { get; set; } = string.Empty;
 
+    /// <summary>Các máy đang lắp trong khoang (xem <see cref="CarWashMachineRules"/>).</summary>
+    public CarWashMachines ThietBi { get; set; } = CarWashMachines.MayRua;
+
     public bool DangHoatDong { get; set; } = true;
 
     /// <summary>Thời điểm nhận heartbeat (poll) gần nhất từ ESP32.</summary>

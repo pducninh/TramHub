@@ -93,6 +93,7 @@ public class GoiRuaXeController : Controller
         return View("Form", new CarWashPackageFormViewModel
         {
             Stations = await _scope.StationsAsync(),
+            ThietBi = [CarWashMachines.MayRua],
             GiaTien = 30000,
             SoDiem = 30,
             DienDuKienKwh = 0.35m,
@@ -134,6 +135,7 @@ public class GoiRuaXeController : Controller
             StationId = pkg.StationId,
             TenGoi = pkg.TenGoi,
             MoTa = pkg.MoTa,
+            ThietBi = CarWashMachineRules.Split(pkg.ThietBi).ToList(),
             ThoiLuongGiay = pkg.ThoiLuongGiay,
             GiaTien = pkg.GiaTien,
             SoDiem = pkg.SoDiem,
@@ -181,6 +183,8 @@ public class GoiRuaXeController : Controller
 
     private void ValidatePricing(CarWashPackageFormViewModel vm)
     {
+        if (CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon) == 0)
+            ModelState.AddModelError(nameof(vm.ThietBi), "Chọn ít nhất một máy cho gói này.");
         if (vm.GiaTien is not > 0 && vm.SoDiem is not > 0)
             ModelState.AddModelError(nameof(vm.GiaTien), "Vui lòng nhập ít nhất Giá tiền (VNĐ) hoặc Số điểm cho gói rửa.");
     }
@@ -190,6 +194,7 @@ public class GoiRuaXeController : Controller
         pkg.StationId = vm.StationId;
         pkg.TenGoi = vm.TenGoi.Trim();
         pkg.MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim();
+        pkg.ThietBi = CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon);
         pkg.ThoiLuongGiay = vm.ThoiLuongGiay;
         pkg.GiaTien = vm.GiaTien is > 0 ? Math.Round(vm.GiaTien.Value, 0) : null;
         pkg.SoDiem = vm.SoDiem is > 0 ? vm.SoDiem : null;
@@ -204,6 +209,6 @@ public class GoiRuaXeController : Controller
         var parts = new List<string>();
         if (pkg.GiaTien is > 0) parts.Add(CarWashRules.FormatMoney(pkg.GiaTien.Value));
         if (pkg.SoDiem is > 0) parts.Add($"{pkg.SoDiem.Value:N0} điểm");
-        return $"{pkg.TenGoi} – {string.Join(" / ", parts)} ({pkg.ThoiLuongGiay}s)";
+        return $"{pkg.TenGoi} – {string.Join(" / ", parts)} ({pkg.ThoiLuongGiay}s) · {CarWashMachineRules.Labels(pkg.ThietBi)}";
     }
 }

@@ -33,6 +33,7 @@ internal sealed class SharedModel :
         e.Property(x => x.Slug).HasMaxLength(80).IsUnicode(false);
         e.HasIndex(x => x.Slug).IsUnique().HasFilter("[Slug] IS NOT NULL");
         e.Property(x => x.ZaloOaUrl).HasMaxLength(300).IsUnicode(false);
+        e.Property(x => x.MauThuongHieu).HasMaxLength(7).IsUnicode(false);
         e.Property(x => x.NguoiLienHe).HasMaxLength(150);
         e.Property(x => x.SoDienThoai).HasMaxLength(20);
         e.Property(x => x.Email).HasMaxLength(150);
@@ -43,6 +44,7 @@ internal sealed class SharedModel :
         // Gói dịch vụ: hạn là NGÀY (trọn ngày), lọc tạm ngưng bằng SQL nên cần chỉ mục.
         e.Property(x => x.HetHan).HasColumnType("date");
         e.HasIndex(x => x.HetHan);
+        e.Property(x => x.TamKichHoatDen).HasColumnType("date");
         e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
         e.Property(x => x.HoaDonTenDonVi).HasMaxLength(200);
         e.Property(x => x.HoaDonMaSoThue).HasMaxLength(20).IsUnicode(false);

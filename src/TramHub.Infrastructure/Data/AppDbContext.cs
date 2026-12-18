@@ -51,6 +51,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<BillingSettings> BillingSettings => Set<BillingSettings>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentProof> PaymentProofs => Set<PaymentProof>();
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Agent> Agents => Set<Agent>();
@@ -90,6 +91,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CarWashSession> CarWashSessions => Set<CarWashSession>();
     public DbSet<CarWashSetting> CarWashSettings => Set<CarWashSetting>();
     public DbSet<CarWashPromotion> CarWashPromotions => Set<CarWashPromotion>();
+    public DbSet<CarWashPayment> CarWashPayments => Set<CarWashPayment>();
 
     // ---- Kênh Zalo OA ----
     public DbSet<ZaloOa> ZaloOas => Set<ZaloOa>();

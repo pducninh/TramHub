@@ -205,6 +205,7 @@ public sealed class BillingService
         if (inv.DaTra > 0) return ServiceResult<Invoice>.Fail("Hóa đơn đã trả một phần, không hủy được — liên hệ quản trị nền tảng.");
         inv.TrangThai = InvoiceStatus.DaHuy;
         inv.GhiChu = Cut($"{inv.GhiChu} · Hủy bởi {nguoi}{(string.IsNullOrWhiteSpace(lyDo) ? "" : ": " + lyDo.Trim())}".Trim(' ', '·'));
+        await CloseProofsAsync(db, inv, PaymentProofStatus.TuChoi, "Hóa đơn đã hủy", nguoi, ct);
         await db.SaveChangesAsync(ct);
         return ServiceResult<Invoice>.Success(inv);
     }
@@ -251,6 +252,7 @@ public sealed class BillingService
         Tenant? referrer = null;
         if (inv.TrangThai == InvoiceStatus.DaThanhToan)
         {
+            await CloseProofsAsync(db, inv, PaymentProofStatus.DaXacNhan, null, nguoi, ct);
             await ActivateAsync(db, inv, nguoi, ct);
             activated = true;
             if (inv.MaGiamGia != null && await db.Coupons.FirstOrDefaultAsync(c => c.Ma == inv.MaGiamGia, ct) is { } coupon)
@@ -452,7 +454,7 @@ public sealed class BillingService
         var n = 0;
         foreach (var t in tenants)
         {
-            var a = SubscriptionRules.Evaluate(t.HetHan, t.LaDungThu, now);
+            var a = SubscriptionRules.Evaluate(t, now);
             if (!SubscriptionRules.NenNhac(a)) continue;
             var den = await OwnerEmailAsync(db, t, ct);
             var hanhDong = a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói để tiếp tục dùng" : "Gia hạn ngay";
@@ -465,6 +467,109 @@ public sealed class BillingService
         }
         await db.SaveChangesAsync(ct);
         return n;
+    }
+
+    // ------------------------------------------------------------------ mở tạm theo ảnh chuyển khoản
+
+    /// <summary>Chủ đầu tư có được mở tạm thêm lần nữa không (chưa bị đánh dấu gian lận, không có lần mở tạm khác đang chạy, hóa đơn chưa từng mở tạm).</summary>
+    public async Task<string?> ProvisionBlockedAsync(AppDbContext db, Invoice inv, CancellationToken ct = default)
+    {
+        var proofs = await db.PaymentProofs.IgnoreQueryFilters().AsNoTracking().Where(p => p.TenantId == inv.TenantId)
+            .Select(p => new { p.TrangThai, p.LaGianLan, p.TamKichHoatDen, p.GuiLuc }).ToListAsync(ct);
+        if (proofs.Any(p => p.LaGianLan)) return "Tài khoản từng gửi ảnh chuyển khoản không hợp lệ — chờ quản trị đối soát";
+        if (proofs.Any(p => p.TrangThai == PaymentProofStatus.TamKichHoat)) return "Đang có một lần mở tạm chờ đối soát";
+        // Lần mở tạm trước không thành (hết hạn / bị từ chối / hủy hóa đơn) trong 90 ngày → chờ quản trị.
+        var since = Now.AddDays(-PaymentProofRules.SoNgayChanMoTamLai);
+        if (proofs.Any(p => p.TamKichHoatDen != null && p.GuiLuc >= since && p.TrangThai is PaymentProofStatus.HetHan or PaymentProofStatus.TuChoi))
+            return "Lần mở tạm trước chưa đối soát được tiền";
+        return null;
+    }
+
+    /// <summary>
+    /// Ghi ảnh chuyển khoản đã kiểm. <paramref name="khop"/> = ảnh khớp hóa đơn và được phép → mở tạm đến hết
+    /// <see cref="PaymentProofRules.HanMoTam"/> (<see cref="Tenant.TamKichHoatDen"/>, KHÔNG đổi hạn thật); ngược lại chờ Super Admin.
+    /// </summary>
+    public async Task AddProofAsync(AppDbContext db, Invoice inv, PaymentProof proof, bool khop, string nguoi, CancellationToken ct = default)
+    {
+        proof.TenantId = inv.TenantId;
+        proof.InvoiceId = inv.Id;
+        proof.GuiLuc = Now;
+        proof.NguoiGui = nguoi;
+        proof.TrangThai = khop ? PaymentProofStatus.TamKichHoat : PaymentProofStatus.ChoXuLy;
+        db.PaymentProofs.Add(proof);
+        if (khop)
+        {
+            var den = PaymentProofRules.HanMoTam(Now);
+            proof.TamKichHoatDen = den;
+            var tenant = await db.Tenants.Include(t => t.Plan).FirstAsync(t => t.Id == inv.TenantId, ct);
+            tenant.TamKichHoatDen = den;
+            Log(db, tenant, SubscriptionChange.MoTam, tenant.Plan, tenant.HetHan,
+                $"Hóa đơn {inv.Ma}: ảnh chuyển khoản khớp — mở tạm đến hết {den:dd/MM/yyyy}, chờ đối soát.", nguoi, inv.Id);
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Super Admin từ chối ảnh (không thấy tiền về). Đang mở tạm thì đóng ngay; <paramref name="gianLan"/> chặn mở tạm về sau.</summary>
+    public async Task<ServiceResult<PaymentProof>> RejectProofAsync(AppDbContext db, long proofId, string lyDo, bool gianLan, string nguoi, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(lyDo)) return ServiceResult<PaymentProof>.Fail("Vui lòng ghi lý do từ chối.");
+        var p = await db.PaymentProofs.Include(x => x.Invoice).FirstOrDefaultAsync(x => x.Id == proofId, ct);
+        if (p == null) return ServiceResult<PaymentProof>.Fail("Không tìm thấy ảnh chuyển khoản.");
+        if (!p.DangMo) return ServiceResult<PaymentProof>.Fail("Ảnh này đã được xử lý.");
+        var wasOpen = p.TrangThai == PaymentProofStatus.TamKichHoat;
+        p.TrangThai = PaymentProofStatus.TuChoi;
+        p.LaGianLan = gianLan;
+        p.LyDo = Cut(lyDo.Trim());
+        p.XuLyLuc = Now;
+        p.NguoiXuLy = nguoi;
+        if (wasOpen) await EndProvisionAsync(db, p.TenantId, SubscriptionChange.HuyMoTam, $"Hóa đơn {p.Invoice?.Ma}: từ chối ảnh chuyển khoản — {lyDo.Trim()}", nguoi, p.InvoiceId, ct);
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<PaymentProof>.Success(p);
+    }
+
+    /// <summary>Việc hằng ngày: lần mở tạm quá hạn mà chưa đối soát → hết hạn, gói về trạng thái thật. Trả các ảnh vừa hết hạn (để báo tin).</summary>
+    public async Task<List<PaymentProof>> ExpireProofsAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        var today = Now.Date;
+        var list = await db.PaymentProofs.Include(x => x.Invoice)
+            .Where(x => x.TrangThai == PaymentProofStatus.TamKichHoat && x.TamKichHoatDen < today).ToListAsync(ct);
+        foreach (var p in list)
+        {
+            p.TrangThai = PaymentProofStatus.HetHan;
+            p.XuLyLuc = Now;
+            p.NguoiXuLy = "hệ thống";
+            await EndProvisionAsync(db, p.TenantId, SubscriptionChange.HetMoTam, $"Hóa đơn {p.Invoice?.Ma}: hết hạn mở tạm, chưa đối soát được tiền.", "hệ thống", p.InvoiceId, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        return list;
+    }
+
+    private async Task EndProvisionAsync(AppDbContext db, int tenantId, SubscriptionChange loai, string note, string nguoi, long invoiceId, CancellationToken ct)
+    {
+        var t = await db.Tenants.Include(x => x.Plan).FirstAsync(x => x.Id == tenantId, ct);
+        if (t.TamKichHoatDen == null) return;
+        t.TamKichHoatDen = null;
+        Log(db, t, loai, t.Plan, t.HetHan, note, nguoi, invoiceId);
+    }
+
+    /// <summary>Hóa đơn trả đủ / bị hủy → đóng các ảnh còn mở và bỏ mở tạm (trả đủ thì hạn thật thay thế).</summary>
+    private async Task CloseProofsAsync(AppDbContext db, Invoice inv, PaymentProofStatus status, string? lyDo, string nguoi, CancellationToken ct)
+    {
+        var open = await db.PaymentProofs.Where(p => p.InvoiceId == inv.Id
+            && (p.TrangThai == PaymentProofStatus.TamKichHoat || p.TrangThai == PaymentProofStatus.ChoXuLy)).ToListAsync(ct);
+        if (open.Count == 0) return;
+        foreach (var p in open)
+        {
+            p.TrangThai = status;
+            p.LyDo = lyDo;
+            p.XuLyLuc = Now;
+            p.NguoiXuLy = nguoi;
+        }
+        if (open.Any(p => p.TamKichHoatDen != null))
+        {
+            var t = await db.Tenants.FirstAsync(x => x.Id == inv.TenantId, ct);
+            t.TamKichHoatDen = null;
+        }
     }
 
     // ------------------------------------------------------------------

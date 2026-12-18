@@ -290,7 +290,7 @@ public sealed class ClaimService
     {
         var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
         return db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty
-            && (x.Tenant.HetHan == null || x.Tenant.HetHan >= tamNgung));
+            && (x.Tenant.HetHan == null || x.Tenant.HetHan >= tamNgung || x.Tenant.TamKichHoatDen >= DateTime.Today));
     }
 
     private void MoveImage(string temp, string rel)

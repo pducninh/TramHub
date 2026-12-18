@@ -1,0 +1,204 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model TrangQuanViewModel
+@{
+    var s = Model.Shop;
+    var st = Model.Stats;
+    var f = Model.Form;
+    ViewData["Title"] = "Trang quán – " + s.Ten;
+    var icon = PosShopRules.KindIcon(s.Loai);
+    var maxNgay = Math.Max(1m, st.TheoNgay.Max(d => d.DoanhThu));
+    var soSanh = PosShopStats.Change(st.HomNay.DoanhThu, st.HomQua.DoanhThu);
+    var thang = st.ThangNay;
+}
+
+<div class="mx-auto" style="max-width: 980px">
+    @if (Model.Shops.Count > 1)
+    {
+        <select class="form-select mb-2" onchange="location.href='?quan='+this.value" aria-label="Chọn quán">
+            @foreach (var x in Model.Shops) { <option value="@x.Id" selected="@(x.Id == s.Id)">@x.Ten · @x.Station?.TenTram</option> }
+        </select>
+    }
+
+    <div class="shop-head d-flex align-items-center gap-3 mb-3">
+        @PosMenuHtml.Logo(PosPhotoRules.LogoUrl(s.TenantId, s.LogoTep) ?? (s.LaCuaChuTram ? Model.LogoUrl : null), s.Ten, icon, "thumb-64")
+        <div class="min-w-0 flex-grow-1">
+            <h1 class="h5 fw-bold mb-0 text-truncate">@s.Ten</h1>
+            <div class="small opacity-75 text-truncate"><i class="bi bi-ev-station"></i> @s.Station?.TenTram@(s.GioMoCua != null ? " · " + s.GioMoCua : "")</div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+                <span class="badge text-bg-light">@(s.LaCuaChuTram ? "Quán của chủ trạm" : "Quán đối tác")</span>
+                <span class="badge @(s.NhanGoiMonTaiXe ? "text-bg-success" : "text-bg-warning")"><i class="bi bi-car-front"></i> @(s.NhanGoiMonTaiXe ? "Đang nhận gọi món" : "Tạm ngưng gọi món")</span>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.ChoThuTien > 0)
+    {
+        <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" asp-controller="BanHang" asp-action="Index" asp-route-tram="@s.StationId" asp-route-quan="@s.Id">
+            <i class="bi bi-bell-fill fs-5"></i><span class="flex-grow-1"><b>@Model.ChoThuTien đơn</b> đang chờ thu tiền</span><i class="bi bi-chevron-right"></i>
+        </a>
+    }
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3"><div class="shop-kpi">
+            <div class="lbl">Doanh thu hôm nay</div>
+            <div class="val text-success">@PosRules.Money(st.HomNay.DoanhThu)</div>
+            <div class="sub">@(soSanh == null ? "Hôm qua chưa có đơn" : soSanh + " so với hôm qua")</div>
+        </div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi">
+            <div class="lbl">Đơn hôm nay</div>
+            <div class="val">@st.HomNay.SoDon</div>
+            <div class="sub">TB @PosRules.Money(st.HomNay.TrungBinhDon) / đơn</div>
+        </div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi">
+            <div class="lbl">7 ngày gần nhất</div>
+            <div class="val">@PosRules.Money(st.BayNgay.DoanhThu)</div>
+            <div class="sub">@st.BayNgay.SoDon đơn</div>
+        </div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi">
+            <div class="lbl">Tháng @DateTime.Today.ToString("MM/yyyy")</div>
+            <div class="val">@PosRules.Money(thang.DoanhThu)</div>
+            <div class="sub">@thang.SoDon đơn · TB @PosRules.Money(thang.TrungBinhDon)</div>
+        </div></div>
+    </div>
+
+    <div class="shop-actions mb-3">
+        <a class="btn btn-success" asp-controller="BanHang" asp-action="Index" asp-route-tram="@s.StationId" asp-route-quan="@s.Id"><i class="bi bi-cup-hot"></i> Bán hàng</a>
+        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="DonHang" asp-route-chon="@BanHangController.SellerKey(s.StationId, s.Id)"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
+        <a class="btn btn-outline-secondary" asp-controller="MonBan" asp-action="Index" asp-route-ban="q@(s.Id)">
+            <i class="bi bi-cup-straw"></i><span>Thực đơn<br /><small class="fw-normal text-secondary">@Model.SoMon món@(Model.SoMonChuaAnh > 0 ? $" · {Model.SoMonChuaAnh} chưa ảnh" : "")</small></span>
+        </a>
+        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="CaiDat" asp-route-tram="@s.StationId" asp-route-quan="@s.Id"><i class="bi bi-printer"></i> Thu tiền &amp; in</a>
+        @if (!s.LaCuaChuTram)
+        {
+            <a class="btn btn-outline-secondary" asp-controller="DoiSoatQuan" asp-action="Index"><i class="bi bi-arrow-left-right"></i> Đối soát điểm</a>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-bar-chart"></i> Doanh thu 7 ngày</div>
+                <div class="card-body">
+                    @foreach (var d in st.TheoNgay)
+                    {
+                        <div class="hbar">
+                            <div class="d-flex justify-content-between small">
+                                <span class="@(d.Ngay == DateTime.Today ? "fw-bold" : "")">@(d.Ngay == DateTime.Today ? "Hôm nay" : d.Ngay.ToString("ddd dd/MM", new System.Globalization.CultureInfo("vi-VN")))</span>
+                                <span><b>@PosRules.Money(d.DoanhThu)</b> <span class="text-secondary">· @d.SoDon đơn</span></span>
+                            </div>
+                            <div class="hbar-track"><div class="hbar-fill" style="width:@((int)Math.Round(d.DoanhThu * 100 / maxNgay))%;background:#198754"></div></div>
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (thang.SoDon > 0)
+            {
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-wallet2"></i> Khách trả tháng này</div>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-cash"></i> Tiền mặt</span><b>@PosRules.Money(thang.TienMat)</b></li>
+                        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-qr-code"></i> Chuyển khoản</span><b>@PosRules.Money(thang.ChuyenKhoan)</b></li>
+                        <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-star"></i> Trả bằng điểm</span><b>@PosRules.Money(thang.TienDiem)</b></li>
+                    </ul>
+                    @if (!s.LaCuaChuTram && thang.TienDiem > 0)
+                    {
+                        <div class="card-footer small text-secondary bg-white">Phần trả bằng điểm được chủ trạm thanh toán lại khi đối soát cuối tháng.</div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-fire text-danger"></i> Món bán chạy tháng này</div>
+                @if (st.BanChay.Count == 0)
+                {
+                    <div class="card-body text-secondary small">Chưa có đơn đã thu trong tháng.</div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @for (var i = 0; i < st.BanChay.Count; i++)
+                        {
+                            var t = st.BanChay[i];
+                            <li class="list-group-item d-flex align-items-center gap-2">
+                                <span class="rank-dot">@(i + 1)</span>
+                                @if (t.ProductId is int pid && Model.Mon.TryGetValue(pid, out var p)) { @PosMenuHtml.Thumb(p, "thumb-40") }
+                                <span class="flex-grow-1 min-w-0 text-truncate fw-semibold">@t.TenMon</span>
+                                <span class="text-end small"><b>@t.SoLuong</b> phần<br /><span class="text-secondary">@PosRules.Money(t.DoanhThu)</span></span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-qr-code"></i> QR gọi món của quán</div>
+                <div class="card-body d-flex gap-3 align-items-center">
+                    <img src="@QrImage.DataUri(Model.GoiMonUrl, 5)" alt="QR gọi món @s.Ten" style="width:120px;height:120px" />
+                    <div class="small min-w-0">
+                        <div class="mb-1">In và dán ở quầy / bàn: khách quét là mở thẳng thực đơn của quán.</div>
+                        <a class="text-break" href="@Model.GoiMonUrl" target="_blank" rel="noopener">@Model.GoiMonUrl</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form asp-action="Luu" method="post" enctype="multipart/form-data" class="card shadow-sm mb-4" id="thong-tin" data-loading="Đang lưu...">
+        <div class="card-header bg-white fw-semibold"><i class="bi bi-shop"></i> Thông tin quán <span class="small text-secondary fw-normal">— khách thấy khi gọi món, in trên hóa đơn</span></div>
+        <div class="card-body">
+            <input type="hidden" name="Form.Id" value="@s.Id" />
+            <input type="hidden" name="Form.XoaLogo" id="logo-xoa" value="false" />
+            <div class="d-flex gap-3 align-items-center mb-3">
+                <label class="pos-thumb pos-logo thumb-96 mon-anh-pick @(s.LogoTep == null ? "is-empty" : "")" id="logo-xem" for="logo-input" title="Chọn logo" data-empty="Thêm logo">
+                    @if (PosPhotoRules.LogoUrl(s.TenantId, s.LogoTep, thumb: false) is { } lu) { <img src="@lu" alt="Logo @s.Ten" /> }
+                    else { <i class="bi bi-camera"></i><span class="ph">Thêm logo</span> }
+                </label>
+                <div class="min-w-0">
+                    <label class="btn btn-outline-primary mb-1" for="logo-input"><i class="bi bi-image"></i> Chọn logo</label>
+                    <button type="button" class="btn btn-link text-danger px-1 mb-1 @(s.LogoTep == null ? "d-none" : "")" data-photo-remove="logo-input"><i class="bi bi-trash"></i> Bỏ logo</button>
+                    <div class="form-text mt-0">Ảnh vuông, nền trắng là đẹp nhất. Logo in đầu hóa đơn (đen trắng) và hiện trên thực đơn khách.</div>
+                </div>
+                <input type="file" name="logo" id="logo-input" accept="image/*" class="zalo-file-input" data-photo data-preview="logo-xem" data-remove="logo-xoa" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="ten">Tên quán</label>
+                <input class="form-control form-control-lg" id="ten" name="Form.Ten" value="@f.Ten" maxlength="120" required />
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="sdt">Số điện thoại quán</label>
+                    <input class="form-control form-control-lg" id="sdt" name="Form.SoDienThoai" value="@f.SoDienThoai" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="gio">Giờ mở cửa</label>
+                    <input class="form-control form-control-lg" id="gio" name="Form.GioMoCua" value="@f.GioMoCua" maxlength="@PosPhotoRules.MaxGioMoCua" placeholder="VD: 6:00 – 22:00" />
+                </div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="gt">Giới thiệu ngắn</label>
+                <textarea class="form-control" id="gt" name="Form.MoTa" rows="2" maxlength="@PosPhotoRules.MaxMoTa" style="font-size:16px" placeholder="VD: Cà phê rang xay, bánh mì nóng, nước ép tươi">@f.MoTa</textarea>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="nhan" name="Form.NhanGoiMonTaiXe" value="true" checked="@f.NhanGoiMonTaiXe" />
+                <input type="hidden" name="Form.NhanGoiMonTaiXe" value="false" />
+                <label class="form-check-label" for="nhan">Nhận đơn khách quét QR gọi món <span class="text-secondary small">(tắt khi quán đông / sắp đóng cửa)</span></label>
+            </div>
+            <button class="btn btn-primary btn-lg w-100" type="submit">Lưu thông tin quán</button>
+            @if (!Model.LaChuTram)
+            {
+                <div class="small text-secondary mt-2">Tích điểm, trả bằng điểm và ngừng hoạt động quán do chủ trạm cài đặt.</div>
+            }
+            else
+            {
+                <a class="small d-block mt-2" asp-controller="Quan" asp-action="Sua" asp-route-id="@s.Id">Cài đặt điểm & trạng thái quán (chủ trạm)</a>
+            }
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/pos-menu.js" asp-append-version="true"></script>
+}

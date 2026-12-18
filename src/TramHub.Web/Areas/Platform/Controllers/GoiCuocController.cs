@@ -45,6 +45,9 @@ public class GoiCuocController : Controller
                 GiaPosTramThang = s.GiaPosTramThang,
                 TienThieuChoPhep = s.TienThieuChoPhep,
                 GhiChuThanhToan = s.GhiChuThanhToan,
+                TenDonVi = s.TenDonVi,
+                DiaChiDonVi = s.DiaChiDonVi,
+                MaSoThue = s.MaSoThue,
                 ChoPhepTuDangKy = s.ChoPhepTuDangKy,
                 NgayThuongGioiThieu = s.NgayThuongGioiThieu,
             },
@@ -75,6 +78,9 @@ public class GoiCuocController : Controller
         s.GiaPosTramThang = vm.GiaPosTramThang;
         s.TienThieuChoPhep = vm.TienThieuChoPhep;
         s.GhiChuThanhToan = string.IsNullOrWhiteSpace(vm.GhiChuThanhToan) ? null : vm.GhiChuThanhToan.Trim();
+        s.TenDonVi = string.IsNullOrWhiteSpace(vm.TenDonVi) ? null : vm.TenDonVi.Trim();
+        s.DiaChiDonVi = string.IsNullOrWhiteSpace(vm.DiaChiDonVi) ? null : vm.DiaChiDonVi.Trim();
+        s.MaSoThue = string.IsNullOrWhiteSpace(vm.MaSoThue) ? null : vm.MaSoThue.Trim();
         s.ChoPhepTuDangKy = vm.ChoPhepTuDangKy;
         s.NgayThuongGioiThieu = vm.NgayThuongGioiThieu;
         s.CapNhatLuc = DateTime.Now;

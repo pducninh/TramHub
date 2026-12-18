@@ -49,6 +49,13 @@ public class PosShop : ITenantOwned, IPosCheckoutConfig
     public bool TuInHoaDon { get; set; }
     public bool InPhieuBep { get; set; }
     public string? ChanHoaDon { get; set; }
+    public string? LogoTep { get; set; }
+
+    /// <summary>Giới thiệu ngắn hiện cho khách (VD "Cà phê rang xay, bánh mì nóng").</summary>
+    public string? MoTa { get; set; }
+
+    /// <summary>Giờ mở cửa dạng chữ (VD "6:00 – 22:00").</summary>
+    public string? GioMoCua { get; set; }
 
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
@@ -85,12 +92,15 @@ public interface IPosCheckoutConfig
     bool InPhieuBep { get; set; }
     /// <summary>Dòng cuối hóa đơn (VD "Cảm ơn quý khách – Wifi: ...").</summary>
     string? ChanHoaDon { get; set; }
+    /// <summary>Logo (32 hex, tệp ở pos-photos của chủ đầu tư) — in đầu hóa đơn, hiện ở màn hình bán hàng / gọi món. Đổi CHỈ qua <c>PosPhotos.SaveLogoAsync</c>.</summary>
+    string? LogoTep { get; set; }
 }
 
 public sealed record PosBankAccount(string Bin, string AccountNo, string? AccountName);
 
 /// <summary>Cấu hình thu tiền & in đã áp cho một người bán.</summary>
-public sealed record PosCheckout(string TenNoiBan, PosBankAccount? Bank, int KhoGiayMm, bool TuInHoaDon, bool InPhieuBep, string? ChanHoaDon);
+/// <param name="LogoUrl">Logo in đầu hóa đơn (bản lớn); null = chỉ in tên.</param>
+public sealed record PosCheckout(string TenNoiBan, PosBankAccount? Bank, int KhoGiayMm, bool TuInHoaDon, bool InPhieuBep, string? ChanHoaDon, string? LogoUrl = null);
 
 /// <summary>Đối soát một quán độc lập trong kỳ.</summary>
 public sealed record PosShopSettlement(
@@ -191,7 +201,17 @@ public static class PosShopRules
         var bank = BankOf(cfg);
         if (bank == null && BelongsToOwner(shop)) bank = (shop != null ? BankOf(setting) : null) ?? ownerFallback;
         return new PosCheckout(shop?.Ten ?? tenQuay, bank, cfg.KhoGiayMm == 58 ? 58 : 80, cfg.TuInHoaDon, cfg.InPhieuBep,
-            string.IsNullOrWhiteSpace(cfg.ChanHoaDon) ? null : cfg.ChanHoaDon.Trim());
+            string.IsNullOrWhiteSpace(cfg.ChanHoaDon) ? null : cfg.ChanHoaDon.Trim(), LogoOf(shop, setting, thumb: false));
+    }
+
+    /// <summary>
+    /// Logo của người bán: quán dùng logo của quán; quán của chủ trạm chưa có logo thì dùng logo quầy của trạm;
+    /// quán chủ khác KHÔNG mượn logo chủ trạm (tránh khách nhầm đơn vị bán). Null = chưa có.
+    /// </summary>
+    public static string? LogoOf(PosShop? shop, PosSetting? setting, bool thumb = true)
+    {
+        if (shop != null && PosPhotoRules.LogoUrl(shop.TenantId, shop.LogoTep, thumb) is { } own) return own;
+        return BelongsToOwner(shop) && setting != null ? PosPhotoRules.LogoUrl(setting.TenantId, setting.LogoTep, thumb) : null;
     }
 
     /// <summary>Chỉ chốt được tháng đã kết thúc (hóa đơn tháng đó không còn đổi).</summary>

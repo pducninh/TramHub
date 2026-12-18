@@ -8,6 +8,7 @@ using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace TramHub.Web.Areas.Manage.Controllers;
@@ -128,6 +129,52 @@ public class GoiDichVuController : Controller
     {
         var inv = await _db.Invoices.AsNoTracking().Where(i => i.Id == id).Select(i => new { i.TrangThai, i.DaTra }).FirstOrDefaultAsync(ct);
         return inv == null ? NotFound() : Json(new { trangThai = (int)inv.TrangThai, daTra = inv.DaTra });
+    }
+
+    /// <summary>
+    /// "Tôi đã chuyển khoản": gửi ảnh chụp màn hình giao dịch. AI đọc và kiểm — khớp thì mở tạm gói vài ngày làm việc
+    /// chờ đối soát (KHÔNG ghi nhận tiền); không khớp thì chờ quản trị nền tảng kiểm tra.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    [RequestSizeLimit(PaymentProofService.MaxBytes + 64 * 1024)]
+    [EnableRateLimiting(RateLimits.Upload)]
+    public async Task<IActionResult> GuiAnhChuyenKhoan(long id, IFormFile? anh,
+        [FromServices] PaymentProofService proofs, [FromServices] BillingNotifier notify, CancellationToken ct)
+    {
+        if (anh == null || anh.Length == 0)
+        {
+            TempData["Error"] = "Vui lòng chọn ảnh chụp màn hình chuyển khoản.";
+            return RedirectToAction(nameof(HoaDon), new { id });
+        }
+        ServiceResult<PaymentProofService.SubmitOutcome> r;
+        await using (var s = anh.OpenReadStream())
+            r = await proofs.SubmitAsync(_db, id, s, User.Identity?.Name ?? "", ct);
+        if (!r.Ok)
+        {
+            TempData["Error"] = r.Error;
+            return RedirectToAction(nameof(HoaDon), new { id });
+        }
+        var o = r.Value!;
+        var inv = await _db.Invoices.AsNoTracking().FirstAsync(i => i.Id == id, ct);
+        await notify.ProofSubmittedAsync(_db, inv, o.Proof, ct);
+        _audit.Add("Gửi ảnh chuyển khoản", $"{inv.Ma} – {(o.MoTam ? $"mở tạm đến {o.Proof.TamKichHoatDen:dd/MM/yyyy}" : "chờ kiểm tra: " + o.Proof.KetQuaKiem)}");
+        await _db.SaveChangesAsync(ct);
+        if (o.MoTam)
+            TempData["Success"] = $"Đã nhận ảnh. Gói được mở tạm đến hết {o.Proof.TamKichHoatDen:dd/MM/yyyy} trong lúc chờ đối soát — bạn dùng bình thường.";
+        else
+            TempData["Warning"] = $"Đã nhận ảnh nhưng chưa mở tạm được ({o.Proof.KetQuaKiem}). Quản trị sẽ kiểm tra và báo lại qua Zalo.";
+        return RedirectToAction(nameof(HoaDon), new { id });
+    }
+
+    /// <summary>Xem ảnh chuyển khoản đã gửi (bộ lọc chủ đầu tư bảo đảm chỉ thấy ảnh của mình).</summary>
+    [Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> AnhChuyenKhoan(long id, [FromServices] PaymentProofService proofs, CancellationToken ct)
+    {
+        var p = await _db.PaymentProofs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var path = p == null ? null : proofs.FilePath(p);
+        if (path == null) return NotFound();
+        Response.Headers.CacheControl = "private, no-store";
+        return PhysicalFile(path, "image/jpeg");
     }
 
     [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]

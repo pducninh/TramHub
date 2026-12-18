@@ -117,10 +117,18 @@ public class ChuTramController : Controller
     }
 
     [HttpGet("/dieu-khoan")]
-    public IActionResult DieuKhoan() => View();
+    public async Task<IActionResult> DieuKhoan(CancellationToken ct) => View(await OperatorAsync(ct));
 
     [HttpGet("/quyen-rieng-tu")]
-    public IActionResult QuyenRiengTu() => View();
+    public async Task<IActionResult> QuyenRiengTu(CancellationToken ct) => View(await OperatorAsync(ct));
+
+    /// <summary>Pháp nhân vận hành — Super Admin sửa ở /Platform/GoiCuoc (bảng BillingSettings).</summary>
+    private async Task<OperatorInfo> OperatorAsync(CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var s = await BillingService.SettingsAsync(db, ct);
+        return new OperatorInfo(s.TenDonVi, s.DiaChiDonVi, s.MaSoThue);
+    }
 
     private async Task<IActionResult?> PrepareAsync(DangKyViewModel vm, CancellationToken ct)
     {

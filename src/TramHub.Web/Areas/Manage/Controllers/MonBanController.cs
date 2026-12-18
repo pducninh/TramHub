@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +9,7 @@ using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Pos;
+using TramHub.Infrastructure.Shared.Media;
 using TramHub.Web.Infrastructure;
 
 namespace TramHub.Web.Areas.Manage.Controllers;
@@ -25,6 +28,15 @@ public class PosProductForm
     [StringLength(20)] public string? Ban { get; set; }
     public int ThuTu { get; set; }
 
+    [StringLength(PosPhotoRules.MaxMoTa)] public string? MoTa { get; set; }
+    public bool NoiBat { get; set; }
+
+    /// <summary>Bỏ ảnh hiện có (khi không chọn ảnh mới).</summary>
+    public bool XoaAnh { get; set; }
+
+    /// <summary>Ảnh hiện có (chỉ để hiển thị khi sửa).</summary>
+    public string? AnhUrl { get; set; }
+
     public static string BanOf(PosProduct p) => p.ShopId is int q ? "q" + q : p.StationId is int t ? "t" + t : "";
 }
 
@@ -33,6 +45,18 @@ public class PosSettingForm
     [Range(100, 100_000)] public int GiaTriMotDiemVnd { get; set; } = 1000;
     [Range(0, 10_000_000)] public int TichDiemMoiVnd { get; set; } = 20000;
     public bool ChoGoiMonTaiXe { get; set; } = true;
+}
+
+public class PosImportViewModel
+{
+    public string Ban { get; set; } = "";
+    public bool CapNhat { get; set; }
+    public string TenFile { get; set; } = "";
+    public string NoiBan { get; set; } = "";
+    public List<PosImportPlanRow> Plan { get; set; } = new();
+    /// <summary>Các dòng sẽ ghi, đã mã hóa + hạn 30 phút (chống sửa tay).</summary>
+    public string Data { get; set; } = "";
+    public int Count(PosImportAction a) => Plan.Count(p => p.Action == a);
 }
 
 public record PosStationQr(Station Tram, string Url, string Qr);
@@ -60,14 +84,21 @@ public class MonBanController : Controller
     private readonly SiteOptions _site;
     private readonly ITenantContext _tenant;
     private readonly PosAccess _access;
+    private readonly PosPhotos _photos;
+    private readonly IDataProtectionProvider _protection;
 
-    public MonBanController(AppDbContext db, AuditWriter audit, SiteOptions site, ITenantContext tenant, PosAccess access)
+    /// <summary>Ảnh món tối đa gửi lên (trình duyệt đã thu nhỏ còn ~1–2 MB; chặn dự phòng).</summary>
+    private const long MaxBody = PosPhotoRules.MaxUploadBytes + 256 * 1024;
+
+    public MonBanController(AppDbContext db, AuditWriter audit, SiteOptions site, ITenantContext tenant, PosAccess access, PosPhotos photos, IDataProtectionProvider protection)
     {
         _db = db;
         _audit = audit;
         _site = site;
         _tenant = tenant;
         _access = access;
+        _photos = photos;
+        _protection = protection;
     }
 
     public async Task<IActionResult> Index(int? sua, string? ban, CancellationToken ct)
@@ -75,13 +106,18 @@ public class MonBanController : Controller
         if (!await _access.CanManageAsync(ct)) return Forbid();
         var vm = await BuildAsync(ct);
         if (sua != null && vm.Items.FirstOrDefault(p => p.Id == sua) is { } p)
-            vm.Form = new PosProductForm { Id = p.Id, Ten = p.Ten, Nhom = p.Nhom, Gia = p.Gia, Ban = PosProductForm.BanOf(p), ThuTu = p.ThuTu };
+            vm.Form = new PosProductForm
+            {
+                Id = p.Id, Ten = p.Ten, Nhom = p.Nhom, Gia = p.Gia, Ban = PosProductForm.BanOf(p), ThuTu = p.ThuTu,
+                MoTa = p.MoTa, NoiBat = p.NoiBat, AnhUrl = PosPhotoRules.UrlOf(p),
+            };
         else vm.Form.Ban = ban ?? (vm.LaChuTram ? "" : vm.Shops.Select(s => "q" + s.Id).FirstOrDefault());
         return View(vm);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Luu([Bind(Prefix = "Form")] PosProductForm form, CancellationToken ct)
+    [RequestSizeLimit(MaxBody), RequestFormLimits(MultipartBodyLengthLimit = MaxBody)]
+    public async Task<IActionResult> Luu([Bind(Prefix = "Form")] PosProductForm form, IFormFile? anh, CancellationToken ct)
     {
         var managed = await _access.ManagedShopIdsAsync(ct);
         if (managed is { Count: 0 }) return Forbid();
@@ -112,13 +148,10 @@ public class MonBanController : Controller
             p = await _db.PosProducts.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (p == null || !CanEdit(p, managed)) return NotFound();
         }
-        if (!ModelState.IsValid)
-        {
-            var vm = await BuildAsync(ct);
-            vm.Form = form;
-            return View("Index", vm);
-        }
+        form.AnhUrl = p == null ? null : PosPhotoRules.UrlOf(p);
+        if (!ModelState.IsValid) return await FormErrorAsync(form, ct);
 
+        var isNew = p == null;
         if (p == null)
         {
             p = new PosProduct();
@@ -130,10 +163,53 @@ public class MonBanController : Controller
         p.ShopId = shopId;
         p.StationId = stationId;
         p.ThuTu = form.ThuTu;
-        _audit.Add(form.Id == null ? "Thêm món bán" : "Sửa món bán", $"{p.Ten} – {PosRules.Money(p.Gia)}" + (shopId != null ? $" (quán #{shopId})" : ""));
-        await _db.SaveChangesAsync(ct);
+        p.MoTa = PosPhotoRules.CleanMoTa(form.MoTa);
+        p.NoiBat = form.NoiBat;
+
+        var hasPhoto = anh is { Length: > 0 };
+        _audit.Add(isNew ? "Thêm món bán" : "Sửa món bán", $"{p.Ten} – {PosRules.Money(p.Gia)}" + (shopId != null ? $" (quán #{shopId})" : "")
+            + (hasPhoto ? " · đổi ảnh" : form.XoaAnh && p.AnhTep != null ? " · bỏ ảnh" : ""));
+        await using (var stream = hasPhoto ? anh!.OpenReadStream() : null)
+        {
+            var r = await _photos.SaveAsync(p, stream == null ? null : new PhotoUpload(stream, anh!.Length, anh.FileName), form.XoaAnh, ct);
+            if (!r.Ok)
+            {
+                // Ảnh lỗi: chưa lưu gì — bỏ thay đổi đang theo dõi rồi hiện lại form (khách chọn lại ảnh).
+                _db.ChangeTracker.Clear();
+                ModelState.AddModelError("anh", r.Error + " Món chưa được lưu — chọn lại ảnh hoặc lưu không kèm ảnh.");
+                return await FormErrorAsync(form, ct);
+            }
+        }
         TempData["Success"] = $"Đã lưu món \"{p.Ten}\".";
         return RedirectToAction(nameof(Index), new { ban = form.Ban });
+    }
+
+    /// <summary>Đổi ảnh nhanh ngay trên danh sách món (bấm ô ảnh → chọn / chụp → tự gửi).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(MaxBody), RequestFormLimits(MultipartBodyLengthLimit = MaxBody)]
+    public async Task<IActionResult> Anh(int id, IFormFile? anh, bool xoa, CancellationToken ct)
+    {
+        var managed = await _access.ManagedShopIdsAsync(ct);
+        var p = await _db.PosProducts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p == null || !CanEdit(p, managed)) return NotFound();
+        if (anh is not { Length: > 0 } && !xoa)
+        {
+            TempData["Error"] = "Bạn chưa chọn ảnh.";
+            return Redirect(Url.Action(nameof(Index)) + "#mon-" + id);
+        }
+        _audit.Add(xoa && anh == null ? "Bỏ ảnh món" : "Đổi ảnh món", p.Ten);
+        await using var stream = anh is { Length: > 0 } ? anh.OpenReadStream() : null;
+        var r = await _photos.SaveAsync(p, stream == null ? null : new PhotoUpload(stream, anh!.Length, anh.FileName), xoa, ct);
+        if (r.Ok) TempData["Success"] = stream == null ? $"Đã bỏ ảnh món \"{p.Ten}\"." : $"Đã cập nhật ảnh món \"{p.Ten}\".";
+        else TempData["Error"] = r.Error;
+        return Redirect(Url.Action(nameof(Index)) + "#mon-" + id);
+    }
+
+    private async Task<IActionResult> FormErrorAsync(PosProductForm form, CancellationToken ct)
+    {
+        var vm = await BuildAsync(ct);
+        vm.Form = form;
+        return View("Index", vm);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -169,6 +245,121 @@ public class MonBanController : Controller
             : "Đã lưu cấu hình điểm & gọi món. Thực đơn chưa có món nào — thêm món ở khung \"Thêm món\" rồi bấm \"Lưu món\".";
         return RedirectToAction(nameof(Index));
     }
+
+    // ───────────────────────── Nhập thực đơn từ Excel ─────────────────────────
+
+    /// <summary>Tải file Excel mẫu.</summary>
+    public async Task<IActionResult> MauExcel(CancellationToken ct)
+    {
+        if (!await _access.CanManageAsync(ct)) return Forbid();
+        return File(PosImport.Template(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "mau-thuc-don.xlsx");
+    }
+
+    /// <summary>Bước 1: đọc file → trang xem trước (chưa lưu gì).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(PosImport.MaxFileBytes + 64 * 1024), RequestFormLimits(MultipartBodyLengthLimit = PosImport.MaxFileBytes + 64 * 1024)]
+    public async Task<IActionResult> NhapExcel(IFormFile? file, string? ban, bool capNhat, CancellationToken ct)
+    {
+        var managed = await _access.ManagedShopIdsAsync(ct);
+        if (managed is { Count: 0 }) return Forbid();
+        var place = await ResolveBanAsync(ban, managed, ct);
+        if (place.Error != null) return ImportError(place.Error, ban);
+        if (file is not { Length: > 0 }) return ImportError("Bạn chưa chọn file Excel.", ban);
+        if (file.Length > PosImport.MaxFileBytes) return ImportError("File lớn quá 5 MB — hãy bỏ bớt ảnh / trang thừa trong file.", ban);
+
+        PosImportResult parsed;
+        await using (var s = file.OpenReadStream()) parsed = PosImport.Parse(s);
+        if (parsed.FatalError != null) return ImportError(parsed.FatalError, ban);
+
+        var vm = new PosImportViewModel
+        {
+            Ban = ban ?? "", CapNhat = capNhat, TenFile = Path.GetFileName(file.FileName),
+            NoiBan = await PlaceNameAsync(place, ct),
+            Plan = PosImport.Plan(parsed.Rows, await ExistingAsync(place, ct), capNhat),
+        };
+        var ghi = vm.Plan.Where(p => p.Action is PosImportAction.Them or PosImportAction.CapNhat).Select(p => p.Row).ToList();
+        vm.Data = ghi.Count == 0 ? "" : Protector().Protect(JsonSerializer.Serialize(ghi), TimeSpan.FromMinutes(30));
+        return View("NhapExcel", vm);
+    }
+
+    /// <summary>Bước 2: người dùng bấm "Nhập" trên trang xem trước — lập lại kế hoạch với dữ liệu MỚI NHẤT rồi lưu.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> NhapExcelLuu(string? ban, bool capNhat, string? data, CancellationToken ct)
+    {
+        var managed = await _access.ManagedShopIdsAsync(ct);
+        if (managed is { Count: 0 }) return Forbid();
+        var place = await ResolveBanAsync(ban, managed, ct);
+        if (place.Error != null) return ImportError(place.Error, ban);
+
+        List<PosImportRow>? rows = null;
+        try { rows = JsonSerializer.Deserialize<List<PosImportRow>>(Protector().Unprotect(data ?? "")); }
+        catch (Exception) { /* hết hạn / bị sửa */ }
+        if (rows is not { Count: > 0 }) return ImportError("Phiên nhập đã hết hạn (quá 30 phút). Hãy chọn lại file.", ban);
+
+        var existing = await _db.PosProducts.Where(p => p.ShopId == place.ShopId && p.StationId == place.StationId).ToListAsync(ct);
+        var plan = PosImport.Plan(rows, existing, capNhat);
+        int them = 0, sua = 0;
+        foreach (var x in plan)
+        {
+            if (x.Action == PosImportAction.Them)
+            {
+                var p = new PosProduct { ShopId = place.ShopId, StationId = place.StationId };
+                PosImport.Apply(x.Row, p, isNew: true);
+                _db.PosProducts.Add(p);
+                them++;
+            }
+            else if (x.Action == PosImportAction.CapNhat && existing.FirstOrDefault(p => p.Id == x.ProductId) is { } p)
+            {
+                PosImport.Apply(x.Row, p, isNew: false);
+                sua++;
+            }
+        }
+        if (them + sua == 0) return ImportError("Không có món nào để nhập.", ban);
+        _audit.Add("Nhập thực đơn từ Excel", $"{await PlaceNameAsync(place, ct)}: thêm {them}, cập nhật {sua} món");
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = $"Đã nhập thực đơn: thêm {them} món" + (sua > 0 ? $", cập nhật {sua} món" : "") + ". Bấm vào ô ảnh để thêm ảnh món.";
+        return RedirectToAction(nameof(Index), new { ban });
+    }
+
+    private record BanPlace(int? ShopId, int? StationId, string? Error);
+
+    /// <summary>Nơi bán: "q{id}" quán (phải được quản lý) · "t{id}" quầy chủ trạm ở 1 trạm · "" mọi trạm (2 loại sau chỉ chủ đầu tư).</summary>
+    private async Task<BanPlace> ResolveBanAsync(string? ban, HashSet<int>? managed, CancellationToken ct)
+    {
+        ban = ban?.Trim() ?? "";
+        if (ban.StartsWith('q') && int.TryParse(ban[1..], out var q))
+        {
+            var shop = await _db.PosShops.AsNoTracking().FirstOrDefaultAsync(s => s.Id == q, ct);
+            return shop == null || (managed != null && !managed.Contains(q))
+                ? new(null, null, "Quán không hợp lệ.") : new(shop.Id, shop.StationId, null);
+        }
+        if (managed != null) return new(null, null, "Chọn quán của bạn.");
+        if (ban.StartsWith('t') && int.TryParse(ban[1..], out var t))
+            return await _db.Stations.AnyAsync(s => s.Id == t, ct) ? new(null, t, null) : new(null, null, "Trạm không hợp lệ.");
+        return new(null, null, null);
+    }
+
+    private async Task<string> PlaceNameAsync(BanPlace place, CancellationToken ct)
+    {
+        if (place.ShopId is int q)
+            return await _db.PosShops.AsNoTracking().Where(s => s.Id == q).Select(s => s.Ten + " · " + s.Station!.TenTram).FirstAsync(ct);
+        if (place.StationId is int t)
+            return "Quầy chủ trạm · " + await _db.Stations.AsNoTracking().Where(s => s.Id == t).Select(s => s.TenTram).FirstAsync(ct);
+        return "Quầy chủ trạm · mọi trạm";
+    }
+
+    private Task<List<PosProduct>> ExistingAsync(BanPlace place, CancellationToken ct) =>
+        _db.PosProducts.AsNoTracking().Where(p => p.ShopId == place.ShopId && p.StationId == place.StationId).ToListAsync(ct);
+
+    private IActionResult ImportError(string error, string? ban)
+    {
+        TempData["Error"] = error;
+        return Redirect(Url.Action(nameof(Index), new { ban }) + "#nhap-excel");
+    }
+
+    private ITimeLimitedDataProtector Protector() =>
+        _protection.CreateProtector("TramHub.Pos.NhapThucDon").ToTimeLimitedDataProtector();
 
     private static bool CanEdit(PosProduct p, HashSet<int>? managed) =>
         managed == null || (p.ShopId is int q && managed.Contains(q));

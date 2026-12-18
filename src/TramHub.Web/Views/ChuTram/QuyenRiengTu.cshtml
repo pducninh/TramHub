@@ -1,39 +1,142 @@
+@model OperatorInfo
 @inject SiteOptions Site
 @{
     Layout = "_LayoutSite";
     ViewData["Title"] = "Chính sách quyền riêng tư";
+    const string HieuLuc = "16/12/2026";
+    var donVi = string.IsNullOrWhiteSpace(Model.TenDonVi) ? $"đơn vị vận hành {Site.Ten}" : Model.TenDonVi;
 }
 <section class="py-4">
-    <div class="container" style="max-width:760px">
-        <h1 class="h3">Chính sách quyền riêng tư</h1>
-        <p class="text-secondary small">Cách @Site.Ten thu thập và bảo vệ dữ liệu cá nhân, theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.</p>
+    <div class="container legal-doc" style="max-width:760px">
+        <h1 class="h3 mb-1">Chính sách quyền riêng tư</h1>
+        <p class="text-secondary small">Có hiệu lực từ ngày @HieuLuc · Áp dụng cho website @Site.Host, các trang tích điểm, ví điểm, gọi món, rửa xe và kênh Zalo OA của @Site.Ten.</p>
 
-        <h2 class="h5 mt-4">1. Dữ liệu chúng tôi thu thập</h2>
+        <div class="alert alert-light border small">
+            <strong>Tóm tắt:</strong> chúng tôi chỉ dùng số điện thoại, ảnh phiên sạc và lịch sử giao dịch của bạn để cộng điểm, đổi quà và gửi thông báo liên quan.
+            Chúng tôi <strong>không bán</strong> dữ liệu cá nhân, không dùng cookie quảng cáo hay theo dõi. Bạn có thể yêu cầu xem, sửa hoặc xóa dữ liệu bất cứ lúc nào (mục 9).
+        </div>
+
+        <nav class="small mb-4">
+            <ol class="mb-0">
+                <li><a href="#ai">Ai chịu trách nhiệm dữ liệu</a></li>
+                <li><a href="#du-lieu">Dữ liệu chúng tôi thu thập</a></li>
+                <li><a href="#muc-dich">Mục đích và cơ sở xử lý</a></li>
+                <li><a href="#chia-se">Chia sẻ với ai</a></li>
+                <li><a href="#nuoc-ngoai">Chuyển dữ liệu ra nước ngoài</a></li>
+                <li><a href="#cookie">Cookie và bộ nhớ trình duyệt</a></li>
+                <li><a href="#luu-tru">Thời gian lưu trữ</a></li>
+                <li><a href="#bao-mat">Bảo mật</a></li>
+                <li><a href="#quyen">Quyền của bạn</a></li>
+                <li><a href="#tre-em">Trẻ em</a></li>
+                <li><a href="#su-co">Khi xảy ra sự cố</a></li>
+                <li><a href="#thay-doi">Thay đổi chính sách</a></li>
+                <li><a href="#lien-he">Liên hệ</a></li>
+            </ol>
+        </nav>
+
+        <h2 class="h5 mt-4" id="ai">1. Ai chịu trách nhiệm dữ liệu</h2>
+        <p>@Site.Ten là nền tảng phần mềm giúp các chủ đầu tư trạm sạc xe điện vận hành chương trình tích điểm, bán hàng và rửa xe. Có hai bên cùng tham gia xử lý dữ liệu của bạn:</p>
         <ul>
-            <li><strong>Khách sạc xe:</strong> số điện thoại, tên (nếu cung cấp), biển số xe (nếu cung cấp), ảnh chụp màn hình phiên sạc, lịch sử điểm và đổi quà, mã Zalo khi nhắn tin với Zalo OA.</li>
-            <li><strong>Chủ trạm và nhân viên:</strong> họ tên, số điện thoại, email, thông tin xuất hóa đơn.</li>
+            <li><strong>@donVi</strong> (sau đây gọi là "chúng tôi") quản lý tài khoản khách hàng dùng chung toàn nền tảng (một số điện thoại cho mọi trạm), vận hành máy chủ, kênh Zalo OA chung và bảo mật hệ thống.</li>
+            <li><strong>Chủ đầu tư trạm</strong> nơi bạn sạc, mua hàng hoặc rửa xe quyết định chương trình điểm, quà tặng và dùng dữ liệu giao dịch tại trạm của họ để phục vụ bạn. Mỗi chủ đầu tư chỉ thấy dữ liệu phát sinh tại trạm của mình.</li>
+        </ul>
+        <p>Chính sách này được xây dựng theo Luật Bảo vệ dữ liệu cá nhân, Nghị định 13/2023/NĐ-CP và các văn bản hướng dẫn hiện hành.</p>
+
+        <h2 class="h5 mt-4" id="du-lieu">2. Dữ liệu chúng tôi thu thập</h2>
+        <p class="mb-1"><strong>Khách hàng (người sạc xe, mua hàng, rửa xe):</strong></p>
+        <ul>
+            <li>Số điện thoại (bắt buộc — dùng làm tài khoản ví điểm); họ tên, biển số xe nếu bạn cung cấp.</li>
+            <li>Ảnh chụp màn hình chi tiết phiên sạc bạn gửi, và các thông tin đọc được trên ảnh: mã phiên, thời gian, số kWh, số tiền, tên trạm.</li>
+            <li>Lịch sử phiên sạc (từ dữ liệu của trạm), điểm, quà đã đổi, mã khuyến mãi, đơn gọi món, lượt rửa xe, đánh giá trạm, mã giới thiệu bạn bè.</li>
+            <li>Khi dùng Zalo OA: mã người dùng Zalo, tên hiển thị, nội dung tin nhắn và ảnh bạn gửi cho OA, số điện thoại bạn nhắn cho OA.</li>
+            <li>Mật khẩu ví (chỉ lưu dạng băm, không ai đọc được, kể cả chúng tôi).</li>
+            <li>Vị trí của bạn <strong>chỉ</strong> khi bạn bấm "Gần tôi" để tìm trạm — dùng ngay để sắp xếp kết quả, không lưu lại.</li>
+        </ul>
+        <p class="mb-1"><strong>Chủ đầu tư, nhân viên trạm, nhân viên quán:</strong> họ tên, số điện thoại, email, thông tin xuất hóa đơn, lịch sử thanh toán gói dịch vụ, ảnh chụp màn hình chuyển khoản khi tự gửi để mở tạm gói (lưu riêng tư, chỉ chủ đầu tư đó và quản trị nền tảng xem được), nhật ký thao tác quản trị.</p>
+        <p class="mb-1"><strong>Tài xế đội xe doanh nghiệp:</strong> số điện thoại và biển số do chủ trạm nhập để tính ưu đãi cho doanh nghiệp.</p>
+        <p><strong>Dữ liệu kỹ thuật:</strong> địa chỉ IP, loại trình duyệt và thời điểm truy cập — dùng để chống lạm dụng và xử lý lỗi.</p>
+        <p>Chúng tôi <strong>không</strong> thu thập dữ liệu cá nhân nhạy cảm (sức khỏe, tôn giáo, sinh trắc học, tài khoản ngân hàng của khách…).</p>
+
+        <h2 class="h5 mt-4" id="muc-dich">3. Mục đích và cơ sở xử lý</h2>
+        <ul>
+            <li><strong>Cộng điểm, đổi quà, gọi món, rửa xe</strong> — thực hiện dịch vụ bạn yêu cầu.</li>
+            <li><strong>Chống gian lận</strong> (ảnh gửi hai lần, phiên đã tích điểm, sửa số liệu) — bảo vệ quyền lợi của bạn và của trạm.</li>
+            <li><strong>Thông báo</strong> cộng điểm, mã quà sắp hết hạn, cảnh báo bảo mật (VD mật khẩu ví vừa đổi) qua Zalo.</li>
+            <li><strong>Tin ưu đãi</strong> từ trạm qua Zalo — chỉ gửi khi bạn đã liên kết Zalo với ví và đang tương tác với OA; bạn có thể bỏ quan tâm OA để ngừng nhận.</li>
+            <li><strong>Thống kê ẩn danh / tổng hợp</strong> giúp trạm cải thiện dịch vụ.</li>
+            <li><strong>Hóa đơn, thanh toán gói dịch vụ</strong> và nghĩa vụ kế toán, thuế đối với chủ đầu tư.</li>
+        </ul>
+        <p>Cơ sở xử lý: <strong>sự đồng ý của bạn</strong> khi gửi phiếu tích điểm, đăng nhập ví, gọi món hoặc nhắn tin Zalo OA; <strong>thực hiện hợp đồng</strong> với chủ đầu tư; và <strong>nghĩa vụ theo pháp luật</strong> (kế toán, thuế, yêu cầu của cơ quan có thẩm quyền).</p>
+
+        <h2 class="h5 mt-4" id="chia-se">4. Chia sẻ với ai</h2>
+        <p>Chúng tôi không bán, cho thuê dữ liệu cá nhân. Dữ liệu chỉ được chia sẻ với:</p>
+        <ul>
+            <li><strong>Chủ đầu tư trạm</strong> nơi bạn giao dịch (chỉ dữ liệu phát sinh tại trạm của họ). Nhân viên chỉ thấy trạm được giao.</li>
+            <li><strong>Dịch vụ AI đọc ảnh</strong> — ảnh phiên sạc được gửi để đọc mã phiên, kWh, thời gian; ảnh chuyển khoản gói dịch vụ được gửi để đọc số tiền, nội dung, tài khoản nhận; nhà cung cấp chỉ xử lý theo yêu cầu, không dùng ảnh cho mục đích khác theo điều khoản dịch vụ API của họ.</li>
+            <li><strong>Zalo (Công ty Cổ phần VNG)</strong> — để gửi, nhận tin nhắn trên Zalo OA.</li>
+            <li><strong>Nhà cung cấp hạ tầng</strong>: máy chủ, gửi email, đối soát chuyển khoản ngân hàng. Khi bạn chuyển khoản tiền rửa xe, dịch vụ báo tiền về do chủ đầu tư đăng ký (như SePay) gửi cho chúng tôi số tiền, thời gian và nội dung chuyển khoản (có thể có tên người chuyển) để bật máy; chúng tôi không lưu số tài khoản của bạn.</li>
+            <li><strong>Cơ quan nhà nước có thẩm quyền</strong> khi pháp luật yêu cầu.</li>
+        </ul>
+        <p>Trên trang công khai, đánh giá trạm chỉ hiện tên rút gọn — <strong>không hiện số điện thoại</strong>. Báo cáo gửi doanh nghiệp đội xe không chứa số điện thoại.</p>
+
+        <h2 class="h5 mt-4" id="nuoc-ngoai">5. Chuyển dữ liệu ra nước ngoài</h2>
+        <p>Một số dịch vụ AI đọc ảnh (như Google Gemini, OpenAI, Anthropic) đặt máy chủ ở nước ngoài. Khi bạn gửi ảnh phiên sạc, <strong>chỉ ảnh đó</strong> được gửi đi để đọc — không kèm số điện thoại hay tên của bạn. Bản đồ tìm trạm tải ảnh nền từ OpenStreetMap (máy chủ nhận địa chỉ IP của trình duyệt). Chúng tôi thực hiện các thủ tục về chuyển dữ liệu ra nước ngoài theo quy định.</p>
+
+        <h2 class="h5 mt-4" id="cookie">6. Cookie và bộ nhớ trình duyệt</h2>
+        <p>Chỉ dùng cookie cần thiết cho hoạt động — <strong>không có cookie quảng cáo, không có công cụ theo dõi bên thứ ba</strong>.</p>
+        <ul class="small">
+            <li><strong>Đăng nhập ví khách</strong> — giữ đăng nhập tối đa 30 ngày.</li>
+            <li><strong>Đăng nhập quản trị</strong> — tối đa 7 ngày; "nhớ máy này" khi xác thực 2 lớp.</li>
+            <li><strong>Chống giả mạo biểu mẫu</strong> và <strong>thông báo tạm</strong> — trong phiên truy cập.</li>
+            <li><strong>Mã giới thiệu</strong> — 30 ngày, để ghi nhận người giới thiệu bạn.</li>
+            <li><strong>Bộ nhớ trình duyệt</strong>: số điện thoại bạn đã nhập (để không phải gõ lại trên trang tích điểm Zalo) và giỏ hàng gọi món — chỉ nằm trên máy của bạn.</li>
         </ul>
 
-        <h2 class="h5 mt-4">2. Mục đích</h2>
-        <p>Chỉ để cộng điểm, đổi quà, gửi thông báo liên quan, chống gian lận, xuất hóa đơn và hỗ trợ. Chúng tôi không bán dữ liệu cá nhân.</p>
-
-        <h2 class="h5 mt-4">3. Chia sẻ</h2>
+        <h2 class="h5 mt-4" id="luu-tru">7. Thời gian lưu trữ</h2>
         <ul>
-            <li>Chủ trạm chỉ thấy dữ liệu khách đã sạc / tích điểm tại trạm của mình.</li>
-            <li>Ảnh phiếu sạc được gửi tới dịch vụ AI để đọc thông tin phiên sạc; ảnh không dùng cho mục đích khác.</li>
-            <li>Tin nhắn gửi qua Zalo theo quy định của Zalo.</li>
+            <li>Phiếu bị từ chối ngay khi gửi: <strong>không lưu</strong>, ảnh tạm bị xóa. Ảnh bạn bỏ dở ở bước xác nhận được dọn sau khoảng 2 giờ.</li>
+            <li>Ảnh phiếu, lịch sử điểm, đổi quà, đơn hàng: lưu trong thời gian bạn còn dùng dịch vụ, để giải quyết thắc mắc về điểm và chống gian lận.</li>
+            <li>Khi bạn yêu cầu xóa, dữ liệu được xóa hoặc ẩn danh trong vòng 30 ngày; riêng chứng từ kế toán, hóa đơn được giữ theo thời hạn pháp luật về kế toán.</li>
+            <li>Điểm có thể hết hạn theo quy định của từng chủ đầu tư (thông báo trên trang ví).</li>
         </ul>
 
-        <h2 class="h5 mt-4">4. Lưu trữ và bảo mật</h2>
-        <p>Ảnh phiếu lưu ngoài thư mục công khai, chỉ người có quyền mới xem được. Mật khẩu và mã OTP được băm, khóa kết nối dịch vụ được mã hóa. Ảnh giới thiệu trạm được xóa thông tin vị trí (EXIF/GPS) trước khi đăng.</p>
+        <h2 class="h5 mt-4" id="bao-mat">8. Bảo mật</h2>
+        <ul>
+            <li>Toàn bộ kết nối dùng HTTPS; mật khẩu và mã OTP chỉ lưu dạng băm; khóa kết nối dịch vụ được mã hóa.</li>
+            <li>Ảnh phiếu lưu ngoài thư mục công khai, chỉ người có quyền tại đúng trạm xem được. Ảnh giới thiệu trạm và ảnh món được xóa thông tin vị trí (EXIF/GPS).</li>
+            <li>Dữ liệu mỗi chủ đầu tư được tách riêng; nhân viên chỉ truy cập trạm được giao; tài khoản quản trị nền tảng bắt buộc xác thực 2 lớp; thao tác quan trọng được ghi nhật ký.</li>
+            <li>Mã OTP hết hạn sau 5 phút, sai 5 lần bị hủy. Khi mật khẩu ví được đặt hoặc đổi, chúng tôi báo qua Zalo của bạn.</li>
+        </ul>
+        <p>Bạn cũng giúp bảo vệ tài khoản bằng cách: <strong>không đưa mã OTP cho bất kỳ ai, kể cả nhân viên trạm</strong>, và đặt mật khẩu ví riêng.</p>
 
-        <h2 class="h5 mt-4">5. Quyền của bạn</h2>
-        <p>Bạn có quyền xem, sửa, yêu cầu xóa dữ liệu của mình hoặc rút lại đồng ý. Liên hệ chúng tôi theo thông tin bên dưới; yêu cầu được xử lý trong 72 giờ làm việc.</p>
+        <h2 class="h5 mt-4" id="quyen">9. Quyền của bạn</h2>
+        <p>Bạn có quyền: được biết về việc xử lý dữ liệu; đồng ý hoặc không đồng ý; <strong>truy cập, xem và nhận bản sao</strong> dữ liệu; <strong>sửa</strong>; <strong>yêu cầu xóa</strong>; <strong>rút lại sự đồng ý</strong>; hạn chế hoặc phản đối việc xử lý; khiếu nại, tố cáo, khởi kiện và yêu cầu bồi thường theo quy định của pháp luật.</p>
+        <p class="mb-1"><strong>Cách thực hiện:</strong></p>
+        <ul>
+            <li>Xem điểm, lịch sử, xe của bạn: trang <a href="/Khach">Ví điểm</a> hoặc nhắn số "1" cho Zalo OA.</li>
+            <li>Ngừng nhận tin Zalo: bỏ quan tâm Zalo OA.</li>
+            <li>Xóa tài khoản: tự làm ngay ở trang <a href="/Khach">Ví điểm</a> → "Xóa tài khoản" (cần nhập mật khẩu ví) — thông tin nhận diện bị xóa ngay, lịch sử giao dịch chỉ còn dạng ẩn danh.</li>
+            <li>Yêu cầu bản sao, sửa dữ liệu hoặc rút đồng ý: liên hệ theo mục 13, nêu số điện thoại tài khoản. Để bảo vệ bạn, chúng tôi xác minh chủ số (mã OTP qua Zalo hoặc gọi lại) trước khi thực hiện.</li>
+        </ul>
+        <p>Chúng tôi phản hồi trong vòng <strong>72 giờ</strong> và hoàn tất yêu cầu trong thời hạn pháp luật quy định. Rút đồng ý hoặc xóa tài khoản đồng nghĩa điểm chưa dùng sẽ không còn sử dụng được.</p>
 
-        <h2 class="h5 mt-4">6. Liên hệ</h2>
-        <p>
-            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe)) { <span>Điện thoại: <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a>. </span> }
-            @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe)) { <span>Email: <a href="mailto:@Site.EmailLienHe">@Site.EmailLienHe</a>.</span> }
-        </p>
+        <h2 class="h5 mt-4" id="tre-em">10. Trẻ em</h2>
+        <p>Dịch vụ dành cho người sử dụng xe điện và chủ trạm. Chúng tôi không chủ động thu thập dữ liệu của trẻ em dưới 16 tuổi. Nếu phát hiện dữ liệu của trẻ em được cung cấp khi chưa có sự đồng ý của cha mẹ hoặc người giám hộ, chúng tôi sẽ xóa khi nhận được thông báo.</p>
+
+        <h2 class="h5 mt-4" id="su-co">11. Khi xảy ra sự cố</h2>
+        <p>Nếu phát hiện vi phạm bảo mật dữ liệu cá nhân, chúng tôi sẽ khắc phục, thông báo cho cơ quan chuyên trách bảo vệ dữ liệu cá nhân (Bộ Công an) trong thời hạn luật định và thông báo cho người bị ảnh hưởng khi cần thiết.</p>
+
+        <h2 class="h5 mt-4" id="thay-doi">12. Thay đổi chính sách</h2>
+        <p>Khi thay đổi nội dung quan trọng, chúng tôi cập nhật ngày hiệu lực ở đầu trang và thông báo trên website hoặc qua Zalo OA trước khi áp dụng.</p>
+
+        <h2 class="h5 mt-4" id="lien-he">13. Liên hệ</h2>
+        <p class="mb-1"><strong>@donVi</strong></p>
+        <ul class="list-unstyled">
+            @if (!string.IsNullOrWhiteSpace(Model.DiaChi)) { <li>Địa chỉ: @Model.DiaChi</li> }
+            @if (!string.IsNullOrWhiteSpace(Model.MaSoThue)) { <li>Mã số thuế: @Model.MaSoThue</li> }
+            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe)) { <li>Điện thoại: <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a></li> }
+            @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe)) { <li>Email: <a href="mailto:@Site.EmailLienHe">@Site.EmailLienHe</a></li> }
+        </ul>
+        <p class="small text-secondary">Với câu hỏi về điểm, quà tại một trạm cụ thể, bạn cũng có thể liên hệ trực tiếp chủ trạm (thông tin trên trang trạm).</p>
     </div>
 </section>

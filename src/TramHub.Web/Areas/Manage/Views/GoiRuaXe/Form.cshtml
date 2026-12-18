@@ -28,6 +28,18 @@
                 <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD: Phun nước áp lực cao + xà phòng bọt tuyết"></textarea>
             </div>
 
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-1">@Html.DisplayNameFor(m => m.ThietBi)</legend>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var m in CarWashMachineRules.Split(CarWashMachineRules.KhachChon))
+                    {
+                        <input type="checkbox" class="btn-check" name="ThietBi" value="@m" id="may-@m" checked="@Model.ThietBi.Contains(m)" autocomplete="off" />
+                        <label class="btn btn-outline-success btn-lg" for="may-@m">@CarWashMachineRules.Label(m)</label>
+                    }
+                </div>
+                <div class="form-text">Nút của máy không có trong gói sẽ không hoạt động. Thời gian chạy liên tục từ lúc bắt đầu, kể cả khi khách tạm dừng máy.</div>
+                <span class="text-danger small" asp-validation-for="ThietBi"></span>
+            </fieldset>
             <div class="alert alert-light border small py-2 mb-3">
                 <i class="bi bi-info-circle text-ev"></i> Linh động định giá: nhập <strong>Giá tiền (VNĐ)</strong>, <strong>Số điểm</strong>, hoặc <strong>cả hai</strong> (để trống mục không áp dụng).
             </div>

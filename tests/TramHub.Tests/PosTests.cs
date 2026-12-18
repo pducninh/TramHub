@@ -61,7 +61,7 @@ public class PosTests
         var c = PosRules.NormalizeCart([(1, 2), (1, 200), (2, 1)])!;
         Assert.Equal(99, c[1]);
         Assert.Equal(1, c[2]);
-        Assert.Matches("^POS\\d{6}[A-Z2-9]{4}$", PosRules.NewInvoiceNo(DateTime.Now));
+        Assert.Matches("^POS\\d{6}[A-Z2-9]{6}$", PosRules.NewInvoiceNo(DateTime.Now));
     }
 
     private async Task<PosOrder> CreateAsync(AppDbContext db, Dictionary<int, int> cart)

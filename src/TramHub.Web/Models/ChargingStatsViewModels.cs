@@ -33,6 +33,8 @@ public sealed class ChargingStatsViewModel
     public int TongQuanPhienTichDiem { get; set; }
     public int TongQuanSoKhach { get; set; }
     public int TongQuanLuotDoiQua { get; set; }
+    /// <summary>Độ đông theo giờ trong kỳ (tab Tổng quan), null = không có phiên.</summary>
+    public TramHub.Core.Loyalty.StationBusyResult? DoDong { get; set; }
     public double TongQuanTyLeTichDiem => Report.TongPhien == 0 ? 0 : Math.Round(100d * TongQuanPhienTichDiem / Report.TongPhien, 1);
 
     public CustomerStatsReport? KhachHang { get; set; }

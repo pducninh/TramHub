@@ -21,11 +21,13 @@ public class TimTramController : Controller
 {
     private readonly IStationDirectory _directory;
     private readonly SystemDbFactory _dbf;
+    private readonly StationBusyQueries _busy;
 
-    public TimTramController(IStationDirectory directory, SystemDbFactory dbf)
+    public TimTramController(IStationDirectory directory, SystemDbFactory dbf, StationBusyQueries busy)
     {
         _directory = directory;
         _dbf = dbf;
+        _busy = busy;
     }
 
     [HttpGet("")]
@@ -93,10 +95,12 @@ public class TimTramController : Controller
             .Select(x => new PublicReview(ReviewRules.PublicName(x.HoTen, x.SoDienThoai), x.r.SoSao, x.r.NhanXet, x.r.SuaLuc ?? x.r.TaoLuc, x.r.PhanHoi))
             .OrderByDescending(x => x.Ngay)
             .ToList();
+        var doDong = await _busy.LoadAsync(st.Id, st.SoCongSac, ct);
         return View(new TramCongKhaiViewModel
         {
             Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio,
             DanhGia = reviews, DiemTrungBinh = sl >= ReviewRules.ToiThieuDeHien ? tb : 0, SoDanhGia = sl,
+            DoDong = doDong,
         });
     }
 

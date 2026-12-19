@@ -849,6 +849,20 @@
 @if (tab == StatsTabs.TongQuan)
 {
 <div class="stats-pane">
+@if (Model.DoDong is TramHub.Core.Loyalty.StationBusyResult doDong)
+{
+    @* Độ đông theo giờ (giống ứng dụng trạm sạc): trung bình số ô tô đang sạc mỗi giờ trong kỳ đang lọc *@
+    <div class="card shadow-sm mb-3" id="do-dong">
+        <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-bar-chart-line"></i> Độ đông theo giờ</span>
+            <span class="small text-secondary fw-normal">@doDong.TuNgay.ToString("dd/MM") – @doDong.DenNgay.ToString("dd/MM/yyyy") · @doDong.SoPhien phiên@(Model.StationId == null ? " · mọi trạm" : "")</span>
+        </div>
+        <div class="card-body">
+            <partial name="_DoDong" model="doDong" />
+            <div class="small text-secondary mt-2">Cột = số ô tô đang sạc trung bình trong giờ đó; cột đậm là giờ đông. Tỷ lệ lấp đầy cần khai "Số cổng sạc" cho mọi trạm đang xem.</div>
+        </div>
+    </div>
+}
 @* Biểu đồ Xu hướng sạc & lợi nhuận theo ngày + Tổng hợp theo tuần *@
 <div class="row g-3 mb-3">
     <div class="col-lg-8">

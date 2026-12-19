@@ -144,6 +144,30 @@
                         </div>
                     }
                 }
+                @if (Model.DoDong.Count > 0)
+                {
+                    var macDinh = Model.DoDong.FirstOrDefault(k => k.SoNgay == 7) ?? Model.DoDong[0];
+                    <section class="busy mt-4" id="thong-ke" aria-labelledby="busy-title">
+                        <div class="busy-head">
+                            <h2 class="h6 fw-semibold mb-0" id="busy-title">Thống kê độ đông</h2>
+                            <div class="busy-tabs" role="tablist">
+                                @foreach (var k in Model.DoDong)
+                                {
+                                    <button type="button" role="tab" data-busy-tab="@k.SoNgay" aria-selected="@(k == macDinh ? "true" : "false")">@(k.SoNgay == 1 ? "1 ngày" : $"{k.SoNgay} ngày")</button>
+                                }
+                            </div>
+                        </div>
+                        @foreach (var k in Model.DoDong)
+                        {
+                            <div class="busy-panel" data-busy-panel="@k.SoNgay" @(k == macDinh ? "" : "hidden")>
+                                <partial name="_DoDong" model="k" />
+                                <div class="small text-secondary mt-2">
+                                    @(k.SoNgay == 1 ? $"Ngày {k.DenNgay:dd/MM/yyyy}" : $"{k.TuNgay:dd/MM} – {k.DenNgay:dd/MM/yyyy}") · @k.SoPhien lượt sạc · tính đến ngày có dữ liệu mới nhất.
+                                </div>
+                            </div>
+                        }
+                    </section>
+                }
                 <h2 class="h6 fw-semibold mt-4" id="danh-gia">Đánh giá
                     @if (Model.DiemTrungBinh > 0)
                     {
@@ -243,6 +267,16 @@
 @section Scripts {
     <script src="~/lib/leaflet/leaflet.js"></script>
     <script>
+        (function () {
+            // Thống kê độ đông: đổi kỳ 1 / 7 / 30 ngày (số liệu đã có sẵn trong trang).
+            document.querySelectorAll("[data-busy-tab]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    var k = b.getAttribute("data-busy-tab");
+                    document.querySelectorAll("[data-busy-tab]").forEach(function (x) { x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+                    document.querySelectorAll("[data-busy-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-busy-panel") !== k; });
+                });
+            });
+        })();
         (function () {
             // Bộ ảnh: mở đúng ảnh được bấm; ảnh lớn chỉ tải khi mở (trang nhẹ trên 4G).
             var gallery = document.getElementById("gallery");

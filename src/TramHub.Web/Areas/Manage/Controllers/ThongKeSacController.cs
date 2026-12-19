@@ -154,6 +154,7 @@ public class ThongKeSacController : Controller
                 vm.TongQuanPhienTichDiem = claims.Count;
                 vm.TongQuanSoKhach = claims.Select(c => c.CustomerId).Distinct().Count();
                 vm.TongQuanLuotDoiQua = await _db.Redemptions.CountAsync(x => x.NgayDoi >= from.Date && x.NgayDoi < to.Date.AddDays(1), ct);
+                vm.DoDong = await StationBusyQueries.ForPeriodAsync(_db, from, to, ids, ct);
                 break;
 
             case StatsTabs.KhachHang:

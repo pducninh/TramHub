@@ -400,3 +400,21 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .brand-preview { display: flex; align-items: center; gap: .5rem; padding: .35rem; border: 1px solid var(--th-line); border-radius: var(--th-radius); background: #fff; }
 .brand-preview-bar { background: var(--p); color: #fff; font-weight: 700; border-radius: var(--th-radius-sm); padding: .45rem .75rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-preview-chip { color: var(--p); border: 1.5px solid var(--p); border-radius: 99px; padding: .3rem .75rem; font-weight: 600; font-size: .9rem; }
+
+/* Thống kê độ đông trên trang trạm (/tram/{mã}) — điện thoại trước */
+.busy { background: var(--th-surface); border: 1px solid var(--th-line); border-radius: var(--th-radius-lg); padding: .9rem; }
+.busy-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.busy-tabs { display: inline-flex; background: var(--th-paper); border-radius: 999px; padding: 3px; }
+.busy-tabs button { border: 0; background: transparent; color: var(--th-muted); font-weight: 600; font-size: .9rem; min-height: 36px; padding: 0 .85rem; border-radius: 999px; }
+.busy-tabs button[aria-selected="true"] { background: var(--th-surface); color: var(--th-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.busy-chart { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 130px; border-bottom: 1px solid var(--th-line); padding-bottom: 18px; position: relative; }
+.busy-chart .bar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.busy-chart .bar span { display: block; min-height: 3px; background: var(--th-green-soft); border: 1px solid var(--th-green); border-radius: 4px 4px 2px 2px; }
+.busy-chart .bar.hot span { background: var(--th-green); }
+.busy-chart .bar small { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: .7rem; color: var(--th-muted); }
+.busy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .9rem; }
+.busy-grid > div { background: var(--th-paper); border-radius: var(--th-radius); padding: .7rem; text-align: center; }
+.busy-grid .l { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--th-muted); font-weight: 600; }
+.busy-grid .v { font-size: 1.6rem; font-weight: 700; color: var(--th-ink); line-height: 1.2; }
+.busy-grid .s { font-size: .8rem; color: var(--th-muted); }
+@media (min-width: 768px) { .station-detail .busy-grid { grid-template-columns: repeat(4, 1fr); } }

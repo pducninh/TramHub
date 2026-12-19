@@ -36,6 +36,8 @@ public class TramCongKhaiViewModel
     public IReadOnlyList<PublicReview> DanhGia { get; init; } = [];
     public double DiemTrungBinh { get; init; }
     public int SoDanhGia { get; init; }
+    /// <summary>Thống kê độ đông theo kỳ 1 / 7 / 30 ngày (rỗng = chưa đủ dữ liệu, ẩn khối).</summary>
+    public IReadOnlyList<TramHub.Core.Loyalty.StationBusyResult> DoDong { get; init; } = [];
 }
 
 public sealed record PublicReview(string Ten, int SoSao, string? NhanXet, DateTime Ngay, string? PhanHoi);

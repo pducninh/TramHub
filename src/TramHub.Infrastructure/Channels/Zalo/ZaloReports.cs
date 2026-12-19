@@ -58,20 +58,18 @@ public static class ZaloReports
 
         var confirmedClaims = db.PointClaims.AsNoTracking()
             .Where(c => c.TenantId == tenantId && c.TrangThai == ClaimStatus.DaXacNhan && c.SessionId != null);
-        var customerIds = await (
-            from claim in confirmedClaims
-            join session in sessionsToday on claim.SessionId!.Value equals session.Id
-            select claim.CustomerId
-        )
+        // Khách = người có phiếu được cộng điểm TRONG NGÀY (khớp dòng "Phiếu được cộng điểm").
+        // Không dựa vào phiên kết thúc hôm nay: Excel thường nhập trễ 1 ngày nên sẽ luôn ra 0.
+        var customerIds = await confirmedClaims
+            .Where(c => c.NgayXuLy >= startOfDay && c.NgayXuLy < endOfDay)
+            .Select(c => c.CustomerId)
             .Distinct()
             .ToListAsync(ct);
 
-        var sessionsBeforeToday = sessions.Where(s => (s.KetThuc ?? s.Dung ?? s.BatDau) < startOfDay);
-        var returningCustomers = customerIds.Count == 0 ? 0 : await (
-            from claim in confirmedClaims.Where(c => customerIds.Contains(c.CustomerId))
-            join session in sessionsBeforeToday on claim.SessionId!.Value equals session.Id
-            select claim.CustomerId
-        )
+        // Khách cũ = đã có phiếu được cộng điểm trước hôm nay ở chủ đầu tư này.
+        var returningCustomers = customerIds.Count == 0 ? 0 : await confirmedClaims
+            .Where(c => customerIds.Contains(c.CustomerId) && c.NgayXuLy < startOfDay)
+            .Select(c => c.CustomerId)
             .Distinct()
             .CountAsync(ct);
 

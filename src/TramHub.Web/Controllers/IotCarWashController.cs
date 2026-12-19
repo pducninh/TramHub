@@ -34,7 +34,8 @@ public class IotCarWashController : ControllerBase
         var fw = Request.Headers["X-Firmware-Version"].FirstOrDefault();
         var res = await _service.HandlePollAsync(bay.Id, bay.MaThietBi, ip, fw, ct,
             Request.Headers["X-Wash-Session"].FirstOrDefault(),
-            int.TryParse(Request.Headers["X-Wash-Machine"].FirstOrDefault(), out var may) ? may : 0);
+            int.TryParse(Request.Headers["X-Wash-Machine"].FirstOrDefault(), out var may) ? may : 0,
+            Request.Headers["X-Wash-Used"].FirstOrDefault());
 
         return res.Kind switch
         {
@@ -46,6 +47,7 @@ public class IotCarWashController : ControllerBase
                 expires_in_sec = res.ExpiresInSec,
                 outputs = res.Outputs,
                 choose = res.ChonBangNut,
+                limits = res.Limits?.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
                 poll_ms = res.PollMs,
             }),
             IotPollCommandKind.Stop => Ok(new

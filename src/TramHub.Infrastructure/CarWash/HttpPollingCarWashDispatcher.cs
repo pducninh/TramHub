@@ -74,14 +74,16 @@ public sealed class HttpPollingCarWashDispatcher : IIotCarWashDispatcher
         var pending = await db.CarWashSessions.AsNoTracking()
             .Where(s => s.BayId == bay.Id && s.TrangThai == CarWashSessionStatus.ChoThietBi && !s.YeuCauDung)
             .OrderByDescending(s => s.Id)
-            .Select(s => new { s.MaLuot, s.ThoiLuongGiay, s.HetHanLenhLuc, s.ThietBi })
+            .Select(s => new { s.MaLuot, s.ThoiLuongGiay, s.HetHanLenhLuc, s.ThietBi, s.TheoTungMay, s.GiayXitNuoc, s.GiayBotTuyet, s.GiayHutBui })
             .FirstOrDefaultAsync(ct);
         if (pending != null)
         {
             var remaining = CarWashRules.RemainingCommandSeconds(pending.HetHanLenhLuc, now);
             if (remaining > 0)
                 return IotPollResponse.Start(pending.MaLuot, pending.ThoiLuongGiay, remaining, _options.EffectivePollIntervalMs,
-                    (int)pending.ThietBi, CarWashMachineRules.CanBamNut(bay.ThietBi));
+                    (int)pending.ThietBi, CarWashMachineRules.CanBamNut(bay.ThietBi),
+                    CarWashTimeRules.Limits(new CarWashSession { TheoTungMay = pending.TheoTungMay, GiayXitNuoc = pending.GiayXitNuoc, GiayBotTuyet = pending.GiayBotTuyet, GiayHutBui = pending.GiayHutBui }, pending.ThietBi)
+                        .ToDictionary(kv => (int)kv.Key, kv => kv.Value));
         }
 
         // Ưu tiên 3: khách chọn máy trên điện thoại trong lượt đang chạy (hỏi dày hơn để máy ăn lệnh nhanh).

@@ -60,7 +60,8 @@ public sealed record CarWashSessionStatusDto(
     bool ChonTrenDienThoai = false,
     bool TuNhanTien = false,
     bool DaNhanTien = false,
-    bool CoTheBatMay = false);
+    bool CoTheBatMay = false,
+    IReadOnlyList<CarWashMachineTime>? GioTungMay = null);
 
 public sealed record CarWashCustomerPromoOverview(
     List<CarWashPromotion> ActivePromotions,
@@ -331,6 +332,10 @@ public sealed class CarWashService
             SoDiemGiam = eval.SoDiemGiam,
             ThoiLuongGiay = pkg.ThoiLuongGiay,
             ThietBi = CarWashMachineRules.ChoLuot(bay.ThietBi, pkg.ThietBi),
+            TheoTungMay = pkg.TheoTungMay,
+            GiayXitNuoc = pkg.GiayXitNuoc,
+            GiayBotTuyet = pkg.GiayBotTuyet,
+            GiayHutBui = pkg.GiayHutBui,
             TrangThai = CarWashSessionStatus.ChoThanhToan,
             TaoLuc = now,
             HetHanLenhLuc = now.Add(UnpaidRequestTimeout),
@@ -371,7 +376,7 @@ public sealed class CarWashService
             return CarWashStartResult.Fail("Khoang rửa đang tạm ngưng hoạt động.");
         if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
             return CarWashStartResult.Fail("Máy tại khoang này đang ngoại tuyến (mất mạng hoặc mất điện). Thử lại sau ít phút hoặc báo nhân viên trạm.");
-        if (CarWashMachineRules.KiemTra(bay, session.ThietBi) is string thieuMay)
+        if (CarWashMachineRules.KiemTra(bay, session.ThietBi, session) is string thieuMay)
             return CarWashStartResult.Fail(thieuMay);
 
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
@@ -691,7 +696,8 @@ public sealed class CarWashService
         string? firmware,
         CancellationToken ct = default,
         string? luotDangChay = null,
-        int mayDangChay = 0)
+        int mayDangChay = 0,
+        string? daDungGiay = null)
     {
         await using var db = _dbf.Create();
         var now = Now;
@@ -710,6 +716,7 @@ public sealed class CarWashService
                 s => s.BayId == bay.Id && s.MaLuot == luotDangChay && s.TrangThai == CarWashSessionStatus.DangRua, ct);
             var may = (CarWashMachines)mayDangChay;
             if (dangRua != null && CarWashMachineRules.ChonHopLe(dangRua.ThietBi, may)) dangRua.MayDangChay = may;
+            if (dangRua != null && CarWashUsageRules.Parse(daDungGiay) is int[] daDung) CarWashUsageRules.Apply(dangRua, daDung);
         }
 
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
@@ -1080,7 +1087,10 @@ public sealed class CarWashService
             session.Bay != null && CarWashMachineRules.ChonTrenDienThoai(session.Bay),
             tuNhanTien,
             session.NhanTienLuc != null,
-            coTheBatMay);
+            coTheBatMay,
+            session.TrangThai == CarWashSessionStatus.DangRua || session.TrangThai == CarWashSessionStatus.ChoThietBi
+                ? CarWashUsageRules.Remaining(session, session.TrangThai == CarWashSessionStatus.DangRua ? conLai : session.ThoiLuongGiay)
+                : null);
     }
 
     // ------------------------------------------------------------------ nội bộ
@@ -1108,7 +1118,7 @@ public sealed class CarWashService
             return (false, "Gói rửa xe không hợp lệ hoặc đã tạm ngưng.", null, null);
         if (pkg.ThoiLuongGiay <= 0 || (!pkg.HoTroDiem && !pkg.HoTroTien))
             return (false, "Cấu hình gói rửa xe chưa hợp lệ.", null, null);
-        if (CarWashMachineRules.KiemTra(bay, pkg.ThietBi) is string thieuMay)
+        if (CarWashMachineRules.KiemTra(bay, pkg.ThietBi, pkg) is string thieuMay)
             return (false, thieuMay, null, null);
 
         return (true, null, bay, pkg);
@@ -1176,6 +1186,10 @@ public sealed class CarWashService
             SoDiemGiam = promo?.SoDiemGiam ?? 0,
             ThoiLuongGiay = pkg.ThoiLuongGiay,
             ThietBi = CarWashMachineRules.ChoLuot(bay.ThietBi, pkg.ThietBi),
+            TheoTungMay = pkg.TheoTungMay,
+            GiayXitNuoc = pkg.GiayXitNuoc,
+            GiayBotTuyet = pkg.GiayBotTuyet,
+            GiayHutBui = pkg.GiayHutBui,
             PointHoldId = holdId,
             TrangThai = CarWashSessionStatus.ChoThietBi,
             TaoLuc = now,

@@ -137,6 +137,10 @@ public class GoiRuaXeController : Controller
             MoTa = pkg.MoTa,
             ThietBi = CarWashMachineRules.Split(pkg.ThietBi).ToList(),
             ThoiLuongGiay = pkg.ThoiLuongGiay,
+            TheoTungMay = pkg.TheoTungMay,
+            PhutXitNuoc = pkg.GiayXitNuoc / 60,
+            PhutBotTuyet = pkg.GiayBotTuyet / 60,
+            PhutHutBui = pkg.GiayHutBui / 60,
             GiaTien = pkg.GiaTien,
             SoDiem = pkg.SoDiem,
             DienDuKienKwh = pkg.DienDuKienKwh,
@@ -187,6 +191,9 @@ public class GoiRuaXeController : Controller
             ModelState.AddModelError(nameof(vm.ThietBi), "Chọn ít nhất một máy cho gói này.");
         if (vm.GiaTien is not > 0 && vm.SoDiem is not > 0)
             ModelState.AddModelError(nameof(vm.GiaTien), "Vui lòng nhập ít nhất Giá tiền (VNĐ) hoặc Số điểm cho gói rửa.");
+        if (vm.TheoTungMay && CarWashTimeRules.Validate(TimesOf(vm), CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon)) is string loiGio)
+            ModelState.AddModelError(nameof(vm.TheoTungMay), loiGio);
+        if (vm.TheoTungMay) ModelState.Remove(nameof(vm.ThoiLuongGiay));
     }
 
     private static void Apply(CarWashPackage pkg, CarWashPackageFormViewModel vm)
@@ -195,7 +202,12 @@ public class GoiRuaXeController : Controller
         pkg.TenGoi = vm.TenGoi.Trim();
         pkg.MoTa = string.IsNullOrWhiteSpace(vm.MoTa) ? null : vm.MoTa.Trim();
         pkg.ThietBi = CarWashMachineRules.Combine(vm.ThietBi, CarWashMachineRules.KhachChon);
-        pkg.ThoiLuongGiay = vm.ThoiLuongGiay;
+        pkg.TheoTungMay = vm.TheoTungMay;
+        var may = pkg.ThietBi;
+        pkg.GiayXitNuoc = vm.TheoTungMay && may.HasFlag(CarWashMachines.MayRua) ? vm.PhutXitNuoc * 60 : null;
+        pkg.GiayBotTuyet = vm.TheoTungMay && may.HasFlag(CarWashMachines.BotTuyet) ? vm.PhutBotTuyet * 60 : null;
+        pkg.GiayHutBui = vm.TheoTungMay && may.HasFlag(CarWashMachines.HutBui) ? vm.PhutHutBui * 60 : null;
+        pkg.ThoiLuongGiay = vm.TheoTungMay ? CarWashTimeRules.Tong(pkg, may) : vm.ThoiLuongGiay;
         pkg.GiaTien = vm.GiaTien is > 0 ? Math.Round(vm.GiaTien.Value, 0) : null;
         pkg.SoDiem = vm.SoDiem is > 0 ? vm.SoDiem : null;
         pkg.DienDuKienKwh = Math.Max(0m, Math.Round(vm.DienDuKienKwh, 3));
@@ -209,6 +221,14 @@ public class GoiRuaXeController : Controller
         var parts = new List<string>();
         if (pkg.GiaTien is > 0) parts.Add(CarWashRules.FormatMoney(pkg.GiaTien.Value));
         if (pkg.SoDiem is > 0) parts.Add($"{pkg.SoDiem.Value:N0} điểm");
-        return $"{pkg.TenGoi} – {string.Join(" / ", parts)} ({pkg.ThoiLuongGiay}s) · {CarWashMachineRules.Labels(pkg.ThietBi)}";
+        return $"{pkg.TenGoi} – {string.Join(" / ", parts)} ({pkg.ThoiLuongGiay}s) · {CarWashTimeRules.Describe(pkg, pkg.ThietBi, pkg.ThoiLuongGiay)}";
     }
+
+    private static CarWashPackage TimesOf(CarWashPackageFormViewModel vm) => new()
+    {
+        TheoTungMay = vm.TheoTungMay,
+        GiayXitNuoc = vm.PhutXitNuoc * 60,
+        GiayBotTuyet = vm.PhutBotTuyet * 60,
+        GiayHutBui = vm.PhutHutBui * 60,
+    };
 }

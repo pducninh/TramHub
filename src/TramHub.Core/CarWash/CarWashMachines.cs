@@ -58,13 +58,15 @@ public static class CarWashMachineRules
         (goi & khoang & KhachChon) | (khoang & CarWashMachines.DenKhoang);
 
     /// <summary>Lý do không chạy được lượt với các máy này (null = chạy được). Chặn TRƯỚC khi thu tiền / trừ điểm.</summary>
-    public static string? KiemTra(CarWashBay bay, CarWashMachines goi)
+    public static string? KiemTra(CarWashBay bay, CarWashMachines goi, ICarWashMachineTimes? gio = null)
     {
         var thieu = goi & KhachChon & ~bay.ThietBi;
         if (thieu != 0)
             return $"Khoang này không có {Labels(thieu).ToLowerInvariant()}. Vui lòng chọn gói hoặc khoang khác.";
         if (bay.ThietBi != CarWashMachines.MayRua && !HieuNhieuMay(bay.FirmwareVersion))
             return "Bộ điều khiển của khoang chưa được cập nhật để chạy nhiều máy. Vui lòng báo nhân viên trạm.";
+        if (gio != null && CarWashTimeRules.CanFirmwareMoi(gio, goi) && !TuBan(bay.FirmwareVersion, CarWashTimeRules.FirmwareTheoTungMay))
+            return "Bộ điều khiển của khoang chưa được cập nhật để chia giờ từng máy. Vui lòng báo nhân viên trạm.";
         return null;
     }
 

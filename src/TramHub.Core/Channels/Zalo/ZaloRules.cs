@@ -705,7 +705,7 @@ public static class ZaloText
         sb.AppendLine($"  - Đổi quà, mã dịch vụ: {r.DiemDoiQua:N0}");
         sb.AppendLine($"  - Thanh toán POS: {r.DiemDungPos:N0}");
         sb.AppendLine($"  - Rửa xe: {r.DiemDungRuaXe:N0}");
-        sb.AppendLine("(Khách tính theo phiếu sạc đã đối soát.)");
+        sb.AppendLine("(Khách tính theo phiếu được cộng điểm trong ngày.)");
         if (r.NgayDuLieuMoiNhat != null)
             sb.Append($"• Dữ liệu Excel mới nhất: ngày {r.NgayDuLieuMoiNhat:dd/MM}, {r.PhienNgayMoiNhat:N0} phiên, {r.KwhNgayMoiNhat:N1} kWh");
         else

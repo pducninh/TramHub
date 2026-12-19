@@ -251,6 +251,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<int?>("GiayBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayXitNuoc")
+                        .HasColumnType("int");
+
                     b.Property<string>("MoTa")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -271,6 +280,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("TheoTungMay")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ThietBi")
                         .ValueGeneratedOnAdd()
@@ -465,6 +477,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int?>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<int>("DaDungBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaDungHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaDungXitNuoc")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("DienDuKienKwh")
                         .HasPrecision(8, 3)
                         .HasColumnType("decimal(8,3)");
@@ -474,6 +495,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("GiaTriMotDiemVnd")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayXitNuoc")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("HetHanGiuDiemLuc")
@@ -561,6 +591,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("TheoTungMay")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ThietBi")
                         .ValueGeneratedOnAdd()
@@ -3672,6 +3705,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<string>("TinhThanh")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("TongCongSuatKw")
+                        .HasColumnType("int");
 
                     b.Property<double?>("ViDo")
                         .HasColumnType("float");

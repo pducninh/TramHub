@@ -40,7 +40,7 @@ const char* DEVICE_KEY      = "DAN_KHOA_BI_MAT_48_KY_TU_VAO_DAY";  // Khóa hi�
 // Mật khẩu của Wi-Fi tạm do ESP32 phát khi cài đặt (8-63 ký tự). NÊN ĐỔI trước khi nạp.
 const char* SETUP_AP_PASSWORD = "caidat-ruaxe";
 
-const char* FIRMWARE_VERSION = "1.3.0";
+const char* FIRMWARE_VERSION = "1.4.0";
 
 // Chứng chỉ Root CA cho HTTPS sản xuất (để nullptr chỉ dùng khi thử nghiệm nội bộ).
 // Nên dán chứng chỉ Root CA (VD: ISRG Root X1 của Let's Encrypt) khi triển khai thực tế.
@@ -103,6 +103,9 @@ struct WashRun {
   uint32_t durationMs = 0;
   uint32_t switchMs   = 0;     // Lúc đổi máy gần nhất
   uint32_t elapsedMs  = 0;
+  uint32_t limitMs[MACHINE_COUNT] = {0, 0, 0};  // Phần thời gian riêng từng máy, 0 = không giới hạn riêng
+  uint32_t usedMs[MACHINE_COUNT]  = {0, 0, 0};  // Thời gian từng máy đã thật sự đóng điện
+  uint32_t tickMs     = 0;
   WashEnd  end        = WashEnd::None;
 };
 WashRun      run;
@@ -179,6 +182,22 @@ bool updateButton(Button& b, uint8_t pin, uint32_t now) {
   return raw;
 }
 
+// Gọi trong khóa washMux. Máy đã dùng hết phần thời gian riêng (máy không giới hạn riêng thì không bao giờ hết)
+bool machineSpent(int8_t i) {
+  return run.limitMs[i] > 0 && run.usedMs[i] >= run.limitMs[i];
+}
+
+// Gọi trong khóa washMux. Mọi máy của gói đều đã hết phần riêng -> kết thúc lượt sớm
+bool allMachinesSpent() {
+  bool any = false;
+  for (uint8_t i = 0; i < MACHINE_COUNT; i++) {
+    if (!(run.outputs & (1 << i))) continue;
+    if (!machineSpent(i)) return false;
+    any = true;
+  }
+  return any;
+}
+
 // Chạy mỗi 10 ms, độc lập với mạng
 void controlTask(void*) {
   static Button estop;
@@ -198,18 +217,25 @@ void controlTask(void*) {
     portENTER_CRITICAL(&washMux);
     if (run.active) {
       uint32_t elapsed = millis() - run.startMs; // Đọc lại trong khóa: lượt có thể vừa bắt đầu
-      if (estop.pressed || elapsed >= run.durationMs) {
+      uint32_t nowMs = millis();
+      // Cộng giờ cho máy vừa đóng điện ở nhịp trước, hết phần riêng thì tắt máy đó
+      if (run.machine >= 0 && nowMs - run.switchMs >= SWITCH_DELAY_MS) {
+        run.usedMs[run.machine] += nowMs - run.tickMs;
+        if (machineSpent(run.machine)) run.machine = -1;
+      }
+      run.tickMs = nowMs;
+      if (estop.pressed || elapsed >= run.durationMs || allMachinesSpent()) {
         run.active = false;
         run.elapsedMs = elapsed;
         run.end = estop.pressed ? WashEnd::Estop : WashEnd::Timeout;
       } else {
-        // Bấm máy khác thì đổi, bấm lại máy đang chạy thì tạm dừng; máy không có trong gói thì bỏ qua
-        if (run.choose && clicked >= 0 && (run.outputs & (1 << clicked))) {
+        // Bấm máy khác thì đổi, bấm lại máy đang chạy thì tạm dừng; máy không có trong gói hoặc đã hết phần thì bỏ qua
+        if (run.choose && clicked >= 0 && (run.outputs & (1 << clicked)) && !machineSpent(clicked)) {
           run.machine = run.machine == clicked ? -1 : clicked;
-          run.switchMs = millis();
+          run.switchMs = nowMs;
         }
         on = run.outputs & MASK_LIGHT;
-        if (run.machine >= 0 && millis() - run.switchMs >= SWITCH_DELAY_MS) on |= 1 << run.machine;
+        if (run.machine >= 0 && nowMs - run.switchMs >= SWITCH_DELAY_MS) on |= 1 << run.machine;
       }
     }
     portEXIT_CRITICAL(&washMux);
@@ -221,7 +247,7 @@ void controlTask(void*) {
   }
 }
 
-void beginWash(uint8_t outputs, bool choose, uint32_t durationSec) {
+void beginWash(uint8_t outputs, bool choose, uint32_t durationSec, const uint32_t limitSec[MACHINE_COUNT]) {
   int8_t first = -1;
   if (!choose) {
     for (uint8_t i = 0; i < MACHINE_COUNT && first < 0; i++) if (outputs & (1 << i)) first = i;
@@ -235,6 +261,11 @@ void beginWash(uint8_t outputs, bool choose, uint32_t durationSec) {
   run.switchMs = now;
   run.durationMs = durationSec * 1000UL;
   run.elapsedMs = 0;
+  run.tickMs = now;
+  for (uint8_t i = 0; i < MACHINE_COUNT; i++) {
+    run.limitMs[i] = limitSec[i] * 1000UL;
+    run.usedMs[i] = 0;
+  }
   run.end = WashEnd::None;
   run.active = true;
   portEXIT_CRITICAL(&washMux);
@@ -257,7 +288,7 @@ void selectMachine(uint8_t output) {
   for (uint8_t i = 0; i < MACHINE_COUNT; i++) if (output == (1 << i)) index = i;
   if (output != 0 && index < 0) return;
   portENTER_CRITICAL(&washMux);
-  if (run.active && run.choose && run.machine != index && (index < 0 || (run.outputs & (1 << index)))) {
+  if (run.active && run.choose && run.machine != index && (index < 0 || ((run.outputs & (1 << index)) && !machineSpent(index)))) {
     run.machine = index;
     run.switchMs = millis();
   }
@@ -435,7 +466,8 @@ void finishWash(bool okFlag, const char* reason, uint32_t elapsedSec) {
   }
 }
 
-void handleStartCommand(const String& sessionCode, uint32_t durationSec, int expiresInSec, uint8_t outputs, bool choose) {
+void handleStartCommand(const String& sessionCode, uint32_t durationSec, int expiresInSec, uint8_t outputs, bool choose,
+                        const uint32_t limitSec[MACHINE_COUNT]) {
   // 1. Bảo vệ chống chạy lệnh cũ hoặc dữ liệu bất thường
   if (sessionCode.isEmpty() || durationSec == 0 || durationSec > MAX_DURATION_SEC || (outputs & 7) == 0) {
     Serial.println("[START] Lệnh không hợp lệ -> bỏ qua.");
@@ -466,7 +498,7 @@ void handleStartCommand(const String& sessionCode, uint32_t durationSec, int exp
   }
 
   // 3. Bắt đầu tính giờ
-  beginWash(outputs, choose, durationSec);
+  beginWash(outputs, choose, durationSec, limitSec);
   lastSelectSeq = 0;
   currentState  = WashState::Washing;
   activeSession = sessionCode;
@@ -501,6 +533,8 @@ void pollServer() {
     WashRun now = washSnapshot();
     http.addHeader("X-Wash-Session", activeSession);
     http.addHeader("X-Wash-Machine", String(now.active && now.machine >= 0 ? 1 << now.machine : 0));
+    // Số giây từng máy đã chạy (xịt nước, bọt tuyết, hút bụi) để điện thoại hiện phút còn lại từng máy
+    http.addHeader("X-Wash-Used", String(now.usedMs[0] / 1000) + "," + String(now.usedMs[1] / 1000) + "," + String(now.usedMs[2] / 1000));
   }
 
   int httpCode = http.GET();
@@ -547,7 +581,16 @@ void pollServer() {
     // Máy chủ bản cũ không gửi 2 trường này: chỉ chạy máy xịt nước như trước
     uint8_t outputs = (uint8_t)((doc["outputs"] | 1) & 15);
     bool choose = doc["choose"] | false;
-    handleStartCommand(code, durationSec, expiresInSec, outputs, choose);
+    // Thời gian riêng từng máy (từ 1.4.0): {"1":900,"2":120,"4":480} theo bit máy; không có = chỉ tính tổng
+    uint32_t limitSec[MACHINE_COUNT] = {0, 0, 0};
+    JsonObject limits = doc["limits"].as<JsonObject>();
+    if (!limits.isNull()) {
+      for (uint8_t i = 0; i < MACHINE_COUNT; i++) {
+        uint32_t s = limits[String(1 << i)] | 0;
+        limitSec[i] = min(s, (uint32_t)MAX_DURATION_SEC);
+      }
+    }
+    handleStartCommand(code, durationSec, expiresInSec, outputs, choose, limitSec);
   }
 }
 

@@ -965,9 +965,10 @@ public class ZaloFlowTests : IDisposable
                     BatDau = day.AddHours(9), KetThuc = day.AddHours(10), ImportBatchId = 20,
                 });
             db.PointClaims.AddRange(
-                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "old", SessionId = oldSessionId, TrangThai = ClaimStatus.DaXacNhan },
-                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "repeat", SessionId = repeatSessionId, TrangThai = ClaimStatus.DaXacNhan },
-                new PointClaim { TenantId = 1, StationId = 10, CustomerId = newCustomerId, MaPhien = "new", SessionId = newSessionId, TrangThai = ClaimStatus.DaXacNhan });
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "old", SessionId = oldSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = oldSessionDay.AddHours(12) },
+                // Phiếu cộng điểm hôm nay cho phiên đã kết thúc hôm qua (Excel nhập trễ) vẫn phải được đếm.
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "repeat", SessionId = repeatSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = day.AddHours(10) },
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = newCustomerId, MaPhien = "new", SessionId = oldSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = day.AddHours(11) });
             WalletLedger.Add(db, 1, repeatCustomerId, LedgerType.Tru, -40, SourceModule.PartnerRedeem, "red", "Đổi quà", null, day.AddHours(1));
             WalletLedger.Add(db, 1, repeatCustomerId, LedgerType.Tru, -20, SourceModule.Pos, "pos", "POS", null, day.AddHours(1));
             WalletLedger.Add(db, 1, newCustomerId, LedgerType.Tru, -10, SourceModule.CarWash, "wash", "Rửa xe", null, day.AddHours(1));

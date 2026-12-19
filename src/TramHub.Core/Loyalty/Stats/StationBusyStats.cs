@@ -1,7 +1,7 @@
 namespace TramHub.Core.Loyalty;
 
 /// <summary>Một khoảng thời gian xe cắm sạc tại trạm (bắt đầu → kết thúc).</summary>
-public readonly record struct BusyInterval(DateTime BatDau, DateTime KetThuc);
+public readonly record struct BusyInterval(DateTime BatDau, DateTime KetThuc, decimal Kwh = 0);
 
 /// <summary>Kết quả thống kê độ đông của trạm trong một kỳ (hiện công khai trên trang trạm).</summary>
 public sealed record StationBusyResult
@@ -20,6 +20,12 @@ public sealed record StationBusyResult
     /// <summary>Tỷ lệ lấp đầy theo số cổng sạc (0–100), null khi trạm chưa khai số cổng.</summary>
     public double? TyLeLapDay { get; init; }
     public required int SoPhien { get; init; }
+    /// <summary>Số kWh bán trong kỳ (phiên cắt mép kỳ chia theo tỷ lệ thời gian).</summary>
+    public double TongKwh { get; init; }
+    /// <summary>Lấp đầy theo điện (0–100) = kWh ÷ (tổng công suất × 24 giờ × số ngày); null khi không biết công suất.</summary>
+    public double? LapDayTheoDien { get; init; }
+    /// <summary>Công suất dùng làm mẫu số là ước tính (số cổng × công suất tối đa) chứ không phải tổng chủ trạm khai.</summary>
+    public bool CongSuatUocTinh { get; init; }
 }
 
 /// <summary>
@@ -39,7 +45,8 @@ public static class StationBusyStats
     public static DateTime? NgayMoiNhat(IEnumerable<BusyInterval> phien) =>
         phien.Select(p => (DateTime?)p.KetThuc.Date).Max();
 
-    public static StationBusyResult Compute(IReadOnlyCollection<BusyInterval> phien, DateTime denNgay, int soNgay, int? soCong)
+    public static StationBusyResult Compute(IReadOnlyCollection<BusyInterval> phien, DateTime denNgay, int soNgay, int? soCong,
+        double? congSuatKw = null, bool congSuatUocTinh = false)
     {
         if (soNgay < 1) throw new ArgumentOutOfRangeException(nameof(soNgay));
         var tu = denNgay.Date.AddDays(1 - soNgay);
@@ -48,6 +55,7 @@ public static class StationBusyStats
         var phut = new double[24];          // tổng số phút-xe theo giờ trong ngày
         var events = new List<(DateTime T, int D)>();
         var soPhien = 0;
+        double kwh = 0;
         foreach (var p in phien)
         {
             var end = p.KetThuc > p.BatDau + PhienToiDa ? p.BatDau + PhienToiDa : p.KetThuc;
@@ -55,6 +63,8 @@ public static class StationBusyStats
             var b = end > den ? den : end;
             if (b <= a) continue;
             soPhien++;
+            var dai = (end - p.BatDau).TotalMinutes;
+            if (dai > 0) kwh += (double)p.Kwh * Math.Min(1, (b - a).TotalMinutes / dai);
             events.Add((a, 1));
             events.Add((b, -1));
             // Rải số phút vào từng giờ.
@@ -95,13 +105,26 @@ public static class StationBusyStats
             GioCaoDiem = max > 0 ? Array.IndexOf(theoGio, max) : null,
             TyLeLapDay = lapDay,
             SoPhien = soPhien,
+            TongKwh = Math.Round(kwh, 1),
+            LapDayTheoDien = congSuatKw is > 0 ? Math.Round(Math.Min(100, kwh / (congSuatKw.Value * 24.0 * soNgay) * 100), 1) : null,
+            CongSuatUocTinh = congSuatKw is > 0 && congSuatUocTinh,
         };
     }
 
     /// <summary>Tính đủ các kỳ (1 / 7 / 30 ngày); kỳ quá ít phiên bị bỏ.</summary>
-    public static IReadOnlyList<StationBusyResult> ComputeAll(IReadOnlyCollection<BusyInterval> phien, int? soCong)
+    public static IReadOnlyList<StationBusyResult> ComputeAll(IReadOnlyCollection<BusyInterval> phien, int? soCong,
+        double? congSuatKw = null, bool congSuatUocTinh = false)
     {
         if (NgayMoiNhat(phien) is not DateTime den) return [];
-        return Ky.Select(k => Compute(phien, den, k, soCong)).Where(r => r.SoPhien >= SoPhienToiThieu).ToList();
+        return Ky.Select(k => Compute(phien, den, k, soCong, congSuatKw, congSuatUocTinh)).Where(r => r.SoPhien >= SoPhienToiThieu).ToList();
     }
+}
+
+/// <summary>Mẫu số công suất cho "lấp đầy theo điện": ưu tiên tổng chủ trạm khai, không có thì số cổng × công suất tối đa (ước tính).</summary>
+public static class StationCapacity
+{
+    public static (double? Kw, bool UocTinh) Of(int? tongCongSuatKw, int? soCong, int? congSuatToiDaKw) =>
+        tongCongSuatKw is > 0 ? (tongCongSuatKw.Value, false)
+        : soCong is > 0 && congSuatToiDaKw is > 0 ? (soCong.Value * (double)congSuatToiDaKw.Value, true)
+        : (null, false);
 }

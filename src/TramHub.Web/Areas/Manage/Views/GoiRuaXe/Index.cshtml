@@ -53,7 +53,7 @@ else
                             }
                         </td>
                         <td>@(p.Station?.TenTram ?? "Tất cả trạm")</td>
-                        <td class="text-end text-nowrap">@CarWashRules.FormatDuration(p.ThoiLuongGiay)</td>
+                        <td class="text-end text-nowrap">@CarWashRules.FormatDuration(p.ThoiLuongGiay)@if (p.TheoTungMay) {<div class="small text-secondary">@CarWashTimeRules.Describe(p, p.ThietBi, p.ThoiLuongGiay)</div>}</td>
                         <td class="text-end text-nowrap">
                             @if (p.GiaTien is > 0)
                             {

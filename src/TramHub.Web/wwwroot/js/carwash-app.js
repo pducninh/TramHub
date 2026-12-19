@@ -352,6 +352,40 @@
             return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
         }
 
+
+        // Thời gian còn lại từng máy (gói chia giờ từng máy): số từ máy chủ, giữa hai lần hỏi tự trừ máy đang chạy
+        const mtRows = Array.from(document.querySelectorAll('[data-mt]'));
+        let mtRunning = machineBox ? Number(machineBox.dataset.running || 0) : 0;
+        function renderMachineTimes() {
+            mtRows.forEach(r => {
+                const remain = Math.max(0, Number(r.dataset.remain || 0));
+                const limit = Number(r.dataset.limit || 0);
+                const on = Number(r.dataset.mt) === mtRunning && remain > 0;
+                r.querySelector('[data-mt-text]').textContent = remain > 0 ? fmt(remain) : 'Hết giờ';
+                r.querySelector('[data-mt-on]').classList.toggle('d-none', !on);
+                const bar = r.querySelector('[data-mt-bar]');
+                bar.style.width = (limit > 0 ? Math.round((100 * remain) / limit) : 0) + '%';
+                bar.classList.toggle('bg-secondary', remain <= 0);
+                r.classList.toggle('text-secondary', remain <= 0);
+                // Máy hết giờ thì khóa nút chọn trên điện thoại
+                const btn = machineBox && machineBox.querySelector(`[data-machine="${r.dataset.mt}"]`);
+                if (btn && remain <= 0) btn.disabled = true;
+            });
+        }
+        function applyMachineTimes(d) {
+            mtRunning = d.mayDangChay || 0;
+            (d.gioTungMay || []).forEach(g => {
+                const r = mtRows.find(x => Number(x.dataset.mt) === g.may);
+                if (r) r.dataset.remain = String(g.conLai);
+            });
+            renderMachineTimes();
+        }
+        function tickMachineTimes() {
+            const r = mtRows.find(x => Number(x.dataset.mt) === mtRunning);
+            if (r) r.dataset.remain = String(Math.max(0, Number(r.dataset.remain || 0) - 1));
+            renderMachineTimes();
+        }
+        renderMachineTimes();
         function renderCountdown() {
             if (!timerEl) return;
             timerEl.textContent = fmt(remainSec);
@@ -367,6 +401,7 @@
             remainSec = d.conLaiGiay || 0;
             done = !!d.daKetThuc;
             renderMachines(d.mayDangChay || 0);
+            applyMachineTimes(d);
 
             if (balanceEl && typeof d.soDu === 'number') {
                 balanceEl.textContent = d.soDu.toLocaleString('vi-VN');
@@ -432,6 +467,7 @@
             const tick = setInterval(async () => {
                 if (state === 'DangRua' && remainSec > 0) {
                     remainSec -= 1;
+                    tickMachineTimes();
                     renderCountdown();
                 }
                 try {

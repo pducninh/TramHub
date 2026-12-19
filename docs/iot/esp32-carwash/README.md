@@ -28,6 +28,7 @@ Chọn loại bo ở dòng `#define BO_ETH01` đầu tệp: `1` = ESP32-ETH01 / 
 - Dự phòng khi nút hỏng hoặc chưa lắp: từ bản **1.3.0**, khách chọn máy được ngay trên màn hình đếm giờ của điện thoại, máy phản ứng sau khoảng 2 giây và cần có mạng.
 - Khoang 1 máy: máy tự chạy ngay, không cần nút.
 - Khoang nhiều máy cần chương trình **1.2.0** trở lên; bản cũ bị máy chủ từ chối trước khi thu tiền.
+- Thời gian riêng từng máy (từ bản **1.4.0**): chủ trạm chọn "Thời gian riêng từng máy" khi sửa gói, VD bọt tuyết 2 phút, xịt nước 15 phút, hút bụi 8 phút. Bo tự đếm giờ máy nào đã thật sự đóng điện; máy hết phần của mình thì tắt và nút của nó không bật lại được; mọi máy hết phần thì lượt kết thúc sớm. Lệnh START mang thêm `limits` (giây, theo bit máy); khi hỏi lệnh bo báo `X-Wash-Used: giây xịt nước,bọt tuyết,hút bụi` để điện thoại khách hiện phút còn lại từng máy. Gói từ 2 máy có giới hạn riêng mà bo còn bản cũ thì máy chủ từ chối trước khi thu tiền.
 
 Bo ESP32-ETH01: cắm dây LAN thì dùng dây, sau 5 giây không có mạng LAN mới thử Wi-Fi. Cổng LAN đã chiếm các chân 0, 16, 18, 19, 21, 22, 23, 25, 26, 27.
 

@@ -95,7 +95,7 @@ public class TimTramController : Controller
             .Select(x => new PublicReview(ReviewRules.PublicName(x.HoTen, x.SoDienThoai), x.r.SoSao, x.r.NhanXet, x.r.SuaLuc ?? x.r.TaoLuc, x.r.PhanHoi))
             .OrderByDescending(x => x.Ngay)
             .ToList();
-        var doDong = await _busy.LoadAsync(st.Id, st.SoCongSac, ct);
+        var doDong = await _busy.LoadAsync(st.Id, ct);
         return View(new TramCongKhaiViewModel
         {
             Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio,

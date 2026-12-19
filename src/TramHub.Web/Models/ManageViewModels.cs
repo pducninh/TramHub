@@ -117,6 +117,10 @@ public class StationFormViewModel
     [Display(Name = "Công suất tối đa (kW)")]
     public int? CongSuatToiDaKw { get; set; }
 
+    [Range(1, 20000, ErrorMessage = "Tổng công suất từ 1 đến 20.000 kW.")]
+    [Display(Name = "Tổng công suất mọi cổng (kW)")]
+    public int? TongCongSuatKw { get; set; }
+
     public List<StationAmenity> TienIch { get; set; } = new();
 
     /// <summary>Ảnh giới thiệu (chỉ hiển thị, không nhận từ form).</summary>

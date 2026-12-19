@@ -51,3 +51,31 @@ public class StationBusyStatsTests
         Assert.Empty(StationBusyStats.ComputeAll([new(D.AddHours(1), D.AddHours(2))], 2));
     }
 }
+
+public class StationEnergyFillTests
+{
+    private static readonly DateTime D = new(2026, 12, 18);
+
+    [Fact]
+    public void Energy_fill_uses_kwh_over_capacity_and_splits_kwh_at_period_edge()
+    {
+        var p = new List<BusyInterval>
+        {
+            new(D.AddHours(10), D.AddHours(11), 100m),
+            new(D.AddHours(-1), D.AddHours(1), 60m), // nửa phiên trong ngày → 30 kWh
+            new(D.AddHours(12), D.AddHours(13), 110m),
+        };
+        var r = StationBusyStats.Compute(p, D, 1, 5, congSuatKw: 500);
+        Assert.Equal(240, r.TongKwh);
+        Assert.Equal(2, r.LapDayTheoDien); // 240 / (500 × 24)
+        Assert.False(r.CongSuatUocTinh);
+    }
+
+    [Fact]
+    public void Capacity_prefers_declared_total_then_estimates()
+    {
+        Assert.Equal((500d, false), StationCapacity.Of(500, 5, 120));
+        Assert.Equal((600d, true), StationCapacity.Of(null, 5, 120));
+        Assert.Equal(((double?)null, false), StationCapacity.Of(null, 5, null));
+    }
+}

@@ -310,6 +310,7 @@ public class ZaloAppController : Controller
             daKetThuc = status.DaKetThuc,
             lyDoLoi = status.LyDoLoi,
             mayDangChay = (int)status.MayDangChay,
+            gioTungMay = status.GioTungMay?.Select(g => new { may = (int)g.May, ten = g.Ten, gioiHan = g.GioiHanGiay, conLai = g.ConLaiGiay }),
             daNhanTien = status.DaNhanTien,
             coTheBatMay = status.CoTheBatMay,
             soDu,

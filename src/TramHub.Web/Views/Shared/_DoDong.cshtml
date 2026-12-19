@@ -29,4 +29,12 @@
     {
         <div><div class="l">Lượt sạc</div><div class="v">@k.SoPhien</div><div class="s">trong kỳ</div></div>
     }
+    @if (k.LapDayTheoDien is double ldd)
+    {
+        <div class="busy-wide">
+            <div class="l">Lấp đầy theo điện</div>
+            <div class="v">@Gt(ldd)%</div>
+            <div class="s">@Gt(k.TongKwh) kWh ÷ công suất trạm@(k.CongSuatUocTinh ? " (ước tính)" : "")</div>
+        </div>
+    }
 </div>

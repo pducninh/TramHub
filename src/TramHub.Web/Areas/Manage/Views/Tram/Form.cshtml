@@ -102,6 +102,12 @@
                     <input asp-for="CongSuatToiDaKw" class="form-control" type="number" min="1" placeholder="60" />
                     <span asp-validation-for="CongSuatToiDaKw" class="text-danger small"></span>
                 </div>
+                <div class="col-12 col-md-4">
+                    <label asp-for="TongCongSuatKw" class="form-label"></label>
+                    <input asp-for="TongCongSuatKw" class="form-control" type="number" min="1" inputmode="numeric" placeholder="VD 4×120 + 1×20 = 500" />
+                    <div class="form-text">Cộng công suất từng cổng. Dùng để tính "lấp đầy theo điện" trong thống kê.</div>
+                    <span asp-validation-for="TongCongSuatKw" class="text-danger small"></span>
+                </div>
                 <div class="col-12">
                     <label class="form-label">Tiện ích tại trạm</label>
                     <div class="d-flex flex-wrap gap-3">

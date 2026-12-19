@@ -111,6 +111,8 @@ public class Station : ITenantOwned
     public string? MoTa { get; set; }
     public int? SoCongSac { get; set; }
     public int? CongSuatToiDaKw { get; set; }
+    /// <summary>Tổng công suất mọi cổng (kW, VD 4×120 + 1×20 = 500) — mẫu số của "lấp đầy theo điện". Trống = ước tính số cổng × công suất tối đa.</summary>
+    public int? TongCongSuatKw { get; set; }
     public StationAmenity TienIch { get; set; }
 
     public GeoPoint? ViTri => GeoPoint.From(ViDo, KinhDo);

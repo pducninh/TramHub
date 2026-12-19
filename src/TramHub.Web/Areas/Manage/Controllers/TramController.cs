@@ -97,7 +97,7 @@ public class TramController : Controller
             GioMoCua = s.GioMoCua, SoDienThoai = s.SoDienThoai,
             ZaloOaUrl = s.ZaloOaUrl, ZaloOaUrlChuDauTu = s.Tenant?.ZaloOaUrl,
             MoTa = s.MoTa,
-            SoCongSac = s.SoCongSac, CongSuatToiDaKw = s.CongSuatToiDaKw,
+            SoCongSac = s.SoCongSac, CongSuatToiDaKw = s.CongSuatToiDaKw, TongCongSuatKw = s.TongCongSuatKw,
             TienIch = StationAmenities.All.Select(a => a.Value).Where(a => s.TienIch.HasFlag(a)).ToList(),
         });
     }
@@ -221,6 +221,7 @@ public class TramController : Controller
         s.MoTa = Clean(vm.MoTa);
         s.SoCongSac = vm.SoCongSac;
         s.CongSuatToiDaKw = vm.CongSuatToiDaKw;
+        s.TongCongSuatKw = vm.TongCongSuatKw;
         s.TienIch = StationAmenities.Combine(vm.TienIch);
     }
 

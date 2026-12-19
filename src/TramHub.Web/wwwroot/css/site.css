@@ -418,3 +418,4 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .busy-grid .v { font-size: 1.6rem; font-weight: 700; color: var(--th-ink); line-height: 1.2; }
 .busy-grid .s { font-size: .8rem; color: var(--th-muted); }
 @media (min-width: 768px) { .station-detail .busy-grid { grid-template-columns: repeat(4, 1fr); } }
+.busy-grid > .busy-wide { grid-column: 1 / -1; }

@@ -1,3 +1,4 @@
+using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Data;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -31,7 +32,11 @@ public class PhienSacController : Controller
 
         var q = _db.ChargingSessions.AsNoTracking().Where(s => allowedIds.Contains(s.StationId));
         var to = loc.DenNgay.Value.Date.AddDays(1);
-        q = q.Where(s => s.BatDau >= loc.TuNgay.Value.Date && s.BatDau < to);
+        var tu = loc.TuNgay.Value.Date;
+        var batDauTu = tu - SessionDay.LuiLocBatDau;
+        // Lọc theo ngày ghi nhận = lúc kết thúc phiên (giống V-Green) — xem SessionDay.
+        q = q.Where(s => s.BatDau >= batDauTu && s.BatDau < to)
+             .Where(s => (s.KetThuc ?? s.Dung ?? s.BatDau) >= tu && (s.KetThuc ?? s.Dung ?? s.BatDau) < to);
         if (loc.TramId is int tid) q = q.Where(s => s.StationId == tid);
         if (!string.IsNullOrWhiteSpace(loc.Tim))
         {
@@ -40,7 +45,14 @@ public class PhienSacController : Controller
         }
 
         var totals = await q.GroupBy(_ => 1)
-            .Select(g => new { N = g.Count(), Kwh = g.Sum(x => x.Kwh), Tien = g.Sum(x => x.TongTien ?? 0) })
+            .Select(g => new
+            {
+                N = g.Count(),
+                Kwh = g.Sum(x => x.Kwh),
+                Tien = g.Sum(x => (x.TongTien ?? 0) + x.TienPhatQuaGio),
+                TienPhatQuaGio = g.Sum(x => x.TienPhatQuaGio + (x.ThieuKwh ? x.TongTien ?? 0 : 0)),
+                ThieuKwh = g.Count(x => x.ThieuKwh),
+            })
             .FirstOrDefaultAsync();
 
         var vm = new SessionListViewModel
@@ -50,6 +62,8 @@ public class PhienSacController : Controller
             TongSo = totals?.N ?? 0,
             TongKwh = totals?.Kwh ?? 0,
             TongTien = totals?.Tien ?? 0,
+            TongTienPhatQuaGio = totals?.TienPhatQuaGio ?? 0,
+            SoPhienThieuKwh = totals?.ThieuKwh ?? 0,
         };
         vm.SoTrang = Math.Max(1, (int)Math.Ceiling(vm.TongSo / (double)SessionListViewModel.PageSize));
         if (loc.Trang > vm.SoTrang) loc.Trang = vm.SoTrang;

@@ -32,6 +32,18 @@
                 <label class="form-label" asp-for="MoTa"></label>
                 <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD: Rửa áp lực cao + bọt tuyết, tự động ngắt"></textarea>
             </div>
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-1">@Html.DisplayNameFor(m => m.ThietBi)</legend>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var m in CarWashMachineRules.All)
+                    {
+                        <input type="checkbox" class="btn-check" name="ThietBi" value="@m" id="may-@m" checked="@Model.ThietBi.Contains(m)" autocomplete="off" />
+                        <label class="btn btn-outline-success btn-lg" for="may-@m">@CarWashMachineRules.Label(m)</label>
+                    }
+                </div>
+                <div class="form-text">Từ 2 máy trở lên: khách bấm nút tại khoang để chọn máy. Chỉ 1 máy: máy tự chạy khi bắt đầu lượt. Đèn khoang tự sáng suốt lượt.</div>
+                <span class="text-danger small" asp-validation-for="ThietBi"></span>
+            </fieldset>
             <div class="form-check form-switch mb-3">
                 <input class="form-check-input" asp-for="DangHoatDong" />
                 <label class="form-check-label" asp-for="DangHoatDong"></label>

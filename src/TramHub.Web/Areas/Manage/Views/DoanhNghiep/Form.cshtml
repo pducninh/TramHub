@@ -1,0 +1,105 @@
+@using TramHub.Core.Shared.Fleet
+@model FleetFormViewModel
+@{
+    ViewData["Title"] = Model.Id == null ? "Thêm doanh nghiệp" : "Sửa doanh nghiệp";
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var heSoCoSan = FleetRules.HeSoGoiY.Contains(Model.HeSoDiem);
+}
+
+<div class="mb-2">
+    @if (Model.Id == null) { <a asp-action="Index" class="small text-decoration-none"><i class="bi bi-chevron-left"></i> Khách doanh nghiệp</a> }
+    else { <a asp-action="ChiTiet" asp-route-id="@Model.Id" class="small text-decoration-none"><i class="bi bi-chevron-left"></i> Quay lại</a> }
+</div>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+
+<form method="post" data-loading="Đang lưu..." style="max-width:680px">
+    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" asp-for="Ten"></label>
+                <input class="form-control form-control-lg" asp-for="Ten" placeholder="VD Công ty Taxi Xanh SM chi nhánh Bình Dương" />
+                <span class="text-danger small" asp-validation-for="Ten"></span>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small mb-0" asp-for="NguoiLienHe"></label>
+                    <input class="form-control" asp-for="NguoiLienHe" autocomplete="off" />
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small mb-0" asp-for="SoDienThoai"></label>
+                    <input class="form-control" asp-for="SoDienThoai" type="tel" inputmode="numeric" autocomplete="off" />
+                    <span class="text-danger small" asp-validation-for="SoDienThoai"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small mb-0" asp-for="Email"></label>
+                    <input class="form-control" asp-for="Email" type="email" inputmode="email" autocomplete="off" />
+                    <span class="text-danger small" asp-validation-for="Email"></span>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <label class="form-label small mb-0" asp-for="MaSoThue"></label>
+                    <input class="form-control" asp-for="MaSoThue" inputmode="numeric" />
+                </div>
+                <div class="col-6 col-sm-3">
+                    <label class="form-label small mb-0" asp-for="NgayKy"></label>
+                    <input class="form-control" asp-for="NgayKy" type="date" value="@Model.NgayKy?.ToString("yyyy-MM-dd")" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-label mb-1">Điểm thưởng cho tài xế</div>
+                <div class="d-flex flex-wrap gap-2" role="radiogroup">
+                    @foreach (var h in FleetRules.HeSoGoiY)
+                    {
+                        var id = "heso-" + h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
+                        <input type="radio" class="btn-check" name="HeSoDiem" id="@id" value="@h.ToString("0.##", vi)" checked="@(Model.HeSoDiem == h)" />
+                        <label class="btn btn-outline-success" for="@id">@(h == 1 ? "Không thưởng" : "×" + h.ToString("0.##", vi))</label>
+                    }
+                    @if (!heSoCoSan)
+                    {
+                        <input type="radio" class="btn-check" name="HeSoDiem" id="heso-cu" value="@Model.HeSoDiem.ToString("0.##", vi)" checked />
+                        <label class="btn btn-outline-success" for="heso-cu">×@Model.HeSoDiem.ToString("0.##", vi)</label>
+                    }
+                </div>
+                <div class="form-text">
+                    Tài xế có SĐT trong danh sách của doanh nghiệp được nhân điểm (VD ×1,5: sạc 40 kWh được 60 điểm).
+                    Chỉ áp dụng theo SĐT bạn nhập — khách tự khai biển số không được thưởng.
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="GhiChu"></label>
+                <textarea class="form-control" asp-for="GhiChu" rows="2" placeholder="VD Giảm 5% rửa xe, ưu tiên trụ 4–6 giờ sáng"></textarea>
+            </div>
+
+            <div class="form-check form-switch">
+                <input class="form-check-input" asp-for="DangHoatDong" />
+                <label class="form-check-label" asp-for="DangHoatDong"></label>
+                <div class="form-text mt-0">Tạm ngưng: không thưởng điểm, không tính vào thống kê doanh nghiệp.</div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Id == null)
+    {
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <label class="form-label fw-semibold mb-1" asp-for="DanhSach">Danh sách xe / tài xế <span class="fw-normal small text-secondary">(có thể thêm sau)</span></label>
+                <textarea class="form-control fleet-paste" asp-for="DanhSach" rows="5" spellcheck="false"
+                          placeholder="Dán từ Excel / Zalo, mỗi dòng một xe:&#10;51K-123.45  0912345678  Nguyễn Văn A&#10;51K-678.90&#10;0987654321"></textarea>
+                <div class="form-text">Mỗi dòng: biển số, SĐT tài xế, tên (có thể thiếu một trong ba). Cột cách nhau bằng Tab, dấu phẩy hoặc khoảng trắng.</div>
+            </div>
+        </div>
+    }
+
+    <button class="btn btn-success btn-lg w-100" style="max-width:680px"><i class="bi bi-check2"></i> Lưu</button>
+</form>
+
+@if (Model.Id != null)
+{
+    <form asp-action="Xoa" asp-route-id="@Model.Id" method="post" class="mt-4" style="max-width:680px">
+        <button class="btn btn-outline-danger w-100" data-confirm="Xóa doanh nghiệp @Model.Ten? Danh sách xe và tài xế sẽ bị xóa; lịch sử sạc vẫn giữ.">
+            <i class="bi bi-trash"></i> Xóa doanh nghiệp
+        </button>
+    </form>
+}

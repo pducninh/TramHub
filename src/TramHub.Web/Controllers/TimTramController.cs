@@ -1,3 +1,4 @@
+using TramHub.Core.Shared;
 using TramHub.Core.Shared.Discovery;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
@@ -20,11 +21,13 @@ public class TimTramController : Controller
 {
     private readonly IStationDirectory _directory;
     private readonly SystemDbFactory _dbf;
+    private readonly StationBusyQueries _busy;
 
-    public TimTramController(IStationDirectory directory, SystemDbFactory dbf)
+    public TimTramController(IStationDirectory directory, SystemDbFactory dbf, StationBusyQueries busy)
     {
         _directory = directory;
         _dbf = dbf;
+        _busy = busy;
     }
 
     [HttpGet("")]
@@ -72,12 +75,33 @@ public class TimTramController : Controller
             : [];
 
         var qua = new List<Core.Loyalty.Reward>();
+        var khungGio = new List<Core.Loyalty.PointRateRule>();
         if (st.DichVu.Contains(StationService.TichDiem))
         {
             await using var db = _dbf.Create();
             qua = await LoyaltyCatalog.OpenRewards(db, st.TenantId).Take(12).ToListAsync(ct);
+            khungGio = await db.PointRateRules.AsNoTracking()
+                .Where(r => r.TenantId == st.TenantId && r.DangBat && r.DiemMoiKwh > 0 && (r.StationId == null || r.StationId == st.Id))
+                .OrderBy(r => r.TuGio)
+                .ToListAsync(ct);
         }
-        return View(new TramCongKhaiViewModel { Tram = st, Qua = qua, GanDo = nearby });
+        await using var rdb = _dbf.Create();
+        var stars = await rdb.StationReviews.AsNoTracking().Where(r => r.StationId == st.Id).Select(r => r.SoSao).ToListAsync(ct);
+        var (tb, sl) = ReviewRules.Summary(stars);
+        var reviews = (await rdb.StationReviews.AsNoTracking().Where(r => r.StationId == st.Id && !r.An)
+                .OrderByDescending(r => r.SuaLuc ?? r.TaoLuc).Take(10)
+                .Join(rdb.Customers, r => r.CustomerId, c => c.Id, (r, c) => new { r, c.HoTen, c.SoDienThoai })
+                .ToListAsync(ct))
+            .Select(x => new PublicReview(ReviewRules.PublicName(x.HoTen, x.SoDienThoai), x.r.SoSao, x.r.NhanXet, x.r.SuaLuc ?? x.r.TaoLuc, x.r.PhanHoi))
+            .OrderByDescending(x => x.Ngay)
+            .ToList();
+        var doDong = await _busy.LoadAsync(st.Id, ct);
+        return View(new TramCongKhaiViewModel
+        {
+            Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio,
+            DanhGia = reviews, DiemTrungBinh = sl >= ReviewRules.ToiThieuDeHien ? tb : 0, SoDanhGia = sl,
+            DoDong = doDong,
+        });
     }
 
     private static StationSearchQuery BuildQuery(string? q, string? tinh, StationService? dv, int ti,

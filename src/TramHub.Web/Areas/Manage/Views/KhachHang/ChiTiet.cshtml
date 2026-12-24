@@ -25,6 +25,7 @@
                 <div class="wallet-card ps-3">
                     <div class="small text-secondary">Số dư tại chủ đầu tư này</div>
                     <div class="points">@Model.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+                    <div class="small">Hạng <span class="badge @MemberTiers.Badge(MemberTiers.Of(Model.Diem12Thang))">@MemberTiers.Label(MemberTiers.Of(Model.Diem12Thang))</span> · @Model.Diem12Thang.ToString("N0") điểm tích 12 tháng</div>
                     @if (Model.DiemCho > 0) { <div class="small text-secondary">+@Model.DiemCho.ToString("N0") điểm đang chờ đối soát</div> }
                 </div>
             </div>
@@ -51,10 +52,50 @@
                         @if (c.DaKichHoat) { <span class="badge bg-success">Đã kích hoạt</span> <text>@c.KichHoatLuc?.ToString("dd/MM/yyyy")</text> }
                         else { <span class="badge bg-light text-dark border">Chưa kích hoạt</span> <text>– khách chưa đổi quà được.</text> }
                     </p>
-                    <p class="small text-secondary">Kiểm tra khách đúng là chủ số điện thoại (gọi thử / xem ứng dụng VinFast) trước khi cấp mã.</p>
-                    <form asp-action="KichHoat" asp-route-id="@c.Id" method="post">
-                        <button class="btn btn-success w-100"><i class="bi bi-qr-code"></i> @(c.DaKichHoat ? "Cấp lại mật khẩu" : "Kích hoạt tài khoản")</button>
-                    </form>
+                    @if (Model.ChanCapMatKhau)
+                    {
+                        <div class="alert alert-info small mb-0"><i class="bi bi-shield-lock"></i> @TramHub.Infrastructure.Data.Security.StaffCustomerReset.BlockedMessage</div>
+                    }
+                    else
+                    {
+                        <p class="small text-secondary">Khách vẫn được cộng điểm khi chưa kích hoạt. Bấm nút dưới đây để hiện mã QR, khách quét rồi tự đặt mật khẩu. <a asp-action="HuongDan">In hướng dẫn cho khách</a></p>
+                        <p class="small text-secondary">Kiểm tra khách đúng là chủ số điện thoại (gọi thử / xem ứng dụng VinFast) trước khi cấp mã.</p>
+                        <form asp-action="KichHoat" asp-route-id="@c.Id" method="post">
+                            <button class="btn btn-success w-100"><i class="bi bi-qr-code"></i> @(c.DaKichHoat ? "Cấp lại mật khẩu" : "Kích hoạt tài khoản")</button>
+                        </form>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Liên kết Zalo</div>
+            <div class="card-body">
+                @if (Model.MaLienKetZalo != null)
+                {
+                    <p class="small mb-2">Khách mở Zalo OA của trạm, nhắn đúng dòng này:</p>
+                    <div class="display-6 fw-bold text-center font-mono">LK @Model.MaLienKetZalo</div>
+                    <div class="small text-danger text-center mt-1">Dùng 1 lần, hết hạn sau 15 phút</div>
+                }
+                else
+                {
+                    <p class="small mb-2">
+                        @if (Model.DaLienKetZalo) { <span class="badge bg-success">Đã liên kết</span> <text>– khách xem điểm, đổi quà trên Zalo được.</text> }
+                        else { <span class="badge bg-light text-dark border">Chưa liên kết</span> <text>– khách chưa xem điểm, đổi quà trên Zalo được.</text> }
+                    </p>
+                    @if (!Model.ChanCapMatKhau)
+                    {
+                        <p class="small text-secondary">Kiểm tra khách đúng là chủ số điện thoại (gọi thử) trước khi cấp mã.</p>
+                        <form asp-action="MaLienKetZalo" asp-route-id="@c.Id" method="post" data-loading="Đang tạo mã...">
+                            <button class="btn btn-outline-success btn-lg w-100"><i class="bi bi-chat-dots"></i> Cấp mã liên kết Zalo</button>
+                        </form>
+                        @if (Model.DaLienKetZalo)
+                        {
+                            <form asp-action="GoLienKetZalo" asp-route-id="@c.Id" method="post" class="mt-2">
+                                <button class="btn btn-link text-danger w-100" data-confirm="Gỡ Zalo đang liên kết với khách này? Zalo đó sẽ không xem điểm và đổi quà được nữa.">Gỡ liên kết Zalo</button>
+                            </form>
+                        }
+                    }
                 }
             </div>
         </div>

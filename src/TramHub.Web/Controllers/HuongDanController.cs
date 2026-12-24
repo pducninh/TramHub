@@ -1,18 +1,21 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Text;
 using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
+using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 
 namespace TramHub.Web.Controllers;
 
 /// <summary>
-/// Trang công khai /huong-dan: 4 bước lấy ảnh phiên sạc trên app VinFast để tích điểm.
-/// Có ?t={slug chủ đầu tư} thì hiện thêm khung giờ ưu đãi và danh mục quà của chủ đầu tư đó (đọc thẳng từ cấu hình).
-/// Dùng cho menu Zalo (mục 5), chân trang và link trong tin nhắn khi ảnh không đọc được.
+/// Hướng dẫn công khai cho khách, từ lần sạc đầu đến lúc kích hoạt ví: /huong-dan (xem trên điện thoại) và
+/// /huong-dan/in (2 trang A4, in hoặc lưu PDF). Hai bản cùng nội dung — đổi luồng gửi phiếu / kích hoạt thì sửa CẢ HAI.
+/// Có ?t={slug chủ đầu tư} thì hiện thêm khung giờ ưu đãi, quà, màu và Zalo OA của chủ đầu tư đó.
 /// </summary>
 [AllowAnonymous]
 public class HuongDanController : Controller
@@ -21,17 +24,27 @@ public class HuongDanController : Controller
 
     public HuongDanController(SystemDbFactory dbf) => _dbf = dbf;
 
-    [HttpGet("/huong-dan")]
-    public async Task<IActionResult> Index(string? t, CancellationToken ct)
-    {
-        var slug = TextNormalizer.Slug(t);
-        if (string.IsNullOrEmpty(slug)) return View(new HuongDanViewModel());
+    [HttpGet("/huong-dan"), EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> Index(string? t, CancellationToken ct) => View(await LoadAsync(t, ct));
 
+    [HttpGet("/huong-dan/in"), EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> In(string? t, CancellationToken ct) => View(await LoadAsync(t, ct));
+
+    private async Task<HuongDanViewModel> LoadAsync(string? t, CancellationToken ct)
+    {
         await using var db = _dbf.Create();
-        var tenant = await db.Tenants.AsNoTracking()
+        var slug = TextNormalizer.Slug(t);
+        var tenant = string.IsNullOrEmpty(slug) ? null : await db.Tenants.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Slug == slug && x.DangHoatDong, ct);
-        if (tenant == null || !TenantModules.IsEnabled(tenant, SourceModule.Loyalty))
-            return View(new HuongDanViewModel());
+        if (tenant != null && !TenantModules.IsEnabled(tenant, SourceModule.Loyalty)) tenant = null;
+
+        var oa = tenant != null
+            ? await ZaloOaResolver.ForTenantAsync(db, tenant.Id, ct)
+            : await db.ZaloOas.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == null && o.DangBat, ct);
+        var coZalo = ZaloOaResolver.IsConnected(oa);
+        var tenOa = coZalo ? oa!.Ten : null;
+        var linkZalo = coZalo ? "https://zalo.me/" + oa!.OaId : null;
+        if (tenant == null) return new HuongDanViewModel { CoZalo = coZalo, TenOa = tenOa, LinkZalo = linkZalo };
 
         var rules = await db.PointRateRules.AsNoTracking()
             .Where(r => r.TenantId == tenant.Id && r.DangBat)
@@ -43,7 +56,7 @@ public class HuongDanController : Controller
             .Take(8)
             .ToListAsync(ct);
 
-        return View(new HuongDanViewModel
+        return new HuongDanViewModel
         {
             TenChuDauTu = tenant.Ten,
             TenantSlug = tenant.Slug,
@@ -51,6 +64,10 @@ public class HuongDanController : Controller
             Qua = rewards,
             UrlGuiPhieu = "/s/" + tenant.Slug,
             ZaloOaUrl = tenant.ZaloOaUrl,
-        });
+            MauThuongHieu = tenant.MauThuongHieu,
+            CoZalo = coZalo,
+            TenOa = tenOa,
+            LinkZalo = linkZalo,
+        };
     }
 }

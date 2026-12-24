@@ -1,0 +1,252 @@
+@model GoiDichVuViewModel
+@{
+    ViewData["Title"] = "Gói dịch vụ";
+    var a = Model.Access;
+    var tenGoi = Model.Plan?.Ten ?? "Chưa gán gói";
+    var recommended = Model.Goi.FirstOrDefault(g => g.Plan.Ma == PlanCodes.ChuyenNghiep)?.Plan.Id;
+    int? highlight = Model.GoiChon ?? Model.Goi.FirstOrDefault(g => g.LaGoiHienTai)?.Plan.Id ?? recommended;
+}
+
+<div class="row justify-content-center">
+<div class="col-12 col-xl-10">
+
+<h1 class="h4 mb-3"><i class="bi bi-credit-card text-ev"></i> Gói dịch vụ</h1>
+
+@* ---- Trạng thái gói ---- *@
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div class="min-w-0">
+                <div class="small text-secondary">Gói hiện tại</div>
+                <div class="h5 mb-1">@tenGoi</div>
+            </div>
+            <span class="badge @SubscriptionRules.Badge(a.TrangThai) fs-6">@SubscriptionRules.Label(a.TrangThai)</span>
+        </div>
+        @if (a.TrangThai is TenantLifecycle.DungThu or TenantLifecycle.HoatDong)
+        {
+            <div class="display-6 fw-semibold my-2 @(a.SoNgayConLai <= 7 ? "text-danger" : "text-ev")">
+                @(a.SoNgayConLai == 0 ? "Hết hạn hôm nay" : $"Còn {a.SoNgayConLai} ngày")
+            </div>
+        }
+        <p class="mb-2">@SubscriptionRules.Describe(a)</p>
+        <div class="small text-secondary">
+            <i class="bi bi-geo-alt"></i> @Model.SoTramTinhPhi trạm đang hoạt động
+            @foreach (var ad in Model.Addons) { <span> · @ad.SoLuong @ad.DonVi @ad.MoTa.ToLower()</span> }
+        </div>
+        @if (a.TrangThai == TenantLifecycle.ChiXem)
+        {
+            <div class="alert alert-danger small mt-3 mb-0">
+                <strong>Đang chỉ xem:</strong> chưa nhập Excel, chưa sửa cấu hình được; khách vẫn gửi phiếu (điểm chờ đối soát) nhưng tạm dừng đổi quà mới. Mã quà đã cấp vẫn xác nhận được.
+            </div>
+        }
+        else if (a.TrangThai == TenantLifecycle.TamNgung)
+        {
+            <div class="alert alert-dark small mt-3 mb-0">
+                Trạm đang ẩn trên trang tìm trạm và không nhận phiếu tích điểm. Dữ liệu của bạn vẫn được giữ — thanh toán là dùng lại ngay.
+            </div>
+        }
+    </div>
+</div>
+
+@if (!Model.LaChu)
+{
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> Chỉ tài khoản chủ đầu tư mới gia hạn / thanh toán được. Nếu gói sắp hết hạn, vui lòng báo chủ đầu tư.
+    </div>
+}
+else
+{
+    @* ---- Hóa đơn đang chờ ---- *@
+    if (Model.HoaDonCho is { } cho)
+    {
+        <div class="card border-warning shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between gap-2">
+                    <div>
+                        <div class="small text-secondary">Hóa đơn chờ thanh toán</div>
+                        <div class="fw-semibold">@cho.Ma · @cho.TenGoi @BillingRules.KyLabel(cho.SoThang)</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="h5 mb-0">@BillingRules.Money(cho.ConThieu)</div>
+                        @if (cho.DaTra > 0) { <div class="small text-secondary">đã trả @BillingRules.Money(cho.DaTra)</div> }
+                    </div>
+                </div>
+                <a class="btn btn-warning btn-lg w-100 mt-3" asp-action="HoaDon" asp-route-id="@cho.Id"><i class="bi bi-qr-code"></i> Thanh toán bằng mã QR</a>
+            </div>
+        </div>
+    }
+
+    if (!Model.CoTaiKhoanNhanTien)
+    {
+        <div class="alert alert-warning small">
+            <i class="bi bi-exclamation-triangle"></i> Nền tảng đang cập nhật tài khoản nhận tiền. Bạn vẫn tạo được hóa đơn; để thanh toán vui lòng gọi
+            @if (!string.IsNullOrWhiteSpace(Model.DienThoaiHoTro)) { <a href="tel:@Model.DienThoaiHoTro" class="fw-semibold">@Model.DienThoaiHoTro</a> } else { <span>bộ phận hỗ trợ</span> }.
+        </div>
+    }
+
+    @* ---- Chọn gói ---- *@
+    <h2 class="h5 mt-4 mb-2">@(a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói để tiếp tục" : "Gia hạn hoặc đổi gói")</h2>
+    <p class="small text-secondary mb-3">
+        Giá tính cho <strong>@Model.SoTramTinhPhi trạm</strong> đang hoạt động@(Model.Addons.Count > 0 ? " và dịch vụ thêm" : "").
+        Trả sớm không mất ngày: kỳ mới nối tiếp ngày hết hạn hiện tại@(a.TrangThai == TenantLifecycle.DungThu ? " (giữ cả ngày dùng thử còn lại)" : ""). Đổi gói giữa kỳ: số ngày còn lại được quy đổi theo giá.
+    </p>
+
+    <div class="row row-cols-1 row-cols-lg-3 g-3 mb-4">
+        @foreach (var g in Model.Goi)
+        {
+            var p = g.Plan;
+            var isHi = p.Id == highlight;
+            var defaultKy = g.Ky.FirstOrDefault(k => k.SoThang == 12) ?? g.Ky.First();
+            <div class="col">
+                <div class="card h-100 shadow-sm @(isHi ? "border-success border-2" : "")">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h3 class="h5 mb-0">@p.Ten</h3>
+                            @if (g.LaGoiHienTai) { <span class="badge text-bg-success">Gói hiện tại</span> }
+                            else if (p.Id == recommended) { <span class="badge text-bg-warning">Phổ biến</span> }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(p.MoTa)) { <p class="small text-secondary mb-2">@p.MoTa</p> }
+                        <div class="mb-2"><span class="h4 fw-bold text-ev">@p.GiaTramThang.ToString("N0")</span> đ <span class="small text-secondary">/ trạm / tháng</span></div>
+
+                        <ul class="list-unstyled small mb-3">
+                            <li><i class="bi bi-check2 text-success"></i> Tích điểm, đổi quà, Excel, Zalo, thống kê</li>
+                            @foreach (var (f, ten) in PlanFeatures.All)
+                            {
+                                var has = (p.TinhNang & f) == f;
+                                <li class="@(has ? "" : "text-secondary text-decoration-line-through")"><i class="bi @(has ? "bi-check2 text-success" : "bi-x")"></i> @ten</li>
+                            }
+                            <li><i class="bi bi-receipt"></i> @(p.GioiHanPhieuAiTramThang is int ai ? $"{ai:N0} phiếu AI / trạm / tháng" : "Không giới hạn phiếu AI")</li>
+                            <li><i class="bi bi-people"></i> @(p.GioiHanNhanVienTram is int nv ? $"{nv} nhân viên / trạm" : "Không giới hạn nhân viên")</li>
+                        </ul>
+
+                        <div class="mt-auto">
+                        @if (p.LienHe)
+                        {
+                            <p class="small text-secondary">Từ 10 trạm — báo giá riêng theo số trạm và thời hạn hợp đồng.</p>
+                            @if (!string.IsNullOrWhiteSpace(Model.DienThoaiHoTro))
+                            {
+                                <a class="btn btn-outline-success btn-lg w-100" href="tel:@Model.DienThoaiHoTro"><i class="bi bi-telephone"></i> Liên hệ tư vấn</a>
+                            }
+                        }
+                        else
+                        {
+                            <form asp-action="TaoHoaDon" method="post" data-loading>
+                                <input type="hidden" name="planId" value="@p.Id" />
+                                <fieldset class="mb-3">
+                                    <legend class="small fw-semibold mb-2">Kỳ thanh toán</legend>
+                                    @foreach (var k in g.Ky)
+                                    {
+                                        var id = $"ky-{p.Id}-{k.SoThang}";
+                                        <input class="btn-check" type="radio" name="soThang" id="@id" value="@k.SoThang" @(k == defaultKy ? "checked" : "") />
+                                        <label class="btn btn-outline-secondary w-100 text-start mb-2 py-2" for="@id">
+                                            <span class="d-flex justify-content-between gap-2">
+                                                <span>
+                                                    <strong>@BillingRules.KyLabel(k.SoThang)</strong>
+                                                    @if (k.PhanTramGiam > 0) { <span class="badge text-bg-danger ms-1">-@k.PhanTramGiam.ToString("0.##")%</span> }
+                                                </span>
+                                                <span class="text-end">
+                                                    <strong>@BillingRules.Money(k.Quote.TongTien)</strong>
+                                                    @if (k.SoThang > 1) { <span class="d-block small opacity-75">≈ @BillingRules.Money(k.GiaMoiThang)/tháng</span> }
+                                                </span>
+                                            </span>
+                                        </label>
+                                    }
+                                </fieldset>
+                                <details class="mb-2 small">
+                                    <summary class="text-secondary">Có mã giảm giá?</summary>
+                                    <input name="maGiamGia" class="form-control form-control-lg mt-2" placeholder="Nhập mã" autocapitalize="characters" autocomplete="off" maxlength="30" />
+                                </details>
+                                <button class="btn @(isHi ? "btn-success" : "btn-outline-success") btn-lg w-100">
+                                    <i class="bi bi-qr-code"></i> @(g.LaGoiHienTai ? "Gia hạn" : "Chọn gói này") & lấy mã QR
+                                </button>
+                            </form>
+                        }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.SuDung.Count > 0)
+    {
+        <h2 class="h5 mb-2">Mức sử dụng của gói</h2>
+        <div class="card mb-4"><div class="card-body">
+            @foreach (var u in Model.SuDung)
+            {
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small">
+                        <span>@u.Ten</span>
+                        <span class="fw-semibold @(u.Day ? "text-danger" : "")">@u.DaDung.ToString("N0")@(u.GioiHan is int g ? " / " + g.ToString("N0") : "") @u.DonVi</span>
+                    </div>
+                    @if (u.GioiHan != null)
+                    {
+                        <div class="progress" style="height:8px"><div class="progress-bar @(u.Day ? "bg-danger" : u.PhanTram >= 80 ? "bg-warning" : "bg-success")" style="width:@u.PhanTram%"></div></div>
+                    }
+                    else { <div class="small text-secondary">Không giới hạn</div> }
+                </div>
+            }
+            <p class="small text-secondary mb-0">Hết lượt AI trong tháng: khách vẫn gửi phiếu được, chỉ là nhập số kWh bằng tay để nhân viên duyệt.</p>
+        </div></div>
+    }
+
+    @if (Model.LinkGioiThieu != null)
+    {
+        <h2 class="h5 mb-2">Giới thiệu chủ trạm khác</h2>
+        <div class="card mb-4"><div class="card-body">
+            <p class="small mb-2">Khi chủ trạm bạn giới thiệu trả phí lần đầu, <strong>cả hai</strong> được tặng @Model.NgayThuongGioiThieu ngày sử dụng.</p>
+            <div class="input-group">
+                <input class="form-control" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
+                <button type="button" class="btn btn-outline-success" data-copy="@Model.LinkGioiThieu"><i class="bi bi-copy"></i> Chép</button>
+            </div>
+            <div class="small text-secondary mt-1">Mã giới thiệu: <strong>@Model.Tenant.Slug</strong></div>
+        </div></div>
+    }
+
+    @* ---- Lịch sử hóa đơn ---- *@
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Hóa đơn</h2>
+        <a class="btn btn-sm btn-outline-secondary" asp-action="ThongTinHoaDon"><i class="bi bi-building"></i> Thông tin xuất hóa đơn</a>
+    </div>
+    @if (Model.HoaDon.Count == 0)
+    {
+        <p class="text-secondary small">Chưa có hóa đơn nào.</p>
+    }
+    else
+    {
+        <div class="list-group shadow-sm mb-4">
+            @foreach (var i in Model.HoaDon)
+            {
+                <a class="list-group-item list-group-item-action py-3" asp-action="HoaDon" asp-route-id="@i.Id">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div class="min-w-0">
+                            <div class="fw-semibold font-mono">@i.Ma</div>
+                            <div class="small text-secondary">@i.TenGoi · @BillingRules.KyLabel(i.SoThang) · @i.NgayTao.ToString("dd/MM/yyyy")</div>
+                            @if (i.KyTu != null) { <div class="small text-secondary">Kỳ @i.KyTu?.ToString("dd/MM/yyyy") – @i.KyDen?.ToString("dd/MM/yyyy")</div> }
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-semibold">@BillingRules.Money(i.TongTien)</div>
+                            <span class="badge @InvoiceStatuses.Badge(i.TrangThai)">@InvoiceStatuses.Label(i.TrangThai)</span>
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+    }
+
+    <details class="card card-body shadow-sm small mb-4">
+        <summary class="fw-semibold">Chính sách thanh toán</summary>
+        <ul class="mt-2 mb-0">
+            <li>Trả trước theo kỳ; hóa đơn kỳ mới được tạo sẵn trước ngày hết hạn @SubscriptionRules.SoNgayNhacTruoc ngày.</li>
+            <li>Chuyển khoản bằng mã VietQR — giữ nguyên nội dung chuyển khoản (số hóa đơn) để gói được kích hoạt đúng.</li>
+            <li>Hết hạn: @SubscriptionRules.SoNgayAnHan ngày ân hạn vẫn dùng đủ chức năng → chỉ xem @SubscriptionRules.SoNgayChiXem ngày → tạm ngưng (dữ liệu vẫn giữ 12 tháng).</li>
+            <li>Khi chỉ xem, khách vẫn gửi phiếu và dùng mã quà đã nhận — không ảnh hưởng uy tín trạm.</li>
+            <li>Thêm trạm giữa kỳ tính theo số ngày còn lại; bớt trạm áp dụng từ kỳ sau.</li>
+            <li>Hoàn 100% nếu yêu cầu trong 7 ngày kể từ lần thanh toán đầu tiên.</li>
+            <li>Giá thay đổi được báo trước 30 ngày; kỳ đã thanh toán giữ nguyên giá.</li>
+        </ul>
+    </details>
+}
+
+</div>
+</div>

@@ -1,0 +1,91 @@
+@using TramHub.Core.Channels.Zalo
+@using TramHub.Web.Areas.Manage.Controllers
+@model ChienDichViewModel
+@{
+    ViewData["Title"] = "Chiến dịch Zalo";
+}
+
+<h1 class="h4 mb-3"><i class="bi bi-megaphone"></i> Chiến dịch Zalo</h1>
+
+@if (!Model.CoOa)
+{
+    <div class="alert alert-warning">Chưa kết nối Zalo OA. Vào mục <a asp-controller="ZaloOa" asp-action="Index">Zalo OA</a> để kết nối trước.</div>
+    return;
+}
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <form asp-action="Gui" method="post" class="card shadow-sm" data-loading="Đang xếp hàng tin...">
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="form-label">Gửi cho</div>
+                    @foreach (var a in Enum.GetValues<CampaignAudience>())
+                    {
+                        var d = Model.Dem[a];
+                        <div class="form-check py-1">
+                            <input class="form-check-input" type="radio" name="doiTuong" id="a@((int)a)" value="@a" checked="@(a == CampaignAudience.TatCa)" data-n="@d.TrongHan" />
+                            <label class="form-check-label w-100" for="a@((int)a)">
+                                @CampaignRules.Label(a)
+                                <span class="badge text-bg-success">@d.TrongHan nhận được</span>
+                                @if (d.QuaHan > 0) { <span class="small text-secondary">· @d.QuaHan quá hạn 7 ngày</span> }
+                            </label>
+                        </div>
+                    }
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="nd">Nội dung</label>
+                    <textarea class="form-control form-control-lg" id="nd" name="noiDung" rows="4" maxlength="@CampaignRules.MaxNoiDung" required
+                              placeholder="VD: Cuối tuần này sạc từ 22h–5h được nhân đôi điểm. Ghé trạm nhé!"></textarea>
+                    <div class="form-text"><span id="nd-n">0</span>/@CampaignRules.MaxNoiDung ký tự · ngắn gọn, một ý chính.</div>
+                </div>
+                @if (Model.LinkDoiQua != null)
+                {
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="kl" name="kemLink" value="true" checked />
+                        <label class="form-check-label" for="kl">Kèm link đổi quà</label>
+                    </div>
+                }
+                <div class="small text-secondary mb-2">Xem trước:</div>
+                <pre class="bg-light border rounded p-2 small mb-3" id="preview" style="white-space:pre-wrap" data-ten="@Model.TenChuDauTu" data-link="@Model.LinkDoiQua"></pre>
+                @if (Model.DaGuiHomNay)
+                {
+                    <div class="alert alert-info py-2 small">Hôm nay đã gửi một chiến dịch. Mai bạn gửi tiếp nhé.</div>
+                }
+                <button class="btn btn-success btn-lg w-100" type="submit" disabled="@Model.DaGuiHomNay" data-confirm="Gửi tin này tới khách đã chọn?">Gửi chiến dịch</button>
+            </div>
+        </form>
+        <p class="small text-secondary mt-2">Zalo chỉ cho gửi tin miễn phí tới khách đã nhắn OA trong 7 ngày gần đây — khách quá hạn sẽ không nhận. Mỗi ngày tối đa 1 chiến dịch. Nội dung nên là thông tin chăm sóc khách (ưu đãi của trạm, điểm sắp hết hạn…), tránh quảng cáo dồn dập.</p>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <h2 class="h6">Đã gửi</h2>
+        @if (Model.LichSu.Count == 0) { <div class="text-secondary small">Chưa có chiến dịch nào.</div> }
+        <div class="list-group">
+            @foreach (var c in Model.LichSu)
+            {
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between small text-secondary">
+                        <span>@c.TaoLuc.ToString("dd/MM/yyyy HH:mm") · @CampaignRules.Label(c.DoiTuong)</span>
+                        <span>@c.SoNguoiNhan người nhận</span>
+                    </div>
+                    <div class="text-break">@c.NoiDung</div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const nd = document.getElementById('nd'), pv = document.getElementById('preview'), kl = document.getElementById('kl');
+    function upd() {
+        document.getElementById('nd-n').textContent = nd.value.length;
+        let t = '📣 ' + pv.dataset.ten + '\n' + (nd.value.trim() || '…');
+        if (kl && kl.checked && pv.dataset.link) t += '\n👉 ' + pv.dataset.link;
+        pv.textContent = t;
+    }
+    nd.addEventListener('input', upd); if (kl) kl.addEventListener('change', upd); upd();
+})();
+</script>
+}

@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
@@ -15,7 +16,7 @@ public sealed class RedemptionService
     public RedemptionService(SystemDbFactory dbf) => _dbf = dbf;
 
     /// <param name="quaZaloDaXacMinh">
-    /// Khách đổi trên Zalo OA bằng Zalo ĐÃ liên kết từ nguồn xác minh (Zalo chia sẻ SĐT / mã LK từ trang đã đăng nhập)
+    /// Khách đổi trên Zalo OA bằng Zalo ĐÃ liên kết từ nguồn xác minh (mã LK từ trang đã đăng nhập / nhân viên cấp, ví tạo mới từ chính Zalo này)
     /// — coi như đã đăng nhập nên không cần mật khẩu web. KHÔNG truyền true cho SĐT khách tự gõ (SoDienThoaiTam).
     /// </param>
     public async Task<ServiceResult<Redemption>> RedeemAsync(int customerId, int rewardId, CancellationToken ct = default, bool quaZaloDaXacMinh = false)
@@ -48,7 +49,8 @@ public sealed class RedemptionService
         if (reward is not { DangMo: true }) return ServiceResult<Redemption>.Fail("Quà này hiện không còn mở đổi.");
         if (reward.SoLuongCon is <= 0) return ServiceResult<Redemption>.Fail("Quà này đã hết.");
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == reward.TenantId, ct);
-        if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.PartnerRedeem))
+        if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.PartnerRedeem)
+            || !SubscriptionRules.Evaluate(tenant, DateTime.Now).ChoDichVu)
             return ServiceResult<Redemption>.Fail("Trạm tạm ngưng đổi quà. Điểm của bạn vẫn được giữ nguyên.");
 
         var balance = await WalletLedger.AvailableAsync(db, customerId, reward.TenantId, ct);
@@ -74,6 +76,8 @@ public sealed class RedemptionService
 
         WalletLedger.Add(db, reward.TenantId, customerId, LedgerType.Tru, -reward.SoDiem, SourceModule.PartnerRedeem, red.Id.ToString(),
             $"Đổi quà: {reward.Ten}", quaZalo ? "Khách hàng (Zalo)" : "Khách hàng", DateTime.Now);
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, reward.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.DoiQua,
+            new { maKhuyenMai = red.MaKhuyenMai, quaId = reward.Id, tenQua = reward.Ten, soDiem = reward.SoDiem, khachId = customerId, hetHan = red.HetHan });
         await db.SaveChangesAsync(ct);
         if (tx != null) await tx.CommitAsync(ct);
         return ServiceResult<Redemption>.Success(red);

@@ -1,0 +1,101 @@
+@model GoiCuocIndexViewModel
+@* Hướng dẫn nối SePay cho tài khoản nhận phí gói dịch vụ. Đổi NganHangWebhookController / mã hóa đơn TH… thì sửa cả ở đây. *@
+@{
+    var s = Model.Settings;
+    var coTaiKhoan = !string.IsNullOrWhiteSpace(s.NganHangBin) && !string.IsNullOrWhiteSpace(s.SoTaiKhoan);
+}
+<div class="card shadow-sm mt-4" id="ket-noi-sepay">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0"><i class="bi bi-lightning-charge text-ev"></i> Tự nhận tiền qua SePay</h2>
+            @if (Model.WebhookBat) { <span class="badge text-bg-success">Đã đặt khóa kết nối</span> }
+            else { <span class="badge text-bg-secondary">Chưa kết nối</span> }
+        </div>
+        <p class="mb-2">Chủ trạm chuyển khoản phí gói dịch vụ, SePay báo về đây và hóa đơn tự ghi nhận đã trả. Tiền vào thẳng tài khoản của bạn.</p>
+        <div class="alert alert-info small py-2">
+            Chỉ áp dụng cho <strong>phí gói dịch vụ</strong> (nội dung chuyển khoản dạng <code>TH000123</code>). Tiền khách trả để rửa xe do từng chủ trạm tự kết nối SePay riêng, ở mục Rửa xe → Tiền chuyển khoản. Tiền mua hàng vẫn do nhân viên xác nhận.
+        </div>
+
+        <details @(Model.WebhookBat ? "" : "open")>
+            <summary class="fw-semibold py-2">Hướng dẫn kết nối từng bước</summary>
+            <ol class="mt-2 mb-0 ps-3">
+                <li class="mb-3">
+                    <strong>Điền tài khoản nhận tiền</strong> ở phần cấu hình thu phí phía trên rồi bấm Lưu cấu hình.
+                    @if (coTaiKhoan) { <span class="text-success"><i class="bi bi-check-circle-fill"></i> Đã có</span> }
+                    else { <span class="text-danger"><i class="bi bi-exclamation-circle"></i> Chưa điền</span> }
+                </li>
+                <li class="mb-3">
+                    <strong>Liên kết ngân hàng ở SePay.</strong> Đăng nhập <a href="https://my.sepay.vn/bankaccount" target="_blank" rel="noopener">my.sepay.vn</a>,
+                    vào <em>Ngân hàng</em> → <em>Kết nối tài khoản</em>. Chọn đúng tài khoản ở bước 1; khác số tài khoản thì giao dịch bị bỏ qua.
+                    <div class="small text-secondary">Không đưa mật khẩu ngân hàng cho ai.</div>
+                </li>
+                <li class="mb-3">
+                    <strong>Khai mẫu mã thanh toán.</strong> Vào <em>Cấu hình Công ty</em> → <em>Cấu hình chung</em> → <em>Cấu trúc mã thanh toán</em>, thêm mẫu:
+                    tiền tố <code>TH</code>, hậu tố tối thiểu <code>6</code>, tối đa <code>9</code>, loại ký tự <em>Số nguyên</em>. Bấm <em>Lưu lại</em>.
+                </li>
+                <li class="mb-3">
+                    <strong>Tạo khóa kết nối.</strong> Giữ kín khóa này và chép lại ngay, trang không lưu.
+                    <div class="input-group mt-1">
+                        <input class="form-control font-monospace" id="sepayKhoa" readonly placeholder="Bấm Tạo khóa" aria-label="Khóa kết nối" />
+                        <button type="button" class="btn btn-outline-success" id="sepayTao">Tạo khóa</button>
+                        <button type="button" class="btn btn-outline-success" id="sepayChep" data-copy="" disabled>Chép</button>
+                    </div>
+                    @if (Model.WebhookBat) { <div class="small text-secondary mt-1">Đã có khóa đang dùng. Chỉ tạo khóa mới khi muốn đổi, và phải đổi ở cả hai nơi.</div> }
+                </li>
+                <li class="mb-3">
+                    <strong>Đặt khóa vào máy chủ.</strong> Mở tệp <code>appsettings.Production.json</code>, thêm mục dưới đây (đã có mục <code>Billing</code> thì chỉ thêm dòng khóa vào trong).
+                    Sau đó khởi động lại ứng dụng.
+                    <pre class="bg-light border rounded p-2 mt-1 mb-1 small"><code>"Billing": {
+  "WebhookApiKey": "dán khóa ở bước 4"
+}</code></pre>
+                    <div class="small text-secondary">Nếu đưa web lên bằng Publish thì sửa cả tệp trên máy tính, để lần sau không bị ghi đè mất khóa.</div>
+                </li>
+                <li class="mb-3">
+                    <strong>Tạo webhook ở SePay.</strong> Vào <a href="https://my.sepay.vn/webhooks" target="_blank" rel="noopener">Tích hợp → Webhooks</a> → <em>Thêm webhook</em>:
+                    <ul class="mt-1">
+                        <li>
+                            URL:
+                            <div class="input-group my-1">
+                                <input class="form-control font-monospace" readonly value="@Model.WebhookUrl" aria-label="Địa chỉ nhận tin" />
+                                <button type="button" class="btn btn-outline-success" data-copy="@Model.WebhookUrl">Chép</button>
+                            </div>
+                        </li>
+                        <li>Loại sự kiện: <em>Tiền vào</em></li>
+                        <li>Định dạng: <code>application/json</code></li>
+                        <li>Bật <em>Tự động gửi lại khi server trả lỗi</em></li>
+                        <li>Tài khoản: <em>Chọn cụ thể</em>, chọn tài khoản ở bước 1</li>
+                        <li>Tắt <em>Bỏ qua giao dịch không có mã</em>, để khoản ghi sai nội dung vẫn hiện ra cho bạn xử lý</li>
+                        <li>Bảo mật: <em>API Key</em>, dán khóa ở bước 4</li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>Kiểm tra.</strong> Ở webhook vừa tạo, bấm <em>⋮</em> → <em>Gửi thử</em>, SePay phải báo thành công.
+                    Sau đó chuyển thử một khoản nhỏ vào tài khoản, rồi xem ở
+                    <a asp-area="Platform" asp-controller="HoaDon" asp-action="NganHang" asp-route-tatCa="true">Giao dịch ngân hàng</a>.
+                    Khoản thử không có mã <code>TH</code> sẽ hiện là chưa khớp, như vậy là đúng.
+                </li>
+            </ol>
+        </details>
+
+        <details>
+            <summary class="fw-semibold py-2">SePay báo lỗi thì làm gì?</summary>
+            <ul class="small mt-2 mb-0">
+                <li><strong>Lỗi 404:</strong> máy chủ chưa có khóa hoặc chưa khởi động lại. Làm lại bước 5.</li>
+                <li><strong>Lỗi 401:</strong> khóa ở SePay và ở máy chủ khác nhau, hoặc chưa chọn <em>API Key</em>.</li>
+                <li><strong>Lỗi 400:</strong> định dạng gửi không phải <code>application/json</code>.</li>
+                <li><strong>Thành công nhưng hóa đơn chưa ghi nhận:</strong> mở Giao dịch ngân hàng để xem lý do, thường do sai nội dung hoặc khác số tài khoản.</li>
+            </ul>
+        </details>
+    </div>
+</div>
+<script>
+    (function () {
+        var o = document.getElementById('sepayKhoa'), chep = document.getElementById('sepayChep');
+        document.getElementById('sepayTao').addEventListener('click', function () {
+            var b = crypto.getRandomValues(new Uint8Array(32));
+            o.value = Array.from(b, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+            chep.setAttribute('data-copy', o.value);
+            chep.disabled = false;
+        });
+    })();
+</script>

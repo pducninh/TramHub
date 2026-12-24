@@ -1,0 +1,208 @@
+@model HuongDanViewModel
+@inject SiteOptions Site
+@{
+    Layout = null;
+    var noi = Model.TenChuDauTu ?? Site.Ten;
+    var linkGui = Site.Url(Model.UrlGuiPhieu);
+    var linkVi = Site.Url("/Khach/DangNhap");
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Hướng dẫn tích điểm và mở ví – @noi</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <partial name="_BrandStyle" model="Model.MauThuongHieu" />
+    <style>
+        @@page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); font-size: 16px; line-height: 1.45; color: var(--th-ink); background: var(--th-paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        p, ol, h1, h2, h3, figure { margin: 0; }
+        .tools { max-width: 210mm; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+        .tools button, .tools a { font: inherit; min-height: 44px; padding: 8px 18px; border-radius: var(--th-radius-sm); border: 1px solid var(--th-green); color: var(--th-green); background: var(--th-surface); text-decoration: none; display: inline-flex; align-items: center; }
+        .tools button { background: var(--th-green); color: var(--th-surface); font-weight: 600; cursor: pointer; }
+        .tools p { flex-basis: 100%; color: var(--th-muted); }
+
+        .sheet { background: var(--th-surface); max-width: 210mm; margin: 0 auto 24px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+        .place { font-weight: 600; color: var(--th-green); }
+        h1 { font-size: 32px; line-height: 1.15; font-weight: 800; margin: 2px 0 6px; }
+        h2 { font-size: 22px; line-height: 1.25; font-weight: 800; }
+        h3 { font-size: 17px; line-height: 1.3; font-weight: 700; margin-bottom: 6px; }
+        .muted { color: var(--th-muted); }
+        .sheet ol { padding-left: 1.35em; }
+        .sheet li { margin-bottom: 4px; }
+        .sheet ol li::marker { font-weight: 800; color: var(--th-green); }
+        .box { border: 1.5px solid var(--th-line); border-radius: var(--th-radius); padding: 14px 16px; break-inside: avoid; }
+        .box.main { border: 2px solid var(--th-green); }
+        .withqr { display: grid; gap: 14px; }
+        .qr { text-align: center; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+        .qr img { width: 150px; height: 150px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+        .cases { display: grid; gap: 12px; }
+        .keys { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+        .safe { background: var(--th-green-soft); border-radius: var(--th-radius); padding: 12px 16px; }
+        footer { color: var(--th-muted); font-size: 14px; }
+
+        /* Khối 4 ảnh dùng chung với trang web: bản in xếp 4 cột, không vuốt ngang */
+        .guide-block { margin: 0; }
+        .guide-swipe-hint, .guide-demo { display: none; }
+
+        @@media (min-width: 640px) { .withqr { grid-template-columns: 1fr 160px; align-items: center; } .cases { grid-template-columns: 1fr 1fr; } }
+        @@media print {
+            .tools { display: none; }
+            body { background: none; font-size: 12pt; }
+            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 13mm; gap: 5.5mm; overflow: hidden; break-after: page; }
+            .sheet:last-of-type { break-after: auto; font-size: 11pt; gap: 4.5mm; }
+            .sheet:last-of-type .qr img { width: 30mm; height: 30mm; }
+            h1 { font-size: 29pt; }
+            h2 { font-size: 17pt; }
+            h3 { font-size: 13pt; }
+            .withqr { grid-template-columns: 1fr 38mm; align-items: center; }
+            .cases { grid-template-columns: 1fr 1fr; gap: 4mm; }
+            .qr { font-size: 9pt; }
+            .qr img { width: 36mm; height: 36mm; }
+            .guide-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; overflow: visible; padding: 2mm 0; }
+            .guide-step { max-width: none; padding: 2mm; }
+            .guide-step-head { min-height: 15mm; gap: 1.5mm; margin-bottom: 1mm; }
+            .guide-title { font-size: 10pt; }
+            .guide-num { width: 6mm; height: 6mm; font-size: 10pt; }
+            .guide-tag { font-size: 6.5pt; }
+            .guide-step figcaption { font-size: 9.5pt; }
+            .guide-tips { font-size: 11pt; margin-top: 1mm; }
+            footer { margin-top: auto; font-size: 10pt; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <button type="button" onclick="window.print()">In hoặc lưu PDF</button>
+        <a href="/huong-dan@(Model.TenantSlug == null ? "" : "?t=" + Model.TenantSlug)">Xem bản trên điện thoại</a>
+        <p>Để lưu thành tệp PDF: bấm nút trên, ở mục máy in chọn "Lưu dưới dạng PDF".</p>
+    </div>
+
+    <main>
+    <section class="sheet">
+        <header>
+            <div class="place">@noi</div>
+            <h1>Sạc xe, tích điểm, đổi quà</h1>
+            <p>Khách mới làm 3 bước: chụp ảnh, gửi ảnh, kích hoạt ví. Những lần sau chỉ cần gửi ảnh.</p>
+        </header>
+
+        <h2>Bước 1. Chụp ảnh phiên sạc</h2>
+        <partial name="Site/_HuongDanChupAnh" model="@(new GuideBlockModel("hd-in", false))" />
+
+        <div class="box main">
+            <div class="withqr">
+                <div>
+                    <h2>Bước 2. Gửi ảnh để nhận điểm</h2>
+                    @if (Model.CoZalo)
+                    {
+                        <ol>
+                            <li>Mở Zalo, quét mã bên cạnh, bấm <strong>Quan tâm</strong>.</li>
+                            <li>Gửi ảnh vừa chụp.</li>
+                            <li>Lần đầu: nhắn số điện thoại, rồi nhắn <strong>1</strong> để xác nhận.</li>
+                        </ol>
+                        <p class="muted">Không dùng Zalo: gửi ảnh tại @linkGui.Replace("https://", "")</p>
+                    }
+                    else
+                    {
+                        <ol>
+                            <li>Quét mã bên cạnh bằng camera điện thoại.</li>
+                            <li>Nhập số điện thoại và chọn ảnh vừa chụp.</li>
+                            <li>Kiểm tra lại thông tin, bấm gửi.</li>
+                        </ol>
+                    }
+                    <p class="muted">Điểm được cộng sau khi trạm đối soát, thường 1–2 ngày.</p>
+                </div>
+                <div class="qr">
+                    @if (Model.CoZalo) { <img src="@QrImage.DataUri(Model.LinkZalo!, 8)" alt="Mã QR Zalo @Model.TenOa" /> <text>Zalo: @Model.TenOa</text> }
+                    else { <img src="@QrImage.DataUri(linkGui, 8)" alt="Mã QR trang gửi ảnh" /> <text>Trang gửi ảnh</text> }
+                </div>
+            </div>
+        </div>
+        <footer>@Site.Ten – @Site.Host · Trang 1/2</footer>
+    </section>
+
+    <section class="sheet">
+        <header>
+            <div class="place">@noi</div>
+            <h2 style="font-size: 1.9em">Bước 3. Kích hoạt ví để đổi quà</h2>
+            <p>Chưa kích hoạt thì điểm vẫn được cộng. Kích hoạt chỉ làm một lần, miễn phí. Chọn đúng trường hợp của bạn:</p>
+        </header>
+
+        <div class="cases">
+            @if (Model.CoZalo)
+            {
+                <div class="box main">
+                    <h3>Gửi phiếu đầu tiên qua Zalo</h3>
+                    <p>Bạn xem điểm, đổi quà được ngay trên Zalo. Đặt mật khẩu để giữ ví khi đổi Zalo:</p>
+                    <ol>
+                        <li>Nhắn <strong>4</strong> vào Zalo để nhận mã 6 số.</li>
+                        <li>Bấm link trong tin, nhập số điện thoại và mã.</li>
+                        <li>Đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                    </ol>
+                </div>
+                <div class="box main">
+                    <h3>Đã có điểm, Zalo báo chưa liên kết</h3>
+                    <ol>
+                        <li>Nhắn <strong>KICH HOAT</strong> vào Zalo, rồi nhắn số điện thoại tích điểm.</li>
+                        <li>Zalo báo cần phiên sạc ngày nào, bạn chụp đúng phiên đó và gửi.</li>
+                        <li>Nhận mã 6 số, bấm link trong tin để đặt mật khẩu.</li>
+                    </ol>
+                    <p class="muted">Cần phiếu đầu tiên đã được cộng điểm.</p>
+                </div>
+            }
+            <div class="box">
+                <h3>Nhờ nhân viên tại trạm</h3>
+                <ol>
+                    <li>Đọc số điện thoại tích điểm cho nhân viên.</li>
+                    <li>Quét mã trên máy nhân viên bằng camera điện thoại.</li>
+                    <li>Tự đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                </ol>
+            </div>
+            @if (Model.CoZalo)
+            {
+                <div class="box">
+                    <h3>Đã có mật khẩu, muốn dùng thêm Zalo</h3>
+                    <ol>
+                        <li>Đăng nhập ví trên web, tìm mục Zalo, bấm <strong>Lấy mã liên kết Zalo</strong>.</li>
+                        <li>Nhắn <strong>LK</strong> và mã đó vào Zalo trong 15 phút.</li>
+                    </ol>
+                </div>
+            }
+        </div>
+
+        <div class="box">
+            <div class="withqr">
+                <div>
+                    <h2>Xem điểm và đổi quà</h2>
+                    @if (Model.CoZalo)
+                    {
+                        <p>Trên Zalo, nhắn một số:</p>
+                        <p class="keys"><span><strong>1</strong> Xem điểm</span><span><strong>2</strong> Đổi quà</span><span><strong>3</strong> Xem mã quà</span><span><strong>4</strong> Lấy mã đăng nhập</span></p>
+                    }
+                    <p>Trên web: quét mã bên cạnh, đăng nhập, chọn quà và bấm đổi.</p>
+                    <p>Đưa mã quà cho nhân viên để nhận quà.</p>
+                </div>
+                <div class="qr"><img src="@QrImage.DataUri(linkVi, 8)" alt="Mã QR trang ví điểm" />Ví điểm trên web</div>
+            </div>
+        </div>
+
+        <div class="box">
+            <h2>Khi gặp trục trặc</h2>
+            <p><strong>Chưa thấy điểm:</strong> chờ trạm đối soát 1–2 ngày. Quá hạn đó, hỏi nhân viên và đưa ảnh phiên sạc.</p>
+            @if (Model.CoZalo) { <p><strong>Quên mật khẩu:</strong> nhắn <strong>4</strong> vào Zalo đã liên kết, hoặc nhờ nhân viên.</p> }
+            else { <p><strong>Quên mật khẩu:</strong> nhờ nhân viên tại trạm cấp lại.</p> }
+            <p><strong>Không kích hoạt được:</strong> nhờ nhân viên tại trạm.</p>
+        </div>
+
+        <p class="safe"><strong>Giữ an toàn:</strong> không đưa mật khẩu hay mã 6 số đăng nhập cho ai, kể cả nhân viên.</p>
+        <footer>@Site.Ten – @Site.Host · Trang 2/2</footer>
+    </section>
+    </main>
+    <script>document.querySelectorAll('img[loading="lazy"]').forEach(function (i) { i.loading = 'eager'; });</script>
+</body>
+</html>

@@ -1,4 +1,6 @@
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Billing;
+using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Core.Shared.Discovery;
 using TramHub.Core.Shared.Text;
 using TramHub.Infrastructure.Data;
@@ -18,12 +20,14 @@ public class ChuDauTuController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<ApplicationUser> _users;
     private readonly AuditWriter _audit;
+    private readonly BillingService _billing;
 
-    public ChuDauTuController(AppDbContext db, UserManager<ApplicationUser> users, AuditWriter audit)
+    public ChuDauTuController(AppDbContext db, UserManager<ApplicationUser> users, AuditWriter audit, BillingService billing)
     {
         _db = db;
         _users = users;
         _audit = audit;
+        _billing = billing;
     }
 
     public async Task<IActionResult> Index(string? tinh = null, string? trangThai = null, string? q = null)
@@ -45,6 +49,9 @@ public class ChuDauTuController : Controller
                 EnableLoyalty = t.EnableLoyalty,
                 EnablePos = t.EnablePos,
                 EnableCarWashIoT = t.EnableCarWashIoT,
+                HetHan = t.HetHan,
+                LaDungThu = t.LaDungThu,
+                TenGoi = t.Plan != null ? t.Plan.Ten : null,
             })
             .ToListAsync();
 
@@ -140,57 +147,29 @@ public class ChuDauTuController : Controller
     public IActionResult Create() => View("Form", new TenantFormViewModel());
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TenantFormViewModel vm)
+    public async Task<IActionResult> Create(TenantFormViewModel vm, [FromServices] TenantProvisioner provisioner)
     {
-        var phone = TextNormalizer.Phone(vm.SoDienThoai);
-        if (phone == null) ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0).");
-        if (string.IsNullOrWhiteSpace(vm.MatKhau)) ModelState.AddModelError(nameof(vm.MatKhau), "Vui lòng đặt mật khẩu cho chủ đầu tư.");
-        if (phone != null && await _users.FindByNameAsync(phone) != null)
-            ModelState.AddModelError(nameof(vm.SoDienThoai), "Số điện thoại này đã có tài khoản.");
-        var slug = TextNormalizer.Slug(string.IsNullOrWhiteSpace(vm.Slug) ? vm.Ten : vm.Slug);
-        if (string.IsNullOrEmpty(slug))
-            ModelState.AddModelError(nameof(vm.Slug), "Đường dẫn ngắn chỉ gồm chữ thường, số và dấu gạch ngang.");
-        else if (await _db.Tenants.AnyAsync(x => x.Slug == slug))
-            ModelState.AddModelError(nameof(vm.Slug), $"Đường dẫn \"{slug}\" đã được chủ đầu tư khác sử dụng.");
+        var req = new NewTenantRequest
+        {
+            Ten = vm.Ten, Slug = vm.Slug, NguoiLienHe = vm.NguoiLienHe, SoDienThoai = vm.SoDienThoai, MatKhau = vm.MatKhau ?? "",
+            Email = vm.Email, DiaChi = vm.DiaChi,
+            EnableLoyalty = vm.EnableLoyalty, EnablePos = vm.EnablePos, EnableCarWashIoT = vm.EnableCarWashIoT,
+        };
+        foreach (var e in await provisioner.ValidateAsync(req))
+            ModelState.AddModelError(e.Field == nameof(req.MatKhau) ? nameof(vm.MatKhau) : e.Field, e.Field == nameof(req.MatKhau) ? "Vui lòng đặt mật khẩu cho chủ đầu tư." : e.Message);
         if (!ModelState.IsValid) return View("Form", vm);
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        var tenant = new Tenant
+        var r = await provisioner.CreateAsync(req, User.Identity?.Name ?? "");
+        if (!r.Ok)
         {
-            Ten = vm.Ten.Trim(),
-            Slug = slug,
-            NguoiLienHe = vm.NguoiLienHe.Trim(),
-            SoDienThoai = phone,
-            Email = vm.Email?.Trim(),
-            DiaChi = vm.DiaChi?.Trim(),
-            EnableLoyalty = vm.EnableLoyalty,
-            EnablePos = vm.EnablePos,
-            EnableCarWashIoT = vm.EnableCarWashIoT,
-        };
-        _db.Tenants.Add(tenant);
-        await _db.SaveChangesAsync();
-
-        var owner = new ApplicationUser
-        {
-            UserName = phone,
-            PhoneNumber = phone,
-            Email = vm.Email?.Trim(),
-            HoTen = vm.NguoiLienHe.Trim(),
-            TenantId = tenant.Id,
-        };
-        var result = await _users.CreateAsync(owner, vm.MatKhau!);
-        if (!result.Succeeded)
-        {
-            foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description);
-            return View("Form", vm); // tx tự hoàn tác khi dispose
+            ModelState.AddModelError(string.Empty, r.Error!);
+            return View("Form", vm);
         }
-        await _users.AddToRoleAsync(owner, Roles.ChuDauTu);
-
-        _audit.Add("Tạo chủ đầu tư", $"{tenant.Ten} – tài khoản {phone}", tenant.Id);
+        var (tenant, owner) = r.Value;
+        _audit.Add("Tạo chủ đầu tư", $"{tenant.Ten} – tài khoản {owner.UserName}", tenant.Id);
         await _db.SaveChangesAsync();
-        await tx.CommitAsync();
 
-        TempData["Success"] = $"Đã tạo chủ đầu tư \"{tenant.Ten}\". Tài khoản đăng nhập: {phone}.";
+        TempData["Success"] = $"Đã tạo chủ đầu tư \"{tenant.Ten}\". Tài khoản đăng nhập: {owner.UserName}.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -272,5 +251,61 @@ public class ChuDauTuController : Controller
 
         TempData["Success"] = t.DangHoatDong ? $"Đã mở lại \"{t.Ten}\"." : $"Đã tạm ngưng \"{t.Ten}\" — các tài khoản của họ sẽ bị đăng xuất.";
         return RedirectToAction(nameof(Index));
+    }
+
+    // ------------------------------------------------------------------ gói dịch vụ của chủ đầu tư
+
+    public async Task<IActionResult> Goi(int id, CancellationToken ct)
+    {
+        var t = await _db.Tenants.AsNoTracking().Include(x => x.Plan).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (t == null) return NotFound();
+        return View(new TenantBillingViewModel
+        {
+            Tenant = t,
+            Access = SubscriptionRules.Evaluate(t, DateTime.Now),
+            Plans = await _db.Plans.AsNoTracking().OrderBy(p => p.ThuTu).ToListAsync(ct),
+            Invoices = await _db.Invoices.AsNoTracking().Where(i => i.TenantId == id).OrderByDescending(i => i.Id).Take(50).ToListAsync(ct),
+            History = await _db.SubscriptionHistories.AsNoTracking().Where(h => h.TenantId == id).OrderByDescending(h => h.Id).Take(50).ToListAsync(ct),
+            SoTramHoatDong = await _db.Stations.CountAsync(s => s.TenantId == id && s.DangHoatDong, ct),
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> GiaHanDungThu(int id, string? lyDo, CancellationToken ct)
+    {
+        var r = await _billing.ExtendTrialAsync(_db, id, lyDo ?? "", User.Identity?.Name ?? "", ct);
+        return await AfterBillingChangeAsync(id, r.Ok ? null : r.Error, "Gia hạn dùng thử", lyDo, ct,
+            r.Ok ? $"Đã gia hạn dùng thử đến hết {r.Value!.HetHan:dd/MM/yyyy}." : null);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> TangNgay(int id, int soNgay, string? lyDo, CancellationToken ct)
+    {
+        var r = await _billing.GrantDaysAsync(_db, id, soNgay, lyDo ?? "", User.Identity?.Name ?? "", ct);
+        return await AfterBillingChangeAsync(id, r.Ok ? null : r.Error, "Tặng ngày sử dụng", $"+{soNgay} ngày: {lyDo}", ct,
+            r.Ok ? $"Đã tặng {soNgay} ngày — dùng đến hết {r.Value!.HetHan:dd/MM/yyyy}." : null);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DatGoi(int id, int planId, DateTime? hetHan, bool khongGioiHan, string? lyDo, CancellationToken ct)
+    {
+        if (!khongGioiHan && hetHan == null)
+            return await AfterBillingChangeAsync(id, "Chọn ngày hết hạn hoặc đánh dấu không giới hạn.", "", null, ct, null);
+        var r = await _billing.SetPlanAsync(_db, id, planId, khongGioiHan ? null : hetHan, lyDo ?? "", User.Identity?.Name ?? "", ct);
+        return await AfterBillingChangeAsync(id, r.Ok ? null : r.Error, "Đổi gói / hạn",
+            $"{(khongGioiHan ? "không giới hạn" : $"hết hạn {hetHan:dd/MM/yyyy}")}: {lyDo}", ct, r.Ok ? "Đã cập nhật gói và hạn dùng." : null);
+    }
+
+    private async Task<IActionResult> AfterBillingChangeAsync(int id, string? error, string action, string? detail, CancellationToken ct, string? success)
+    {
+        if (error != null) TempData["Error"] = error;
+        else
+        {
+            var ten = await _db.Tenants.Where(t => t.Id == id).Select(t => t.Ten).FirstAsync(ct);
+            _audit.Add(action, $"{ten} – {detail}", id);
+            await _db.SaveChangesAsync(ct);
+            TempData["Success"] = success;
+        }
+        return RedirectToAction(nameof(Goi), new { id });
     }
 }

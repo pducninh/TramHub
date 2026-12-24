@@ -1,0 +1,272 @@
+@model HoaDonViewModel
+@{
+    var inv = Model.Invoice;
+    var s = Model.Settings;
+    ViewData["Title"] = $"Hóa đơn {inv.Ma}";
+    var backArea = Model.LaQuanTri ? "Platform" : "Manage";
+    var backCtrl = Model.LaQuanTri ? "HoaDon" : "GoiDichVu";
+}
+
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-7">
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a class="btn btn-sm btn-outline-secondary" asp-area="@backArea" asp-controller="@backCtrl" asp-action="Index" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+    <h1 class="h5 mb-0 flex-grow-1">Hóa đơn <span class="font-mono">@inv.Ma</span></h1>
+    <span class="badge @InvoiceStatuses.Badge(inv.TrangThai)" id="invStatus">@InvoiceStatuses.Label(inv.TrangThai)</span>
+</div>
+
+@if (inv.DangCho)
+{
+    <div class="card shadow-sm mb-3 text-center">
+        <div class="card-body">
+            <div class="small text-secondary">Số tiền cần chuyển</div>
+            <div class="display-6 fw-bold text-ev mb-2">@BillingRules.Money(inv.ConThieu)</div>
+            @if (Model.QrDataUri != null)
+            {
+                <img src="@Model.QrDataUri" alt="Mã VietQR thanh toán hóa đơn @inv.Ma" class="img-fluid border rounded p-2 bg-white" style="width:260px" />
+                <div class="small text-secondary mt-2">Mở ứng dụng ngân hàng → Quét mã QR. Số tiền và nội dung đã điền sẵn.</div>
+                <a class="btn btn-outline-secondary mt-2 px-4" href="@Model.QrDataUri" download="@(inv.Ma).png"><i class="bi bi-download"></i> Lưu ảnh mã QR</a>
+            }
+            else
+            {
+                <div class="alert alert-warning small mb-0">Chưa có tài khoản nhận tiền — vui lòng liên hệ hỗ trợ để thanh toán.</div>
+            }
+        </div>
+        @if (s.CoTaiKhoanNhanTien)
+        {
+            <ul class="list-group list-group-flush text-start">
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-secondary">Ngân hàng</span><strong>@(Model.TenNganHang ?? s.NganHangBin)</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-secondary">Số tài khoản</span>
+                    <span><strong class="font-mono">@s.SoTaiKhoan</strong> <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-copy="@s.SoTaiKhoan"><i class="bi bi-copy"></i> Chép</button></span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-secondary">Chủ tài khoản</span><strong>@s.TenTaiKhoan</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-secondary">Nội dung</span>
+                    <span><strong class="font-mono text-danger">@inv.Ma</strong> <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-copy="@inv.Ma"><i class="bi bi-copy"></i> Chép</button></span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-secondary">Số tiền</span>
+                    <span><strong>@inv.ConThieu.ToString("N0")</strong> <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-copy="@(((long)inv.ConThieu).ToString())"><i class="bi bi-copy"></i> Chép</button></span>
+                </li>
+            </ul>
+        }
+        <div class="card-footer small text-secondary">
+            <i class="bi bi-info-circle"></i> Giữ đúng nội dung <strong>@inv.Ma</strong> để gói được kích hoạt. Gói kích hoạt ngay khi nền tảng nhận được tiền — trang này tự cập nhật.
+            @if (!string.IsNullOrWhiteSpace(s.GhiChuThanhToan)) { <div class="mt-1">@s.GhiChuThanhToan</div> }
+        </div>
+    </div>
+
+    @if (Model.ChoGuiAnh)
+    {
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="h6 fw-semibold mb-1"><i class="bi bi-camera"></i> Đã chuyển khoản mà gói chưa kích hoạt?</h2>
+                <p class="small text-secondary mb-3">
+                    Gửi ảnh chụp màn hình giao dịch thành công. Ảnh khớp số tiền, nội dung <strong>@inv.Ma</strong> và tài khoản nhận thì gói được
+                    <strong>mở tạm @PaymentProofRules.SoNgayLamViec ngày làm việc</strong> trong lúc chờ đối soát. Không thấy tiền về thì gói trở lại trạng thái cũ.
+                </p>
+                <form asp-area="Manage" asp-controller="GoiDichVu" asp-action="GuiAnhChuyenKhoan" asp-route-id="@inv.Id" method="post" enctype="multipart/form-data" data-loading>
+                    <label class="btn btn-outline-primary btn-lg w-100 mb-2" for="anhCk"><i class="bi bi-image"></i> <span id="anhCkTen">Chọn ảnh giao dịch</span></label>
+                    <input type="file" id="anhCk" name="anh" accept="image/*" class="zalo-file-input"
+                           onchange="document.getElementById('anhCkTen').textContent = this.files.length ? this.files[0].name : 'Chọn ảnh giao dịch'" />
+                    <button class="btn btn-primary btn-lg w-100"><i class="bi bi-send"></i> Gửi ảnh chuyển khoản</button>
+                </form>
+            </div>
+        </div>
+    }
+}
+
+@if (Model.Proofs.Count > 0)
+{
+    var anhCtrl = Model.LaQuanTri ? "HoaDon" : "GoiDichVu";
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold"><i class="bi bi-images"></i> Ảnh chuyển khoản đã gửi</div>
+        <ul class="list-group list-group-flush">
+            @foreach (var p in Model.Proofs)
+            {
+                var anhUrl = Url.Action("AnhChuyenKhoan", anhCtrl, new { area = backArea, id = p.Id });
+                <li class="list-group-item">
+                    <div class="d-flex gap-3">
+                        <a href="@anhUrl" target="_blank" rel="noopener" class="flex-shrink-0">
+                            <img src="@anhUrl" alt="Ảnh chuyển khoản gửi lúc @p.GuiLuc.ToString("dd/MM HH:mm")" class="border rounded" style="width:72px;height:96px;object-fit:cover" loading="lazy" />
+                        </a>
+                        <div class="small flex-grow-1 min-w-0">
+                            <div class="d-flex justify-content-between gap-2 mb-1">
+                                <span class="badge @PaymentProofRules.Badge(p.TrangThai)">@PaymentProofRules.Label(p.TrangThai)</span>
+                                <span class="text-secondary">@p.GuiLuc.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                            @if (p.TrangThai == PaymentProofStatus.TamKichHoat)
+                            {
+                                <div>Mở tạm đến hết <strong>@p.TamKichHoatDen?.ToString("dd/MM/yyyy")</strong></div>
+                            }
+                            @if (Model.LaQuanTri)
+                            {
+                                <div>Số tiền đọc: <strong>@(p.SoTienDoc is decimal t ? BillingRules.Money(t) : "—")</strong></div>
+                                <div class="text-break">Nội dung: @(p.NoiDungDoc ?? "—")</div>
+                                <div>TK nhận: <span class="font-mono">@(p.SoTaiKhoanDoc ?? "—")</span>@(p.MaGiaoDichDoc != null ? $" · GD {p.MaGiaoDichDoc}" : "")</div>
+                                <div class="text-secondary">@(p.AiNhaCungCap ?? "AI không đọc được") · @p.NguoiGui</div>
+                            }
+                            @if (!string.IsNullOrEmpty(p.KetQuaKiem)) { <div class="text-warning-emphasis">Chưa khớp: @p.KetQuaKiem</div> }
+                            @if (!string.IsNullOrEmpty(p.LyDo)) { <div class="text-danger">@p.LyDo</div> }
+                            @if (p.LaGianLan && Model.LaQuanTri) { <div class="badge text-bg-danger">Gian lận</div> }
+                        </div>
+                    </div>
+                    @if (Model.LaQuanTri && p.DangMo)
+                    {
+                        <details class="mt-2">
+                            <summary class="small text-danger">Không thấy tiền về — từ chối ảnh này</summary>
+                            <form asp-area="Platform" asp-controller="HoaDon" asp-action="TuChoiAnh" asp-route-id="@p.Id" method="post" class="mt-2" data-loading>
+                                <input class="form-control mb-2" name="lyDo" maxlength="300" required placeholder="Lý do (chủ đầu tư nhận qua Zalo)" />
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="gianLan" value="true" id="gl@(p.Id)" />
+                                    <label class="form-check-label small" for="gl@(p.Id)">Ảnh giả / sửa — chặn tự mở tạm về sau</label>
+                                </div>
+                                <button class="btn btn-outline-danger w-100" data-confirm="Từ chối ảnh chuyển khoản này? Đang mở tạm thì gói trở lại trạng thái cũ ngay.">Từ chối</button>
+                            </form>
+                        </details>
+                    }
+                </li>
+            }
+        </ul>
+        @if (Model.LaQuanTri && Model.Proofs.Any(p => p.DangMo))
+        {
+            <div class="card-footer small text-secondary">Đối chiếu sao kê: thấy tiền thì dùng ô "Ghi nhận thanh toán" bên dưới (gói kích hoạt thật, ảnh tự chuyển "Đã xác nhận").</div>
+        }
+    </div>
+}
+else if (inv.TrangThai == InvoiceStatus.DaThanhToan)
+{
+    <div class="alert alert-success">
+        <i class="bi bi-check-circle"></i> Đã thanh toán ngày @inv.NgayThanhToan?.ToString("dd/MM/yyyy HH:mm").
+        @if (inv.KyDen != null) { <span>Gói dùng đến hết <strong>@inv.KyDen?.ToString("dd/MM/yyyy")</strong>.</span> }
+    </div>
+}
+
+@* ---- Chi tiết ---- *@
+<div class="card shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold">Chi tiết</div>
+    <ul class="list-group list-group-flush">
+        <li class="list-group-item small">
+            <div class="d-flex justify-content-between"><span class="text-secondary">Chủ đầu tư</span><span class="text-end">@Model.TenChuDauTu</span></div>
+            <div class="d-flex justify-content-between"><span class="text-secondary">Ngày tạo</span><span>@inv.NgayTao.ToString("dd/MM/yyyy HH:mm")</span></div>
+            <div class="d-flex justify-content-between"><span class="text-secondary">Hạn thanh toán</span><span>@inv.HanThanhToan.ToString("dd/MM/yyyy")</span></div>
+            @if (inv.KyTu != null) { <div class="d-flex justify-content-between"><span class="text-secondary">Kỳ sử dụng</span><span>@inv.KyTu?.ToString("dd/MM/yyyy") – @inv.KyDen?.ToString("dd/MM/yyyy")</span></div> }
+        </li>
+        @foreach (var l in Model.Lines)
+        {
+            <li class="list-group-item">
+                <div class="d-flex justify-content-between gap-2">
+                    <span class="fw-semibold">@l.MoTa</span>
+                    <span>@BillingRules.Money(l.ThanhTien)</span>
+                </div>
+                <div class="small text-secondary">@l.SoLuong.ToString("0.##") @l.DonVi × @l.DonGiaThang.ToString("N0") đ × @l.SoThang tháng</div>
+            </li>
+        }
+        @if (inv.TienGiam > 0)
+        {
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Giảm giá@(inv.PhanTramGiam > 0 ? $" trả trước {inv.PhanTramGiam:0.##}%" : "")@(inv.MaGiamGia != null ? $" + mã {inv.MaGiamGia} ({BillingRules.Money(inv.TienGiamMa)})" : "")</span>
+                <span class="text-danger">-@BillingRules.Money(inv.TienGiam)</span>
+            </li>
+        }
+        @if (inv.TienThue > 0)
+        {
+            <li class="list-group-item d-flex justify-content-between"><span>Thuế GTGT @inv.ThueSuatPhanTram.ToString("0.##")%</span><span>@BillingRules.Money(inv.TienThue)</span></li>
+        }
+        <li class="list-group-item d-flex justify-content-between fw-bold"><span>Tổng cộng</span><span>@BillingRules.Money(inv.TongTien)</span></li>
+        @if (inv.DaTra > 0)
+        {
+            <li class="list-group-item d-flex justify-content-between"><span>Đã trả</span><span class="text-success">@BillingRules.Money(inv.DaTra)</span></li>
+        }
+    </ul>
+    @if (!string.IsNullOrWhiteSpace(inv.HoaDonTenDonVi) || !string.IsNullOrWhiteSpace(inv.HoaDonMaSoThue))
+    {
+        <div class="card-footer small text-secondary">
+            Xuất hóa đơn: @inv.HoaDonTenDonVi@(string.IsNullOrWhiteSpace(inv.HoaDonMaSoThue) ? "" : $" · MST {inv.HoaDonMaSoThue}")@(string.IsNullOrWhiteSpace(inv.HoaDonEmail) ? "" : $" · {inv.HoaDonEmail}")
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(inv.GhiChu))
+    {
+        <div class="card-footer small text-secondary">@inv.GhiChu</div>
+    }
+</div>
+
+@if (Model.Payments.Count > 0)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">Đã nhận</div>
+        <ul class="list-group list-group-flush">
+            @foreach (var p in Model.Payments)
+            {
+                <li class="list-group-item small d-flex justify-content-between gap-2">
+                    <span>@p.ThoiGian.ToString("dd/MM/yyyy HH:mm")@(p.MaGiaoDich != null ? $" · GD {p.MaGiaoDich}" : "")@(Model.LaQuanTri && p.NguoiXacNhan != null ? $" · {p.NguoiXacNhan}" : "")</span>
+                    <strong>@BillingRules.Money(p.SoTien)</strong>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@if (Model.LaQuanTri && inv.DangCho)
+{
+    <div class="card border-success shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold"><i class="bi bi-cash-coin text-success"></i> Xác nhận đã nhận tiền</div>
+        <div class="card-body">
+            <form asp-area="Platform" asp-controller="HoaDon" asp-action="XacNhan" asp-route-id="@inv.Id" method="post" data-loading>
+                <div class="mb-2">
+                    <label class="form-label" for="soTien">Số tiền nhận (đ)</label>
+                    <input class="form-control form-control-lg" id="soTien" name="soTien" inputmode="numeric" value="@(((long)inv.ConThieu).ToString())" required />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="maGiaoDich">Mã giao dịch ngân hàng</label>
+                    <input class="form-control" id="maGiaoDich" name="maGiaoDich" maxlength="100" value="@Model.Proofs.FirstOrDefault(p => p.DangMo)?.MaGiaoDichDoc" placeholder="VD FT26347xxxxx (chống ghi nhận 2 lần)" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="ghiChu">Ghi chú</label>
+                    <input class="form-control" id="ghiChu" name="ghiChu" maxlength="300" />
+                </div>
+                <button class="btn btn-success btn-lg w-100" data-confirm="Xác nhận đã nhận tiền cho hóa đơn @inv.Ma? Đủ tiền thì gói được kích hoạt ngay và chủ đầu tư nhận tin Zalo.">
+                    <i class="bi bi-check2-circle"></i> Ghi nhận thanh toán
+                </button>
+            </form>
+        </div>
+    </div>
+}
+
+@if (inv.DangCho && inv.DaTra == 0)
+{
+    var cancelArea = Model.LaQuanTri ? "Platform" : "Manage";
+    var cancelCtrl = Model.LaQuanTri ? "HoaDon" : "GoiDichVu";
+    var cancelAction = Model.LaQuanTri ? "Huy" : "HuyHoaDon";
+    <form asp-area="@cancelArea" asp-controller="@cancelCtrl" asp-action="@cancelAction" asp-route-id="@inv.Id" method="post" class="text-center mb-4">
+        <button class="btn btn-link text-danger" data-confirm="Hủy hóa đơn @inv.Ma? Bạn có thể tạo hóa đơn khác bất cứ lúc nào.">Hủy hóa đơn này</button>
+    </form>
+}
+
+</div>
+</div>
+
+@section Scripts {
+    @if (inv.DangCho && !Model.LaQuanTri)
+    {
+        <script>
+            // Tự cập nhật khi nền tảng ghi nhận tiền (xác nhận tay hoặc tự động qua ngân hàng).
+            (function () {
+                var url = '@Url.Action("TrangThai", "GoiDichVu", new { area = "Manage", id = inv.Id })';
+                var start = '@((int)inv.TrangThai)|@inv.DaTra';
+                var timer = setInterval(function () {
+                    if (document.hidden) return;
+                    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                        if (d && (d.trangThai + '|' + d.daTra) !== start) { clearInterval(timer); location.reload(); }
+                    }).catch(function () { });
+                }, 15000);
+            })();
+        </script>
+    }
+}

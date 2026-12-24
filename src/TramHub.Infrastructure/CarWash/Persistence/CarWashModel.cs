@@ -10,10 +10,38 @@ internal sealed class CarWashModel :
     IEntityTypeConfiguration<CarWashPackage>,
     IEntityTypeConfiguration<CarWashSession>,
     IEntityTypeConfiguration<CarWashSetting>,
-    IEntityTypeConfiguration<CarWashPromotion>
+    IEntityTypeConfiguration<CarWashPromotion>,
+    IEntityTypeConfiguration<CarWashPayment>,
+    IEntityTypeConfiguration<CarWashFirmware>
 {
+    /// <summary>Chương trình ESP32 cập nhật từ xa — bảng cấp nền tảng (không ITenantOwned).</summary>
+    public void Configure(EntityTypeBuilder<CarWashFirmware> e)
+    {
+        e.Property(x => x.PhienBan).HasMaxLength(20).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.PhienBan).IsUnique();
+        e.Property(x => x.TenTep).HasMaxLength(40).IsUnicode(false).IsRequired();
+        e.Property(x => x.Sha256).HasMaxLength(64).IsUnicode(false).IsRequired();
+        e.Property(x => x.ChuKy).HasMaxLength(200).IsUnicode(false).IsRequired();
+        e.Property(x => x.GhiChu).HasMaxLength(500);
+        e.Property(x => x.MaThietBiThuNghiem).HasMaxLength(500).IsUnicode(false);
+        e.Property(x => x.NguoiTaiLen).HasMaxLength(100);
+    }
+
+    public void Configure(EntityTypeBuilder<CarWashPayment> e)
+    {
+        e.Property(x => x.MaGiaoDich).HasMaxLength(100).IsUnicode(false).IsRequired();
+        e.HasIndex(x => new { x.TenantId, x.MaGiaoDich }).IsUnique();
+        e.HasIndex(x => new { x.TenantId, x.NhanLuc });
+        e.Property(x => x.SoTien).HasPrecision(18, 0);
+        e.Property(x => x.NoiDung).HasMaxLength(500);
+        e.Property(x => x.GhiChu).HasMaxLength(300);
+        e.Property(x => x.NguoiXuLy).HasMaxLength(100);
+        e.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Restrict);
+    }
+
     public void Configure(EntityTypeBuilder<CarWashBay> e)
     {
+        e.Property(x => x.ThietBi).HasDefaultValue(CarWashMachines.MayRua).HasSentinel(CarWashMachines.MayRua);
         e.Property(x => x.MaThietBi).HasMaxLength(32).IsUnicode(false).IsRequired();
         e.HasIndex(x => x.MaThietBi).IsUnique();
         e.Property(x => x.TenKhoang).HasMaxLength(100).IsRequired();
@@ -21,6 +49,7 @@ internal sealed class CarWashModel :
         e.Property(x => x.DeviceSecretHash).HasMaxLength(64).IsUnicode(false).IsRequired();
         e.Property(x => x.IpGanNhat).HasMaxLength(45).IsUnicode(false);
         e.Property(x => x.FirmwareVersion).HasMaxLength(32);
+        e.Property(x => x.LoiCapNhat).HasMaxLength(200);
         e.HasIndex(x => new { x.TenantId, x.StationId, x.DangHoatDong });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -28,6 +57,7 @@ internal sealed class CarWashModel :
     public void Configure(EntityTypeBuilder<CarWashPackage> e)
     {
         e.Property(x => x.TenGoi).HasMaxLength(100).IsRequired();
+        e.Property(x => x.ThietBi).HasDefaultValue(CarWashMachines.MayRua).HasSentinel(CarWashMachines.MayRua);
         e.Property(x => x.MoTa).HasMaxLength(300);
         e.Property(x => x.GiaTien).HasPrecision(18, 0);
         e.Property(x => x.DienDuKienKwh).HasPrecision(8, 3);
@@ -41,6 +71,7 @@ internal sealed class CarWashModel :
         e.Property(x => x.MaLuot).HasMaxLength(40).IsUnicode(false).IsRequired();
         e.HasIndex(x => x.MaLuot).IsUnique();
         e.Property(x => x.TenGoi).HasMaxLength(100).IsRequired();
+        e.Property(x => x.ThietBi).HasDefaultValue(CarWashMachines.MayRua).HasSentinel(CarWashMachines.MayRua);
         e.Property(x => x.SoTien).HasPrecision(18, 0);
         e.Property(x => x.DienDuKienKwh).HasPrecision(8, 3);
         e.Property(x => x.DonGiaDienVnd).HasPrecision(18, 0);
@@ -87,5 +118,6 @@ internal sealed class CarWashModel :
         e.Property(x => x.BankAccountNo).HasMaxLength(32).IsUnicode(false);
         e.Property(x => x.BankAccountName).HasMaxLength(120);
         e.Property(x => x.DonGiaDienVnd).HasPrecision(18, 0);
+        e.Property(x => x.SePayKhoaHash).HasMaxLength(64).IsUnicode(false);
     }
 }

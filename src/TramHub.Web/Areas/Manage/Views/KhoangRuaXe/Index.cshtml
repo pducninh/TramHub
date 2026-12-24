@@ -54,7 +54,7 @@
                             <span class="badge bg-info text-dark ms-1">@CarWashRules.PaymentMethodLabel(req.HinhThucThanhToan)</span>
                         </div>
                         <div class="small">
-                            Cần thu: <strong class="text-danger fs-6">@CarWashRules.FormatMoney(req.SoTien)</strong>
+                            @(req.NhanTienLuc != null ? "Đã nhận qua SePay:" : "Cần thu:") <strong class="text-danger fs-6">@CarWashRules.FormatMoney(req.SoTien)</strong>
                             @if (req.SoDiem > 0)
                             {
                                 <span class="ms-2 text-ev">+ trừ <strong>@req.SoDiem.ToString("N0") điểm</strong></span>
@@ -68,7 +68,15 @@
                             Nội dung CK: <strong class="font-mono text-dark">RUA XE @req.MaLuot</strong> · Tạo lúc @req.TaoLuc.ToString("HH:mm:ss")
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap gap-1">
+                    @if (req.NhanTienLuc != null)
+                    {
+                        <form asp-action="DuyetThanhToan" method="post" data-loading="Đang bật máy...">
+                            <input type="hidden" name="sessionId" value="@req.Id" />
+                            <button class="btn btn-success" data-confirm="Khách đã trả tiền. Bật máy tại @req.Bay?.TenKhoang?"><i class="bi bi-play-circle"></i> Bật máy</button>
+                        </form>
+                        <div class="small text-danger w-100">Đã trả tiền nhưng máy chưa chạy. @req.LyDoLoi</div>
+                    }
+                    <div class="@(req.NhanTienLuc != null ? "d-none" : "d-flex") flex-wrap gap-1">
                         <form asp-action="DuyetThanhToan" method="post" class="d-inline" data-loading="Đang bật máy...">
                             <input type="hidden" name="sessionId" value="@req.Id" />
                             <input type="hidden" name="kieuThu" value="qr" />
@@ -143,6 +151,11 @@ else
                         </div>
 
                         <div class="font-mono small text-ev mb-2">@b.MaThietBi</div>
+                        <div class="small mb-2"><i class="bi bi-plug"></i> @CarWashMachineRules.Labels(b.ThietBi)</div>
+                        @if (b.ThietBi != CarWashMachines.MayRua && !CarWashMachineRules.HieuNhieuMay(b.FirmwareVersion))
+                        {
+                            <div class="alert alert-warning small py-2 mb-2">Cần nạp chương trình ESP32 bản 1.2.0 trở lên thì khoang này mới nhận lượt rửa.</div>
+                        }
                         @if (!string.IsNullOrEmpty(b.MoTa))
                         {
                             <div class="small text-secondary mb-2">@b.MoTa</div>
@@ -166,6 +179,22 @@ else
                             }
                         </div>
 
+                        @if (isOwner)
+                        {
+                            <details class="mt-2 small">
+                                <summary class="text-ev" style="cursor:pointer"><i class="bi bi-wifi"></i> Đổi Wi-Fi cho khoang này</summary>
+                                <div class="border rounded p-2 mt-2 bg-light">
+                                    <p class="mb-2">Làm tại trạm, bằng điện thoại, lúc máy không rửa. Khoang đang cắm dây mạng thì không cần đổi.</p>
+                                    <ol class="ps-3 mb-2">
+                                        <li>Giữ nút cài đặt trong tủ điện 5 giây (chưa gắn nút: nối chân IO14 với GND).</li>
+                                        <li>Trên điện thoại, vào Wi-Fi <strong class="text-break">RuaXe-@b.MaThietBi</strong>. Mật khẩu là mật khẩu cài đặt đã đặt khi nạp chương trình.</li>
+                                        <li>Trang cài đặt tự hiện. Nếu không, mở <strong>http://192.168.4.1</strong>.</li>
+                                        <li>Nhập Wi-Fi mới, để trống ô khóa, bấm <strong>Lưu và kết nối</strong>.</li>
+                                    </ol>
+                                    <p class="mb-0 text-secondary">Chỉ dùng được Wi-Fi 2.4 GHz. Khoang báo trực tuyến lại là xong.</p>
+                                </div>
+                            </details>
+                        }
                         @if (item.QrDataUri != null)
                         {
                             <details class="mt-2 small">
@@ -185,7 +214,7 @@ else
                         <div class="d-flex flex-wrap gap-1">
                             @if (b.DangHoatDong && item.ActiveSession == null && item.Online)
                             {
-                                @if (Model.PaidPackages.Any(p => p.StationId == null || p.StationId == b.StationId))
+                                @if (Model.PaidPackages.Any(p => (p.StationId == null || p.StationId == b.StationId) && CarWashMachineRules.DapUng(b.ThietBi, p.ThietBi)))
                                 {
                                     <button type="button"
                                             class="btn btn-sm btn-success"
@@ -193,6 +222,7 @@ else
                                             data-bs-target="#counterPayModal"
                                             data-bay-id="@b.Id"
                                             data-station-id="@b.StationId"
+                                            data-machines="@((int)b.ThietBi)"
                                             data-bay-name="@b.TenKhoang">
                                         <i class="bi bi-cash-coin"></i> Thu tiền &amp; Bật
                                     </button>
@@ -254,7 +284,7 @@ else
                             <select class="form-select" name="packageId" id="cpPackageId" required>
                                 @foreach (var p in Model.PaidPackages)
                                 {
-                                    <option value="@p.Id" data-station="@(p.StationId?.ToString() ?? "")">
+                                    <option value="@p.Id" data-station="@(p.StationId?.ToString() ?? "")" data-machines="@((int)p.ThietBi)">
                                         @p.TenGoi — @CarWashRules.FormatMoney(p.GiaTien!.Value) (@CarWashRules.FormatDuration(p.ThoiLuongGiay))
                                     </option>
                                 }
@@ -304,6 +334,7 @@ else
                     const bayId = btn.getAttribute('data-bay-id');
                     const stationId = btn.getAttribute('data-station-id');
                     const bayName = btn.getAttribute('data-bay-name');
+                    const machines = Number(btn.getAttribute('data-machines'));
                     document.getElementById('cpBayId').value = bayId;
                     document.getElementById('cpBayName').textContent = bayName;
 
@@ -311,7 +342,7 @@ else
                     let firstVisible = null;
                     Array.from(sel.options).forEach(opt => {
                         const s = opt.getAttribute('data-station');
-                        const ok = !s || s === stationId;
+                        const ok = (!s || s === stationId) && (Number(opt.getAttribute('data-machines')) & ~machines) === 0;
                         opt.hidden = !ok;
                         opt.disabled = !ok;
                         if (ok && !firstVisible) firstVisible = opt;

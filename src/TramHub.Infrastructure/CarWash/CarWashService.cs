@@ -1,3 +1,5 @@
+using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TramHub.Core.CarWash;
@@ -31,7 +33,8 @@ public sealed record CarWashBayView(
     bool Online,
     bool DangBan,
     int ConLaiGiay,
-    DateTime? LanCuoiOnline);
+    DateTime? LanCuoiOnline,
+    CarWashMachines ThietBi = CarWashMachines.MayRua);
 
 public sealed record CarWashSessionStatusDto(
     string MaLuot,
@@ -50,7 +53,15 @@ public sealed record CarWashSessionStatusDto(
     string? BankName = null,
     string? BankAccountNo = null,
     string? BankAccountName = null,
-    string? TransferContent = null);
+    string? TransferContent = null,
+    string? MayDuocChon = null,
+    CarWashMachines MayChoPhep = CarWashMachines.None,
+    CarWashMachines MayDangChay = CarWashMachines.None,
+    bool ChonTrenDienThoai = false,
+    bool TuNhanTien = false,
+    bool DaNhanTien = false,
+    bool CoTheBatMay = false,
+    IReadOnlyList<CarWashMachineTime>? GioTungMay = null);
 
 public sealed record CarWashCustomerPromoOverview(
     List<CarWashPromotion> ActivePromotions,
@@ -75,6 +86,7 @@ public sealed class CarWashService
     private readonly TimeProvider _clock;
     private readonly ILogger<CarWashService> _log;
     private readonly ICustomerChargingStats? _chargingStats;
+    private readonly CarWashPollCache _poll;
 
     public CarWashService(
         SystemDbFactory dbf,
@@ -83,7 +95,8 @@ public sealed class CarWashService
         CarWashOptions options,
         TimeProvider clock,
         ILogger<CarWashService> log,
-        ICustomerChargingStats? chargingStats = null)
+        ICustomerChargingStats? chargingStats = null,
+        CarWashPollCache? pollCache = null)
     {
         _dbf = dbf;
         _wallet = wallet;
@@ -92,6 +105,7 @@ public sealed class CarWashService
         _clock = clock;
         _log = log;
         _chargingStats = chargingStats;
+        _poll = pollCache ?? new CarWashPollCache();
     }
 
     private DateTime Now => _clock.GetLocalNow().DateTime;
@@ -320,6 +334,11 @@ public sealed class CarWashService
             SoTienGiam = eval.SoTienGiam,
             SoDiemGiam = eval.SoDiemGiam,
             ThoiLuongGiay = pkg.ThoiLuongGiay,
+            ThietBi = CarWashMachineRules.ChoLuot(bay.ThietBi, pkg.ThietBi),
+            TheoTungMay = pkg.TheoTungMay,
+            GiayXitNuoc = pkg.GiayXitNuoc,
+            GiayBotTuyet = pkg.GiayBotTuyet,
+            GiayHutBui = pkg.GiayHutBui,
             TrangThai = CarWashSessionStatus.ChoThanhToan,
             TaoLuc = now,
             HetHanLenhLuc = now.Add(UnpaidRequestTimeout),
@@ -334,7 +353,8 @@ public sealed class CarWashService
 
     /// <summary>
     /// Nhân viên / Chủ trạm duyệt yêu cầu <see cref="CarWashSessionStatus.ChoThanhToan"/> (đã nhận tiền mặt / VietQR) →
-    /// tạm giữ phần điểm hỗn hợp (nếu có) → đẩy lệnh START xuống ESP32.
+    /// tạm giữ phần điểm hỗn hợp (nếu có) → đẩy lệnh START xuống ESP32. Lượt đã nhận tiền qua SePay mà máy chưa chạy
+    /// (khoang bận, mất mạng) được bật lại bằng chính hàm này — khách không phải trả tiền lần hai.
     /// </summary>
     public async Task<CarWashStartResult> ApprovePaymentRequestAsync(
         int tenantId,
@@ -351,14 +371,16 @@ public sealed class CarWashService
             .FirstOrDefaultAsync(s => s.Id == sessionId && s.TenantId == tenantId, ct);
         if (session == null)
             return CarWashStartResult.Fail("Không tìm thấy yêu cầu thanh toán.");
-        if (session.TrangThai != CarWashSessionStatus.ChoThanhToan)
+        if (session.TrangThai != CarWashSessionStatus.ChoThanhToan && !CarWashPaymentRules.CoTheBatMay(session, now))
             return CarWashStartResult.Fail($"Yêu cầu này hiện ở trạng thái \"{CarWashRules.StatusLabel(session.TrangThai)}\", không thể duyệt.");
 
         var bay = session.Bay;
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return CarWashStartResult.Fail("Khoang rửa đang tạm ngưng hoạt động.");
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
-            return CarWashStartResult.Fail("Thiết bị tại khoang này đang ngoại tuyến. Vui lòng kiểm tra ESP32 trước khi duyệt.");
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
+            return CarWashStartResult.Fail("Máy tại khoang này đang ngoại tuyến (mất mạng hoặc mất điện). Thử lại sau ít phút hoặc báo nhân viên trạm.");
+        if (CarWashMachineRules.KiemTra(bay, session.ThietBi, session) is string thieuMay)
+            return CarWashStartResult.Fail(thieuMay);
 
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
         if (await IsBayBusyAsync(db, bay.Id, now, ct))
@@ -370,9 +392,14 @@ public sealed class CarWashService
             if (session.CustomerId == null)
                 return CarWashStartResult.Fail("Yêu cầu hỗn hợp thiếu thông tin khách hàng để trừ điểm.");
             var ghiChu = $"Rửa xe hỗn hợp: {session.TenGoi} – {bay.TenKhoang} (+{CarWashRules.FormatMoney(session.SoTien)})";
+            // Lần bật trước không thành thì tạm giữ cũ đã trả điểm và không dùng lại được → mã tham chiếu mới cho lần này.
+            var daKetThuc = await db.PointHolds.AsNoTracking().CountAsync(h => h.SourceModule == SourceModule.CarWash
+                && (h.ReferenceId == session.MaLuot || h.ReferenceId.StartsWith(session.MaLuot + "-L"))
+                && (h.TrangThai == HoldStatus.DaTra || h.TrangThai == HoldStatus.HetHan
+                    || (h.TrangThai == HoldStatus.DangGiu && h.HetHanLuc <= now)), ct);
             var hold = await _wallet.HoldAsync(
                 session.CustomerId.Value, tenantId, session.SoDiem, SourceModule.CarWash,
-                session.MaLuot, _options.HoldTimeout, ghiChu, ct);
+                daKetThuc == 0 ? session.MaLuot : $"{session.MaLuot}-L{daKetThuc + 1}", _options.HoldTimeout, ghiChu, ct);
             if (!hold.Ok || hold.Id == null)
                 return CarWashStartResult.Fail($"Không thể tạm giữ {session.SoDiem:N0} điểm của khách: {hold.Error}");
             holdId = hold.Id.Value;
@@ -393,6 +420,8 @@ public sealed class CarWashService
         session.HetHanGiuDiemLuc = hetHanGiu;
         session.NguoiXacNhanThanhToan = Cut(nguoiXacNhan, 100);
         session.XacNhanThanhToanLuc = now;
+        session.KetThucLuc = null;
+        session.LyDoLoi = null;
 
         try
         {
@@ -422,6 +451,19 @@ public sealed class CarWashService
         return CarWashStartResult.Success(session.MaLuot, session.Id);
     }
 
+    /// <summary>Khách bấm "Bật máy" cho lượt đã nhận tiền qua SePay nhưng máy chưa chạy được.</summary>
+    public async Task<CarWashStartResult> StartPaidByCustomerAsync(int tenantId, int? customerId, string maLuot, CancellationToken ct = default)
+    {
+        await using var db = _dbf.Create();
+        var ma = (maLuot ?? "").Trim();
+        var s = await db.CarWashSessions.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == tenantId && x.MaLuot == ma, ct);
+        if (s == null || (s.CustomerId != null && s.CustomerId != customerId))
+            return CarWashStartResult.Fail("Không tìm thấy lượt rửa.");
+        if (!CarWashPaymentRules.CoTheBatMay(s, Now))
+            return CarWashStartResult.Fail("Lượt này không bật máy được nữa. Vui lòng báo nhân viên trạm.");
+        return await ApprovePaymentRequestAsync(tenantId, s.Id, "SePay (khách bật máy)", ct: ct);
+    }
+
     /// <summary>Hủy yêu cầu đang chờ thanh toán (trước khi duyệt bật máy).</summary>
     public async Task<(bool Ok, string Message)> CancelPaymentRequestAsync(
         int tenantId,
@@ -435,6 +477,8 @@ public sealed class CarWashService
         if (session == null) return (false, "Không tìm thấy yêu cầu.");
         if (session.TrangThai != CarWashSessionStatus.ChoThanhToan)
             return (false, "Chỉ hủy được yêu cầu đang chờ thanh toán.");
+        if (session.NhanTienLuc != null && string.IsNullOrWhiteSpace(lyDo))
+            lyDo = $"Đã nhận tiền nhưng bị hủy bởi {nguoiHuy}. Liên hệ trạm để được hoàn tiền.";
 
         session.TrangThai = CarWashSessionStatus.DaHuy;
         session.KetThucLuc = Now;
@@ -536,8 +580,10 @@ public sealed class CarWashService
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return CarWashStartResult.Fail("Khoang rửa không tồn tại hoặc đang tạm ngưng.");
 
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
-            return CarWashStartResult.Fail("Thiết bị tại khoang này đang ngoại tuyến. Vui lòng kiểm tra nguồn và Wi-Fi của ESP32.");
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
+            return CarWashStartResult.Fail("Thiết bị tại khoang này đang ngoại tuyến. Vui lòng kiểm tra nguồn và mạng của ESP32.");
+        if (CarWashMachineRules.KiemTra(bay, bay.ThietBi) is string loiMay)
+            return CarWashStartResult.Fail(loiMay);
 
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
         if (await IsBayBusyAsync(db, bay.Id, now, ct))
@@ -557,6 +603,7 @@ public sealed class CarWashService
             SoDiem = 0,
             SoTien = 0,
             ThoiLuongGiay = durationSec,
+            ThietBi = bay.ThietBi,
             TrangThai = CarWashSessionStatus.ChoThietBi,
             TaoLuc = now,
             HetHanLenhLuc = hetHanLenh,
@@ -632,41 +679,138 @@ public sealed class CarWashService
         var code = CarWashRules.NormalizeDeviceCode(deviceId);
         if (code == null || string.IsNullOrWhiteSpace(deviceKey)) return null;
 
+        // Khoang đã xác thực gần đây và chưa đổi (khoang / trạm / chủ đầu tư) thì không hỏi CSDL; khóa vẫn kiểm lại.
+        var now = Now;
+        if (_poll.CachedBay(code, now) is { } cached)
+            return CarWashRules.VerifyDeviceSecret(deviceKey, cached.DeviceSecretHash) ? cached : null;
+
         await using var db = _dbf.Create();
+        var idOnly = await db.CarWashBays.AsNoTracking().Where(b => b.MaThietBi == code).Select(b => (int?)b.Id).FirstOrDefaultAsync(ct);
+        if (idOnly == null) return null;
+        var version = CarWashPollSignal.Version(idOnly.Value);
+
         var bay = await db.CarWashBays.AsNoTracking()
             .Include(b => b.Station)
-            .FirstOrDefaultAsync(b => b.MaThietBi == code, ct);
+            .FirstOrDefaultAsync(b => b.Id == idOnly.Value, ct);
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true }) return null;
 
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == bay.TenantId, ct);
         if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.CarWash)) return null;
 
-        return CarWashRules.VerifyDeviceSecret(deviceKey, bay.DeviceSecretHash) ? bay : null;
+        if (!CarWashRules.VerifyDeviceSecret(deviceKey, bay.DeviceSecretHash)) return null;
+        _poll.RememberBay(code, bay, version, now);
+        return bay;
     }
 
-    /// <summary>ESP32 gọi GET /api/v1/iot/poll: ghi nhận heartbeat, dọn lệnh hết hạn của khoang và trả lệnh tiếp theo.</summary>
+    /// <summary>
+    /// ESP32 gọi GET /api/v1/iot/poll: ghi nhận heartbeat, dọn lệnh hết hạn của khoang và trả lệnh tiếp theo.
+    /// Đường nhanh: khoang vừa biết "không có lệnh" (và tủ không báo đang rửa) thì trả lời từ bộ nhớ, không hỏi CSDL;
+    /// "lần cuối trực tuyến" chỉ ghi CSDL mỗi <see cref="CarWashOptions.HeartbeatPersist"/> (xem <see cref="CarWashPollCache"/>).
+    /// </summary>
     public async Task<IotPollResponse> HandlePollAsync(
         int bayId,
         string maThietBi,
         string? ip,
         string? firmware,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? luotDangChay = null,
+        int mayDangChay = 0,
+        string? daDungGiay = null,
+        string? loiCapNhat = null)
     {
-        await using var db = _dbf.Create();
         var now = Now;
+        ip = string.IsNullOrWhiteSpace(ip) ? null : Cut(ip.Trim(), 45);
+        firmware = string.IsNullOrWhiteSpace(firmware) ? null : Cut(firmware.Trim(), 32);
+        loiCapNhat = CarWashFirmwareRules.CleanError(loiCapNhat);
+        var persist = _poll.Seen(bayId, now, ip, firmware, _options.HeartbeatPersist) || loiCapNhat != null;
+
+        if (string.IsNullOrWhiteSpace(luotDangChay) && _poll.IdlePollMs(bayId, now) is int idleMs)
+        {
+            if (persist) await PersistHeartbeatAsync(bayId, now, ip, firmware, loiCapNhat, ct);
+            return IotPollResponse.Idle(idleMs);
+        }
+
+        var version = CarWashPollSignal.Version(bayId); // đọc TRƯỚC khi hỏi CSDL
+        await using var db = _dbf.Create();
 
         var bay = await db.CarWashBays.FirstOrDefaultAsync(b => b.Id == bayId, ct);
         if (bay == null || !bay.DangHoatDong)
             return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
 
-        bay.LanCuoiOnline = now;
-        if (!string.IsNullOrWhiteSpace(ip)) bay.IpGanNhat = Cut(ip.Trim(), 45);
-        if (!string.IsNullOrWhiteSpace(firmware)) bay.FirmwareVersion = Cut(firmware.Trim(), 32);
+        if (persist) ApplyHeartbeat(bay, now, ip, firmware, loiCapNhat);
+
+        if (!string.IsNullOrWhiteSpace(luotDangChay))
+        {
+            var dangRua = await db.CarWashSessions.FirstOrDefaultAsync(
+                s => s.BayId == bay.Id && s.MaLuot == luotDangChay && s.TrangThai == CarWashSessionStatus.DangRua, ct);
+            var may = (CarWashMachines)mayDangChay;
+            if (dangRua != null && CarWashMachineRules.ChonHopLe(dangRua.ThietBi, may)) dangRua.MayDangChay = may;
+            if (dangRua != null && CarWashUsageRules.Parse(daDungGiay) is int[] daDung) CarWashUsageRules.Apply(dangRua, daDung);
+        }
 
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
         await db.SaveChangesAsync(ct);
 
-        return await _dispatcher.PollNextAsync(maThietBi, ct);
+        var res = await _dispatcher.PollNextAsync(maThietBi, ct);
+        // Không có lệnh nào và tủ không đang rửa → các lượt hỏi sau trả lời từ bộ nhớ đến khi khoang đổi / hết hạn.
+        if (res.Kind == IotPollCommandKind.Idle && res.SelectOutput == null && string.IsNullOrWhiteSpace(luotDangChay)
+            && _options.IdleCache > TimeSpan.Zero)
+            _poll.MarkIdle(bayId, version, now + _options.IdleCache, res.PollMs);
+        else
+            _poll.ForgetIdle(bayId);
+        return res;
+    }
+
+    /// <summary>Ghi nhịp sống xuống CSDL (thưa — xem <see cref="CarWashPollCache.Seen"/>).</summary>
+    private static void ApplyHeartbeat(CarWashBay bay, DateTime now, string? ip, string? firmware, string? loiCapNhat)
+    {
+        bay.LanCuoiOnline = now;
+        if (ip != null) bay.IpGanNhat = ip;
+        if (firmware != null && firmware != bay.FirmwareVersion)
+        {
+            bay.FirmwareVersion = firmware;
+            bay.LoiCapNhat = null; // đã lên bản khác: lỗi cũ không còn đúng
+        }
+        if (loiCapNhat != null) bay.LoiCapNhat = loiCapNhat;
+    }
+
+    private async Task PersistHeartbeatAsync(int bayId, DateTime now, string? ip, string? firmware, string? loiCapNhat, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var bay = await db.CarWashBays.FirstOrDefaultAsync(b => b.Id == bayId, ct);
+        if (bay == null) return;
+        ApplyHeartbeat(bay, now, ip, firmware, loiCapNhat);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Khách chọn máy trên điện thoại (dự phòng cho nút tại khoang). Chỉ chủ lượt rửa, chỉ khi đang rửa,
+    /// chỉ máy có trong gói; ESP32 nhận ở lần hỏi kế tiếp, quá hạn thì lệnh tự bỏ.
+    /// </summary>
+    public async Task<(bool Ok, string? Error)> SelectMachineAsync(
+        int tenantId, int? customerId, string maLuot, CarWashMachines may, CancellationToken ct = default)
+    {
+        await using var db = _dbf.Create();
+        var now = Now;
+        var session = await db.CarWashSessions.Include(s => s.Bay)
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.MaLuot == maLuot.Trim(), ct);
+        if (session?.Bay == null || (session.CustomerId != null && session.CustomerId != customerId))
+            return (false, "Không tìm thấy lượt rửa.");
+        if (session.TrangThai != CarWashSessionStatus.DangRua || session.YeuCauDung
+            || CarWashRules.RemainingWashSeconds(session, now) <= 0)
+            return (false, "Lượt rửa đã kết thúc.");
+        if (!CarWashMachineRules.ChonTrenDienThoai(session.Bay))
+            return (false, "Khoang này chỉ chọn máy bằng nút tại khoang.");
+        if (!CarWashMachineRules.ChonHopLe(session.ThietBi, may))
+            return (false, "Máy này không có trong gói bạn đã mua.");
+        if (!_poll.IsOnline(session.Bay, now, _options.DeviceOnlineThreshold))
+            return (false, "Khoang đang mất mạng. Hãy bấm nút tại khoang.");
+
+        session.MayYeuCau = may;
+        session.LenhChonMay++;
+        session.ChonMayLuc = now;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
     }
 
     /// <summary>ESP32 gọi POST /api/v1/iot/ack sau khi đóng relay (hoặc báo lỗi relay): Commit hoặc Release điểm.</summary>
@@ -824,15 +968,19 @@ public sealed class CarWashService
         }
 
         var unpaidCutoff = now.Subtract(UnpaidRequestTimeout);
+        var paidCutoff = now.Subtract(CarWashPaymentRules.HanBatMay);
         var expiredUnpaid = await db.CarWashSessions
-            .Where(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.TaoLuc <= unpaidCutoff)
+            .Where(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan &&
+                        (s.NhanTienLuc == null ? s.TaoLuc <= unpaidCutoff : s.NhanTienLuc <= paidCutoff))
             .Take(200)
             .ToListAsync(ct);
         foreach (var s in expiredUnpaid)
         {
             s.TrangThai = CarWashSessionStatus.DaHuy;
             s.KetThucLuc = now;
-            s.LyDoLoi ??= "Hết thời gian chờ thanh toán (15 phút).";
+            s.LyDoLoi = s.NhanTienLuc == null
+                ? "Hết thời gian chờ thanh toán (15 phút)."
+                : "Đã nhận tiền nhưng máy chưa chạy. Liên hệ trạm để được rửa lại hoặc hoàn tiền.";
             changed++;
         }
 
@@ -887,11 +1035,12 @@ public sealed class CarWashService
         return bays.Select(b =>
         {
             byBay.TryGetValue(b.Id, out var active);
-            var online = CarWashRules.IsOnline(b.LanCuoiOnline, now, _options.DeviceOnlineThreshold);
+            var lanCuoi = _poll.LastSeen(b.Id, b.LanCuoiOnline);
+            var online = CarWashRules.IsOnline(lanCuoi, now, _options.DeviceOnlineThreshold);
             var conLai = active != null ? CarWashRules.RemainingWashSeconds(active, now) : 0;
             return new CarWashBayView(
                 b.Id, b.StationId, b.Station!.TenTram, b.MaThietBi, b.TenKhoang, b.MoTa,
-                online, active != null, conLai, b.LanCuoiOnline);
+                online, active != null, conLai, lanCuoi, b.ThietBi);
         }).ToList();
     }
 
@@ -936,7 +1085,8 @@ public sealed class CarWashService
             await db.SaveChangesAsync(ct);
             await _wallet.ReleaseExpiredAsync(ct);
         }
-        else if (session.TrangThai == CarWashSessionStatus.ChoThanhToan && session.TaoLuc.Add(UnpaidRequestTimeout) <= now)
+        else if (session.TrangThai == CarWashSessionStatus.ChoThanhToan && session.NhanTienLuc == null
+                 && session.TaoLuc.Add(UnpaidRequestTimeout) <= now)
         {
             session.TrangThai = CarWashSessionStatus.DaHuy;
             session.KetThucLuc = now;
@@ -949,10 +1099,12 @@ public sealed class CarWashService
         string? bankAcc = null;
         string? bankOwner = null;
         string? transferContent = null;
+        var tuNhanTien = false;
 
         if (session.TrangThai == CarWashSessionStatus.ChoThanhToan && session.SoTien > 0)
         {
             var setting = await GetSettingOnContextAsync(db, tenantId, ct);
+            tuNhanTien = setting.TuNhanTien;
             transferContent = $"RUA XE {session.MaLuot}";
             if (setting.CoVietQr)
             {
@@ -964,8 +1116,9 @@ public sealed class CarWashService
         }
 
         var conLai = CarWashRules.RemainingWashSeconds(session, now);
-        var done = session.TrangThai is CarWashSessionStatus.HoanThanh or CarWashSessionStatus.ThatBai
-            or CarWashSessionStatus.QuaHan or CarWashSessionStatus.DaHuy;
+        var coTheBatMay = CarWashPaymentRules.CoTheBatMay(session, now);
+        var done = !coTheBatMay && (session.TrangThai is CarWashSessionStatus.HoanThanh or CarWashSessionStatus.ThatBai
+            or CarWashSessionStatus.QuaHan or CarWashSessionStatus.DaHuy);
 
         return new CarWashSessionStatusDto(
             session.MaLuot,
@@ -984,7 +1137,19 @@ public sealed class CarWashService
             bankName,
             bankAcc,
             bankOwner,
-            transferContent);
+            transferContent,
+            session.Bay != null && CarWashMachineRules.CanBamNut(session.Bay.ThietBi)
+                ? CarWashMachineRules.Labels(session.ThietBi & CarWashMachineRules.KhachChon)
+                : null,
+            session.ThietBi & CarWashMachineRules.KhachChon,
+            session.MayDangChay,
+            session.Bay != null && CarWashMachineRules.ChonTrenDienThoai(session.Bay),
+            tuNhanTien,
+            session.NhanTienLuc != null,
+            coTheBatMay,
+            session.TrangThai == CarWashSessionStatus.DangRua || session.TrangThai == CarWashSessionStatus.ChoThietBi
+                ? CarWashUsageRules.Remaining(session, session.TrangThai == CarWashSessionStatus.DangRua ? conLai : session.ThoiLuongGiay)
+                : null);
     }
 
     // ------------------------------------------------------------------ nội bộ
@@ -993,7 +1158,7 @@ public sealed class CarWashService
         AppDbContext db, int tenantId, int bayId, int packageId, DateTime now, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct);
-        if (tenant is not { DangHoatDong: true })
+        if (tenant is not { DangHoatDong: true } || !SubscriptionRules.Evaluate(tenant, now).ChoDichVu)
             return (false, "Trạm đang tạm ngưng dịch vụ.", null, null);
         if (!TenantModules.IsEnabled(tenant, SourceModule.CarWash))
             return (false, TenantModules.DisabledMessage(SourceModule.CarWash), null, null);
@@ -1003,7 +1168,7 @@ public sealed class CarWashService
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return (false, "Không tìm thấy khoang rửa xe đang hoạt động.", null, null);
 
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
             return (false, "Khoang rửa này đang ngoại tuyến, chưa kết nối được thiết bị. Vui lòng chọn khoang khác hoặc báo nhân viên.", null, null);
 
         var pkg = await db.CarWashPackages.AsNoTracking()
@@ -1012,6 +1177,8 @@ public sealed class CarWashService
             return (false, "Gói rửa xe không hợp lệ hoặc đã tạm ngưng.", null, null);
         if (pkg.ThoiLuongGiay <= 0 || (!pkg.HoTroDiem && !pkg.HoTroTien))
             return (false, "Cấu hình gói rửa xe chưa hợp lệ.", null, null);
+        if (CarWashMachineRules.KiemTra(bay, pkg.ThietBi, pkg) is string thieuMay)
+            return (false, thieuMay, null, null);
 
         return (true, null, bay, pkg);
     }
@@ -1077,6 +1244,11 @@ public sealed class CarWashService
             SoTienGiam = promo?.SoTienGiam ?? 0m,
             SoDiemGiam = promo?.SoDiemGiam ?? 0,
             ThoiLuongGiay = pkg.ThoiLuongGiay,
+            ThietBi = CarWashMachineRules.ChoLuot(bay.ThietBi, pkg.ThietBi),
+            TheoTungMay = pkg.TheoTungMay,
+            GiayXitNuoc = pkg.GiayXitNuoc,
+            GiayBotTuyet = pkg.GiayBotTuyet,
+            GiayHutBui = pkg.GiayHutBui,
             PointHoldId = holdId,
             TrangThai = CarWashSessionStatus.ChoThietBi,
             TaoLuc = now,

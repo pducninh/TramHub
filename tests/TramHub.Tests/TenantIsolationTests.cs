@@ -84,6 +84,9 @@ public class TenantIsolationTests
             Assert.Equal(53.23m, first.Batch.TongKwhMoi);
             Assert.True(first.UnknownStations.ContainsKey("C.HCM00001")); // không lộ là của B
             Assert.True(first.UnknownStations.ContainsKey("C.UNKNOWN"));
+            Assert.Contains(first.Errors, e => e.Contains("Dòng 4: mã trạm C.HCM00001"));
+            Assert.Contains(first.Errors, e => e.Contains("Dòng 5: mã trạm C.UNKNOWN"));
+            Assert.Contains("Lỗi: Dòng 4: mã trạm C.HCM00001", first.Batch.ChiTiet);
         }
 
         await using (var a = Db(Of(1)))
@@ -98,6 +101,59 @@ public class TenantIsolationTests
 
         await using (var b = Db(Of(2)))
             Assert.Empty(await b.ChargingSessions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Import_keeps_money_when_kwh_is_missing_and_marks_energy_as_unknown()
+    {
+        await SeedAsync();
+        var start = new DateTime(2026, 11, 27, 22, 55, 40);
+        var parsed = Parsed(("6b09a7fb8c33719925584494", "C.LDO12762", start, 0m));
+        parsed.Rows[0] = parsed.Rows[0] with { ThieuKwh = true, TongTien = 138811m };
+
+        await using var a = Db(Of(1));
+        var outcome = await new SessionImportService(a, Of(1)).ImportRowsAsync(parsed, "phien.xlsx", "sha");
+        var imported = await a.ChargingSessions.SingleAsync();
+
+        Assert.Equal(1, outcome.Batch!.SoMoi);
+        Assert.Equal(0, outcome.Batch.SoLoi);
+        Assert.Equal(0m, imported.Kwh);
+        Assert.True(imported.ThieuKwh);
+        Assert.Equal(138811m, imported.TongTien);
+    }
+
+    [Fact]
+    public async Task Import_updates_existing_session_overstay_fee_idempotently()
+    {
+        await SeedAsync();
+        const string id = "6b09a7fb8c33719925584494";
+        var parsed = Parsed((id, "C.LDO12762", new DateTime(2026, 11, 27, 22, 55, 40), 35.98m));
+        parsed.Rows[0] = parsed.Rows[0] with { TongTien = 138811m };
+        parsed.PhatQuaGioRows.Add(new SessionPenaltyRow
+        {
+            RowNumber = 3,
+            MaPhien = id,
+            MaTram = "C.LDO12762",
+            TienPhatQuaGio = 45000m,
+        });
+
+        await using (var a = Db(Of(1)))
+        {
+            var first = await new SessionImportService(a, Of(1)).ImportRowsAsync(parsed, "phien.xlsx", "sha");
+            var session = await a.ChargingSessions.SingleAsync();
+            Assert.Equal(1, first.Batch!.SoMoi);
+            Assert.Equal(45000m, session.TienPhatQuaGio);
+            Assert.Contains(first.Warnings, w => w.Contains("dòng phí quá giờ"));
+        }
+
+        await using (var a = Db(Of(1)))
+        {
+            var again = await new SessionImportService(a, Of(1)).ImportRowsAsync(parsed, "phien.xlsx", "sha");
+            var session = await a.ChargingSessions.SingleAsync();
+            Assert.Equal(0, again.Batch!.SoMoi);
+            Assert.Equal(1, again.Batch.SoTrung);
+            Assert.Equal(45000m, session.TienPhatQuaGio);
+        }
     }
 
     [Fact]

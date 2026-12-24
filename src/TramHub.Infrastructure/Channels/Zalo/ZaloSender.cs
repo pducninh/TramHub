@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using TramHub.Core.Channels.Zalo;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,9 @@ public sealed class ZaloOptions
 
     /// <summary>Tác vụ nền xử lý Zalo (tắt khi kiểm thử).</summary>
     public bool WorkerEnabled { get; set; } = true;
+
+    /// <summary>Giữ tin báo thường ngày cho khách từ 21:00 đến 7:00 sáng (ZaloQuietHours).</summary>
+    public bool GioYenLang { get; set; } = true;
 
     public bool HasPlatformApp => !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrWhiteSpace(AppSecret);
 
@@ -54,8 +59,37 @@ public sealed class ZaloSignal
     public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken ct) => _s.WaitAsync(timeout, ct);
 }
 
+/// <summary>Zalo OA giới thiệu cho khách. NhanPhieu = OA đã kết nối, khách gửi ảnh tích điểm vào đó được.</summary>
+public sealed record ZaloOaPublic(string Ten, string Link, bool NhanPhieu);
+
 public static class ZaloOaResolver
 {
+    /// <summary>OA đã kết nối đủ để nhận và trả lời tin của khách.</summary>
+    public static bool IsConnected(ZaloOa? oa) =>
+        oa is { OaSecretMaHoa: not null } && (oa.AccessTokenMaHoa != null || oa.RefreshTokenMaHoa != null);
+
+    /// <summary>
+    /// OA hiện cho khách ở trang gửi phiếu. Ưu tiên OA đã kết nối (gửi ảnh vào là tích được điểm); chưa có thì link OA
+    /// trạm / chủ đầu tư tự khai, chỉ để liên hệ. Dùng CSDL hệ thống (trang công khai).
+    /// </summary>
+    public static async Task<ZaloOaPublic?> ForPublicAsync(AppDbContext db, string? maTram, string? tenantSlug, CancellationToken ct = default)
+    {
+        var ma = maTram?.Trim();
+        var station = string.IsNullOrEmpty(ma) ? null : await db.Stations.AsNoTracking().Include(s => s.Tenant)
+            .FirstOrDefaultAsync(s => s.MaTram == ma && s.DangHoatDong, ct);
+        var tenant = station?.Tenant ?? (string.IsNullOrEmpty(tenantSlug) ? null
+            : await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Slug == tenantSlug, ct));
+        if (tenant != null && (!tenant.DangHoatDong || !TenantModules.IsEnabled(tenant, SourceModule.Loyalty))) return null;
+
+        var oa = tenant != null
+            ? await ForTenantAsync(db, tenant.Id, ct)
+            : await db.ZaloOas.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == null && o.DangBat, ct);
+        if (IsConnected(oa)) return new ZaloOaPublic(oa!.Ten, "https://zalo.me/" + oa.OaId, true);
+
+        if (!string.IsNullOrWhiteSpace(station?.ZaloOaUrl)) return new ZaloOaPublic(station.TenTram, station.ZaloOaUrl, false);
+        return string.IsNullOrWhiteSpace(tenant?.ZaloOaUrl) ? null : new ZaloOaPublic(tenant.Ten, tenant.ZaloOaUrl, false);
+    }
+
     /// <summary>
     /// OA dùng để nhắn khách / chủ đầu tư của một chủ đầu tư: OA riêng (nếu đã khai báo — tắt thì không gửi),
     /// chưa có OA riêng thì dùng OA chung của nền tảng.
@@ -179,18 +213,6 @@ public sealed class ZaloSender
     {
         var r = await DeliverAsync(db, oa, t => _api.SendImageAsync(t, f.ZaloUserId, png, caption, ct), ct);
         Log(db, oa, f, "anh", "[Ảnh] " + caption, r);
-        await db.SaveChangesAsync(ct);
-        return r;
-    }
-
-    /// <summary>Mời người dùng bấm chia sẻ số điện thoại (Zalo gửi về SĐT đã xác minh của tài khoản).</summary>
-    public async Task<ZaloApiResult> AskPhoneAsync(AppDbContext db, ZaloOa oa, ZaloFollower f, CancellationToken ct = default)
-    {
-        var r = await DeliverAsync(db, oa, t => _api.RequestUserInfoAsync(t, f.ZaloUserId,
-            "Liên kết số điện thoại tích điểm",
-            "Bấm Chia sẻ để Zalo gửi số điện thoại của bạn — dùng để tích điểm, xem điểm và nhận mã đăng nhập.",
-            _options.Url("/img/zalo-chia-se.png"), ct), ct);
-        Log(db, oa, f, "xin-sdt", "[Mời chia sẻ số điện thoại]", r);
         await db.SaveChangesAsync(ct);
         return r;
     }

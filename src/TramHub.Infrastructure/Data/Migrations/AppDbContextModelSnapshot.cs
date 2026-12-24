@@ -184,6 +184,10 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<DateTime?>("LanCuoiOnline")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("LoiCapNhat")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("MaThietBi")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -208,6 +212,11 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<int>("ThietBi")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("TrangThaiThietBi")
                         .HasColumnType("int");
 
@@ -221,6 +230,68 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "StationId", "DangHoatDong");
 
                     b.ToTable("CarWashBays");
+                });
+
+            modelBuilder.Entity("TramHub.Core.CarWash.CarWashFirmware", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ChuKy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("KichThuoc")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaThietBiThuNghiem")
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("NguoiTaiLen")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PhienBan")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("TaiLenLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TenTep")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhienBan")
+                        .IsUnique();
+
+                    b.ToTable("CarWashFirmwares");
                 });
 
             modelBuilder.Entity("TramHub.Core.CarWash.CarWashPackage", b =>
@@ -246,6 +317,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<int?>("GiayBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayXitNuoc")
+                        .HasColumnType("int");
+
                     b.Property<string>("MoTa")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -267,6 +347,14 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("TheoTungMay")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ThietBi")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("ThoiLuongGiay")
                         .HasColumnType("int");
 
@@ -280,6 +368,66 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "DangMo", "ThuTu");
 
                     b.ToTable("CarWashPackages");
+                });
+
+            modelBuilder.Entity("TramHub.Core.CarWash.CarWashPayment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("KetQua")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaGiaoDich")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("NguoiXuLy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("NhanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NoiDung")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("SessionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGianGiaoDich")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TenantId", "MaGiaoDich")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "NhanLuc");
+
+                    b.ToTable("CarWashPayments");
                 });
 
             modelBuilder.Entity("TramHub.Core.CarWash.CarWashPromotion", b =>
@@ -389,7 +537,19 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<DateTime?>("ChonMayLuc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaDungBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaDungHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaDungXitNuoc")
                         .HasColumnType("int");
 
                     b.Property<decimal>("DienDuKienKwh")
@@ -401,6 +561,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("GiaTriMotDiemVnd")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayBotTuyet")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayHutBui")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiayXitNuoc")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("HetHanGiuDiemLuc")
@@ -418,6 +587,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<long?>("LedgerId")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("LenhChonMay")
+                        .HasColumnType("int");
+
                     b.Property<string>("LyDoLoi")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -428,6 +600,12 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<int>("MayDangChay")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MayYeuCau")
+                        .HasColumnType("int");
+
                     b.Property<string>("NguoiKichHoat")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -435,6 +613,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<string>("NguoiXacNhanThanhToan")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("NhanTienLuc")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("PackageId")
                         .HasColumnType("int");
@@ -476,6 +657,14 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("TheoTungMay")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ThietBi")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<int>("ThoiLuongGiay")
                         .HasColumnType("int");
@@ -555,6 +744,17 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("GiaTriMotDiemVnd")
                         .HasColumnType("int");
 
+                    b.Property<string>("SePayKhoaHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("SePayKhoaLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SePayTinCuoiLuc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -564,6 +764,48 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("CarWashSettings");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Channels.Zalo.ZaloCampaign", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DoiTuong")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("KemLinkDoiQua")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("SoNguoiNhan")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoQuaHan")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("ZaloCampaigns");
                 });
 
             modelBuilder.Entity("TramHub.Core.Channels.Zalo.ZaloFollower", b =>
@@ -1046,6 +1288,15 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("ThieuKwh")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<decimal>("TienPhatQuaGio")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<decimal?>("TongTien")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
@@ -1062,6 +1313,40 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "BatDau");
 
                     b.ToTable("ChargingSessions");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Loyalty.ChargingSolarProduction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CapNhatLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("KwhPhat")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<DateTime>("Ngay")
+                        .HasColumnType("date");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "StationId", "Ngay")
+                        .IsUnique();
+
+                    b.ToTable("ChargingSolarProductions");
                 });
 
             modelBuilder.Entity("TramHub.Core.Loyalty.ImportBatch", b =>
@@ -1179,6 +1464,11 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<DateTime>("BatDauTheoMa")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("BienSo")
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
@@ -1191,6 +1481,12 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<string>("GhiChu")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<decimal>("HeSoDiem")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasDefaultValue(1m);
 
                     b.Property<bool>("KhachSuaTay")
                         .HasColumnType("bit");
@@ -1239,6 +1535,8 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.HasIndex("StationId");
 
                     b.HasIndex("CustomerId", "NgayGui");
+
+                    b.HasIndex("TenantId", "BienSo");
 
                     b.HasIndex("TenantId", "TrangThai", "NgayGui");
 
@@ -1375,12 +1673,18 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<bool>("DangMo")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LoaiQua")
+                        .HasColumnType("int");
+
                     b.Property<string>("MoTa")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("NgayTao")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("QuanId")
+                        .HasColumnType("int");
 
                     b.Property<int>("SoDiem")
                         .HasColumnType("int");
@@ -1402,11 +1706,488 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("ThuTu")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("TraQuanVnd")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("QuanId");
 
                     b.HasIndex("TenantId");
 
                     b.ToTable("Rewards");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosOrder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("ChuyenKhoan")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DaInBepLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("LyDoHuy")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("NguoiThu")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Nguon")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ShopId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoDiemCong")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoDiemTru")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SoDienThoai")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("SoHoaDon")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ThanhToanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TienMat")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienTruBangDiem")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TongTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ViTri")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopId");
+
+                    b.HasIndex("SoHoaDon")
+                        .IsUnique();
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "ShopId", "TrangThai", "ThanhToanLuc");
+
+                    b.HasIndex("TenantId", "StationId", "TrangThai", "TaoLuc");
+
+                    b.ToTable("PosOrders");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosOrderLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("DonGia")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoLuong")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenMon")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("PosOrderLines");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosProduct", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnhTep")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<bool>("DangBan")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("Gia")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nhom")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("NoiBat")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ShopId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ThuTu")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopId");
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "DangBan", "ThuTu");
+
+                    b.ToTable("PosProducts");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("ChanHoaDon")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("ChoGoiMonTaiXe")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("GiaTriMotDiemVnd")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("InPhieuBep")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("KhoGiayMm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(80);
+
+                    b.Property<string>("LogoTep")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TichDiemMoiVnd")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TuInHoaDon")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("PosSettings");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShop", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("ChanHoaDon")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ChuQuan")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("DangHoatDong")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("GioMoCua")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("InPhieuBep")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("KhoGiayMm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(80);
+
+                    b.Property<bool>("LaCuaChuTram")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LogoTep")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("NhanGoiMonTaiXe")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("NhanTraBangDiem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SoDienThoai")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TichDiemMoiVnd")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TraDiemToiDaPhanTram")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TuInHoaDon")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "StationId");
+
+                    b.ToTable("PosShops");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShopPayout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long?>("CashEntryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ChotLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DiemCong")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DiemTru")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DoanhThu")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("GiaTriMotDiemVnd")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NguoiChot")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("ShopId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoDon")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoQua")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Thang")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TienDiemCong")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienQua")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienTruBangDiem")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopId", "Thang")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Thang");
+
+                    b.ToTable("PosShopPayouts");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShopStaff", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("LaQuanLy")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ShopId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ShopId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PosShopStaffs");
                 });
 
             modelBuilder.Entity("TramHub.Core.Shared.AiKey", b =>
@@ -1513,6 +2294,753 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Agent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DangHoatDong")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Ma")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SoDienThoai")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("SoThangHuong")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TaiKhoanNhan")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("TyLeHoaHong")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ma")
+                        .IsUnique();
+
+                    b.ToTable("Agents");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.AgentCommission", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AgentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NguoiTra")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TienTinh")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime?>("TraLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TyLe")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId")
+                        .IsUnique();
+
+                    b.HasIndex("AgentId", "TrangThai");
+
+                    b.ToTable("AgentCommissions");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.BankTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("InvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("KetQua")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaGiaoDich")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("MaHoaDon")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("MaThamChieu")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Nguon")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("NhanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NoiDung")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("SoTaiKhoan")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGianGiaoDich")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaGiaoDich")
+                        .IsUnique();
+
+                    b.HasIndex("NhanLuc");
+
+                    b.ToTable("BankTransactions");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.BillingSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CapNhatLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("ChoPhepTuDangKy")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DiaChiDonVi")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("GhiChuThanhToan")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("GiaPosTramThang")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("GiaRuaXeKhoangThang")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<string>("KyThanhToan")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("MaSoThue")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("NganHangBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<int>("NgayThuongGioiThieu")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SoTaiKhoan")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("TenDonVi")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TenTaiKhoan")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("ThueSuatPhanTram")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("TienThieuChoPhep")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BillingSettings");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Coupon", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ChiLanDau")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("DaDung")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DangBat")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("HetHan")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Ma")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("PhanTramGiam")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int?>("SoLanToiDa")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SoTienGiam")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ma")
+                        .IsUnique();
+
+                    b.ToTable("Coupons");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Invoice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ChiTiet")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<decimal>("DaTra")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("HanThanhToan")
+                        .HasColumnType("date");
+
+                    b.Property<string>("HoaDonDiaChi")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("HoaDonEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("HoaDonMaSoThue")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("HoaDonTenDonVi")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("KyDen")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("KyTu")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Ma")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("MaGiamGia")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NgayThanhToan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("PhanTramGiam")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoThang")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoTram")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenGoi")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ThueSuatPhanTram")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("TienGiam")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienGiamMa")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienThue")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TienTruocGiam")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<decimal>("TongTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TuDongTao")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ma")
+                        .IsUnique()
+                        .HasFilter("[Ma] IS NOT NULL");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("TenantId", "TrangThai");
+
+                    b.ToTable("Invoices");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Payment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("InvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("MaGiaoDich")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("NguoiXacNhan")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Nguon")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoiDung")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("MaGiaoDich")
+                        .IsUnique()
+                        .HasFilter("[MaGiaoDich] IS NOT NULL");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.PaymentProof", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AiNhaCungCap")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AnhPath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("AnhSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("GuiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("KetQuaKiem")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("LaGianLan")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LyDo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MaGiaoDichDoc")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NguoiGui")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NguoiXuLy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NoiDungDoc")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("SoTaiKhoanDoc")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal?>("SoTienDoc")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime?>("TamKichHoatDen")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnhSha256")
+                        .IsUnique();
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("TenantId", "TrangThai");
+
+                    b.ToTable("PaymentProofs");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Plan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DangBan")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("GiaTramThang")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int?>("GioiHanNhanVienTram")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GioiHanPhieuAiTramThang")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GioiHanTram")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("LaDungThu")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LienHe")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Ma")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("SoNgayDungThu")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ThuTu")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TinhNang")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ma")
+                        .IsUnique();
+
+                    b.ToTable("Plans");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.SubscriptionHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("HetHanCu")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("HetHanMoi")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("InvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NguoiThucHien")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenGoi")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("SubscriptionHistories");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.CashEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("DanhMuc")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<long?>("IncidentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Ngay")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int?>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "Ngay");
+
+                    b.ToTable("CashEntries");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.Customer", b =>
                 {
                     b.Property<int>("Id")
@@ -1534,6 +3062,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<bool>("DangHoatDong")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("GioiThieuBoiId")
+                        .HasColumnType("int");
+
                     b.Property<string>("HoTen")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -1552,6 +3083,11 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<string>("MaGioiThieu")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
                     b.Property<string>("MatKhauHash")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -1568,10 +3104,19 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("SoLanSaiMatKhau")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ThuongGioiThieuLuc")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("MaGioiThieu")
+                        .IsUnique()
+                        .HasFilter("[MaGioiThieu] IS NOT NULL");
 
                     b.HasIndex("SoDienThoai")
                         .IsUnique();
+
+                    b.HasIndex("GioiThieuBoiId", "ThuongGioiThieuLuc");
 
                     b.ToTable("Customers");
                 });
@@ -1610,6 +3155,488 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.HasIndex("CustomerId", "TaoLuc");
 
                     b.ToTable("CustomerOtps");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.CustomerVehicle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BienSo")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LanDungCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayThem")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BienSo");
+
+                    b.HasIndex("CustomerId", "BienSo")
+                        .IsUnique();
+
+                    b.ToTable("CustomerVehicles");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetCompany", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DangHoatDong")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("HeSoDiem")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<string>("MaSoThue")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("NgayKy")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NguoiLienHe")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SoDienThoai")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Ten");
+
+                    b.ToTable("FleetCompanies");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetDriver", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FleetCompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HoTen")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("NgayThem")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SoDienThoai")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FleetCompanyId");
+
+                    b.HasIndex("TenantId", "SoDienThoai")
+                        .IsUnique();
+
+                    b.ToTable("FleetDrivers");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetVehicle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BienSo")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<int>("FleetCompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("NgayThem")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FleetCompanyId");
+
+                    b.HasIndex("TenantId", "BienSo")
+                        .IsUnique();
+
+                    b.ToTable("FleetVehicles");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Incident", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("BaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("ChiPhi")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime?>("HenNgay")
+                        .HasColumnType("date");
+
+                    b.Property<string>("KetQua")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MoTa")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("MucDo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NguoiBao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NguoiXuLy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TieuDe")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tru")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("XongLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("TenantId", "TrangThai");
+
+                    b.ToTable("Incidents");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Integrations.ApiKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("LanDungCuoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NguoiTao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Ten")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ThuHoiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Prefix")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeys");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Integrations.WebhookDelivery", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("EndpointId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("GuiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LanThuTiep")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Loi")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("MaPhanHoi")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoLanThu")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointId");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.HasIndex("TrangThai", "LanThuTiep");
+
+                    b.ToTable("WebhookDeliveries");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Integrations.WebhookEndpoint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DangBat")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LoiCuoi")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("LoiLienTiep")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SecretMaHoa")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("SuKien")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WebhookEndpoints");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Integrations.WebhookEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("DuLieu")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Loai")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("MaSuKien")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime?>("PhatTanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhatTanLuc");
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("WebhookEvents");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Notifications.EmailMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Den")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("GuiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Loai")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("LoiCuoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("NoiDungHtml")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SoLanThu")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ThuLaiSau")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TieuDe")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuiLuc", "SoLanThu");
+
+                    b.ToTable("EmailMessages");
                 });
 
             modelBuilder.Entity("TramHub.Core.Shared.ScheduledJobRun", b =>
@@ -1711,6 +3738,10 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("MatKhauWifi")
+                        .HasMaxLength(63)
+                        .HasColumnType("nvarchar(63)");
+
                     b.Property<string>("MoTa")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1735,6 +3766,10 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("TenWifi")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -1744,6 +3779,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<string>("TinhThanh")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("TongCongSuatKw")
+                        .HasColumnType("int");
 
                     b.Property<double?>("ViDo")
                         .HasColumnType("float");
@@ -1815,6 +3853,56 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.ToTable("StationPhotos");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Shared.StationReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("An")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NhanXet")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PhanHoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("PhanHoiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SoSao")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SuaLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId", "CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("StationReviews");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -1822,6 +3910,18 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DaGiaHanDungThu")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("DaThuongGioiThieu")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("DaiLyGanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DaiLyId")
+                        .HasColumnType("int");
 
                     b.Property<bool>("DangHoatDong")
                         .HasColumnType("bit");
@@ -1845,12 +3945,49 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<bool>("EnablePos")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("GioiThieuBoiId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HanDiemThang")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("HetHan")
+                        .HasColumnType("date");
+
+                    b.Property<string>("HoaDonDiaChi")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("HoaDonEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("HoaDonMaSoThue")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("HoaDonTenDonVi")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("LaDungThu")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MauThuongHieu")
+                        .HasMaxLength(7)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(7)");
+
                     b.Property<DateTime>("NgayTao")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("NguoiLienHe")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("PlanId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Slug")
                         .HasMaxLength(80)
@@ -1861,10 +3998,28 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("SoTramDangKy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TamKichHoatDen")
+                        .HasColumnType("date");
+
                     b.Property<string>("Ten")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ThuongGioiThieuDiem")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ThuongKichHoatDiem")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ThuongLienKetZaloDiem")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TuDangKy")
+                        .HasColumnType("bit");
 
                     b.Property<string>("ZaloOaUrl")
                         .HasMaxLength(300)
@@ -1872,6 +4027,10 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasColumnType("varchar(300)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HetHan");
+
+                    b.HasIndex("PlanId");
 
                     b.HasIndex("Slug")
                         .IsUnique()
@@ -2144,6 +4303,16 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
+            modelBuilder.Entity("TramHub.Core.CarWash.CarWashPayment", b =>
+                {
+                    b.HasOne("TramHub.Core.CarWash.CarWashSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("TramHub.Core.CarWash.CarWashPromotion", b =>
                 {
                     b.HasOne("TramHub.Core.CarWash.CarWashPackage", "Package")
@@ -2259,6 +4428,17 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Loyalty.ChargingSolarProduction", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
             modelBuilder.Entity("TramHub.Core.Loyalty.PointClaim", b =>
                 {
                     b.HasOne("TramHub.Core.Shared.Customer", "Customer")
@@ -2314,6 +4494,207 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Navigation("Reward");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Pos.PosOrder", b =>
+                {
+                    b.HasOne("TramHub.Core.Pos.PosShop", "Shop")
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Shop");
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosOrderLine", b =>
+                {
+                    b.HasOne("TramHub.Core.Pos.PosOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosProduct", b =>
+                {
+                    b.HasOne("TramHub.Core.Pos.PosShop", "Shop")
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Shop");
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShop", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShopPayout", b =>
+                {
+                    b.HasOne("TramHub.Core.Pos.PosShop", "Shop")
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Shop");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosShopStaff", b =>
+                {
+                    b.HasOne("TramHub.Core.Pos.PosShop", "Shop")
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Shop");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.AgentCommission", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Billing.Agent", "Agent")
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Agent");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Invoice", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Billing.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TramHub.Core.Shared.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.Payment", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Billing.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Billing.PaymentProof", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Billing.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.CashEntry", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.CustomerVehicle", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetDriver", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Fleet.FleetCompany", "FleetCompany")
+                        .WithMany("Drivers")
+                        .HasForeignKey("FleetCompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FleetCompany");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetVehicle", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Fleet.FleetCompany", "FleetCompany")
+                        .WithMany("Vehicles")
+                        .HasForeignKey("FleetCompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FleetCompany");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Incident", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Integrations.WebhookDelivery", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Integrations.WebhookEndpoint", "Endpoint")
+                        .WithMany()
+                        .HasForeignKey("EndpointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TramHub.Core.Shared.Integrations.WebhookEvent", "Event")
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Endpoint");
+
+                    b.Navigation("Event");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.StaffStation", b =>
                 {
                     b.HasOne("TramHub.Core.Shared.Station", "Station")
@@ -2347,6 +4728,27 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Navigation("Station");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Shared.StationReview", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Station", "Station")
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Station");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Tenant", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Billing.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.Wallet.PointHold", b =>
                 {
                     b.HasOne("TramHub.Core.Shared.Customer", "Customer")
@@ -2377,6 +4779,18 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Pos.PosOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Fleet.FleetCompany", b =>
+                {
+                    b.Navigation("Drivers");
+
+                    b.Navigation("Vehicles");
                 });
 
             modelBuilder.Entity("TramHub.Core.Shared.Station", b =>

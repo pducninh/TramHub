@@ -1,0 +1,127 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model SoThuChiViewModel
+@{
+    ViewData["Title"] = "Thu chi & lãi lỗ";
+    var tong = Model.LaiLo.Last();
+    var theoTram = Model.LaiLo.Take(Model.LaiLo.Count - 1).ToList();
+    string M(decimal v) => v.ToString("N0") + " đ";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-journal-text"></i> Thu chi &amp; lãi lỗ</h1>
+    <div class="btn-group">
+        <a class="btn btn-outline-secondary" asp-route-thang="@Model.Thang.AddMonths(-1).ToString("yyyy-MM")" aria-label="Tháng trước"><i class="bi bi-chevron-left"></i></a>
+        <span class="btn btn-outline-secondary disabled fw-semibold">Tháng @Model.Thang.ToString("MM/yyyy")</span>
+        <a class="btn btn-outline-secondary" asp-route-thang="@Model.Thang.AddMonths(1).ToString("yyyy-MM")" aria-label="Tháng sau"><i class="bi bi-chevron-right"></i></a>
+    </div>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary">Doanh thu sạc</div><div class="fw-bold">@M(tong.DoanhThuSac)</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary">Dịch vụ + thu khác</div><div class="fw-bold">@M(tong.DoanhThuDichVu + tong.ThuKhac)</div>@if (tong.DoanhThuDichVu > 0) { <div class="small text-secondary">Bán hàng &amp; rửa xe @M(tong.DoanhThuDichVu)</div> }</div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary">Tổng chi</div><div class="fw-bold text-danger">@M(tong.Chi)</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100 @(tong.LaiLo >= 0 ? "border-success" : "border-danger")"><div class="card-body py-2">
+        <div class="small text-secondary">@(tong.LaiLo >= 0 ? "Lãi" : "Lỗ")</div><div class="fw-bold fs-5 @(tong.LaiLo >= 0 ? "text-success" : "text-danger")">@M(tong.LaiLo)</div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5 order-lg-2">
+        <form asp-action="Them" method="post" class="card shadow-sm" data-loading="Đang lưu...">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-plus-circle"></i> Ghi khoản thu / chi</div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label" for="dm">Khoản</label>
+                    <select class="form-select form-select-lg" id="dm" name="Form.DanhMuc">
+                        <optgroup label="Chi">
+                            @foreach (var c in CashCategories.Chi) { <option value="@c">@CashCategories.Label(c)</option> }
+                        </optgroup>
+                        <optgroup label="Thu (ngoài tiền sạc)">
+                            @foreach (var c in CashCategories.Thu) { <option value="@c">@CashCategories.Label(c)</option> }
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="st">Số tiền (đ)</label>
+                    <input class="form-control form-control-lg" id="st" name="Form.SoTien" inputmode="numeric" required placeholder="VD: 2500000" />
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label" for="ng">Ngày</label>
+                        <input class="form-control form-control-lg" id="ng" type="date" name="Form.Ngay" value="@Model.Form.Ngay.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="tr">Trạm</label>
+                        <select class="form-select form-select-lg" id="tr" name="Form.StationId">
+                            <option value="">Chung</option>
+                            @foreach (var s in Model.Trams) { <option value="@s.Id">@s.TenTram</option> }
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="gc">Ghi chú</label>
+                    <input class="form-control form-control-lg" id="gc" name="Form.GhiChu" maxlength="300" />
+                </div>
+                <button class="btn btn-success btn-lg w-100"><i class="bi bi-check2"></i> Lưu</button>
+                <div class="form-text">Doanh thu sạc tự lấy từ file Excel đã nhập — không cần ghi ở đây. Khoản "Chung" chia đều cho các trạm khi xem theo trạm.</div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-12 col-lg-7 order-lg-1">
+        @if (theoTram.Count > 1)
+        {
+            <h2 class="h6 text-secondary text-uppercase">Theo trạm</h2>
+            <div class="list-group mb-3">
+                @foreach (var r in theoTram)
+                {
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between"><span class="fw-semibold">@r.Ten</span><span class="fw-bold @(r.LaiLo >= 0 ? "text-success" : "text-danger")">@M(r.LaiLo)</span></div>
+                        <div class="small text-secondary">Thu @M(r.TongThu) · Chi @M(r.Chi)</div>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (Model.ChiTheoMuc.Count > 0)
+        {
+            <h2 class="h6 text-secondary text-uppercase">Chi theo khoản</h2>
+            <div class="card mb-3"><div class="card-body">
+                @foreach (var (k, v) in Model.ChiTheoMuc)
+                {
+                    var pct = tong.Chi > 0 ? (int)Math.Round(v * 100 / tong.Chi) : 0;
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small"><span><i class="bi @CashCategories.Icon(k)"></i> @CashCategories.Label(k)</span><span>@M(v) · @pct%</span></div>
+                        <div class="progress" style="height:6px"><div class="progress-bar bg-danger" style="width:@pct%"></div></div>
+                    </div>
+                }
+            </div></div>
+        }
+
+        <h2 class="h6 text-secondary text-uppercase">Các khoản trong tháng</h2>
+        @if (Model.Items.Count == 0)
+        {
+            <p class="text-secondary">Chưa ghi khoản nào. Bắt đầu với tiền điện và mặt bằng để thấy lãi lỗ thật.</p>
+        }
+        <div class="list-group">
+            @foreach (var e in Model.Items)
+            {
+                <div class="list-group-item d-flex gap-2 align-items-center">
+                    <i class="bi @CashCategories.Icon(e.DanhMuc) fs-5 @(e.Loai == CashKind.Chi ? "text-danger" : "text-success")"></i>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between">
+                            <span>@CashCategories.Label(e.DanhMuc)</span>
+                            <span class="fw-semibold @(e.Loai == CashKind.Chi ? "text-danger" : "text-success")">@(e.Loai == CashKind.Chi ? "−" : "+")@M(e.SoTien)</span>
+                        </div>
+                        <div class="small text-secondary">@e.Ngay.ToString("dd/MM") · @(e.Station?.TenTram ?? "Chung")@(e.GhiChu != null ? " · " + e.GhiChu : "")</div>
+                    </div>
+                    <form asp-action="Xoa" asp-route-id="@e.Id" method="post">
+                        <button class="btn btn-sm btn-link text-secondary" data-confirm="Xóa khoản này?" aria-label="Xóa"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+</div>

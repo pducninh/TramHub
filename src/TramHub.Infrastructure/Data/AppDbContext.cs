@@ -1,9 +1,13 @@
 using System.Reflection;
 using TramHub.Core.CarWash;
+using TramHub.Core.Pos;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.CarWash;
 using TramHub.Infrastructure.Shared.Discovery;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -34,11 +38,42 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<StaffStation> StaffStations => Set<StaffStation>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<CustomerOtp> CustomerOtps => Set<CustomerOtp>();
+    public DbSet<CustomerVehicle> CustomerVehicles => Set<CustomerVehicle>();
+    public DbSet<FleetCompany> FleetCompanies => Set<FleetCompany>();
+    public DbSet<FleetVehicle> FleetVehicles => Set<FleetVehicle>();
+    public DbSet<FleetDriver> FleetDrivers => Set<FleetDriver>();
     public DbSet<PointLedger> PointLedgers => Set<PointLedger>();
     public DbSet<PointHold> PointHolds => Set<PointHold>();
     public DbSet<AiKey> AiKeys => Set<AiKey>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ScheduledJobRun> ScheduledJobRuns => Set<ScheduledJobRun>();
+    // Gói dịch vụ & thu phí chủ đầu tư (nền tảng dùng chung)
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<BillingSettings> BillingSettings => Set<BillingSettings>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentProof> PaymentProofs => Set<PaymentProof>();
+    public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<Core.Shared.Integrations.ApiKey> ApiKeys => Set<Core.Shared.Integrations.ApiKey>();
+    public DbSet<Core.Shared.Integrations.WebhookEndpoint> WebhookEndpoints => Set<Core.Shared.Integrations.WebhookEndpoint>();
+    public DbSet<Core.Shared.Integrations.WebhookEvent> WebhookEvents => Set<Core.Shared.Integrations.WebhookEvent>();
+    public DbSet<Core.Shared.Integrations.WebhookDelivery> WebhookDeliveries => Set<Core.Shared.Integrations.WebhookDelivery>();
+    public DbSet<AgentCommission> AgentCommissions => Set<AgentCommission>();
+    public DbSet<CashEntry> CashEntries => Set<CashEntry>();
+    public DbSet<StationReview> StationReviews => Set<StationReview>();
+    public DbSet<ZaloCampaign> ZaloCampaigns => Set<ZaloCampaign>();
+    public DbSet<PosProduct> PosProducts => Set<PosProduct>();
+    public DbSet<PosOrder> PosOrders => Set<PosOrder>();
+    public DbSet<PosOrderLine> PosOrderLines => Set<PosOrderLine>();
+    public DbSet<PosSetting> PosSettings => Set<PosSetting>();
+    public DbSet<PosShop> PosShops => Set<PosShop>();
+    public DbSet<PosShopStaff> PosShopStaffs => Set<PosShopStaff>();
+    public DbSet<PosShopPayout> PosShopPayouts => Set<PosShopPayout>();
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<TramHub.Core.Shared.Notifications.EmailMessage> EmailMessages => Set<TramHub.Core.Shared.Notifications.EmailMessage>();
 
     // ---- Module Tích điểm sạc ----
     public DbSet<Charger> Chargers => Set<Charger>();
@@ -49,6 +84,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Redemption> Redemptions => Set<Redemption>();
     public DbSet<PointRateRule> PointRateRules => Set<PointRateRule>();
     public DbSet<ChargingProfitSetting> ChargingProfitSettings => Set<ChargingProfitSetting>();
+    public DbSet<ChargingSolarProduction> ChargingSolarProductions => Set<ChargingSolarProduction>();
 
     // ---- Module Rửa xe tự động IoT ----
     public DbSet<CarWashBay> CarWashBays => Set<CarWashBay>();
@@ -56,6 +92,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CarWashSession> CarWashSessions => Set<CarWashSession>();
     public DbSet<CarWashSetting> CarWashSettings => Set<CarWashSetting>();
     public DbSet<CarWashPromotion> CarWashPromotions => Set<CarWashPromotion>();
+    public DbSet<CarWashPayment> CarWashPayments => Set<CarWashPayment>();
+    public DbSet<CarWashFirmware> CarWashFirmwares => Set<CarWashFirmware>();
 
     // ---- Kênh Zalo OA ----
     public DbSet<ZaloOa> ZaloOas => Set<ZaloOa>();
@@ -98,8 +136,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         ApplyTenantRules();
         var directory = TouchesDirectory();
+        var wash = CarWashChanges();
         var n = base.SaveChanges(acceptAllChangesOnSuccess);
         if (directory) StationDirectoryCache.Invalidate();
+        SignalCarWash(wash, directory);
         return n;
     }
 
@@ -107,9 +147,48 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         ApplyTenantRules();
         var directory = TouchesDirectory();
+        var wash = CarWashChanges();
         var n = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         if (directory) StationDirectoryCache.Invalidate();
+        SignalCarWash(wash, directory);
         return n;
+    }
+
+    /// <summary>Cột tủ tự báo mỗi lần hỏi lệnh — đổi các cột này KHÔNG làm mới bộ đệm hỏi lệnh.</summary>
+    private static readonly HashSet<string> BayHeartbeatColumns =
+        [nameof(CarWashBay.LanCuoiOnline), nameof(CarWashBay.IpGanNhat), nameof(CarWashBay.FirmwareVersion), nameof(CarWashBay.LoiCapNhat)];
+
+    /// <summary>Lượt rửa / khoang / chương trình ESP32 sắp đổi (lấy thực thể trước khi lưu, đọc mã khoang sau khi lưu).</summary>
+    private (List<object> Entities, bool All) CarWashChanges()
+    {
+        var list = new List<object>();
+        var all = false;
+        foreach (var e in ChangeTracker.Entries())
+        {
+            if (e.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+            switch (e.Entity)
+            {
+                case CarWashSession:
+                    list.Add(e.Entity);
+                    break;
+                case CarWashBay when e.State != EntityState.Modified
+                                     || e.Properties.Any(p => p.IsModified && !BayHeartbeatColumns.Contains(p.Metadata.Name)):
+                    list.Add(e.Entity);
+                    break;
+                case CarWashFirmware:
+                    all = true;
+                    break;
+            }
+        }
+        return (list, all);
+    }
+
+    /// <summary>Báo bộ đệm hỏi lệnh của tủ rửa xe (xem <see cref="CarWashPollSignal"/>).</summary>
+    private static void SignalCarWash((List<object> Entities, bool All) wash, bool directory)
+    {
+        if (wash.All || directory) CarWashPollSignal.BumpAll();
+        foreach (var x in wash.Entities)
+            CarWashPollSignal.Bump(x switch { CarWashSession s => s.BayId, CarWashBay b => b.Id, _ => 0 });
     }
 
     /// <summary>Đổi trạm / ảnh trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>

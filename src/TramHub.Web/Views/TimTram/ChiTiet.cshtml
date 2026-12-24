@@ -65,11 +65,11 @@
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     @if (s.ViTri is GeoPoint p)
                     {
-                        <a class="btn btn-ev" target="_blank" rel="noopener" href="@p.DirectionsUrl()"><i class="bi bi-sign-turn-right"></i> Chỉ đường</a>
+                        <a class="btn btn-volt" target="_blank" rel="noopener" href="@p.DirectionsUrl()"><i class="bi bi-sign-turn-right"></i> Chỉ đường</a>
                     }
                     @if (!string.IsNullOrWhiteSpace(s.ZaloOaUrl))
                     {
-                        <a class="btn btn-primary" target="_blank" rel="noopener" href="@s.ZaloOaUrl"><i class="bi bi-chat-dots-fill"></i> Mở Zalo OA trạm</a>
+                        <a class="btn btn-outline-ev" target="_blank" rel="noopener" href="@s.ZaloOaUrl"><i class="bi bi-chat-dots-fill"></i> Mở Zalo OA trạm</a>
                     }
                     @if (tichDiem)
                     {
@@ -128,8 +128,72 @@
                             </div>
                         }
                     </div>
-                    <div class="small text-secondary mb-3">1 kWh sạc = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                    @if (Model.KhungGio.Count == 0)
+                    {
+                        <div class="small text-secondary mb-3">Tích điểm theo số kWh sạc: 1 kWh = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                    }
+                    else
+                    {
+                        <div class="small mb-3">
+                            <div class="fw-semibold"><i class="bi bi-stars text-warning"></i> Giờ vàng thưởng thêm điểm</div>
+                            @foreach (var r in Model.KhungGio)
+                            {
+                                <div class="text-secondary">@(string.IsNullOrWhiteSpace(r.Ten) ? "Khung giờ" : r.Ten) (@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm")): <strong class="text-body">@r.DiemMoiKwh.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) điểm/kWh</strong></div>
+                            }
+                            <div class="text-secondary">Giờ khác: 1 kWh = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
+                        </div>
+                    }
                 }
+                @if (Model.DoDong.Count > 0)
+                {
+                    var macDinh = Model.DoDong.FirstOrDefault(k => k.SoNgay == 7) ?? Model.DoDong[0];
+                    <section class="busy mt-4" id="thong-ke" aria-labelledby="busy-title">
+                        <div class="busy-head">
+                            <h2 class="h6 fw-semibold mb-0" id="busy-title">Thống kê độ đông</h2>
+                            <div class="busy-tabs" role="tablist">
+                                @foreach (var k in Model.DoDong)
+                                {
+                                    <button type="button" role="tab" data-busy-tab="@k.SoNgay" aria-selected="@(k == macDinh ? "true" : "false")">@(k.SoNgay == 1 ? "1 ngày" : $"{k.SoNgay} ngày")</button>
+                                }
+                            </div>
+                        </div>
+                        @foreach (var k in Model.DoDong)
+                        {
+                            <div class="busy-panel" data-busy-panel="@k.SoNgay" @(k == macDinh ? "" : "hidden")>
+                                <partial name="_DoDong" model="k" />
+                                <div class="small text-secondary mt-2">
+                                    @(k.SoNgay == 1 ? $"Ngày {k.DenNgay:dd/MM/yyyy}" : $"{k.TuNgay:dd/MM} – {k.DenNgay:dd/MM/yyyy}") · @k.SoPhien lượt sạc · tính đến ngày có dữ liệu mới nhất.
+                                </div>
+                            </div>
+                        }
+                    </section>
+                }
+                <h2 class="h6 fw-semibold mt-4" id="danh-gia">Đánh giá
+                    @if (Model.DiemTrungBinh > 0)
+                    {
+                        <span class="text-warning ms-1"><i class="bi bi-star-fill"></i> @Model.DiemTrungBinh.ToString("0.0")</span>
+                        <span class="small text-secondary fw-normal">(@Model.SoDanhGia đánh giá)</span>
+                    }
+                </h2>
+                @if (Model.DanhGia.Count == 0)
+                {
+                    <div class="small text-secondary mb-2">Chưa có đánh giá. Bạn đã sạc ở đây? Hãy là người đầu tiên.</div>
+                }
+                <div class="list-group mb-2">
+                    @foreach (var r in Model.DanhGia)
+                    {
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-semibold">@r.Ten</span>
+                                <span class="text-warning" aria-label="@r.SoSao sao">@(new string('★', r.SoSao))<span class="text-secondary opacity-50">@(new string('★', 5 - r.SoSao))</span></span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(r.NhanXet)) { <div class="small">@r.NhanXet</div> }
+                            <div class="small text-secondary">@r.Ngay.ToString("dd/MM/yyyy")</div>
+                            @if (!string.IsNullOrWhiteSpace(r.PhanHoi)) { <div class="small border-start border-3 ps-2 mt-1"><strong>Chủ trạm:</strong> @r.PhanHoi</div> }
+                        </div>
+                    }
+                </div>
+                <a class="btn btn-outline-ev mb-3" href="/Khach/DanhGia?tram=@Uri.EscapeDataString(s.MaTram)"><i class="bi bi-star"></i> Viết đánh giá</a>
             </div>
 
             <div class="col-12 col-lg-5">
@@ -203,6 +267,16 @@
 @section Scripts {
     <script src="~/lib/leaflet/leaflet.js"></script>
     <script>
+        (function () {
+            // Thống kê độ đông: đổi kỳ 1 / 7 / 30 ngày (số liệu đã có sẵn trong trang).
+            document.querySelectorAll("[data-busy-tab]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    var k = b.getAttribute("data-busy-tab");
+                    document.querySelectorAll("[data-busy-tab]").forEach(function (x) { x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+                    document.querySelectorAll("[data-busy-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-busy-panel") !== k; });
+                });
+            });
+        })();
         (function () {
             // Bộ ảnh: mở đúng ảnh được bấm; ảnh lớn chỉ tải khi mở (trang nhẹ trên 4G).
             var gallery = document.getElementById("gallery");

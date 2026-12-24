@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -5,7 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared.Wallet;
+using TramHub.Core.CarWash;
+using TramHub.Core.Shared;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Loyalty;
+using TramHub.Infrastructure.Shared.Fleet;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 
@@ -23,12 +29,14 @@ public class ThongKeSacController : Controller
     private readonly AppDbContext _db;
     private readonly StationScope _scope;
     private readonly AuditWriter _audit;
+    private readonly ModuleAccess _modules;
 
-    public ThongKeSacController(AppDbContext db, StationScope scope, AuditWriter audit)
+    public ThongKeSacController(AppDbContext db, StationScope scope, AuditWriter audit, ModuleAccess modules)
     {
         _db = db;
         _scope = scope;
         _audit = audit;
+        _modules = modules;
     }
 
     public async Task<IActionResult> Index(
@@ -36,8 +44,11 @@ public class ThongKeSacController : Controller
         DateTime? tuNgay = null,
         DateTime? denNgay = null,
         int? stationId = null,
+        string? tab = null,
         CancellationToken ct = default)
     {
+        tab = StatsTabs.Normalize(tab);
+        if (tab == StatsTabs.DoanhNghiep && !User.IsInRole(Roles.ChuDauTu)) tab = StatsTabs.TongQuan;
         var (from, to, resolvedPreset) = ResolveRange(preset, tuNgay, denNgay);
         var stations = await _scope.StationsAsync();
         if (stationId != null && stations.All(s => s.Id != stationId))
@@ -58,6 +69,44 @@ public class ThongKeSacController : Controller
 
         var report = ChargingStats.Build(currentRows, from, to, schedules, previousRows, activeRules);
         var latestSetting = schedules.Count > 0 ? schedules[^1] : ChargingProfitSetting.Default();
+        var stationIds = stations.Select(s => s.Id).ToArray();
+        var solarQuery = _db.ChargingSolarProductions.AsNoTracking()
+            .Include(x => x.Station)
+            .Where(x => x.Ngay >= from.Date && x.Ngay <= to.Date && stationIds.Contains(x.StationId));
+        if (stationId != null)
+            solarQuery = solarQuery.Where(x => x.StationId == stationId);
+        var solarProductions = await solarQuery.ToListAsync(ct);
+        var solarDemandByDay = report.TheoNgayKhungGioMatTroi
+            .ToDictionary(x => (x.StationId, x.Ngay.Date));
+        var solarProductionByDay = solarProductions
+            .ToDictionary(x => (x.StationId, x.Ngay.Date));
+        var solarDayKeys = solarDemandByDay.Keys.Union(solarProductionByDay.Keys).ToList();
+        var stationById = stations.ToDictionary(x => x.Id);
+        var solarComparison = solarDayKeys.Select(key =>
+        {
+            solarDemandByDay.TryGetValue(key, out var demand);
+            solarProductionByDay.TryGetValue(key, out var production);
+            var setting = ChargingProfitSetting.ResolveForDate(schedules, key.Date);
+            return new ChargingSolarComparisonRow(
+                key.Date,
+                key.StationId,
+                stationById.TryGetValue(key.StationId, out var station) ? station.TenTram : $"Trạm {key.StationId}",
+                demand?.TuGio ?? setting.MatTroiTuGio,
+                demand?.DenGio ?? setting.MatTroiDenGio,
+                demand?.SoPhien ?? 0,
+                demand?.KwhSacUocTinh ?? 0m,
+                demand?.SoPhienThieuThoiLuong ?? 0,
+                production?.KwhPhat);
+        }).OrderByDescending(x => x.Ngay).ThenBy(x => x.TenTram).ToList();
+        var totalSolarKwh = solarProductions.Sum(x => x.KwhPhat);
+        var demandForSolarReadings = solarProductions.Sum(x =>
+            solarDemandByDay.TryGetValue((x.StationId, x.Ngay.Date), out var demand) ? demand.KwhSacUocTinh : 0m);
+        var solarInputStationId = stationId ?? (stations.Count == 1 ? stations[0].Id : null);
+        var solarInputDate = DateTime.Today >= from.Date && DateTime.Today <= to.Date ? DateTime.Today : to.Date;
+        var existingSolarInput = solarInputStationId is int inputStationId &&
+            solarProductionByDay.TryGetValue((inputStationId, solarInputDate.Date), out var inputProduction)
+                ? inputProduction.KwhPhat
+                : (decimal?)null;
 
         var vm = new ChargingStatsViewModel
         {
@@ -70,11 +119,91 @@ public class ThongKeSacController : Controller
             CauHinhForm = ChargingProfitSettingFormViewModel.FromEntity(latestSetting, resolvedPreset, from, to, stationId),
             LichSuCauHinh = schedules.OrderByDescending(s => s.ApDungTuNgay).ToList(),
             SoKhungGioDiemDangBat = activeRules.Count,
+            SoSanhDienMatTroi = solarComparison,
+            TongKwhDienMatTroiDaNhap = totalSolarKwh,
+            KwhSacUocTinhCacNgayDaNhapPv = demandForSolarReadings,
+            TyLeNhuCauSacTrenSanLuongPv = totalSolarKwh > 0m
+                ? (double)Math.Round(100m * demandForSolarReadings / totalSolarKwh, 1)
+                : null,
+            TramNhapSanLuongId = solarInputStationId,
+            NgayNhapSanLuong = solarInputDate,
+            KwhDienMatTroiNhap = existingSolarInput,
+            Tab = tab,
+            CoRuaXe = await _modules.IsEnabledAsync(SourceModule.CarWash),
         };
+        // Tab thuộc gói cao hơn: hiện lời mời nâng gói thay cho số liệu.
+        var feature = tab switch { StatsTabs.LoiNhuan => PlanFeature.ThongKeLoiNhuan, StatsTabs.DoanhNghiep => PlanFeature.DoanhNghiep, _ => PlanFeature.None };
+        if (feature != PlanFeature.None && !await _modules.HasFeatureAsync(feature)) vm.TabCanNangGoi = PlanFeatures.Label(feature);
+        else await LoadTabAsync(vm, from, to, stationId, ct);
         return View(vm);
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    /// <summary>Số liệu riêng của tab đang xem (khách hàng / dịch vụ / doanh nghiệp) — tab khác không tốn truy vấn.</summary>
+    private async Task LoadTabAsync(ChargingStatsViewModel vm, DateTime from, DateTime to, int? stationId, CancellationToken ct)
+    {
+        if (vm.Tab is not (StatsTabs.TongQuan or StatsTabs.KhachHang or StatsTabs.DichVu or StatsTabs.DoanhNghiep)) return;
+
+        var allowed = await _scope.AllowedStationIdsAsync();
+        IReadOnlyCollection<int>? ids = stationId != null ? [stationId.Value] : allowed;
+        var claims = await LoyaltyInsightQueries.ClaimRowsAsync(_db, from, to, ids, ct);
+        var r = vm.Report;
+
+        switch (vm.Tab)
+        {
+            case StatsTabs.TongQuan:
+                vm.TongQuanPhienTichDiem = claims.Count;
+                vm.TongQuanSoKhach = claims.Select(c => c.CustomerId).Distinct().Count();
+                vm.TongQuanLuotDoiQua = await _db.Redemptions.CountAsync(x => x.NgayDoi >= from.Date && x.NgayDoi < to.Date.AddDays(1), ct);
+                vm.DoDong = await StationBusyQueries.ForPeriodAsync(_db, from, to, ids, ct);
+                break;
+
+            case StatsTabs.KhachHang:
+            {
+                var history = await LoyaltyInsightQueries.CustomerHistoryAsync(_db, ids, ct);
+                var flow = await LoyaltyInsightQueries.PointFlowAsync(_db, from, to, ct);
+                var pending = await LoyaltyInsightQueries.PendingClaimsAsync(_db, ids, ct);
+                var report = CustomerStats.Build(from, to, r.TheoNgay, claims, history, flow, pending);
+                var lapsedIds = report.KhachVangLau.Select(x => x.CustomerId).ToList();
+                if (lapsedIds.Count > 0)
+                {
+                    var info = await _db.Customers.AsNoTracking().Where(c => lapsedIds.Contains(c.Id))
+                        .Select(c => new { c.Id, c.SoDienThoai, c.HoTen }).ToListAsync(ct);
+                    CustomerStats.AttachLapsedInfo(report, info.ToDictionary(c => c.Id, c => (c.SoDienThoai, c.HoTen)));
+                }
+                vm.KhachHang = report;
+                break;
+            }
+
+            case StatsTabs.DichVu:
+            {
+                var redemptions = await LoyaltyInsightQueries.RedemptionsAsync(_db, from, to, ct);
+                var extra = new List<ExtraServiceRow>();
+                if (vm.CoRuaXe)
+                {
+                    var wq = _db.CarWashSessions.AsNoTracking()
+                        .Where(s => s.TaoLuc >= from.Date && s.TaoLuc < to.Date.AddDays(1)
+                                    && (s.TrangThai == CarWashSessionStatus.HoanThanh || s.TrangThai == CarWashSessionStatus.DangRua));
+                    if (ids != null) wq = wq.Where(s => ids.Contains(s.StationId));
+                    extra = await wq.Select(s => new ExtraServiceRow(s.CustomerId, s.TaoLuc, "Rửa xe", s.SoTien)).ToListAsync(ct);
+                }
+                vm.DichVu = ServiceStats.Build(from, to, r.TongPhien, redemptions, extra, vm.CoRuaXe, claims);
+                break;
+            }
+
+            case StatsTabs.DoanhNghiep:
+            {
+                var (companies, index) = await FleetLookup.LoadAsync(_db, ct);
+                var infos = companies.Select(c => new FleetCompanyInfo(c.Id, c.Ten, c.HeSoDiem, c.DangHoatDong,
+                    c.Vehicles.Select(v => v.BienSo).ToList(), c.Drivers.Count)).ToList();
+                var plates = companies.SelectMany(c => c.Vehicles.Select(v => v.BienSo)).ToList();
+                var lastSeen = await LoyaltyInsightQueries.LastSeenByPlateAsync(_db, plates, ids, ct);
+                vm.DoanhNghiep = FleetStats.Build(from, to, infos, index, claims, r.TongPhien, r.TongKwh, r.TongDoanhThuKhachTra, lastSeen);
+                break;
+            }
+        }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
     public async Task<IActionResult> LuuCauHinhLoiNhuan(IFormCollection form, CancellationToken ct = default)
     {
         var preset = form["Preset"].ToString();
@@ -121,6 +250,10 @@ public class ThongKeSacController : Controller
         var coDienMatTroi = form["CoDienMatTroi"].Any(v => string.Equals(v, "true", StringComparison.OrdinalIgnoreCase));
         var matTroiTuGio = ParseTime(form["MatTroiTuGio"], new TimeSpan(8, 30, 0));
         var matTroiDenGio = ParseTime(form["MatTroiDenGio"], new TimeSpan(16, 0, 0));
+        var maxTimeOfDay = TimeSpan.FromDays(1);
+        if (matTroiTuGio < TimeSpan.Zero || matTroiTuGio >= maxTimeOfDay ||
+            matTroiDenGio < TimeSpan.Zero || matTroiDenGio >= maxTimeOfDay)
+            return Fail("Giờ điện mặt trời phải nằm trong khoảng 00:00 đến trước 24:00.");
         if (!TryParseDecimal(form["TyLeDienMatTroiPhanTram"], 70m, out var tyLeDmt) || tyLeDmt < 0m || tyLeDmt > 100m)
             return Fail("Tỷ lệ tải cấp từ điện mặt trời phải từ 0% đến 100%.");
         if (!TryParseDecimal(form["GiaDienMatTroi"], 0m, out var giaDmt) || giaDmt < 0m || giaDmt > 100_000m)
@@ -192,7 +325,7 @@ public class ThongKeSacController : Controller
         return RedirectToIndex(preset, filterTuNgay, filterDenNgay, filterStationId);
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu)]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
     public async Task<IActionResult> XoaMocCauHinh(
         int id,
         string? preset = null,
@@ -217,6 +350,61 @@ public class ThongKeSacController : Controller
         return RedirectToIndex(preset, tuNgay, denNgay, stationId);
     }
 
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = Policies.ChuDauTu), RequireFeature(PlanFeature.ThongKeLoiNhuan)]
+    public async Task<IActionResult> LuuSanLuongDienMatTroi(IFormCollection form, CancellationToken ct = default)
+    {
+        var preset = form["preset"].ToString();
+        var filterTuNgay = ParseDate(form["tuNgay"]);
+        var filterDenNgay = ParseDate(form["denNgay"]);
+        int? filterStationId = int.TryParse(form["stationId"], out var filterSid) ? filterSid : null;
+
+        IActionResult Fail(string message)
+        {
+            TempData["Error"] = message;
+            TempData["OpenSolarInput"] = "1";
+            return RedirectToIndex(preset, filterTuNgay, filterDenNgay, filterStationId);
+        }
+
+        var ngay = ParseDate(form["ngay"]);
+        if (ngay == null || filterTuNgay == null || filterDenNgay == null ||
+            ngay.Value.Date < filterTuNgay.Value.Date || ngay.Value.Date > filterDenNgay.Value.Date)
+            return Fail("Ngày ghi sản lượng phải nằm trong khoảng ngày đang xem.");
+
+        if (!int.TryParse(form["stationIdNhap"], out var solarStationId))
+            return Fail("Vui lòng chọn trạm cần ghi sản lượng điện mặt trời.");
+
+        if (!TryParseDecimal(form["kwhPhat"], -1m, out var kwhPhat) || kwhPhat < 0m || kwhPhat > 1_000_000m)
+            return Fail("Sản lượng điện mặt trời phải từ 0 đến 1.000.000 kWh/ngày.");
+
+        var station = await _db.Stations.FirstOrDefaultAsync(x => x.Id == solarStationId, ct);
+        if (station == null)
+            return Fail("Không tìm thấy trạm thuộc phạm vi quản lý của bạn.");
+
+        var production = await _db.ChargingSolarProductions
+            .FirstOrDefaultAsync(x => x.StationId == solarStationId && x.Ngay == ngay.Value.Date, ct);
+        var isNew = production == null;
+        var oldKwh = production?.KwhPhat;
+        if (production == null)
+        {
+            production = new ChargingSolarProduction
+            {
+                StationId = solarStationId,
+                Ngay = ngay.Value.Date,
+            };
+            _db.ChargingSolarProductions.Add(production);
+        }
+
+        production.KwhPhat = Math.Round(kwhPhat, 3);
+        production.CapNhatLuc = DateTime.Now;
+        _audit.Add(
+            isNew ? "Ghi sản lượng điện mặt trời" : "Cập nhật sản lượng điện mặt trời",
+            $"{station.TenTram} · {ngay:dd/MM/yyyy} · {(oldKwh == null ? "" : $"{oldKwh:N3} → ")}{production.KwhPhat:N3} kWh");
+        await _db.SaveChangesAsync(ct);
+
+        TempData["Success"] = $"Đã lưu sản lượng điện mặt trời của {station.TenTram} ngày {ngay:dd/MM/yyyy}.";
+        return RedirectToIndex(preset, filterTuNgay, filterDenNgay, filterStationId);
+    }
+
     [HttpGet]
     public async Task<IActionResult> XuatExcel(
         string? preset = null,
@@ -239,9 +427,16 @@ public class ThongKeSacController : Controller
         var previousRows = await LoadRowsAsync(prevFrom, prevTo, stationId, ct);
         var schedules = await GetSchedulesAsync(ct);
         var activeRules = await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync(ct);
+        var stationIds = stations.Select(s => s.Id).ToArray();
+        var solarQuery = _db.ChargingSolarProductions.AsNoTracking()
+            .Include(x => x.Station)
+            .Where(x => x.Ngay >= from.Date && x.Ngay <= to.Date && stationIds.Contains(x.StationId));
+        if (stationId != null)
+            solarQuery = solarQuery.Where(x => x.StationId == stationId);
+        var solarProductions = await solarQuery.ToListAsync(ct);
 
         var report = ChargingStats.Build(currentRows, from, to, schedules, previousRows, activeRules);
-        var bytes = ChargingStats.ExportExcel(report, stationName);
+        var bytes = ChargingStats.ExportExcel(report, stationName, solarProductions);
         var fileName = $"thong-ke-sac-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
@@ -255,10 +450,14 @@ public class ThongKeSacController : Controller
     private async Task<List<ChargingStatRow>> LoadRowsAsync(DateTime from, DateTime to, int? stationId, CancellationToken ct)
     {
         var allowed = await _scope.AllowedStationIdsAsync();
+        var fromDate = from.Date;
         var toExclusive = to.Date.AddDays(1);
+        var batDauTu = fromDate - SessionDay.LuiLocBatDau;
 
+        // Ngày ghi nhận theo lúc kết thúc phiên (giống V-Green) — xem SessionDay.
         var q = _db.ChargingSessions.AsNoTracking()
-            .Where(s => s.BatDau >= from.Date && s.BatDau < toExclusive);
+            .Where(s => s.BatDau >= batDauTu && s.BatDau < toExclusive)
+            .Where(s => (s.KetThuc ?? s.Dung ?? s.BatDau) >= fromDate && (s.KetThuc ?? s.Dung ?? s.BatDau) < toExclusive);
 
         if (allowed != null) q = q.Where(s => allowed.Contains(s.StationId));
         if (stationId != null) q = q.Where(s => s.StationId == stationId);
@@ -274,13 +473,17 @@ public class ThongKeSacController : Controller
                 s.Dung,
                 s.KetThuc,
                 s.Kwh,
-                s.TongTien))
+                s.TongTien,
+                s.ThieuKwh,
+                s.TienPhatQuaGio))
             .ToListAsync(ct);
     }
 
+    /// <summary>Sau khi lưu cấu hình lợi nhuận / sản lượng điện mặt trời → quay lại tab Lợi nhuận.</summary>
     private IActionResult RedirectToIndex(string? preset, DateTime? tuNgay, DateTime? denNgay, int? stationId) =>
         RedirectToAction(nameof(Index), new
         {
+            tab = StatsTabs.LoiNhuan,
             preset = preset == "custom" ? null : preset,
             tuNgay = preset == "custom" ? tuNgay?.ToString("yyyy-MM-dd") : null,
             denNgay = preset == "custom" ? denNgay?.ToString("yyyy-MM-dd") : null,

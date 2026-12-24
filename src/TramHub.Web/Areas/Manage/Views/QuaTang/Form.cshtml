@@ -13,9 +13,45 @@
                 <span class="text-danger small" asp-validation-for="Ten"></span>
             </div>
             <div class="mb-3">
+                <div class="form-label mb-1">Loại quà <span class="small text-secondary">— dùng cho thống kê "khách đổi điểm sang dịch vụ nào"</span></div>
+                <div class="d-flex flex-wrap gap-2" role="radiogroup">
+                    @if (Model.Id == null)
+                    {
+                        <input type="radio" class="btn-check" name="LoaiQua" id="loai-auto" value="" checked="@(Model.LoaiQua == null)" />
+                        <label class="btn btn-outline-secondary" for="loai-auto"><i class="bi bi-magic"></i> Tự nhận theo tên</label>
+                    }
+                    @foreach (var loai in RewardCategories.All)
+                    {
+                        var on = Model.LoaiQua == loai || (Model.Id != null && Model.LoaiQua == null && loai == RewardCategory.Khac);
+                        <input type="radio" class="btn-check" name="LoaiQua" id="loai-@((int)loai)" value="@loai" checked="@on" />
+                        <label class="btn btn-outline-success" for="loai-@((int)loai)"><i class="bi @RewardCategories.Icon(loai)"></i> @RewardCategories.Label(loai)</label>
+                    }
+                </div>
+            </div>
+            <div class="mb-3">
                 <label class="form-label" asp-for="MoTa"></label>
                 <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD Áp dụng tại tiệm rửa xe cạnh trạm, xe dưới 7 chỗ"></textarea>
             </div>
+            @if (Model.Shops.Count > 0)
+            {
+                <div class="mb-3 p-3 rounded bg-light">
+                    <label class="form-label fw-semibold" for="quan">Khách nhận quà ở đâu?</label>
+                    <select class="form-select form-select-lg" id="quan" name="QuanId">
+                        <option value="">Tại quầy / nhân viên trạm</option>
+                        @foreach (var s in Model.Shops)
+                        {
+                            <option value="@s.Id" selected="@(Model.QuanId == s.Id)" data-doc-lap="@(s.LaCuaChuTram ? "0" : "1")">@s.Ten – @s.Station?.TenTram@(s.LaCuaChuTram ? "" : " (chủ khác)")@(s.DangHoatDong ? "" : " · tạm nghỉ")</option>
+                        }
+                    </select>
+                    <div class="form-text">Quà nhận tại quán: nhân viên quán xác nhận mã của khách ở mục Bán hàng → Xác nhận mã quà.</div>
+                    <div class="mt-2" id="tra-quan-box">
+                        <label class="form-label" asp-for="TraQuanVnd"></label>
+                        <input class="form-control form-control-lg" asp-for="TraQuanVnd" type="number" min="0" step="1000" inputmode="numeric" placeholder="Để trống = số điểm × @TramHub.Core.Pos.PosRules.Money(Model.GiaTriMotDiemVnd)" />
+                        <span class="text-danger small" asp-validation-for="TraQuanVnd"></span>
+                        <div class="form-text">Quán của chủ khác: số tiền này cộng vào khoản chủ trạm trả quán khi đối soát (VD giá vốn 1 ly cà phê).</div>
+                    </div>
+                </div>
+            }
             <div class="row g-3 mb-3">
                 <div class="col-6 col-md-4">
                     <label class="form-label" asp-for="SoDiem"></label>
@@ -48,3 +84,14 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+<script>
+(function () {
+    const sel = document.getElementById('quan'), box = document.getElementById('tra-quan-box');
+    if (!sel) return;
+    const upd = () => box.classList.toggle('d-none', sel.selectedOptions[0]?.dataset.docLap !== '1');
+    sel.addEventListener('change', upd); upd();
+})();
+</script>
+}

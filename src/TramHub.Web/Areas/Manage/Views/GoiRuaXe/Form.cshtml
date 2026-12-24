@@ -28,6 +28,48 @@
                 <textarea class="form-control" asp-for="MoTa" rows="2" placeholder="VD: Phun nước áp lực cao + xà phòng bọt tuyết"></textarea>
             </div>
 
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-1">@Html.DisplayNameFor(m => m.ThietBi)</legend>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var m in CarWashMachineRules.Split(CarWashMachineRules.KhachChon))
+                    {
+                        <input type="checkbox" class="btn-check" name="ThietBi" value="@m" id="may-@m" checked="@Model.ThietBi.Contains(m)" autocomplete="off" />
+                        <label class="btn btn-outline-success btn-lg" for="may-@m">@CarWashMachineRules.Label(m)</label>
+                    }
+                </div>
+                <div class="form-text">Nút của máy không có trong gói sẽ không hoạt động. Thời gian chạy liên tục từ lúc bắt đầu, kể cả khi khách tạm dừng máy.</div>
+                <span class="text-danger small" asp-validation-for="ThietBi"></span>
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-1">Cách tính thời gian</legend>
+                <div class="d-flex flex-wrap gap-2">
+                    <input type="radio" class="btn-check" name="TheoTungMay" value="false" id="tg-chung" checked="@(!Model.TheoTungMay)" autocomplete="off" />
+                    <label class="btn btn-outline-success" for="tg-chung"><i class="bi bi-stopwatch"></i> Một tổng thời gian</label>
+                    <input type="radio" class="btn-check" name="TheoTungMay" value="true" id="tg-may" checked="@Model.TheoTungMay" autocomplete="off" />
+                    <label class="btn btn-outline-success" for="tg-may"><i class="bi bi-sliders"></i> Thời gian riêng từng máy</label>
+                </div>
+                <div class="form-text" data-tg="chung">Khách dùng máy nào, bao lâu cũng được trong tổng thời gian.</div>
+                <div data-tg="may">
+                    <div class="form-text mb-2">Máy nào hết phần của mình thì tự tắt. Gói từ 2 máy được cộng thêm @(CarWashTimeRules.ThoiGianChuyenMayGiay / 60) phút để khách đổi máy; hết tổng thời gian thì tắt hết. Cần bộ điều khiển bản 1.4.0 trở lên.</div>
+                    <div class="row g-2">
+                        @foreach (var (m, name) in new[] { (CarWashMachines.BotTuyet, "PhutBotTuyet"), (CarWashMachines.MayRua, "PhutXitNuoc"), (CarWashMachines.HutBui, "PhutHutBui") })
+                        {
+                            var val = name switch { "PhutBotTuyet" => Model.PhutBotTuyet, "PhutXitNuoc" => Model.PhutXitNuoc, _ => Model.PhutHutBui };
+                            <div class="col-12 col-sm-4" data-may="@m">
+                                <label class="form-label small mb-1" for="@name">@CarWashMachineRules.Label(m)</label>
+                                <div class="input-group">
+                                    <input class="form-control form-control-lg" type="number" inputmode="numeric" min="1" max="60" id="@name" name="@name" value="@val" placeholder="VD: 5" />
+                                    <span class="input-group-text">phút</span>
+                                </div>
+                                @Html.ValidationMessage(name, null, new { @class = "text-danger small" })
+                            </div>
+                        }
+                    </div>
+                    <div class="small mt-2">Tổng thời gian lượt: <strong id="tgTong">–</strong></div>
+                </div>
+                <span class="text-danger small" asp-validation-for="TheoTungMay"></span>
+            </fieldset>
             <div class="alert alert-light border small py-2 mb-3">
                 <i class="bi bi-info-circle text-ev"></i> Linh động định giá: nhập <strong>Giá tiền (VNĐ)</strong>, <strong>Số điểm</strong>, hoặc <strong>cả hai</strong> (để trống mục không áp dụng).
             </div>
@@ -49,7 +91,7 @@
                     </div>
                     <span class="text-danger small" asp-validation-for="SoDiem"></span>
                 </div>
-                <div class="col-6 col-md-4">
+                <div class="col-6 col-md-4" data-tg="chung">
                     <label class="form-label" asp-for="ThoiLuongGiay"></label>
                     <div class="input-group">
                         <input class="form-control" asp-for="ThoiLuongGiay" type="number" min="10" max="3600" />
@@ -149,6 +191,26 @@
 
             [giaEl, kwhEl, vatTuEl].forEach(el => el && el.addEventListener('input', recalc));
             recalc();
+
+            // Cách tính thời gian: ẩn / hiện ô theo lựa chọn và máy đã chọn, tính tổng như máy chủ
+            const chuyenMay = @CarWashTimeRules.ThoiGianChuyenMayGiay;
+            function syncTime() {
+                const theoMay = document.getElementById('tg-may').checked;
+                form.querySelectorAll('[data-tg]').forEach(el => el.classList.toggle('d-none', (el.dataset.tg === 'may') !== theoMay));
+                let tong = 0, dem = 0;
+                form.querySelectorAll('[data-may]').forEach(box => {
+                    const chon = form.querySelector(`input[name="ThietBi"][value="${box.dataset.may}"]`)?.checked;
+                    box.classList.toggle('d-none', !chon);
+                    const v = Number(box.querySelector('input').value || 0);
+                    if (chon && v > 0) { tong += v * 60; dem++; }
+                });
+                if (dem > 1) tong += chuyenMay;
+                const out = document.getElementById('tgTong');
+                if (out) out.textContent = tong > 0 ? `${Math.floor(tong / 60)} phút` + (dem > 1 ? ` (gồm ${chuyenMay / 60} phút đổi máy)` : '') : '–';
+            }
+            form.addEventListener('input', syncTime);
+            form.addEventListener('change', syncTime);
+            syncTime();
         })();
     </script>
 }

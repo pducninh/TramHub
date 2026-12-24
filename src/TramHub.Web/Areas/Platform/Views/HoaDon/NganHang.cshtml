@@ -1,0 +1,37 @@
+@model List<BankTransaction>
+@{
+    ViewData["Title"] = "Giao dịch ngân hàng";
+    var tatCa = ViewBag.TatCa == true;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-bank"></i> Giao dịch ngân hàng</h1>
+    <div class="btn-group">
+        <a class="btn btn-sm @(tatCa ? "btn-outline-secondary" : "btn-secondary")" asp-action="NganHang">Cần xử lý</a>
+        <a class="btn btn-sm @(tatCa ? "btn-secondary" : "btn-outline-secondary")" asp-action="NganHang" asp-route-tatCa="true">Tất cả</a>
+        <a class="btn btn-sm btn-outline-success" asp-action="Index">Hóa đơn</a>
+    </div>
+</div>
+<p class="small text-secondary">Tiền vào khớp mã hóa đơn được ghi nhận tự động. Giao dịch không khớp: tìm hóa đơn đúng rồi bấm "Đã nhận tiền" và nhập mã giao dịch bên dưới (mã sẽ chặn ghi nhận hai lần).</p>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-success">Không có giao dịch nào cần xử lý.</div>
+}
+<div class="list-group">
+    @foreach (var t in Model)
+    {
+        <div class="list-group-item">
+            <div class="d-flex justify-content-between gap-2">
+                <div class="fw-semibold">@BillingRules.Money(t.SoTien)</div>
+                <span class="badge @BankTxResults.Badge(t.KetQua)">@BankTxResults.Label(t.KetQua)</span>
+            </div>
+            <div class="small">@t.NoiDung</div>
+            <div class="small text-secondary">
+                @t.ThoiGianGiaoDich.ToString("dd/MM/yyyy HH:mm") · <span class="font-monospace">@t.MaGiaoDich</span>
+                @if (t.InvoiceId is long iid) { <span>· <a asp-action="ChiTiet" asp-route-id="@iid">@t.MaHoaDon</a></span> }
+                else if (t.MaHoaDon != null) { <span>· @t.MaHoaDon</span> }
+                @if (!string.IsNullOrEmpty(t.GhiChu)) { <span>· @t.GhiChu</span> }
+            </div>
+        </div>
+    }
+</div>

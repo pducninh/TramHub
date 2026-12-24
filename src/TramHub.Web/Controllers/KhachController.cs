@@ -1,7 +1,9 @@
+using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared.Text;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Data.Security;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared;
 using TramHub.Infrastructure.Channels.Zalo;
@@ -27,10 +29,13 @@ public class KhachController : Controller
     private readonly ZaloLinkService _zaloLinks;
     private readonly ZaloOtpDelivery _otpDelivery;
     private readonly OtpService _otp;
+    private readonly SiteOptions _site;
+    private readonly ILogger<KhachController> _log;
 
     public KhachController(CustomerAccountService accounts, RedemptionService redeem, SystemDbFactory dbf, StorageOptions storage,
-        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp)
+        ZaloLinkService zaloLinks, ZaloOtpDelivery otpDelivery, OtpService otp, SiteOptions site, ILogger<KhachController> log)
     {
+        _log = log;
         _accounts = accounts;
         _redeem = redeem;
         _dbf = dbf;
@@ -38,6 +43,7 @@ public class KhachController : Controller
         _zaloLinks = zaloLinks;
         _otpDelivery = otpDelivery;
         _otp = otp;
+        _site = site;
     }
 
     private int Me => CustomerAuth.CustomerId(User) ?? throw new InvalidOperationException("Chưa đăng nhập.");
@@ -91,7 +97,10 @@ public class KhachController : Controller
             return View(vm);
         }
         await SignInAsync(r.Value!);
-        TempData["Success"] = "Đã kích hoạt tài khoản. Từ nay bạn đăng nhập bằng số điện thoại và mật khẩu vừa đặt.";
+        await NotifyPasswordChangedAsync(r.Value!.Id);
+        var thuong = await GrantActivationBonusAsync(r.Value!.Id);
+        TempData["Success"] = "Đã kích hoạt tài khoản. Từ nay bạn đăng nhập bằng số điện thoại và mật khẩu vừa đặt."
+            + (thuong == null ? "" : $" 🎁 Bạn được tặng {thuong.SoDiem} điểm chào mừng của {thuong.TenChuDauTu}.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -146,6 +155,34 @@ public class KhachController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>
+    /// Báo qua Zalo của chính khách mỗi khi mật khẩu được đặt (kích hoạt tại quầy / quên mật khẩu) — nếu ai khác làm
+    /// (nhân viên tự quét mã, người lấy được máy), khách biết ngay để lấy OTP đặt lại. Lỗi gửi không chặn việc kích hoạt.
+    /// </summary>
+    private async Task<TramHub.Infrastructure.Shared.Wallet.WelcomeBonus.Granted?> GrantActivationBonusAsync(int customerId)
+    {
+        try { return await _accounts.GrantActivationBonusAsync(customerId); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không cộng được thưởng kích hoạt cho khách {CustomerId}", customerId);
+            return null;
+        }
+    }
+
+    private async Task NotifyPasswordChangedAsync(int customerId)
+    {
+        try
+        {
+            await using var db = _dbf.Create();
+            var text = ZaloText.PasswordChanged(DateTime.Now, _site.Url("/Khach/DangNhapOtp?datLai=true"));
+            if (await ZaloSecurityNotice.PasswordChangedAsync(db, customerId, text) > 0) await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không xếp hàng được tin báo đổi mật khẩu cho khách {CustomerId}", customerId);
+        }
+    }
+
     private Task SignInAsync(Customer c) =>
         HttpContext.SignInAsync(CustomerAuth.Scheme, CustomerAuth.Principal(c), new AuthenticationProperties { IsPersistent = true });
 
@@ -170,7 +207,145 @@ public class KhachController : Controller
         vm.TenChuDauTu = await db.Tenants.Where(t => tids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten);
         vm.ZaloDaLienKet = await _zaloLinks.LinkedOaNamesAsync(Me, null);
         vm.MaLienKetZalo = TempData["MaLienKetZalo"] as string;
+        vm.Xe = await CustomerVehicles.ListAsync(db, Me);
+        vm.MaGioiThieu = await TramHub.Infrastructure.Shared.Wallet.Referrals.EnsureCodeAsync(db, Me);
+        vm.LinkGioiThieu = _site.Url("/TichDiem?gt=" + vm.MaGioiThieu);
+        vm.SoBanDaGioiThieu = await db.Customers.CountAsync(x => x.GioiThieuBoiId == Me);
         return View(vm);
+    }
+
+    // ---------------- Đánh giá trạm ----------------
+
+    /// <summary>Khách chỉ đánh giá trạm đã sạc (phiếu được xác nhận) hoặc đã mua hàng ở đó.</summary>
+    private static async Task<Station?> ReviewableStationAsync(AppDbContext db, string? maTram, int me, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(maTram)) return null;
+        var st = await db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.MaTram == maTram.Trim().ToUpper() && s.DangHoatDong, ct);
+        if (st == null) return null;
+        var daDung = await db.PointClaims.AnyAsync(c => c.CustomerId == me && c.StationId == st.Id && c.TrangThai == ClaimStatus.DaXacNhan, ct)
+                     || await db.PosOrders.AnyAsync(o => o.CustomerId == me && o.StationId == st.Id && o.TrangThai == TramHub.Core.Pos.PosOrderStatus.DaThanhToan, ct);
+        return daDung ? st : null;
+    }
+
+    // ---------------- Xóa tài khoản (quyền xóa dữ liệu cá nhân) ----------------
+
+    private async Task<XoaTaiKhoanViewModel> DeleteInfoAsync(AppDbContext db, Customer c) => new()
+    {
+        SoDienThoaiChe = Masking.Phone(c.SoDienThoai),
+        TongDiem = await db.PointLedgers.Where(l => l.CustomerId == c.Id).SumAsync(l => (int?)l.SoDiem) ?? 0,
+        SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung),
+    };
+
+    [HttpGet]
+    public async Task<IActionResult> XoaTaiKhoan()
+    {
+        await using var db = _dbf.Create();
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == Me);
+        return View(await DeleteInfoAsync(db, c));
+    }
+
+    /// <summary>Bắt buộc nhập lại mật khẩu (người cầm máy đang đăng nhập sẵn không xóa được tài khoản của người khác).</summary>
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> XoaTaiKhoan(string? matKhau, CancellationToken ct)
+    {
+        var me = Me;
+        string phone;
+        await using (var db = _dbf.Create())
+            phone = (await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct)).SoDienThoai;
+
+        var check = await _accounts.LoginAsync(phone, matKhau ?? string.Empty);
+        if (!check.Ok)
+        {
+            await using var db = _dbf.Create();
+            var vm = await DeleteInfoAsync(db, await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct));
+            vm.Loi = check.Error == "Số điện thoại hoặc mật khẩu không đúng." ? "Mật khẩu không đúng." : check.Error;
+            return View(vm);
+        }
+
+        List<string> files;
+        await using (var db = _dbf.Create())
+            files = await CustomerErasure.EraseAsync(db, _storage, me, DateTime.Now, ct);
+        CustomerErasure.DeleteFiles(files);
+        _log.LogInformation("Khách #{CustomerId} tự xóa tài khoản ({SoAnh} ảnh phiếu đã xóa)", me, files.Count);
+
+        await HttpContext.SignOutAsync(CustomerAuth.Scheme);
+        return RedirectToAction(nameof(DaXoaTaiKhoan));
+    }
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult DaXoaTaiKhoan() => View();
+
+    [HttpGet]
+    public async Task<IActionResult> DanhGia(string? tram, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var st = await ReviewableStationAsync(db, tram, Me, ct);
+        if (st == null)
+        {
+            TempData["Error"] = "Bạn chỉ đánh giá được trạm mình đã sạc (phiếu tích điểm đã được xác nhận) hoặc đã mua hàng.";
+            return RedirectToAction(nameof(Index));
+        }
+        var old = await db.StationReviews.AsNoTracking().FirstOrDefaultAsync(r => r.StationId == st.Id && r.CustomerId == Me, ct);
+        ViewBag.Tram = st;
+        return View(old ?? new StationReview { StationId = st.Id, SoSao = 5 });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> DanhGia(string? tram, int soSao, string? nhanXet, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var st = await ReviewableStationAsync(db, tram, Me, ct);
+        if (st == null || !ReviewRules.ValidStars(soSao)) return RedirectToAction(nameof(Index));
+        var r = await db.StationReviews.FirstOrDefaultAsync(x => x.StationId == st.Id && x.CustomerId == Me, ct);
+        if (r == null)
+        {
+            r = new StationReview { TenantId = st.TenantId, StationId = st.Id, CustomerId = Me };
+            db.StationReviews.Add(r);
+        }
+        else r.SuaLuc = DateTime.Now;
+        r.SoSao = soSao;
+        var text = nhanXet?.Trim();
+        r.NhanXet = string.IsNullOrEmpty(text) ? null : text.Length > ReviewRules.MaxNhanXet ? text[..ReviewRules.MaxNhanXet] : text;
+        await db.SaveChangesAsync(ct);
+        TempData["Success"] = "Cảm ơn bạn đã đánh giá!";
+        return Redirect("/tram/" + Uri.EscapeDataString(st.MaTram) + "#danh-gia");
+    }
+
+    // ---------------- Xe của tôi ----------------
+
+    /// <summary>Thêm xe mới hoặc chọn xe đã có làm "xe đang dùng" (phiếu không ghi biển số sẽ gắn xe này).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DungXe(string? bienSo, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var c = await db.Customers.FirstAsync(x => x.Id == Me, ct);
+        var r = await CustomerVehicles.UseAsync(db, c, bienSo, DateTime.Now, boXeCuNhat: false, ct);
+        switch (r)
+        {
+            case VehicleUseResult.KhongHopLe:
+                TempData["Error"] = "Biển số chưa đúng. Ghi như trên biển xe, VD 51K-123.45.";
+                break;
+            case VehicleUseResult.QuaGioiHan:
+                TempData["Error"] = $"Bạn đã lưu đủ {CustomerVehicle.ToiDaMoiKhach} xe. Xóa bớt một xe rồi thêm lại.";
+                break;
+            default:
+                await db.SaveChangesAsync(ct);
+                TempData["Success"] = $"Đang dùng xe {c.BienSo}.";
+                break;
+        }
+        return RedirectToAction(nameof(Index), null, "xe");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> XoaXe(string? bienSo, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        if (await CustomerVehicles.RemoveAsync(db, Me, bienSo, ct))
+        {
+            await db.SaveChangesAsync(ct);
+            TempData["Success"] = "Đã xóa xe khỏi danh sách.";
+        }
+        return RedirectToAction(nameof(Index), null, "xe");
     }
 
     /// <summary>Ảnh phiếu của chính khách.</summary>
@@ -214,6 +389,7 @@ public class KhachController : Controller
                 ? await LoyaltyCatalog.OpenRewards(db, id).ToListAsync()
                 : new(),
         };
+        ViewData[RewardPlaces.ViewDataKey] = await RewardPlaces.LoadAsync(db, vm.Qua.Select(q => q.QuanId));
         return View(vm);
     }
 
@@ -238,10 +414,14 @@ public class KhachController : Controller
             .OrderBy(r => r.TrangThai).ThenByDescending(r => r.NgayDoi).Take(100).ToListAsync();
         var tids = list.Select(r => r.TenantId).Distinct().ToList();
         var names = await db.Tenants.Where(t => tids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten);
+        var rids = list.Select(r => r.RewardId).Distinct().ToList();
+        var quanOf = await db.Rewards.Where(x => rids.Contains(x.Id) && x.QuanId != null).ToDictionaryAsync(x => x.Id, x => x.QuanId);
+        var places = await RewardPlaces.LoadAsync(db, quanOf.Values);
         return View(list.Select(r => new MaKhachItem
         {
             Ma = r,
             TenChuDauTu = names.GetValueOrDefault(r.TenantId, ""),
+            NoiNhan = quanOf.GetValueOrDefault(r.RewardId) is int q ? places.GetValueOrDefault(q) : null,
             QrDataUri = r.TrangThai == RedemptionStatus.ChuaDung ? QrImage.DataUri(RedemptionCode.Display(r.MaKhuyenMai), 6) : null,
         }).ToList());
     }

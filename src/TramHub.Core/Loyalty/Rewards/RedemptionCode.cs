@@ -16,13 +16,15 @@ public static class PointRules
     /// - Có cả giờ bắt đầu &amp; kết thúc → chia tỷ lệ theo từng phút nằm trong từng khung giờ (chống lách giờ).
     /// - Khung giờ riêng của trạm ưu tiên hơn khung giờ chung của chủ đầu tư, sau đó theo UuTien nhỏ hơn.
     /// </summary>
-    public static int Calculate(decimal kwh, DateTime? batDau, DateTime? ketThuc, IReadOnlyList<PointRateRule>? rules, int? stationId = null)
+    /// - <paramref name="heSo"/>: hệ số doanh nghiệp (tài xế đội xe đã đăng ký) nhân thêm sau khung giờ; ≤ 1 = không thưởng.
+    public static int Calculate(decimal kwh, DateTime? batDau, DateTime? ketThuc, IReadOnlyList<PointRateRule>? rules, int? stationId = null, decimal heSo = 1m)
     {
         if (kwh <= 0) return 0;
-        if (batDau == null || rules == null || rules.Count == 0) return FromKwh(kwh);
+        var bonus = heSo > 1m ? heSo : 1m;
+        if (batDau == null || rules == null || rules.Count == 0) return FromKwh(kwh * bonus);
 
         var applicable = OrderApplicable(rules, stationId);
-        if (applicable.Count == 0) return FromKwh(kwh);
+        if (applicable.Count == 0) return FromKwh(kwh * bonus);
 
         var start = batDau.Value;
         if (ketThuc is DateTime end && end > start)
@@ -37,12 +39,12 @@ public static class PointRules
                     sumRate += RateAt(t, applicable);
                 }
                 var avgRate = sumRate / totalMinutes;
-                return (int)Math.Floor(kwh * avgRate);
+                return (int)Math.Floor(kwh * avgRate * bonus);
             }
         }
 
         var rate = RateAt(start.TimeOfDay, applicable);
-        return (int)Math.Floor(kwh * rate);
+        return (int)Math.Floor(kwh * rate * bonus);
     }
 
     public static List<PointRateRule> OrderApplicable(IReadOnlyList<PointRateRule> rules, int? stationId) =>

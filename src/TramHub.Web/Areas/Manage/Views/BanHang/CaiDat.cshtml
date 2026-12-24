@@ -1,0 +1,132 @@
+@using TramHub.Core.Pos
+@using TramHub.Core.Shared.Payments
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosCheckoutViewModel
+@{
+    ViewData["Title"] = "Cài đặt thu tiền & in";
+    var f = Model.Form;
+    var bank = Model.Checkout.Bank;
+    var dungTaiKhoanKhac = bank != null && f.BankBin == null;
+}
+
+<div class="mx-auto" style="max-width: 560px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@f.Tram" asp-route-quan="@f.Quan"><i class="bi bi-arrow-left"></i> Màn hình bán hàng</a>
+    <h1 class="h4 mb-1"><i class="bi bi-gear"></i> Thu tiền & in</h1>
+    <p class="text-secondary small mb-3"><i class="bi @Model.Seller.Icon"></i> @Model.Seller.Ten · @Model.Seller.TenTram</p>
+
+    <form asp-action="Logo" method="post" enctype="multipart/form-data" class="card shadow-sm mb-3" id="logo-form" data-loading="Đang tải logo...">
+        <input type="hidden" name="tram" value="@f.Tram" />
+        <input type="hidden" name="quan" value="@f.Quan" />
+        <div class="card-body d-flex gap-3 align-items-center">
+            <label class="position-relative d-block m-0" style="cursor:pointer" title="Đổi logo">
+                @PosMenuHtml.Logo(Model.LogoRieng ?? Model.Checkout.LogoUrl, Model.Seller.Ten, Model.Seller.Icon, "thumb-64")
+                <span class="pos-thumb-cam"><i class="bi bi-camera-fill"></i></span>
+                <input type="file" name="logo" accept="image/*" class="zalo-file-input" data-photo data-autosubmit aria-label="Chọn logo" />
+            </label>
+            <div class="min-w-0 flex-grow-1">
+                <div class="fw-semibold">Logo @(f.Quan == null ? "quầy của trạm" : "quán")</div>
+                <div class="small text-secondary">
+                    @if (Model.LogoRieng != null) { <span>In đầu hóa đơn, hiện trên thực đơn khách. Bấm vào logo để đổi.</span> }
+                    else if (Model.Checkout.LogoUrl != null) { <span>Đang dùng logo quầy của trạm. Bấm vào để đặt logo riêng cho quán.</span> }
+                    else { <span>Chưa có logo — bấm vào ô để chọn ảnh (vuông, nền trắng đẹp nhất).</span> }
+                </div>
+            </div>
+        </div>
+    </form>
+    @if (Model.LogoRieng != null)
+    {
+        <form asp-action="Logo" method="post" class="text-end mt-n2 mb-2">
+            <input type="hidden" name="tram" value="@f.Tram" />
+            <input type="hidden" name="quan" value="@f.Quan" />
+            <input type="hidden" name="xoa" value="true" />
+            <button class="btn btn-link btn-sm text-danger" type="submit" data-confirm="Bỏ logo này? Hóa đơn sẽ chỉ in tên."><i class="bi bi-trash"></i> Bỏ logo</button>
+        </form>
+    }
+
+    <form method="post" data-loading="Đang lưu...">
+        <input type="hidden" name="Form.Tram" value="@f.Tram" />
+        <input type="hidden" name="Form.Quan" value="@f.Quan" />
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="h6 fw-bold"><i class="bi bi-qr-code"></i> Tài khoản nhận chuyển khoản (VietQR)</h2>
+                <p class="small text-secondary">
+                    Khách chọn chuyển khoản → màn hình hiện mã QR đúng số tiền, nội dung là số hóa đơn. Khách quét bằng app ngân hàng bất kỳ.
+                    @if (Model.QuanChuKhac)
+                    {
+                        <strong>Đây là quán của chủ khác: nhập tài khoản của chủ quán.</strong>
+                    }
+                </p>
+                <div class="mb-2">
+                    <label class="form-label" for="bin">Ngân hàng</label>
+                    <select class="form-select form-select-lg" id="bin" name="Form.BankBin">
+                        <option value="">— Chưa có —</option>
+                        @foreach (var b in VietBanks.All)
+                        {
+                            <option value="@b.Bin" selected="@(f.BankBin == b.Bin)">@b.ShortName – @b.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="stk">Số tài khoản</label>
+                    <input class="form-control form-control-lg" id="stk" name="Form.BankAccountNo" value="@f.BankAccountNo" inputmode="numeric" maxlength="32" autocomplete="off" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="ctk">Tên chủ tài khoản</label>
+                    <input class="form-control form-control-lg text-uppercase" id="ctk" name="Form.BankAccountName" value="@f.BankAccountName" maxlength="100" autocomplete="off" placeholder="VD NGUYEN VAN A" />
+                </div>
+                @if (dungTaiKhoanKhac)
+                {
+                    <div class="small text-success"><i class="bi bi-check-circle"></i> Đang dùng tài khoản chung của chủ trạm: @TramHub.Web.Infrastructure.PosCheckouts.BankName(bank!) · @bank!.AccountNo. Nhập ở trên nếu muốn tài khoản riêng.</div>
+                }
+                else if (bank == null)
+                {
+                    <div class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> Chưa có tài khoản — chuyển khoản sẽ không hiện mã QR.</div>
+                }
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="h6 fw-bold"><i class="bi bi-printer"></i> Máy in hóa đơn</h2>
+                <div class="form-label">Khổ giấy</div>
+                <div class="btn-group w-100 mb-3" role="group">
+                    @foreach (var k in PosShopRules.KhoGiay)
+                    {
+                        <input type="radio" class="btn-check" name="Form.KhoGiayMm" id="kho-@k" value="@k" checked="@(f.KhoGiayMm == k)" />
+                        <label class="btn btn-outline-primary btn-lg" for="kho-@k">@k mm</label>
+                    }
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="tuin" name="Form.TuInHoaDon" value="true" checked="@f.TuInHoaDon" />
+                    <input type="hidden" name="Form.TuInHoaDon" value="false" />
+                    <label class="form-check-label" for="tuin">Thu tiền xong tự in hóa đơn</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="bep" name="Form.InPhieuBep" value="true" checked="@f.InPhieuBep" />
+                    <input type="hidden" name="Form.InPhieuBep" value="false" />
+                    <label class="form-check-label" for="bep">Tự in phiếu bếp khi khách gọi món tại xe</label>
+                </div>
+                <label class="form-label" for="chan">Dòng cuối hóa đơn</label>
+                <input class="form-control form-control-lg" id="chan" name="Form.ChanHoaDon" value="@f.ChanHoaDon" maxlength="200" placeholder="VD Cảm ơn quý khách! Wifi: caphe123" />
+            </div>
+        </div>
+
+        <button class="btn btn-success btn-lg w-100 mb-2">Lưu cài đặt</button>
+    </form>
+    <a class="btn btn-outline-primary btn-lg w-100 mb-3" asp-action="InThu" asp-route-tram="@f.Tram" asp-route-quan="@f.Quan" target="_blank"><i class="bi bi-printer"></i> In thử (lưu trước khi in thử)</a>
+
+    <details class="small text-secondary mb-4">
+        <summary>Cách kết nối máy in nhiệt</summary>
+        <ul class="mt-2 ps-3">
+            <li><b>Máy tính + máy in USB / LAN</b>: cài driver máy in, đặt làm máy in mặc định, khổ giấy 58 hoặc 80 mm, lề 0. Muốn in không hiện hộp thoại: mở Chrome với tham số <code>--kiosk-printing</code>.</li>
+            <li><b>Điện thoại / máy tính bảng Android + máy in Bluetooth</b>: cài một ứng dụng "dịch vụ in" cho máy in nhiệt (VD RawBT), bật trong Cài đặt → Kết nối → In, rồi chọn máy in đó khi in.</li>
+            <li><b>iPhone / iPad</b>: chỉ in được qua máy in hỗ trợ AirPrint (Wi-Fi); máy in nhiệt Bluetooth thường không in được từ trình duyệt — dùng máy tính hoặc Android.</li>
+            <li>Chữ bị nhỏ / tràn lề: đổi khổ giấy ở trên cho đúng máy, trong hộp thoại in chọn "Lề: không" và tỉ lệ 100%.</li>
+        </ul>
+    </details>
+</div>
+
+@section Scripts {
+    <script src="~/js/pos-menu.js" asp-append-version="true"></script>
+}

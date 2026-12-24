@@ -29,24 +29,114 @@
 }
 @foreach (var w in Model.Vi)
 {
-    <div class="card shadow-sm wallet-card mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center">
-            <div>
-                <div class="small text-secondary">@w.TenChuDauTu</div>
-                <div class="points">@w.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
-                @if (w.DiemCho > 0)
-                {
-                    <div class="small text-secondary">+@w.DiemCho.ToString("N0") điểm đang chờ đối soát</div>
-                }
-            </div>
-            @if (w.ChuDauTuHoatDong)
+    var next = MemberTiers.Next(w.Diem12Thang);
+    // Cục pin: phần trăm điểm 12 tháng so với mốc lên hạng kế tiếp (đã hạng cao nhất → đầy).
+    var pin = next is { } n && w.Diem12Thang + n.ConThieu > 0 ? (int)Math.Round(100m * w.Diem12Thang / (w.Diem12Thang + n.ConThieu)) : 100;
+    <section class="wallet mb-3" aria-label="Ví điểm @w.TenChuDauTu">
+        <div class="wallet-head">
+            <span class="text-truncate">@w.TenChuDauTu</span>
+            <span class="badge @MemberTiers.Badge(w.Hang)">Hạng @MemberTiers.Label(w.Hang)</span>
+        </div>
+        <div class="wallet-points">@w.SoDu.ToString("N0") <small>điểm</small></div>
+        @if (w.DiemCho > 0)
+        {
+            <div class="wallet-note">+@w.DiemCho.ToString("N0") điểm đang chờ trạm đối soát</div>
+        }
+        <div class="wallet-battery" role="img" aria-label="Đã tích @pin% để lên hạng tiếp theo"><div style="width:@(Math.Clamp(pin, 4, 100))%"></div></div>
+        <div class="wallet-note">
+            @if (next is { } nx)
             {
-                <a class="btn btn-success" asp-action="Qua" asp-route-id="@w.TenantId"><i class="bi bi-gift"></i> Đổi quà</a>
+                <text>Tích thêm @nx.ConThieu.ToString("N0") điểm để lên hạng @MemberTiers.Label(nx.Hang)</text>
+            }
+            else
+            {
+                <text>Bạn đang ở hạng cao nhất</text>
             }
         </div>
-    </div>
+        @if (w.SapHetHan > 0)
+        {
+            <div class="wallet-warn"><i class="bi bi-hourglass-split"></i> @w.SapHetHan.ToString("N0") điểm hết hạn trong 30 ngày. Đổi quà trước khi mất điểm.</div>
+        }
+        @if (w.ChuDauTuHoatDong)
+        {
+            <a class="btn btn-volt btn-lg w-100 mt-3" asp-action="Qua" asp-route-id="@w.TenantId"><i class="bi bi-gift"></i> Đổi quà</a>
+        }
+    </section>
 }
 <p class="small text-secondary">Điểm của mỗi chủ trạm chỉ đổi được quà của chủ trạm đó. Điểm có hạn 12 tháng kể từ ngày được cộng.</p>
+
+@if (Model.LinkGioiThieu != null)
+{
+    <div class="card shadow-sm mb-3" id="gioi-thieu">
+        <div class="card-body">
+            <div class="fw-semibold mb-1"><i class="bi bi-people text-success"></i> Giới thiệu bạn bè</div>
+            <div class="small text-secondary mb-2">Bạn bè gửi phiếu sạc đầu tiên qua link của bạn → cả hai cùng được thưởng điểm (ở trạm có chương trình). Mã của bạn: <strong>@Model.MaGioiThieu</strong>@(Model.SoBanDaGioiThieu > 0 ? $" · đã giới thiệu {Model.SoBanDaGioiThieu} bạn" : "")</div>
+            <div class="input-group">
+                <input class="form-control" id="gt-link" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
+                <button class="btn btn-success" type="button" id="gt-share" style="min-height:44px"><i class="bi bi-share"></i> Gửi</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById('gt-share').addEventListener('click', async () => {
+            const url = document.getElementById('gt-link').value;
+            try {
+                if (navigator.share) { await navigator.share({ title: 'Tích điểm sạc xe', url }); return; }
+                await navigator.clipboard.writeText(url);
+                document.getElementById('gt-share').innerHTML = '<i class="bi bi-check2"></i> Đã chép';
+            } catch { }
+        });
+    </script>
+}
+
+<div class="card shadow-sm mb-3" id="xe">
+    <div class="card-body">
+        <div class="fw-semibold mb-1"><i class="bi bi-car-front text-success"></i> Xe của tôi</div>
+        @if (Model.Xe.Count == 0)
+        {
+            <div class="small text-secondary mb-2">Lưu biển số để mỗi lần gửi phiếu không phải gõ lại.</div>
+        }
+        else
+        {
+            <div class="mb-2">
+                @for (var i = 0; i < Model.Xe.Count; i++)
+                {
+                    var x = Model.Xe[i];
+                    var plate = TramHub.Core.Shared.Fleet.VehiclePlate.Format(x.BienSo);
+                    <div class="vehicle-row">
+                        <span class="plate-badge">@plate</span>
+                        @if (i == 0)
+                        {
+                            <span class="badge text-bg-success">Đang dùng</span>
+                        }
+                        <div class="actions">
+                            @if (i > 0)
+                            {
+                                <form asp-action="DungXe" method="post" data-loading>
+                                    <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                    <button class="btn btn-outline-success btn-sm" title="Dùng xe này">Dùng</button>
+                                </form>
+                            }
+                            <form asp-action="XoaXe" method="post">
+                                <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                <button class="btn btn-outline-secondary btn-sm" data-confirm="Xóa xe @plate khỏi danh sách?" aria-label="Xóa xe @plate"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="small text-secondary mb-2">Phiếu không ghi biển số sẽ tính cho xe đang dùng.</div>
+        }
+        @if (Model.Xe.Count < TramHub.Core.Shared.CustomerVehicle.ToiDaMoiKhach)
+        {
+            <form asp-action="DungXe" method="post" data-loading class="d-flex gap-2">
+                <input class="form-control form-control-lg plate-input" name="bienSo" data-plate id="xeMoi" required
+                       placeholder="Thêm xe, VD 51K-123.45" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Biển số xe mới" />
+                <button class="btn btn-success btn-lg flex-shrink-0" aria-label="Thêm xe"><i class="bi bi-plus-lg"></i></button>
+            </form>
+        }
+    </div>
+</div>
 
 <div class="card shadow-sm mb-3" id="zalo">
     <div class="card-body">
@@ -101,3 +191,8 @@
         </a>
     }
 </div>
+
+<p class="text-center small mt-4 mb-2">
+    <a class="text-secondary" href="/quyen-rieng-tu">Quyền riêng tư</a> ·
+    <a class="text-secondary" asp-action="XoaTaiKhoan">Xóa tài khoản</a>
+</p>

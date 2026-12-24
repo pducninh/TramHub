@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Channels.Zalo;
@@ -32,7 +33,10 @@ public sealed class ZaloOutboxProcessor
     public async Task<int> RunAsync(AppDbContext db, DateTime now, CancellationToken ct = default)
     {
         var cutoff = now - BatchDelay;
-        var rows = await db.ZaloOutbounds.Where(o => o.TrangThai == ZaloOutboundStatus.ChoGui && o.TaoLuc <= cutoff)
+        var quiet = _options.GioYenLang && ZaloQuietHours.IsQuiet(now);
+        var loaiCho = ZaloQuietHours.LoaiCho;
+        var rows = await db.ZaloOutbounds.Where(o => o.TrangThai == ZaloOutboundStatus.ChoGui && o.TaoLuc <= cutoff
+                && !(quiet && o.DoiTuong == ZaloRecipientKind.Khach && loaiCho.Contains(o.Loai)))
             .OrderBy(o => o.Id).Take(500).ToListAsync(ct);
         if (rows.Count == 0) return 0;
 
@@ -172,7 +176,30 @@ public sealed class ZaloDailyJobs
     {
         if (now.Hour is >= 8 and < 12) await OnceAsync(db, "zalo-nhac-excel", now, () => ImportRemindersAsync(db, now, ct), ct);
         if (now.Hour is >= 9 and < 21) await OnceAsync(db, "zalo-nhac-ma", now, () => ExpiringCodesAsync(db, now, ct), ct);
+        if (now.Hour is >= 9 and < 21) await OnceAsync(db, "zalo-nhac-gia-han", now, () => RenewalRemindersAsync(db, now, ct), ct);
         if (now.Hour is >= 21 and < 24) await OnceAsync(db, "zalo-bao-cao", now, () => ReportsAsync(db, now, ct), ct);
+        if (now.Hour is >= 9 and < 21) await OnceAsync(db, "zalo-thuong-lien-ket", now, () => LinkBonusesAsync(db, now, ct), ct);
+    }
+
+    /// <summary>
+    /// Thưởng liên kết Zalo cho khách mới đã liên kết nhưng lúc đó chưa có điểm thật (phiếu chờ Excel…). Báo khách qua Zalo.
+    /// </summary>
+    public static async Task<string> LinkBonusesAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    {
+        var from = now.AddDays(-WelcomeBonusRules.XetTrongNgay);
+        var ids = await db.ZaloFollowers.AsNoTracking()
+            .Where(f => f.CustomerId != null)
+            .Join(db.Customers.Where(c => c.DangHoatDong && c.NgayTao >= from), f => f.CustomerId, c => c.Id, (f, c) => c.Id)
+            .Distinct().ToListAsync(ct);
+        var count = 0;
+        foreach (var id in ids)
+        {
+            var g = await WelcomeBonus.GrantAsync(db, id, WelcomeBonusKind.LienKetZalo, now, ct);
+            if (g == null) continue;
+            ZaloNotify.Customer(db, g.TenantId, id, ZaloKinds.CongDiem, $"🎁 Tặng bạn {g.SoDiem} điểm vì đã liên kết Zalo với ví {g.TenChuDauTu}. Nhắn 1 để xem điểm.");
+            count++;
+        }
+        return $"Thưởng liên kết Zalo {count} khách";
     }
 
     private static async Task OnceAsync(AppDbContext db, string key, DateTime now, Func<Task<string>> job, CancellationToken ct)
@@ -226,6 +253,22 @@ public sealed class ZaloDailyJobs
             ZaloNotify.Customer(db, r.TenantId, r.CustomerId, ZaloKinds.MaHetHan, ZaloText.ExpiringCode(r.MaKhuyenMai, r.TenQua, r.HetHan));
         }
         return $"Nhắc {codes.Count} mã";
+    }
+
+    /// <summary>Nhắc gia hạn gói theo lịch <see cref="SubscriptionRules.NenNhac"/> (trước hạn 15/7/3/1/0 ngày, mỗi ngày ân hạn…).</summary>
+    public async Task<string> RenewalRemindersAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    {
+        var tenants = await db.Tenants.AsNoTracking().Where(t => t.DangHoatDong && t.HetHan != null)
+            .Select(t => new { t.Id, t.Ten, t.HetHan, t.LaDungThu, t.TamKichHoatDen }).ToListAsync(ct);
+        var count = 0;
+        foreach (var t in tenants)
+        {
+            var a = SubscriptionRules.Evaluate(t.HetHan, t.LaDungThu, now, t.TamKichHoatDen);
+            if (!SubscriptionRules.NenNhac(a)) continue;
+            ZaloNotify.Owners(db, t.Id, ZaloKinds.GiaHan, ZaloText.RenewalReminder(t.Ten, a, _options.Url("/Manage/GoiDichVu")));
+            count++;
+        }
+        return $"Nhắc gia hạn {count} chủ đầu tư";
     }
 
     public static async Task<string> ReportsAsync(AppDbContext db, DateTime now, CancellationToken ct)

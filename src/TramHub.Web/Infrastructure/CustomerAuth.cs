@@ -51,6 +51,11 @@ public static class RateLimits
     public const string Public = "public";
     /// <summary>API thiết bị rửa xe IoT (ESP32 poll/ack/done).</summary>
     public const string Iot = "iot";
+    public const string ChonMay = "chon-may-rua-xe";
+    /// <summary>SePay báo tiền rửa xe (mọi chủ trạm chung vài IP của SePay → chia theo từng chủ trạm).</summary>
+    public const string TienVe = "tien-ve";
+    /// <summary>Khách đặt món tại xe (mức riêng, rộng hơn đăng nhập vì khách 4G hay chung IP).</summary>
+    public const string GoiMon = "goi-mon";
 }
 
 /// <summary>Bản nháp phiếu giữa bước "gửi ảnh" và bước "xác nhận" — mã hóa, hạn 30 phút, không lưu CSDL.</summary>
@@ -61,6 +66,7 @@ public sealed class ClaimDraft
     public string Sha256 { get; set; } = string.Empty;
     public int? StationId { get; set; }
     public string? TenantSlug { get; set; }
+    public int? TenantScope { get; set; }
     public string? AiJson { get; set; }
     public string? AiProvider { get; set; }
     public string? AiModel { get; set; }
@@ -94,5 +100,13 @@ public static class QrImage
         using var data = gen.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
         var png = new PngByteQRCode(data).GetGraphic(pixelsPerModule);
         return "data:image/png;base64," + Convert.ToBase64String(png);
+    }
+
+    /// <summary>Ảnh QR dạng PNG (trả thẳng cho thẻ img).</summary>
+    public static byte[] Png(string text, int pixelsPerModule = 8)
+    {
+        using var gen = new QRCodeGenerator();
+        using var data = gen.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        return new PngByteQRCode(data).GetGraphic(pixelsPerModule);
     }
 }

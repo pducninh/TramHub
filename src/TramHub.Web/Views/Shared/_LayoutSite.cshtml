@@ -6,7 +6,7 @@
     var fullTitle = string.IsNullOrEmpty(title) ? $"{Site.Ten} – {Site.KhauHieu}" : $"{title} – {Site.Ten}";
     var desc = ViewData["Description"] as string ?? "Tìm trạm sạc xe điện gần bạn, tích điểm mỗi lần sạc và đổi quà cà phê, rửa xe tại trạm.";
     var canonical = Site.Url((ViewData["CanonicalPath"] as string) ?? Context.Request.Path.Value ?? "/");
-    var staff = User.Identity?.IsAuthenticated == true && (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien));
+    var staff = User.Identity?.IsAuthenticated == true && (User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien) || User.IsInRole(Roles.NhanVienQuan));
     var path = Context.Request.Path.Value ?? "/";
 }
 <!DOCTYPE html>
@@ -35,6 +35,7 @@
     }
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
@@ -52,6 +53,7 @@
                     <li class="nav-item"><a class="nav-link" href="/TichDiem"><i class="bi bi-camera"></i> Tích điểm</a></li>
                     <li class="nav-item"><a class="nav-link" href="/Khach"><i class="bi bi-wallet2"></i> Ví điểm</a></li>
                     <li class="nav-item"><a class="nav-link" href="/#chu-tram"><i class="bi bi-shop"></i> Dành cho chủ trạm</a></li>
+                    <li class="nav-item"><a class="nav-link @(path.StartsWith("/bang-gia") ? "active" : "")" href="/bang-gia"><i class="bi bi-tags"></i> Bảng giá</a></li>
                 </ul>
                 @if (staff)
                 {
@@ -81,7 +83,7 @@
                     <ul class="list-unstyled small mb-0">
                         <li><a href="/tram">Tìm trạm</a></li>
                         <li><a href="/TichDiem">Gửi phiếu tích điểm</a></li>
-                    <li><a href="/huong-dan">Hướng dẫn lấy ảnh phiên sạc</a></li>
+                    <li><a href="/huong-dan">Hướng dẫn tích điểm, mở ví</a></li>
                         <li><a href="/Khach">Ví điểm &amp; đổi quà</a></li>
                     </ul>
                 </div>
@@ -97,6 +99,8 @@
                             <li><a href="mailto:@Site.EmailLienHe"><i class="bi bi-envelope"></i> @Site.EmailLienHe</a></li>
                         }
                         <li><a href="/TaiKhoan/DangNhap">Chủ trạm đăng nhập</a></li>
+                        <li><a href="/dang-ky">Đăng ký dùng thử</a> · <a href="/bang-gia">Bảng giá</a></li>
+                        <li><a href="/dieu-khoan">Điều khoản</a> · <a href="/quyen-rieng-tu">Quyền riêng tư</a></li>
                     </ul>
                 </div>
             </div>

@@ -1,0 +1,54 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosOrdersViewModel
+@{
+    ViewData["Title"] = "Đơn bán hàng";
+    var paid = Model.Orders.Where(o => o.TrangThai == PosOrderStatus.DaThanhToan).ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-list-ul"></i> Đơn bán hàng</h1>
+    <form method="get" class="d-flex gap-2 m-0">
+        <input type="date" name="ngay" class="form-control" value="@Model.Ngay.ToString("yyyy-MM-dd")" onchange="this.form.submit()" aria-label="Ngày" />
+        @if (Model.Sellers.Count > 1)
+        {
+            <select name="chon" class="form-select" onchange="this.form.submit()" aria-label="Quầy / quán">
+                <option value="">Tất cả quầy / quán</option>
+                @foreach (var s in Model.Sellers)
+                {
+                    var k = BanHangController.SellerKey(s);
+                    <option value="@k" selected="@(k == Model.Chon)">@s.Ten · @s.TenTram</option>
+                }
+            </select>
+        }
+    </form>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đơn đã thu</div><div class="fw-bold">@paid.Count</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Tiền mặt</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.TienMat))</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Chuyển khoản</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.ChuyenKhoan))</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Trả bằng điểm</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.TienTruBangDiem)) <span class="small text-secondary">(@paid.Sum(o => o.SoDiemTru) điểm)</span></div></div></div></div>
+</div>
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="text-secondary">Không có đơn nào trong ngày.</div>
+}
+<div class="list-group">
+    @foreach (var o in Model.Orders)
+    {
+        <a class="list-group-item list-group-item-action" asp-action="ThanhToan" asp-route-id="@o.Id">
+            <div class="d-flex justify-content-between">
+                <span><span class="fw-semibold">@o.SoHoaDon</span> <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o.TrangThai)</span></span>
+                <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
+            </div>
+            <div class="small text-secondary">
+                @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
+                @if (o.Nguon == PosOrderSource.TaiXe) { <span>· khách gọi: @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span> }
+                @if (o.SoDiemCong > 0) { <span>· +@o.SoDiemCong điểm</span> }
+                @if (o.LyDoHuy != null) { <span>· Hủy: @o.LyDoHuy</span> }
+            </div>
+        </a>
+    }
+</div>

@@ -29,7 +29,16 @@ public class CarWashSetting : ITenantOwned
     /// <summary>Đơn giá điện (đ/kWh) để tính chi phí điện và lợi nhuận gộp ước tính cho từng lượt rửa.</summary>
     public decimal DonGiaDienVnd { get; set; } = 3858m;
 
+    /// <summary>Băm SHA-256 khóa SePay gửi kèm khi báo tiền về (null = chưa kết nối).</summary>
+    public string? SePayKhoaHash { get; set; }
+    public DateTime? SePayKhoaLuc { get; set; }
+
+    /// <summary>Lần cuối SePay báo tin đúng khóa — có tin rồi mới nói với khách là máy tự chạy.</summary>
+    public DateTime? SePayTinCuoiLuc { get; set; }
+
     public DateTime CapNhatLuc { get; set; } = DateTime.Now;
+
+    public bool TuNhanTien => CoVietQr && SePayKhoaHash != null && SePayTinCuoiLuc != null;
 
     public bool CoVietQr => !string.IsNullOrWhiteSpace(BankBin) && !string.IsNullOrWhiteSpace(BankAccountNo);
 }

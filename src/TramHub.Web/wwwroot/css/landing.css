@@ -1,0 +1,94 @@
+/* Trang chào tramhub.vn — chỉ nạp ở Views/Home/Index. Ưu tiên điện thoại 360–414 px.
+   Điểm nhấn duy nhất: thanh sạc (kWh → điểm) ở đầu trang; phần còn lại tiết chế. */
+
+.lp h1, .lp h2, .lp h3 { font-weight: 800; letter-spacing: -.02em; color: inherit; }
+.lp p { max-width: 38rem; }
+.lp a:focus-visible, .lp button:focus-visible { outline: 3px solid var(--th-volt); outline-offset: 2px; }
+
+/* ── Đầu trang ─────────────────────────────── */
+.lp-hero { background: var(--th-green); color: #fff; padding: 2.25rem 0 2.5rem; }
+.lp-hero h1 { font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1.08; margin: 0 0 .9rem; max-width: 14ch; }
+.lp-hero .lead-text { font-size: 1.06rem; line-height: 1.55; color: #d9ece4; margin-bottom: 1.5rem; }
+.lp-actions { display: grid; gap: .75rem; }
+.lp-btn-main { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 52px; border-radius: 12px; background: var(--th-volt); color: var(--th-ink); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
+.lp-btn-main:hover { background: var(--th-volt-hover); color: var(--th-ink); }
+.lp-link-light { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; }
+.lp-link-light:hover { color: var(--th-volt); }
+.lp-facts { margin: 1.75rem 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; color: #cfe5db; font-size: .92rem; }
+.lp-facts b { color: #fff; font-size: 1.05rem; }
+
+/* Thanh sạc — minh họa kWh thành điểm */
+.lp-meter { margin-top: 2rem; background: var(--th-green-deep); border-radius: 18px; padding: 1.1rem 1.1rem 1rem; }
+.lp-meter-cap { font-size: .85rem; color: #b9d8cb; margin: 0 0 .6rem; }
+.lp-battery { position: relative; height: 56px; border: 3px solid #fff; border-radius: 12px; padding: 4px; margin-right: 10px; }
+.lp-battery::after { content: ""; position: absolute; right: -11px; top: 50%; width: 7px; height: 22px; transform: translateY(-50%); background: #fff; border-radius: 0 4px 4px 0; }
+.lp-battery-fill { height: 100%; width: 84%; border-radius: 6px; background: repeating-linear-gradient(90deg, var(--th-volt) 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); animation: lp-charge 2.2s cubic-bezier(.3,.7,.2,1) .3s both; }
+.lp-readout { display: flex; align-items: baseline; justify-content: space-between; margin-top: .8rem; gap: .5rem; }
+.lp-readout .num { font-size: 1.9rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.lp-readout .unit { font-size: .85rem; color: #b9d8cb; display: block; margin-top: .25rem; }
+.lp-readout .arrow { color: var(--th-volt); font-size: 1.4rem; }
+.lp-readout .pts { color: var(--th-volt); text-align: right; }
+@keyframes lp-charge { from { width: 6%; } to { width: 84%; } }
+
+/* ── Khối nội dung ─────────────────────────── */
+.lp-sec { padding: 2.75rem 0; }
+.lp-sec > .container > h2 { font-size: clamp(1.5rem, 5vw, 2.1rem); margin-bottom: .4rem; }
+.lp-sec > .container > .sub { color: var(--th-muted); margin-bottom: 1.5rem; }
+.lp-finder .lp-finder-box { background: #fff; border-radius: 18px; padding: 1.1rem; border: 1px solid var(--th-line); }
+.lp-more { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; font-weight: 700; color: var(--th-green); }
+
+/* Các bước tích điểm: dây nối dọc (điện thoại) → ngang (máy tính) */
+.lp-steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.lp-steps li { position: relative; padding: 0 0 1.5rem 3.25rem; counter-increment: s; }
+.lp-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: var(--th-green); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.lp-steps li::after { content: ""; position: absolute; left: calc(1.15rem - 2px); top: 2.3rem; bottom: 0; width: 4px; background: var(--th-line); }
+.lp-steps li:last-child { padding-bottom: 0; }
+.lp-steps li:last-child::after { display: none; }
+.lp-steps li:last-child::before { background: var(--th-volt); color: var(--th-ink); }
+.lp-steps h3 { font-size: 1.08rem; margin: .35rem 0 .25rem; }
+.lp-steps p { color: var(--th-muted); margin: 0; font-size: .95rem; }
+
+/* Dịch vụ: danh sách dòng */
+.lp-services { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--th-line); }
+.lp-services li { display: grid; grid-template-columns: 2.75rem 1fr; gap: .25rem 1rem; padding: 1.1rem 0; border-bottom: 1px solid var(--th-line); }
+.lp-services .ic { grid-row: span 2; font-size: 1.7rem; color: var(--th-green); line-height: 1; padding-top: .15rem; }
+.lp-services h3 { font-size: 1.1rem; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.lp-services p { margin: 0; color: var(--th-muted); font-size: .95rem; }
+.lp-state { font-size: .78rem; font-weight: 600; border-radius: 99px; padding: .15rem .6rem; letter-spacing: 0; }
+.lp-state.on { background: #dff3e9; color: var(--th-green-deep); }
+.lp-state.soon { background: #eef1ef; color: var(--th-muted); }
+
+/* Chủ trạm */
+.lp-owner { background: var(--th-ink); color: #e3eee9; }
+.lp-owner h2 { color: #fff; }
+.lp-owner .sub { color: #b7cbc2 !important; }
+.lp-owner-list { list-style: none; padding: 0; margin: 0 0 1.75rem; }
+.lp-owner-list li { padding: .55rem 0 .55rem 1.9rem; position: relative; border-bottom: 1px solid rgba(255,255,255,.1); }
+.lp-owner-list li::before { content: ""; position: absolute; left: .2rem; top: 1.05rem; width: .7rem; height: .7rem; border-radius: 3px; background: var(--th-volt); }
+.lp-owner-links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; }
+.lp-owner-links a { color: #fff; min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; text-underline-offset: 3px; }
+.lp-owner-links a:hover { color: var(--th-volt); }
+
+/* ── Màn hình lớn ──────────────────────────── */
+@media (min-width: 576px) {
+    .lp-actions { grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1.5rem; }
+    .lp-btn-main { padding: 0 1.75rem; }
+}
+@media (min-width: 992px) {
+    .lp-hero { padding: 4rem 0 4.5rem; }
+    .lp-meter { margin-top: 0; padding: 1.75rem; }
+    .lp-battery { height: 84px; }
+    .lp-readout .num { font-size: 2.6rem; }
+    .lp-sec { padding: 4rem 0; }
+    .lp-finder .lp-finder-box { padding: 1.75rem; }
+    .lp-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
+    .lp-steps li { padding: 3.25rem 0 0; }
+    .lp-steps li::after { left: 2.3rem; right: -1.5rem; top: calc(1.15rem - 2px); bottom: auto; width: auto; height: 4px; }
+    .lp-services { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 2rem; border-top: 0; }
+    .lp-services li { border-top: 4px solid var(--th-green); border-bottom: 0; grid-template-columns: 1fr; }
+    .lp-services .ic { grid-row: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lp-battery-fill { animation: none; }
+}

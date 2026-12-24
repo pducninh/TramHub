@@ -14,6 +14,7 @@
         const mixedEnabled = form.dataset.mixedEnabled === 'true';
         const pointVnd = Number(form.dataset.pointVnd || 1000);
         const hasVietQr = form.dataset.hasVietqr === 'true';
+        const autoPay = form.dataset.autoPay === 'true';
 
         const bayRadios = Array.from(form.querySelectorAll('[data-bay-radio]'));
         const pkgCards = Array.from(form.querySelectorAll('[data-pkg-card]'));
@@ -70,6 +71,7 @@
         function syncSelection() {
             const bay = bayRadios.find(r => r.checked && !r.disabled);
             const stationId = bay ? bay.dataset.stationId : null;
+            const machines = bay ? Number(bay.dataset.machines) : ~0;
             bayRadios.forEach(r => {
                 const card = r.closest('.cw-picker-card');
                 if (card) card.classList.toggle('selected', r.checked && !r.disabled);
@@ -82,7 +84,8 @@
             pkgCards.forEach(card => {
                 const pkgStation = card.dataset.pkgStation;
                 const radio = card.querySelector('[data-pkg-radio]');
-                const visible = !stationId || !pkgStation || pkgStation === stationId;
+                const visible = (!stationId || !pkgStation || pkgStation === stationId)
+                    && (Number(card.dataset.pkgMachines) & ~machines) === 0;
                 card.classList.toggle('d-none', !visible);
                 if (!visible && radio) {
                     radio.checked = false;
@@ -220,14 +223,18 @@
                     : `<i class="bi bi-cash"></i> Tạo yêu cầu (${fmtMoney(mix.cash)} + ${mix.pts} điểm)`;
                 submitBtn.dataset.confirm =
                     `Tạo yêu cầu rửa tại "${bay.dataset.bayName}": dùng ${mix.pts.toLocaleString('vi-VN')} điểm + trả thêm ${fmtMoney(mix.cash)}?`;
-                if (footerNote) footerNote.textContent = 'Sau khi thanh toán phần tiền còn thiếu, nhân viên duyệt và máy tự động chạy.';
+                if (footerNote) footerNote.textContent = autoPay
+                    ? 'Chuyển khoản phần tiền còn thiếu xong, máy tự chạy.'
+                    : 'Sau khi thanh toán phần tiền còn thiếu, nhân viên duyệt và máy tự động chạy.';
             } else {
                 submitBtn.innerHTML = hasVietQr
                     ? `<i class="bi bi-qr-code"></i> Lấy mã VietQR (${fmtMoney(pkgMoney)})`
                     : `<i class="bi bi-cash"></i> Tạo yêu cầu rửa (${fmtMoney(pkgMoney)})`;
                 submitBtn.dataset.confirm =
                     `Tạo yêu cầu rửa tại "${bay.dataset.bayName}" gói "${pkg.dataset.pkgName}" với số tiền ${fmtMoney(pkgMoney)}?`;
-                if (footerNote) footerNote.textContent = 'Sau khi thanh toán, nhân viên bấm duyệt và máy tại khoang sẽ tự chạy ngay.';
+                if (footerNote) footerNote.textContent = autoPay
+                    ? 'Chuyển khoản xong, máy tại khoang tự chạy. Trả tiền mặt thì nhân viên bật máy.'
+                    : 'Sau khi thanh toán, nhân viên bấm duyệt và máy tại khoang sẽ tự chạy ngay.';
             }
         }
 
@@ -263,6 +270,9 @@
         const timerEl = document.getElementById('cwTimer');
         const barEl = document.getElementById('cwBar');
         const payWrap = document.getElementById('cwPayWrap');
+        const payNote = document.getElementById('cwPayNote');
+        const paidWrap = document.getElementById('cwPaidWrap');
+        const paidReason = document.getElementById('cwPaidReason');
         const countdownWrap = document.getElementById('cwCountdownWrap');
         const waitNote = document.getElementById('cwWaitNote');
         const failNote = document.getElementById('cwFailNote');
@@ -274,7 +284,66 @@
         let state = liveCard.dataset.initialState;
         let totalSec = Number(liveCard.dataset.totalSec || 0);
         let remainSec = Number(liveCard.dataset.remainingSec || 0);
-        let done = state !== 'ChoThanhToan' && state !== 'ChoThietBi' && state !== 'DangRua';
+        let done = paidWrap && !paidWrap.classList.contains('d-none') ? false
+            : state !== 'ChoThanhToan' && state !== 'ChoThietBi' && state !== 'DangRua';
+
+        // Chọn máy trên điện thoại: nút sáng theo máy ESP32 báo ĐANG CHẠY THẬT, không sáng theo cú bấm.
+        const machineBox = document.getElementById('cwMachines');
+        const machineNote = document.getElementById('cwMachineNote');
+        const machineBtns = machineBox ? Array.from(machineBox.querySelectorAll('[data-machine]')) : [];
+        let wanted = null;
+        let wantedAt = 0;
+        let sending = false;
+
+        function renderMachines(running) {
+            if (!machineBox) return;
+            if (wanted !== null && !sending) {
+                if (running === wanted) {
+                    wanted = null;
+                    machineNote.textContent = '';
+                } else if (Date.now() - wantedAt > 10000) {
+                    wanted = null;
+                    machineNote.textContent = 'Máy chưa nhận lệnh. Hãy bấm lại hoặc dùng nút tại khoang.';
+                }
+            }
+            machineBtns.forEach(b => {
+                const id = Number(b.dataset.machine);
+                if (id === 0) return;
+                const on = id === running;
+                b.classList.toggle('btn-success', on);
+                b.classList.toggle('btn-outline-success', !on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+
+        machineBtns.forEach(b => b.addEventListener('click', async () => {
+            if (sending) return;
+            sending = true;
+            wanted = Number(b.dataset.machine);
+            machineBtns.forEach(x => { x.disabled = true; });
+            machineNote.textContent = 'Đang gửi lệnh...';
+            try {
+                const res = await fetch(machineBox.dataset.url, {
+                    method: 'POST',
+                    body: new URLSearchParams({
+                        may: String(wanted),
+                        __RequestVerificationToken: machineBox.querySelector('[name="__RequestVerificationToken"]').value,
+                    }),
+                });
+                const data = res.ok ? await res.json() : { ok: false };
+                if (!data.ok) {
+                    wanted = null;
+                    machineNote.textContent = data.error || 'Chưa gửi được lệnh. Hãy bấm lại hoặc dùng nút tại khoang.';
+                }
+            } catch {
+                wanted = null;
+                machineNote.textContent = 'Điện thoại đang mất mạng. Hãy dùng nút tại khoang.';
+            }
+            wantedAt = Date.now();
+            sending = false;
+            machineBtns.forEach(x => { x.disabled = false; });
+        }));
+        if (machineBox) renderMachines(Number(machineBox.dataset.running || 0));
 
         function fmt(sec) {
             const s = Math.max(0, Math.floor(sec));
@@ -283,6 +352,40 @@
             return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
         }
 
+
+        // Thời gian còn lại từng máy (gói chia giờ từng máy): số từ máy chủ, giữa hai lần hỏi tự trừ máy đang chạy
+        const mtRows = Array.from(document.querySelectorAll('[data-mt]'));
+        let mtRunning = machineBox ? Number(machineBox.dataset.running || 0) : 0;
+        function renderMachineTimes() {
+            mtRows.forEach(r => {
+                const remain = Math.max(0, Number(r.dataset.remain || 0));
+                const limit = Number(r.dataset.limit || 0);
+                const on = Number(r.dataset.mt) === mtRunning && remain > 0;
+                r.querySelector('[data-mt-text]').textContent = remain > 0 ? fmt(remain) : 'Hết giờ';
+                r.querySelector('[data-mt-on]').classList.toggle('d-none', !on);
+                const bar = r.querySelector('[data-mt-bar]');
+                bar.style.width = (limit > 0 ? Math.round((100 * remain) / limit) : 0) + '%';
+                bar.classList.toggle('bg-secondary', remain <= 0);
+                r.classList.toggle('text-secondary', remain <= 0);
+                // Máy hết giờ thì khóa nút chọn trên điện thoại
+                const btn = machineBox && machineBox.querySelector(`[data-machine="${r.dataset.mt}"]`);
+                if (btn && remain <= 0) btn.disabled = true;
+            });
+        }
+        function applyMachineTimes(d) {
+            mtRunning = d.mayDangChay || 0;
+            (d.gioTungMay || []).forEach(g => {
+                const r = mtRows.find(x => Number(x.dataset.mt) === g.may);
+                if (r) r.dataset.remain = String(g.conLai);
+            });
+            renderMachineTimes();
+        }
+        function tickMachineTimes() {
+            const r = mtRows.find(x => Number(x.dataset.mt) === mtRunning);
+            if (r) r.dataset.remain = String(Math.max(0, Number(r.dataset.remain || 0) - 1));
+            renderMachineTimes();
+        }
+        renderMachineTimes();
         function renderCountdown() {
             if (!timerEl) return;
             timerEl.textContent = fmt(remainSec);
@@ -297,14 +400,28 @@
             totalSec = d.thoiLuongGiay || totalSec;
             remainSec = d.conLaiGiay || 0;
             done = !!d.daKetThuc;
+            renderMachines(d.mayDangChay || 0);
+            applyMachineTimes(d);
 
             if (balanceEl && typeof d.soDu === 'number') {
                 balanceEl.textContent = d.soDu.toLocaleString('vi-VN');
             }
 
-            if (payWrap) payWrap.classList.toggle('d-none', state !== 'ChoThanhToan');
+            if (payWrap) payWrap.classList.toggle('d-none', state !== 'ChoThanhToan' || !!d.daNhanTien);
+            if (payNote) {
+                payNote.textContent = d.lyDoLoi || '';
+                payNote.classList.toggle('d-none', !d.lyDoLoi);
+            }
+            if (paidWrap) paidWrap.classList.toggle('d-none', !d.coTheBatMay);
 
-            if (state === 'ChoThanhToan') {
+            if (d.coTheBatMay) {
+                iconEl.innerHTML = '<span class="cw-status-icon"><i class="bi bi-check-circle-fill text-success"></i></span>';
+                titleEl.textContent = 'Đã nhận tiền';
+                if (paidReason && d.lyDoLoi) paidReason.textContent = d.lyDoLoi;
+                countdownWrap.classList.add('d-none');
+                waitNote.classList.add('d-none');
+                failNote.classList.add('d-none');
+            } else if (state === 'ChoThanhToan') {
                 iconEl.innerHTML = '<span class="cw-status-icon"><i class="bi bi-qr-code-scan text-ev"></i></span>';
                 titleEl.textContent = 'Thanh toán để bật máy';
                 countdownWrap.classList.add('d-none');
@@ -318,7 +435,7 @@
                 failNote.classList.add('d-none');
             } else if (state === 'DangRua') {
                 iconEl.innerHTML = '<span class="cw-status-icon"><i class="bi bi-droplet-fill text-ev"></i></span>';
-                titleEl.textContent = 'Máy đang chạy';
+                titleEl.textContent = 'Đang trong lượt rửa';
                 countdownWrap.classList.remove('d-none');
                 waitNote.classList.add('d-none');
                 failNote.classList.add('d-none');
@@ -350,6 +467,7 @@
             const tick = setInterval(async () => {
                 if (state === 'DangRua' && remainSec > 0) {
                     remainSec -= 1;
+                    tickMachineTimes();
                     renderCountdown();
                 }
                 try {

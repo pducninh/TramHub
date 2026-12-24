@@ -101,6 +101,11 @@ public static partial class ExcelSessionParser
     {
         var lastRow = ws.LastRowUsed()?.RowNumber() ?? headerRow;
         var seen = new HashSet<string>();
+        var hasMoneyColumn = map.ContainsKey(Col.TongTien);
+
+        if (!hasMoneyColumn)
+            result.Warnings.Add(new RowIssue(headerRow,
+                "Không tìm thấy cột Tổng tiền/Thành tiền; báo cáo sẽ ước tính tiền theo kWh × đơn giá."));
 
         for (var r = headerRow + 1; r <= lastRow; r++)
         {
@@ -109,6 +114,34 @@ public static partial class ExcelSessionParser
 
             var rawId = Text(Col.MaPhien);
             if (rawId.Length == 0 && Text(Col.MaTram).Length == 0) continue; // dòng trống
+
+            var loai = Text(Col.Loai);
+            if (TextNormalizer.Key(loai).StartsWith("phisudungdichvutramsacbosung", StringComparison.Ordinal))
+            {
+                var feeErrors = new List<string>();
+                var feeId = SessionIdDecoder.Normalize(rawId);
+                var feeStation = Text(Col.MaTram);
+                var feeAmount = ReadMoney(Cell(Col.TongTien));
+
+                if (feeId == null) feeErrors.Add($"mã phiên \"{rawId}\" không đúng định dạng 24 ký tự");
+                if (feeStation.Length == 0) feeErrors.Add("thiếu mã trạm");
+                if (feeAmount is not >= 0) feeErrors.Add("không có tổng tiền hợp lệ cho phí quá giờ");
+
+                if (feeErrors.Count > 0)
+                {
+                    result.Errors.Add(new RowIssue(r, "Dòng " + r + ": " + string.Join("; ", feeErrors) + "."));
+                    continue;
+                }
+
+                result.PhatQuaGioRows.Add(new SessionPenaltyRow
+                {
+                    RowNumber = r,
+                    MaPhien = feeId!,
+                    MaTram = feeStation,
+                    TienPhatQuaGio = feeAmount!.Value,
+                });
+                continue;
+            }
 
             var errors = new List<string>();
             var id = SessionIdDecoder.Normalize(rawId);
@@ -120,8 +153,14 @@ public static partial class ExcelSessionParser
             var batDau = ReadDate(Cell(Col.BatDau));
             if (batDau == null) errors.Add("thời gian bắt đầu sạc không hợp lệ");
 
-            var kwh = ReadNumber(Cell(Col.Kwh));
-            if (kwh == null || kwh < 0) errors.Add("số kWh không hợp lệ");
+            var kwhCell = Cell(Col.Kwh);
+            var kwh = ReadNumber(kwhCell);
+            var thieuKwh = kwhCell == null || kwhCell.IsEmpty() || string.IsNullOrWhiteSpace(kwhCell.GetString());
+            if (!thieuKwh && (kwh == null || kwh < 0)) errors.Add("số kWh không hợp lệ");
+
+            var tongTien = ReadMoney(Cell(Col.TongTien));
+            if (thieuKwh && tongTien is not >= 0)
+                errors.Add("thiếu số kWh và không có tổng tiền hợp lệ để ghi nhận phiên");
 
             if (errors.Count > 0)
             {
@@ -135,19 +174,28 @@ public static partial class ExcelSessionParser
                 continue;
             }
 
+            if (hasMoneyColumn && (tongTien is null or < 0))
+                result.Warnings.Add(new RowIssue(r,
+                    $"Dòng {r}: ô Tổng tiền trống hoặc không đọc được; báo cáo sẽ ước tính tiền theo kWh × đơn giá."));
+
+            if (thieuKwh)
+                result.Warnings.Add(new RowIssue(r,
+                    $"Dòng {r}: thiếu kWh; đã giữ số tiền theo Excel nhưng không tính sản lượng điện hoặc điểm tích lũy."));
+
             var row = new SessionRow
             {
                 RowNumber = r,
                 MaPhien = id!,
-                Loai = NullIfEmpty(Text(Col.Loai)),
+                Loai = NullIfEmpty(loai),
                 MaTram = maTram,
                 TenTram = NullIfEmpty(Text(Col.TenTram)),
                 Model = NullIfEmpty(Text(Col.Model)),
                 BatDau = batDau!.Value,
                 Dung = ReadDate(Cell(Col.Dung)),
                 KetThuc = ReadDate(Cell(Col.KetThuc)),
-                Kwh = Math.Round(kwh!.Value, 3),
-                TongTien = ReadMoney(Cell(Col.TongTien)),
+                Kwh = thieuKwh ? 0m : Math.Round(kwh!.Value, 3),
+                ThieuKwh = thieuKwh,
+                TongTien = tongTien,
             };
 
             if (SessionIdDecoder.StartTimeMatches(row.MaPhien, row.BatDau) == false)

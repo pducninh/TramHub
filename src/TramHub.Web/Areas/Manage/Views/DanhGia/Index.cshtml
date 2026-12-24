@@ -1,0 +1,67 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model DanhGiaViewModel
+@{
+    ViewData["Title"] = "Đánh giá của khách";
+    var isOwner = User.IsInRole(TramHub.Core.Shared.Roles.ChuDauTu);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-star"></i> Đánh giá của khách</h1>
+    <div class="btn-group" role="group" aria-label="Lọc theo sao">
+        <a class="btn btn-outline-secondary @(Model.SoSao == null ? "active" : "")" asp-route-soSao="">Tất cả</a>
+        @for (var i = 5; i >= 1; i--)
+        {
+            <a class="btn btn-outline-secondary @(Model.SoSao == i ? "active" : "")" asp-route-soSao="@i">@i★</a>
+        }
+    </div>
+</div>
+
+@if (Model.TheoTram.Count > 0)
+{
+    <div class="row g-2 mb-3">
+        @foreach (var t in Model.TheoTram)
+        {
+            <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2">
+                <div class="small text-secondary text-truncate">@t.Tram.TenTram</div>
+                <div class="fw-bold"><span class="text-warning">★</span> @t.TrungBinh.ToString("0.0") <span class="small text-secondary fw-normal">(@t.SoLuong)</span></div>
+            </div></div></div>
+        }
+    </div>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <div class="alert alert-info">Chưa có đánh giá. Khách đã sạc hoặc mua hàng có thể đánh giá ở trang trạm công khai.</div>
+}
+
+@foreach (var row in Model.Items)
+{
+    var r = row.Review;
+    <div class="card shadow-sm mb-2 @(r.An ? "opacity-50" : "")">
+        <div class="card-body">
+            <div class="d-flex justify-content-between gap-2">
+                <div>
+                    <span class="fw-semibold">@row.TenKhach</span>
+                    <span class="small text-secondary">· @r.Station?.TenTram · @((r.SuaLuc ?? r.TaoLuc).ToString("dd/MM/yyyy"))</span>
+                    @if (r.An) { <span class="badge text-bg-secondary">Đã ẩn</span> }
+                </div>
+                <span class="text-warning text-nowrap">@(new string('★', r.SoSao))<span class="opacity-25">@(new string('★', 5 - r.SoSao))</span></span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(r.NhanXet)) { <div class="mt-1">@r.NhanXet</div> }
+            @if (!string.IsNullOrWhiteSpace(r.PhanHoi)) { <div class="small border-start border-3 ps-2 mt-2"><strong>Phản hồi:</strong> @r.PhanHoi</div> }
+            @if (isOwner)
+            {
+                <details class="mt-2">
+                    <summary class="small text-primary">@(r.PhanHoi == null ? "Trả lời" : "Sửa phản hồi") / ẩn</summary>
+                    <form asp-action="PhanHoi" asp-route-id="@r.Id" method="post" class="mt-2" data-loading>
+                        <textarea class="form-control mb-2" name="noiDung" rows="2" maxlength="500" placeholder="Cảm ơn bạn đã ghé trạm…">@r.PhanHoi</textarea>
+                        <button class="btn btn-sm btn-primary" type="submit">Lưu phản hồi</button>
+                    </form>
+                    <form asp-action="AnHien" asp-route-id="@r.Id" method="post" class="mt-2" data-loading>
+                        <button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="@(r.An ? "Hiện lại đánh giá này?" : "Ẩn đánh giá này khỏi trang công khai?")">@(r.An ? "Hiện lại" : "Ẩn khỏi trang công khai")</button>
+                    </form>
+                </details>
+            }
+        </div>
+    </div>
+}

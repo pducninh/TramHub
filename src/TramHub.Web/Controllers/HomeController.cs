@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Discovery;
 using TramHub.Infrastructure.Shared;
 using TramHub.Infrastructure.Shared.Discovery;
 using TramHub.Web.Infrastructure;
@@ -33,6 +34,7 @@ public class HomeController : Controller
             TongQuan = StationDirectory.Summarize(all),
             TheoTinh = ProvinceStats.Of(all),
             Tram = all.Take(30).ToList(),
+            SoTramTichDiem = all.Count(s => s.DichVu.Contains(StationService.TichDiem)),
         });
     }
 
@@ -41,7 +43,11 @@ public class HomeController : Controller
     public IActionResult QuanLy()
     {
         if (User.IsInRole(Roles.SuperAdmin))
-            return RedirectToAction("Index", "ChuDauTu", new { area = "Platform" });
+            return RedirectToAction("Index", "TongQuan", new { area = "Platform" });
+        // Nhân viên quán: chủ quán (quản lý quán) vào Trang quán; nhân viên thường vào thẳng màn hình bán hàng
+        // (Trang quán tự chuyển về bán hàng nếu người này không quản lý quán nào).
+        if (User.IsInRole(Roles.NhanVienQuan) && !User.IsInRole(Roles.NhanVien) && !User.IsInRole(Roles.ChuDauTu))
+            return RedirectToAction("Index", "QuanCuaToi", new { area = "Manage" });
         if (User.IsInRole(Roles.ChuDauTu) || User.IsInRole(Roles.NhanVien))
             return RedirectToAction("Index", "Home", new { area = "Manage" });
         return Redirect("~/");

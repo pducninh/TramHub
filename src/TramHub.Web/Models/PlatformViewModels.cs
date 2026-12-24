@@ -17,6 +17,9 @@ public class TenantListItem
     public bool EnableLoyalty { get; set; }
     public bool EnablePos { get; set; }
     public bool EnableCarWashIoT { get; set; }
+    public DateTime? HetHan { get; set; }
+    public bool LaDungThu { get; set; }
+    public string? TenGoi { get; set; }
     public List<string> TinhThanh { get; set; } = new();
 }
 

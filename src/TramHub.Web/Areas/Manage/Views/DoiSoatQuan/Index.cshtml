@@ -1,0 +1,110 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model DoiSoatQuanViewModel
+@{
+    ViewData["Title"] = "Đối soát quán";
+    // Tổng: tháng đã chốt lấy số đã chốt, chưa chốt lấy số tạm tính.
+    var tong = Model.Rows.Sum(r => r.DaChot?.SoTien ?? r.Kq.ChuTramTraQuan);
+    var thangStr = Model.Thang.ToString("yyyy-MM");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1 class="h4 mb-0"><i class="bi bi-arrow-left-right"></i> Đối soát điểm với quán</h1>
+    <form method="get" class="m-0">
+        <input class="form-control form-control-lg" type="month" name="thang" value="@thangStr" max="@DateTime.Today.ToString("yyyy-MM")" onchange="this.form.submit()" aria-label="Tháng" />
+    </form>
+</div>
+<p class="small text-secondary">
+    Tháng @Model.Thang.ToString("MM/yyyy") · chỉ quán của chủ khác · hóa đơn đã thu.
+    Khách trả bằng điểm hoặc nhận quà đổi điểm ở quán → <b>chủ trạm trả quán</b>. Quán cộng điểm cho khách → <b>quán trả chủ trạm</b> điểm × @PosRules.Money(Model.GiaTriMotDiemVnd).
+</p>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="alert alert-info">Chưa có quán của chủ khác. Quán của chính chủ trạm không cần đối soát.</div>
+    return;
+}
+
+@if (Model.LaChuTram && Model.Rows.Count > 1 && tong != 0)
+{
+    <div class="alert @(tong > 0 ? "alert-warning" : "alert-success")">
+        Tổng tháng: @(tong > 0 ? "chủ trạm cần trả các quán" : "các quán cần trả chủ trạm") <b>@PosRules.Money(Math.Abs(tong))</b>.
+    </div>
+}
+@if (Model.LaChuTram && !Model.ChotDuoc)
+{
+    <div class="small text-secondary mb-2"><i class="bi bi-info-circle"></i> Tháng chưa kết thúc — số liệu tạm tính, chốt thanh toán được từ ngày 1 tháng sau.</div>
+}
+
+<div class="row g-3">
+    @foreach (var row in Model.Rows)
+    {
+        var s = row.Shop;
+        var k = row.Kq;
+        var c = row.DaChot;
+        var soTien = c?.SoTien ?? k.ChuTramTraQuan;
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100 @(c != null ? "border-success" : "")">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="fw-semibold"><i class="bi @PosShopRules.KindIcon(s.Loai)"></i> @s.Ten</div>
+                        @if (c != null) { <span class="badge text-bg-success"><i class="bi bi-check2"></i> Đã thanh toán</span> }
+                        else if (Model.ChotDuoc && soTien != 0) { <span class="badge text-bg-warning">Chưa thanh toán</span> }
+                    </div>
+                    <div class="small text-secondary mb-2">@s.Station?.TenTram@(s.ChuQuan != null ? " · " + s.ChuQuan : "")@(s.SoDienThoai != null ? " · " + s.SoDienThoai : "")</div>
+                    <ul class="list-group list-group-flush small mb-2">
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Hóa đơn đã thu</span><span>@(c?.SoDon ?? k.SoDon) · @PosRules.Money(c?.DoanhThu ?? k.DoanhThu)</span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Khách trả bằng điểm</span><span>@((c?.DiemTru ?? k.DiemTru).ToString("N0")) điểm = <b>@PosRules.Money(c?.TienTruBangDiem ?? k.TienTruBangDiem)</b></span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Quà đổi điểm nhận tại quán</span><span>@(c?.SoQua ?? k.SoQua) lượt = <b>@PosRules.Money(c?.TienQua ?? k.TienQua)</b></span></li>
+                        <li class="list-group-item px-0 d-flex justify-content-between"><span>Quán cộng điểm cho khách</span><span>@((c?.DiemCong ?? k.DiemCong).ToString("N0")) điểm = <b>− @PosRules.Money(c?.TienDiemCong ?? k.TienDiemCong)</b></span></li>
+                    </ul>
+                    @if (soTien == 0)
+                    {
+                        <div class="text-secondary small">Không có khoản cần thanh toán.</div>
+                    }
+                    else
+                    {
+                        <div class="p-2 rounded @(soTien > 0 ? "bg-warning-subtle" : "bg-success-subtle")">
+                            @(soTien > 0 ? "Chủ trạm trả quán" : "Quán trả chủ trạm"):
+                            <span class="fw-bold fs-5">@PosRules.Money(Math.Abs(soTien))</span>
+                        </div>
+                    }
+
+                    @if (c != null)
+                    {
+                        <div class="small text-secondary mt-2">
+                            Chốt @c.ChotLuc.ToString("dd/MM/yyyy HH:mm") bởi @c.NguoiChot@(c.GhiChu != null ? " · " + c.GhiChu : "")
+                            @if (c.SoTien != k.ChuTramTraQuan)
+                            {
+                                <div class="text-danger"><i class="bi bi-exclamation-triangle"></i> Số liệu hiện tại khác lúc chốt (@PosRules.Money(k.ChuTramTraQuan)) — kiểm tra lại, cần thì hủy chốt rồi chốt lại.</div>
+                            }
+                        </div>
+                        @if (Model.LaChuTram)
+                        {
+                            <form asp-action="HuyChot" method="post" class="mt-2" data-loading="Đang hủy...">
+                                <input type="hidden" name="id" value="@c.Id" />
+                                <button class="btn btn-sm btn-outline-secondary" data-confirm="Hủy chốt tháng @Model.Thang.ToString("MM/yyyy") với @s.Ten? Khoản tự ghi trong sổ thu chi cũng bị xóa.">Hủy chốt</button>
+                            </form>
+                        }
+                    }
+                    else if (Model.LaChuTram && Model.ChotDuoc)
+                    {
+                        <form asp-action="Chot" method="post" class="mt-3" data-loading="Đang chốt...">
+                            <input type="hidden" name="shopId" value="@s.Id" />
+                            <input type="hidden" name="thang" value="@thangStr" />
+                            <input class="form-control form-control-lg mb-2" name="ghiChu" maxlength="300" placeholder="Ghi chú (VD chuyển khoản ngày 03/01)" />
+                            <button class="btn btn-success btn-lg w-100"
+                                    data-confirm="Chốt tháng @Model.Thang.ToString("MM/yyyy") với @s.Ten@(soTien != 0 ? " và ghi " + (soTien > 0 ? "khoản chi " : "khoản thu ") + PosRules.Money(Math.Abs(soTien)) + " vào sổ thu chi" : "")?">
+                                <i class="bi bi-check2-circle"></i> @(soTien == 0 ? "Chốt tháng" : "Đã thanh toán – chốt tháng")
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+@if (Model.LaChuTram)
+{
+    <p class="small text-secondary mt-3">Chốt tháng: số liệu được lưu lại và tự ghi vào <a asp-controller="SoThuChi" asp-action="Index">sổ thu chi</a> của trạm (chi "Quà tặng, khuyến mãi" hoặc "Thu khác").</p>
+}

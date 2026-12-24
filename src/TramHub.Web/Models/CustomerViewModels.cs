@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Loyalty;
 
@@ -10,6 +11,7 @@ public class GuiPhieuViewModel
     public string? TenTram { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Loi { get; set; }
+    public List<PointRateRule> KhungGioUuDai { get; set; } = new();
 }
 
 /// <summary>Trang xác nhận sau khi AI đọc ảnh.</summary>
@@ -20,6 +22,8 @@ public class XacNhanPhieuViewModel
     public string SoDienThoai { get; set; } = string.Empty;
     public bool KhachMoi { get; set; }
     public string? TenKhachChe { get; set; }
+    /// <summary>Ví đã đặt mật khẩu — chưa thì trang nhắc khách kích hoạt.</summary>
+    public bool DaKichHoat { get; set; }
     public string? TenTram { get; set; }
     public bool AiDocDuoc { get; set; }
     public bool KhongCoKhoaAi { get; set; }
@@ -27,6 +31,7 @@ public class XacNhanPhieuViewModel
 
     // Thông tin trên ảnh — khách sửa được nếu AI đọc sai
     public string? MaPhien { get; set; }
+    public bool AiDocDuocMaPhien => AiDocDuoc && SessionIdDecoder.Normalize(MaPhien) != null;
     public DateTime? Ngay { get; set; }
     public string? GioCam { get; set; }
     public string? GioRut { get; set; }
@@ -37,7 +42,12 @@ public class XacNhanPhieuViewModel
     [StringLength(150)] public string? HoTen { get; set; }
     [StringLength(20)] public string? BienSo { get; set; }
 
+    public bool CoTheUocTinhDiem { get; set; }
     public int DiemUocTinh { get; set; }
+    /// <summary>Hệ số điểm doanh nghiệp (lớn hơn 1 khi SĐT là tài xế doanh nghiệp đăng ký với chủ trạm).</summary>
+    public decimal HeSoDiem { get; set; } = 1m;
+    /// <summary>Biển số các xe khách từng dùng (dạng hiển thị) — hiện thành nút chọn nhanh.</summary>
+    public List<string> XeDaDung { get; set; } = new();
 
     public static XacNhanPhieuViewModel From(ReceiptData r) => new()
     {
@@ -61,6 +71,7 @@ public class KetQuaPhieuViewModel
     public string? MaPhien { get; set; }
     public int DiemDuKien { get; set; }
     public int? DiemCong { get; set; }
+    public bool PhienSacHomNay { get; set; }
     public int SoDuVi { get; set; }
     public string? TenTram { get; set; }
     public string? TenChuDauTu { get; set; }
@@ -89,7 +100,7 @@ public class KichHoatViewModel
     public string? SoDienThoaiChe { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
-    [DataType(DataType.Password), Display(Name = "Mật khẩu mới (ít nhất 6 ký tự, có chữ số)")]
+    [DataType(DataType.Password), Display(Name = "Mật khẩu mới (ít nhất 8 ký tự, có chữ số)")]
     public string MatKhau { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu.")]
@@ -100,6 +111,9 @@ public class KichHoatViewModel
 
 public class ViKhachViewModel
 {
+    public string? MaGioiThieu { get; set; }
+    public string? LinkGioiThieu { get; set; }
+    public int SoBanDaGioiThieu { get; set; }
     public string SoDienThoai { get; set; } = string.Empty;
     public string? HoTen { get; set; }
     public List<WalletInfo> Vi { get; set; } = new();
@@ -107,6 +121,8 @@ public class ViKhachViewModel
     public Dictionary<int, string> TenChuDauTu { get; set; } = new();
     public int SoMaChuaDung { get; set; }
     public List<string> ZaloDaLienKet { get; set; } = new();
+    /// <summary>"Xe của tôi" — phần tử đầu là xe đang dùng.</summary>
+    public List<CustomerVehicle> Xe { get; set; } = new();
     public string? MaLienKetZalo { get; set; }
 }
 
@@ -123,4 +139,15 @@ public class MaKhachItem
     public Redemption Ma { get; set; } = null!;
     public string TenChuDauTu { get; set; } = string.Empty;
     public string? QrDataUri { get; set; }
+    /// <summary>Quà nhận tại quán: "Tên quán · Tên trạm".</summary>
+    public string? NoiNhan { get; set; }
+}
+
+/// <summary>Trang khách tự xóa tài khoản.</summary>
+public class XoaTaiKhoanViewModel
+{
+    public string SoDienThoaiChe { get; set; } = string.Empty;
+    public int TongDiem { get; set; }
+    public int SoMaChuaDung { get; set; }
+    public string? Loi { get; set; }
 }

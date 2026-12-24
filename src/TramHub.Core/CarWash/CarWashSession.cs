@@ -41,7 +41,7 @@ public enum CarWashPaymentMethod
 }
 
 /// <summary>Lượt kích hoạt rửa xe tự động (gắn 1-1 với lệnh IoT, điểm tạm giữ và/hoặc số tiền thu).</summary>
-public class CarWashSession : ITenantOwned
+public class CarWashSession : ITenantOwned, ICarWashMachineTimes
 {
     public long Id { get; set; }
     public int TenantId { get; set; }
@@ -79,6 +79,31 @@ public class CarWashSession : ITenantOwned
 
     public int ThoiLuongGiay { get; set; }
 
+    /// <summary>Các máy được phép chạy, chụp lại lúc tạo lượt (đổi gói / khoang sau đó không ảnh hưởng).</summary>
+    public CarWashMachines ThietBi { get; set; } = CarWashMachines.MayRua;
+
+    /// <summary>Thời gian riêng từng máy, chụp từ gói lúc tạo lượt (xem <see cref="CarWashTimeRules"/>).</summary>
+    public bool TheoTungMay { get; set; }
+    public int? GiayXitNuoc { get; set; }
+    public int? GiayBotTuyet { get; set; }
+    public int? GiayHutBui { get; set; }
+
+    /// <summary>Số giây từng máy đã thật sự chạy, ESP32 (≥ 1.4.0) báo khi hỏi lệnh — để điện thoại hiện phút còn lại.</summary>
+    public int DaDungXitNuoc { get; set; }
+    public int DaDungBotTuyet { get; set; }
+    public int DaDungHutBui { get; set; }
+
+    /// <summary>Máy khách chọn gần nhất trên điện thoại (None = tạm dừng). Nút tại khoang không đi qua đây.</summary>
+    public CarWashMachines MayYeuCau { get; set; }
+
+    /// <summary>Số thứ tự lần chọn trên điện thoại (0 = chưa chọn) để ESP32 không làm lại lệnh đã nhận.</summary>
+    public int LenhChonMay { get; set; }
+
+    public DateTime? ChonMayLuc { get; set; }
+
+    /// <summary>Máy ESP32 báo đang chạy thật (gồm cả khi khách bấm nút tại khoang).</summary>
+    public CarWashMachines MayDangChay { get; set; }
+
     /// <summary>Mã bản ghi tạm giữ điểm trong ví (null nếu không dùng điểm).</summary>
     public long? PointHoldId { get; set; }
 
@@ -110,6 +135,9 @@ public class CarWashSession : ITenantOwned
     public string? NguoiXacNhanThanhToan { get; set; }
 
     public DateTime? XacNhanThanhToanLuc { get; set; }
+
+    /// <summary>Lúc tiền chuyển khoản tự khớp qua SePay (null = chưa có, hoặc nhân viên xác nhận tay).</summary>
+    public DateTime? NhanTienLuc { get; set; }
 
     /// <summary>Thông tin khuyến mãi đã áp dụng cho lượt rửa (nếu có).</summary>
     public int? PromotionId { get; set; }

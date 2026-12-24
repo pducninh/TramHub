@@ -1,0 +1,31 @@
+@inject ModuleAccess Modules
+@{
+    // Chỉ cho tài khoản chủ đầu tư / nhân viên; ẩn trên chính trang Gói dịch vụ.
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+    var isStaff = User.IsInRole(Roles.NhanVien);
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    if (!(isOwner || isStaff) || ctrl == "GoiDichVu") { return; }
+    var a = await Modules.AccessAsync();
+    if (!a.CanNhac) { return; }
+    var css = a.TrangThai switch
+    {
+        TenantLifecycle.ChiXem or TenantLifecycle.TamNgung => "alert-danger",
+        TenantLifecycle.AnHan => "alert-warning",
+        _ => "alert-info",
+    };
+}
+<div class="alert @css d-flex flex-column flex-sm-row align-items-sm-center gap-2 py-2" role="status">
+    <div class="flex-grow-1 small">
+        <i class="bi bi-calendar2-x"></i> @SubscriptionRules.Describe(a)
+    </div>
+    @if (isOwner)
+    {
+        <a class="btn btn-sm @(a.ChoGhi ? "btn-primary" : "btn-danger") text-nowrap" asp-area="Manage" asp-controller="GoiDichVu" asp-action="Index">
+            <i class="bi bi-credit-card"></i> @(a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói" : "Gia hạn ngay")
+        </a>
+    }
+    else
+    {
+        <span class="small text-secondary">Vui lòng báo chủ đầu tư gia hạn.</span>
+    }
+</div>

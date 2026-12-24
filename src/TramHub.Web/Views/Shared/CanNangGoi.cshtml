@@ -1,0 +1,25 @@
+@{
+    ViewData["Title"] = "Cần nâng gói";
+    var isOwner = User.IsInRole(Roles.ChuDauTu);
+}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm text-center">
+            <div class="card-body py-5 px-4">
+                <div class="display-6 text-warning mb-3"><i class="bi bi-stars"></i></div>
+                <h1 class="h5">"@ViewData["TinhNang"]" có ở gói cao hơn</h1>
+                <p class="text-secondary mb-4">Gói hiện tại của đơn vị chưa có tính năng này. Nâng gói để dùng ngay — số ngày còn lại của gói cũ được quy đổi, không mất tiền.</p>
+                @if (isOwner)
+                {
+                    <a asp-area="Manage" asp-controller="GoiDichVu" asp-action="Index" class="btn btn-warning btn-lg w-100 mb-2"><i class="bi bi-arrow-up-circle"></i> Xem các gói</a>
+                }
+                else
+                {
+                    <p class="small text-secondary">Vui lòng báo chủ đầu tư nâng gói dịch vụ.</p>
+                }
+                <a asp-area="Manage" asp-controller="Home" asp-action="Index" class="btn btn-link">Về trang tổng quan</a>
+            </div>
+        </div>
+    </div>
+</div>

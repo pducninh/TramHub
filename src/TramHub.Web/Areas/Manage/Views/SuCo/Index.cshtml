@@ -1,0 +1,129 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model SuCoListViewModel
+@{
+    ViewData["Title"] = "Sự cố & bảo trì";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-wrench-adjustable"></i> Sự cố &amp; bảo trì</h1>
+    <div class="btn-group">
+        <a class="btn btn-sm @(Model.Loc == "xong" ? "btn-outline-secondary" : "btn-secondary")" asp-route-loc="mo">Đang mở (@Model.SoMo)</a>
+        <a class="btn btn-sm @(Model.Loc == "xong" ? "btn-secondary" : "btn-outline-secondary")" asp-route-loc="xong">Đã xong</a>
+    </div>
+</div>
+@if (Model.GioKhacPhucTB is double tb)
+{
+    <p class="small text-secondary">Thời gian khắc phục trung bình 90 ngày qua: <strong>@tb giờ</strong></p>
+}
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5 order-lg-2">
+        <form asp-action="Bao" method="post" class="card shadow-sm" data-loading="Đang gửi...">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-megaphone"></i> Báo sự cố / lên lịch bảo trì</div>
+            <div class="card-body">
+                <div class="btn-group w-100 mb-2" role="group">
+                    <input type="radio" class="btn-check" name="Form.Loai" id="l1" value="@IncidentKind.SuCo" checked />
+                    <label class="btn btn-outline-danger" for="l1">Sự cố</label>
+                    <input type="radio" class="btn-check" name="Form.Loai" id="l2" value="@IncidentKind.BaoTriDinhKy" />
+                    <label class="btn btn-outline-primary" for="l2">Bảo trì định kỳ</label>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="tr">Trạm</label>
+                    <select class="form-select form-select-lg" id="tr" name="Form.StationId" required>
+                        @if (Model.Trams.Count != 1) { <option value="">— Chọn trạm —</option> }
+                        @foreach (var s in Model.Trams) { <option value="@s.Id">@s.TenTram</option> }
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="td">Việc gì?</label>
+                    <input class="form-control form-control-lg" id="td" name="Form.TieuDe" maxlength="200" required placeholder="VD: Trụ báo lỗi E05, không nhận sạc" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="tru">Trụ / cổng</label>
+                    <input class="form-control form-control-lg" id="tru" name="Form.Tru" maxlength="100" placeholder="VD: Trụ 2 – cổng CCS" />
+                </div>
+                <div class="mb-2" id="mucDo">
+                    <label class="form-label" for="md">Mức độ</label>
+                    <select class="form-select form-select-lg" id="md" name="Form.MucDo">
+                        <option value="@IncidentSeverity.Thap">@Incidents.Label(IncidentSeverity.Thap)</option>
+                        <option value="@IncidentSeverity.TrungBinh" selected>@Incidents.Label(IncidentSeverity.TrungBinh)</option>
+                        <option value="@IncidentSeverity.Cao">@Incidents.Label(IncidentSeverity.Cao) (nhắn Zalo chủ trạm)</option>
+                    </select>
+                </div>
+                <div class="mb-2 d-none" id="hen">
+                    <label class="form-label" for="hn">Ngày hẹn làm</label>
+                    <input class="form-control form-control-lg" id="hn" type="date" name="Form.HenNgay" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mt">Mô tả thêm</label>
+                    <textarea class="form-control" id="mt" name="Form.MoTa" rows="2" maxlength="1000"></textarea>
+                </div>
+                <button class="btn btn-danger btn-lg w-100" id="btnBao"><i class="bi bi-send"></i> Gửi</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-12 col-lg-7 order-lg-1">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="alert alert-success"><i class="bi bi-check-circle"></i> @(Model.Loc == "xong" ? "Chưa có phiếu nào đã xong." : "Không có sự cố nào đang mở.")</div>
+        }
+        <div class="list-group">
+            @foreach (var i in Model.Items)
+            {
+                <div class="list-group-item py-3">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div class="fw-semibold">
+                            @if (i.Loai == IncidentKind.BaoTriDinhKy) { <i class="bi bi-calendar-check text-primary"></i> } else { <i class="bi bi-exclamation-triangle text-danger"></i> }
+                            @i.TieuDe
+                        </div>
+                        <span class="badge @Incidents.Badge(i.TrangThai) align-self-start">@Incidents.Label(i.TrangThai)</span>
+                    </div>
+                    <div class="small text-secondary">
+                        @i.Station?.TenTram@(i.Tru != null ? " · " + i.Tru : "")
+                        @if (i.Loai == IncidentKind.SuCo) { <span class="badge @Incidents.Badge(i.MucDo)">@Incidents.Label(i.MucDo)</span> }
+                        · @(i.HenNgay is DateTime h ? "hẹn " + h.ToString("dd/MM") : "báo " + i.BaoLuc.ToString("dd/MM HH:mm")) bởi @i.NguoiBao
+                    </div>
+                    @if (!string.IsNullOrEmpty(i.MoTa)) { <div class="small mt-1">@i.MoTa</div> }
+                    @if (i.TrangThai == IncidentStatus.DaXong)
+                    {
+                        <div class="small mt-1 text-success">✔ @i.XongLuc?.ToString("dd/MM HH:mm") · @i.NguoiXuLy@(i.KetQua != null ? ": " + i.KetQua : "")@(i.ChiPhi > 0 ? $" · chi {i.ChiPhi:N0} đ" : "")</div>
+                    }
+                    else
+                    {
+                        <details class="mt-2">
+                            <summary class="small text-primary">Cập nhật</summary>
+                            <form asp-action="CapNhat" asp-route-id="@i.Id" method="post" class="mt-2" data-loading>
+                                <input class="form-control mb-2" name="ketQua" maxlength="1000" placeholder="Đã làm gì / kết quả" value="@i.KetQua" />
+                                <input class="form-control mb-2" name="chiPhi" inputmode="numeric" placeholder="Chi phí sửa (đ) — tự ghi vào sổ chi" />
+                                <div class="d-flex gap-2">
+                                    @if (i.TrangThai == IncidentStatus.Moi)
+                                    {
+                                        <button class="btn btn-outline-warning flex-fill" name="trangThai" value="@IncidentStatus.DangXuLy">Đang xử lý</button>
+                                    }
+                                    <button class="btn btn-success flex-fill" name="trangThai" value="@IncidentStatus.DaXong">Đã xong</button>
+                                </div>
+                            </form>
+                        </details>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var hen = document.getElementById('hen'), md = document.getElementById('mucDo'), btn = document.getElementById('btnBao');
+            document.querySelectorAll('input[name="Form.Loai"]').forEach(function (r) {
+                r.addEventListener('change', function () {
+                    var baoTri = document.getElementById('l2').checked;
+                    hen.classList.toggle('d-none', !baoTri);
+                    md.classList.toggle('d-none', baoTri);
+                    btn.className = 'btn btn-lg w-100 ' + (baoTri ? 'btn-primary' : 'btn-danger');
+                });
+            });
+        })();
+    </script>
+}

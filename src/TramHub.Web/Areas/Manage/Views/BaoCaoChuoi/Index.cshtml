@@ -1,0 +1,189 @@
+@using Microsoft.AspNetCore.Html
+@using TramHub.Core.Shared
+@using TramHub.Web.Areas.Manage.Controllers
+@model BaoCaoChuoiViewModel
+@{
+    ViewData["Title"] = "Báo cáo hợp nhất";
+    var r = Model.Report;
+    var t = r.Tong;
+    var canChuY = r.Rows.Where(x => x.CanhBao.Count > 0).ToList();
+}
+@functions {
+    static string Tien(decimal v) => v.ToString("N0") + " đ";
+    static IHtmlContent Delta(decimal? p)
+    {
+        if (p == null) return new HtmlString("<span class=\"text-secondary small\">—</span>");
+        var cls = p > 0 ? "text-success" : p < 0 ? "text-danger" : "text-secondary";
+        var icon = p > 0 ? "bi-arrow-up-short" : p < 0 ? "bi-arrow-down-short" : "bi-dash";
+        return new HtmlString($"<span class=\"small {cls} text-nowrap\"><i class=\"bi {icon}\"></i>{Math.Abs(p.Value):0.#}%</span>");
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0"><i class="bi bi-diagram-3"></i> Báo cáo hợp nhất</h1>
+    <a class="btn btn-outline-success" asp-action="Excel" asp-route-thang="@Model.Thang.ToString("yyyy-MM")" asp-route-soThang="@Model.SoThang"><i class="bi bi-file-earmark-excel"></i> Tải Excel</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+        <label class="form-label small mb-1" for="thang">Đến tháng</label>
+        <input class="form-control form-control-lg" type="month" id="thang" name="thang" value="@Model.Thang.ToString("yyyy-MM")" max="@DateTime.Today.ToString("yyyy-MM")" onchange="this.form.submit()" />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label small mb-1" for="soThang">Độ dài kỳ</label>
+        <select class="form-select form-select-lg" id="soThang" name="soThang" onchange="this.form.submit()">
+            @foreach (var n in ChainReport.KyThang)
+            {
+                <option value="@n" selected="@(n == Model.SoThang)">@(n == 12 ? "12 tháng" : n + " tháng")</option>
+            }
+        </select>
+    </div>
+</form>
+<p class="small text-secondary">Kỳ @ChainReport.Ky(r.Tu, r.Den) · so với @ChainReport.Ky(r.TuKyTruoc, r.Tu) · @r.Rows.Count trạm · ngày của phiên sạc = ngày kết thúc.</p>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body p-3">
+        <div class="small text-secondary">Tổng doanh thu</div>
+        <div class="fs-5 fw-semibold">@Tien(t.DoanhThuSac + t.DoanhThuDichVu)</div>
+        @Delta(r.TangDoanhThu)
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body p-3">
+        <div class="small text-secondary">Lãi / lỗ</div>
+        <div class="fs-5 fw-semibold @(t.LaiLo < 0 ? "text-danger" : "")">@Tien(t.LaiLo)</div>
+        @if (t.Chi == 0) { <span class="small text-secondary">chưa ghi chi phí</span> } else { @Delta(r.TangLaiLo) }
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body p-3">
+        <div class="small text-secondary">Điện đã sạc</div>
+        <div class="fs-5 fw-semibold">@t.Kwh.ToString("N0") kWh</div>
+        <span class="small text-secondary">@t.SoPhien.ToString("N0") phiên</span> @Delta(r.TangKwh)
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body p-3">
+        <div class="small text-secondary">Khách tích điểm</div>
+        <div class="fs-5 fw-semibold">@(t.TyLeTichDiem?.ToString("0.#") ?? "0")%</div>
+        <span class="small text-secondary">@t.PhienTichDiem.ToString("N0") phiên · @t.DiemCong.ToString("N0") điểm</span>
+    </div></div></div>
+</div>
+
+@if (canChuY.Count > 0)
+{
+    <div class="card border-warning shadow-sm mb-3">
+        <div class="card-header bg-warning-subtle fw-semibold"><i class="bi bi-exclamation-triangle"></i> Cần chú ý (@canChuY.Count trạm)</div>
+        <ul class="list-group list-group-flush">
+            @foreach (var x in canChuY)
+            {
+                <li class="list-group-item">
+                    <div class="fw-semibold">@x.Ky.TenTram</div>
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        @foreach (var c in x.CanhBao) { <span class="badge text-bg-warning text-wrap">@c</span> }
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+<h2 class="h6">Theo trạm</h2>
+@if (r.Rows.Count == 0)
+{
+    <div class="text-secondary">Chưa có trạm nào.</div>
+}
+
+@* Điện thoại: thẻ dọc *@
+<div class="d-lg-none vstack gap-2 mb-3">
+    @foreach (var x in r.Rows)
+    {
+        var m = x.Ky;
+        <div class="card shadow-sm">
+            <div class="card-body p-3">
+                <div class="d-flex justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold">@m.TenTram</div>
+                        <div class="small text-secondary">@(m.TinhThanh ?? ChainReport.ChuaRoTinh)</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-semibold">@Tien(m.DoanhThuSac + m.DoanhThuDichVu)</div>
+                        @Delta(x.TangDoanhThu)
+                    </div>
+                </div>
+                <div class="row g-1 small mt-2 text-secondary">
+                    <div class="col-6">@m.SoPhien phiên · @m.Kwh.ToString("N0") kWh</div>
+                    <div class="col-6 text-end">Lãi/lỗ <span class="@(m.LaiLo < 0 ? "text-danger" : "text-body")">@Tien(m.LaiLo)</span></div>
+                    <div class="col-6">Tích điểm @(m.TyLeTichDiem?.ToString("0.#") ?? "–")%</div>
+                    <div class="col-6 text-end">@(m.SaoTrungBinh is { } s ? $"{s:0.0}★ ({m.SoDanhGia})" : "Chưa đánh giá")</div>
+                    @if (m.DoanhThuDichVu > 0) { <div class="col-12">Dịch vụ @Tien(m.DoanhThuDichVu)</div> }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@* Máy tính: bảng *@
+<div class="d-none d-lg-block table-responsive mb-3">
+    <table class="table table-sm table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Trạm</th><th class="text-end">Phiên</th><th class="text-end">kWh</th><th class="text-end">Sạc</th><th class="text-end">Dịch vụ</th>
+                <th class="text-end">Chi</th><th class="text-end">Lãi / lỗ</th><th class="text-end">So kỳ trước</th><th class="text-end">Tích điểm</th>
+                <th class="text-end">Quà dùng</th><th class="text-end">Sự cố</th><th class="text-end">Đánh giá</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var x in r.Rows)
+            {
+                var m = x.Ky;
+                <tr>
+                    <td>@m.TenTram<div class="small text-secondary">@(m.TinhThanh ?? ChainReport.ChuaRoTinh)</div></td>
+                    <td class="text-end">@m.SoPhien.ToString("N0")</td>
+                    <td class="text-end">@m.Kwh.ToString("N0")</td>
+                    <td class="text-end">@m.DoanhThuSac.ToString("N0")</td>
+                    <td class="text-end">@m.DoanhThuDichVu.ToString("N0")</td>
+                    <td class="text-end">@m.Chi.ToString("N0")</td>
+                    <td class="text-end @(m.LaiLo < 0 ? "text-danger" : "")">@m.LaiLo.ToString("N0")</td>
+                    <td class="text-end">@Delta(x.TangDoanhThu)</td>
+                    <td class="text-end">@(m.TyLeTichDiem?.ToString("0.#") ?? "–")%</td>
+                    <td class="text-end">@m.QuaDaDung</td>
+                    <td class="text-end">@m.SuCoMoi@(m.SuCoDangMo > 0 ? $" ({m.SuCoDangMo} mở)" : "")</td>
+                    <td class="text-end">@(m.SaoTrungBinh is { } s ? $"{s:0.0}★" : "–")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot class="fw-semibold">
+            <tr>
+                <td>Toàn chuỗi</td>
+                <td class="text-end">@t.SoPhien.ToString("N0")</td>
+                <td class="text-end">@t.Kwh.ToString("N0")</td>
+                <td class="text-end">@t.DoanhThuSac.ToString("N0")</td>
+                <td class="text-end">@t.DoanhThuDichVu.ToString("N0")</td>
+                <td class="text-end">@t.Chi.ToString("N0")</td>
+                <td class="text-end @(t.LaiLo < 0 ? "text-danger" : "")">@t.LaiLo.ToString("N0")</td>
+                <td class="text-end">@Delta(r.TangDoanhThu)</td>
+                <td class="text-end">@(t.TyLeTichDiem?.ToString("0.#") ?? "–")%</td>
+                <td class="text-end">@t.QuaDaDung</td>
+                <td class="text-end">@t.SuCoMoi</td>
+                <td class="text-end">@(t.SaoTrungBinh is { } ts ? $"{ts:0.0}★" : "–")</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+@if (r.TheoTinh.Count > 1)
+{
+    <h2 class="h6">Theo tỉnh / thành</h2>
+    <div class="list-group mb-3">
+        @foreach (var g in r.TheoTinh)
+        {
+            <div class="list-group-item d-flex justify-content-between gap-2">
+                <div>
+                    <div class="fw-semibold">@g.TinhThanh</div>
+                    <div class="small text-secondary">@g.SoTram trạm · @g.Tong.SoPhien.ToString("N0") phiên · @g.Tong.Kwh.ToString("N0") kWh</div>
+                </div>
+                <div class="text-end">
+                    <div class="fw-semibold">@Tien(g.Tong.DoanhThuSac + g.Tong.DoanhThuDichVu)</div>
+                    @Delta(g.TangDoanhThu)
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<p class="small text-secondary">Doanh thu sạc theo Excel đã nhập; dịch vụ = bán hàng + rửa xe (phần trả bằng tiền). Thu khác / chi lấy từ <a asp-controller="SoThuChi" asp-action="Index">sổ thu chi</a> — khoản chung chia đều các trạm. Tỷ lệ tích điểm = phiên có phiếu tích điểm đã xác nhận / tổng phiên.</p>

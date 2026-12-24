@@ -25,6 +25,15 @@ public class Customer
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
+    /// <summary>Mã giới thiệu bạn bè của khách (tạo khi khách mở ví lần đầu).</summary>
+    public string? MaGioiThieu { get; set; }
+
+    /// <summary>Khách được ai giới thiệu (chỉ gán khi tạo tài khoản mới).</summary>
+    public int? GioiThieuBoiId { get; set; }
+
+    /// <summary>Đã xét thưởng giới thiệu (có hoặc không thưởng) — không xét lại.</summary>
+    public DateTime? ThuongGioiThieuLuc { get; set; }
+
     public bool DaKichHoat => KichHoatLuc != null && MatKhauHash != null;
 }
 

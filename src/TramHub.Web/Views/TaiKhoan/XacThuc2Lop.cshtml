@@ -1,0 +1,46 @@
+@model TwoFactorLoginViewModel
+@{
+    ViewData["Title"] = "Xác thực 2 lớp";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-12 col-sm-9 col-md-6 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-2 text-center"><i class="bi bi-shield-lock text-ev"></i> Xác thực 2 lớp</h1>
+                <form asp-action="XacThuc2Lop" method="post" data-loading="Đang kiểm tra...">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <input type="hidden" asp-for="GhiNho" />
+                    <input type="hidden" asp-for="DungMaDuPhong" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                    @if (Model.DungMaDuPhong)
+                    {
+                        <p class="text-secondary small text-center">Nhập một mã dự phòng bạn đã lưu khi bật xác thực 2 lớp (dạng XXXXX-XXXXX, mỗi mã dùng 1 lần).</p>
+                        <input asp-for="Ma" class="form-control form-control-lg text-center font-mono mb-3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" required autofocus />
+                    }
+                    else
+                    {
+                        <p class="text-secondary small text-center">Mở ứng dụng xác thực (Google / Microsoft Authenticator) trên điện thoại và nhập mã 6 số đang hiện.</p>
+                        <input asp-for="Ma" class="form-control form-control-lg text-center font-mono mb-3" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required autofocus />
+                        <div class="form-check mb-3">
+                            <input asp-for="NhoThietBi" class="form-check-input" />
+                            <label asp-for="NhoThietBi" class="form-check-label">Không hỏi lại mã trên máy này (chỉ chọn trên máy của riêng bạn)</label>
+                        </div>
+                    }
+                    <button type="submit" class="btn btn-primary btn-lg w-100">Xác nhận</button>
+                </form>
+                <div class="text-center mt-3 small">
+                    @if (Model.DungMaDuPhong)
+                    {
+                        <a asp-action="XacThuc2Lop" asp-route-returnUrl="@Model.ReturnUrl" asp-route-ghiNho="@Model.GhiNho">Dùng mã 6 số từ ứng dụng</a>
+                    }
+                    else
+                    {
+                        <a asp-action="XacThuc2Lop" asp-route-returnUrl="@Model.ReturnUrl" asp-route-ghiNho="@Model.GhiNho" asp-route-duPhong="true">Mất điện thoại? Dùng mã dự phòng</a>
+                    }
+                </div>
+            </div>
+        </div>
+        <p class="text-center small text-secondary mt-3"><a asp-action="DangNhap">Quay lại đăng nhập</a></p>
+    </div>
+</div>

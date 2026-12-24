@@ -102,6 +102,12 @@
                     <input asp-for="CongSuatToiDaKw" class="form-control" type="number" min="1" placeholder="60" />
                     <span asp-validation-for="CongSuatToiDaKw" class="text-danger small"></span>
                 </div>
+                <div class="col-12 col-md-4">
+                    <label asp-for="TongCongSuatKw" class="form-label"></label>
+                    <input asp-for="TongCongSuatKw" class="form-control" type="number" min="1" inputmode="numeric" placeholder="VD 4×120 + 1×20 = 500" />
+                    <div class="form-text">Cộng công suất từng cổng. Dùng để tính "lấp đầy theo điện" trong thống kê.</div>
+                    <span asp-validation-for="TongCongSuatKw" class="text-danger small"></span>
+                </div>
                 <div class="col-12">
                     <label class="form-label">Tiện ích tại trạm</label>
                     <div class="d-flex flex-wrap gap-3">
@@ -113,6 +119,23 @@
                             </div>
                         }
                     </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label asp-for="TenWifi" class="form-label"></label>
+                    <input asp-for="TenWifi" class="form-control form-control-lg" autocomplete="off" spellcheck="false" placeholder="VD: Tram Sac Hong Thanh" />
+                    <span asp-validation-for="TenWifi" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label asp-for="MatKhauWifi" class="form-label"></label>
+                    <input asp-for="MatKhauWifi" class="form-control form-control-lg font-mono" autocomplete="off" spellcheck="false" placeholder="Để trống nếu mạng không có mật khẩu" />
+                    <span asp-validation-for="MatKhauWifi" class="text-danger small"></span>
+                </div>
+                <div class="col-12 form-text mt-1">
+                    <i class="bi bi-wifi"></i> Chỉ in trên bảng để bàn (khách quét mã là vào mạng), không hiện trên trang công khai.
+                    @if (Model.Id is int tramId)
+                    {
+                        <a asp-controller="KhachHang" asp-action="BangDeBan" asp-route-tram="@tramId">In bảng để bàn</a>
+                    }
                 </div>
                 <div class="col-12">
                     <label asp-for="ZaloOaUrl" class="form-label"></label>

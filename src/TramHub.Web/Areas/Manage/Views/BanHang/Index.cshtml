@@ -1,0 +1,196 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosScreenViewModel
+@{
+    ViewData["Title"] = "Bán hàng";
+    var se = Model.Seller;
+    var nhieuTram = Model.Sellers.Select(s => s.StationId).Distinct().Count() > 1;
+    string Nhan(TramHub.Infrastructure.Pos.PosSeller s) => nhieuTram ? $"{s.Ten} · {s.TenTram}" : s.Ten;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0 d-flex align-items-center gap-2">@if (se?.LogoUrl != null) { @PosMenuHtml.Logo(se.LogoUrl, se.Ten, se.Icon, "thumb-40") } else { <i class="bi @(se?.Icon ?? "bi-cup-hot")"></i> } @(se == null ? "Bán hàng" : Nhan(se))</h1>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.Sellers.Count > 1)
+        {
+            <select class="form-select" onchange="location.href=this.value" aria-label="Chọn quầy / quán">
+                @foreach (var s in Model.Sellers)
+                {
+                    <option value="@Url.Action("Index", new { tram = s.StationId, quan = s.ShopId })" selected="@(s == se)">@Nhan(s)</option>
+                }
+            </select>
+        }
+        <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-chon="@(se == null ? null : BanHangController.SellerKey(se))"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
+        @if (se != null && Model.CoQuyenCaiDat)
+        {
+            <a class="btn btn-outline-secondary" asp-action="CaiDat" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" title="Thu tiền & in" aria-label="Cài đặt thu tiền và in"><i class="bi bi-gear"></i></a>
+        }
+    </div>
+</div>
+
+@if (se == null)
+{
+    <div class="alert alert-info">Bạn chưa được gán quầy / quán nào. Liên hệ chủ trạm để được gán.</div>
+    return;
+}
+
+<div class="row g-2 mb-3">
+    <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đơn đã thu hôm nay</div><div class="fw-bold">@Model.SoDonHomNay</div></div></div></div>
+    <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Doanh thu hôm nay</div><div class="fw-bold text-success">@PosRules.Money(Model.DoanhThuHomNay)</div></div></div></div>
+</div>
+
+<div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = se.StationId, quan = se.ShopId })" data-n="@Model.ChoThanhToan.Count">
+    @if (Model.ChoThanhToan.Count > 0)
+    {
+        <h2 class="h6 text-secondary">Đơn chờ thu tiền (@Model.ChoThanhToan.Count)</h2>
+        <div class="list-group mb-3">
+            @foreach (var o in Model.ChoThanhToan)
+            {
+                <a class="list-group-item list-group-item-action" asp-action="ThanhToan" asp-route-id="@o.Id">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-semibold">
+                            @if (o.Nguon == PosOrderSource.TaiXe)
+                            {
+                                <span class="badge text-bg-info"><i class="bi @(o.ViTri == null ? "bi-shop" : "bi-car-front")"></i> @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span>
+                            }
+                            @o.SoHoaDon
+                        </span>
+                        <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
+                    </div>
+                    <div class="small text-secondary">@string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}")) · @o.TaoLuc.ToString("HH:mm")</div>
+                    @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="small fst-italic">“@o.GhiChu”</div> }
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@if (Model.Menu.Count == 0)
+{
+    <div class="alert alert-warning">
+        Chưa có món nào để bán ở @se.Ten.
+        @if (Model.CoQuyenQuanLyMon) { <a asp-controller="MonBan" asp-action="Index" asp-route-ban="@(se.ShopId is int q ? "q" + q : "t" + se.StationId)">Thêm món ngay</a> }
+        else { <span>Nhờ chủ trạm / quản lý quán thêm món ở mục <strong>Thực đơn</strong>.</span> }
+    </div>
+    return;
+}
+
+@{ var nhomMon = PosPhotoRules.Groups(Model.Menu); }
+<div class="mb-5 pb-5" data-menu-filter id="pos-menu">
+    <div class="pos-toolbar">
+        <div class="menu-search mb-2">
+            <i class="bi bi-search"></i>
+            <input type="search" class="form-control form-control-lg" id="pos-search" placeholder="Tìm món — gõ vài chữ rồi Enter để thêm" data-menu-search aria-label="Tìm món" autocomplete="off" enterkeyhint="done" />
+        </div>
+        @if (nhomMon.Count > 1)
+        {
+            <div class="menu-chips" role="group" aria-label="Lọc theo nhóm">
+                <button type="button" class="menu-chip active" data-menu-chip="" aria-pressed="true">Tất cả</button>
+                @foreach (var g in nhomMon)
+                {
+                    <button type="button" class="menu-chip" data-menu-chip="@g.Key" aria-pressed="false">@g.Key <span class="cnt">@g.Count()</span></button>
+                }
+            </div>
+        }
+    </div>
+    @foreach (var g in nhomMon)
+    {
+        <section data-menu-group>
+            @if (nhomMon.Count > 1) { <h2 class="h6 text-secondary mt-3 mb-2">@g.Key</h2> }
+            <div class="pos-grid">
+                @foreach (var p in g)
+                {
+                    <div class="pos-tile pos-item" data-menu-item data-key="@p.Ten" data-nhom="@g.Key" data-id="@p.Id" data-name="@p.Ten" data-price="@((long)p.Gia)">
+                        <button type="button" class="pos-tile-add" aria-label="Thêm @p.Ten">
+                            @PosMenuHtml.Thumb(p, "thumb-fill")
+                            <div class="pos-tile-body">
+                                <div class="pos-tile-name">@p.Ten</div>
+                                <div class="pos-tile-price">@PosRules.Money(p.Gia)</div>
+                            </div>
+                        </button>
+                        @if (p.NoiBat) { <span class="pos-star"><i class="bi bi-star-fill"></i> Nổi bật</span> }
+                        <span class="pos-tile-qty pos-qty d-none">0</span>
+                        <button type="button" class="pos-tile-minus d-none" aria-label="Bớt @p.Ten">−</button>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    <div class="pos-empty-search text-center text-secondary py-4" data-menu-empty><i class="bi bi-search"></i> Không thấy món phù hợp.</div>
+</div>
+
+<form asp-action="Tao" method="post" id="pos-cart" class="fixed-bottom bg-white border-top shadow p-2 d-none" data-loading="Đang tạo đơn...">
+    <input type="hidden" name="tram" value="@se.StationId" />
+    <input type="hidden" name="quan" value="@se.ShopId" />
+    <div id="pos-inputs"></div>
+    <div class="container d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-lg" id="pos-clear" aria-label="Xóa giỏ"><i class="bi bi-x-lg"></i></button>
+        <div class="flex-grow-1 small text-truncate" id="pos-summary"></div>
+        <button type="submit" class="btn btn-success btn-lg text-nowrap">Thu <span id="pos-total"></span></button>
+    </div>
+</form>
+
+@section Scripts {
+<script src="~/js/pos-menu.js" asp-append-version="true"></script>
+<script>
+(function () {
+    const cart = new Map();
+    const fmt = n => n.toLocaleString('vi-VN') + ' đ';
+    const form = document.getElementById('pos-cart');
+    function render() {
+        let total = 0, parts = [], html = '', i = 0;
+        cart.forEach((v, id) => {
+            total += v.qty * v.price; parts.push(v.qty + '× ' + v.name);
+            html += `<input type="hidden" name="items[${i}].ProductId" value="${id}"><input type="hidden" name="items[${i}].Qty" value="${v.qty}">`; i++;
+        });
+        document.querySelectorAll('.pos-item').forEach(t => {
+            const q = cart.get(t.dataset.id)?.qty || 0, badge = t.querySelector('.pos-qty');
+            badge.textContent = q; badge.classList.toggle('d-none', q === 0);
+            t.querySelector('.pos-tile-minus').classList.toggle('d-none', q === 0);
+            t.classList.toggle('active', q > 0);
+        });
+        document.getElementById('pos-inputs').innerHTML = html;
+        document.getElementById('pos-summary').textContent = parts.join(', ');
+        document.getElementById('pos-total').textContent = fmt(total);
+        form.classList.toggle('d-none', cart.size === 0);
+    }
+    function add(t, d) {
+        const v = cart.get(t.dataset.id) || { name: t.dataset.name, price: +t.dataset.price, qty: 0 };
+        v.qty = Math.max(0, Math.min(99, v.qty + d));
+        if (v.qty === 0) cart.delete(t.dataset.id); else cart.set(t.dataset.id, v);
+        render();
+    }
+    document.querySelectorAll('.pos-item').forEach(t => {
+        t.querySelector('.pos-tile-add').addEventListener('click', () => add(t, 1));
+        t.querySelector('.pos-tile-minus').addEventListener('click', () => add(t, -1));
+    });
+    document.getElementById('pos-clear').addEventListener('click', () => { cart.clear(); render(); });
+
+    // Tìm nhanh kiểu KiotViet: gõ tên rồi Enter → thêm món đầu tiên đang hiện, xóa ô tìm để gõ món tiếp.
+    const search = document.getElementById('pos-search');
+    search?.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const first = document.querySelector('.pos-item:not(.d-none)');
+        if (!first || !search.value.trim()) return;
+        add(first, 1);
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+    });
+
+    // Bật "tự in phiếu bếp": đơn gọi tại xe chưa in → mở bản in phiếu bếp (in xong tự quay lại đây).
+    const inBep = @(Model.InBepId is long ib ? Html.Raw("'" + Url.Action("In", new { id = ib, bep = true, auto = true }) + "'") : Html.Raw("null"));
+    if (inBep) { location.replace(inBep); return; }
+
+    // Có đơn mới khách gọi tại xe → tải lại trang (khi giỏ đang trống).
+    const pending = document.getElementById('pos-pending');
+    setInterval(async () => {
+        if (cart.size > 0) return;
+        try {
+            const r = await fetch(pending.dataset.url, { headers: { 'Accept': 'application/json' } });
+            if (r.ok && (await r.json()).n != +pending.dataset.n) location.reload();
+        } catch { }
+    }, 20000);
+})();
+</script>
+}

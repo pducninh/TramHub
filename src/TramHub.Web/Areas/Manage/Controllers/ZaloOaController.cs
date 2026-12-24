@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using System.Security.Claims;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
@@ -61,6 +62,10 @@ public class ZaloOaController : Controller
         var urlTichDiem = _site.Url($"s/{slug}");
         var urlRewards = _site.Url($"s/{slug}/rewards");
         var urlCarWash = _site.Url($"s/{slug}/carwash");
+        var pointRateRules = await _db.PointRateRules.AsNoTracking()
+            .Include(r => r.Station)
+            .Where(r => r.TenantId == Me && r.DangBat)
+            .ToListAsync();
 
         var oa = await MineAsync();
         var vm = new ZaloOaStatusViewModel
@@ -71,6 +76,7 @@ public class ZaloOaController : Controller
             TenantSlug = slug,
             ZaloOaUrl = tenant.ZaloOaUrl,
             ZaloOaQrDataUri = string.IsNullOrWhiteSpace(tenant.ZaloOaUrl) ? null : QrImage.DataUri(tenant.ZaloOaUrl, 7),
+            MauThuongHieu = tenant.MauThuongHieu,
             UrlTichDiem = urlTichDiem,
             UrlRewards = urlRewards,
             UrlCarWash = urlCarWash,
@@ -81,7 +87,8 @@ public class ZaloOaController : Controller
             OAuthCallbackUrl = _options.OAuthCallbackUrl,
             TinNhanChaoMung =
                 $"Chào mừng Quý khách đến với {tenant.Ten}!\n" +
-                $"⚡ Sạc xe tích điểm (1 kWh = 1 điểm) và đổi ngay nhiều ưu đãi hấp dẫn tại trạm.\n\n" +
+                $"⚡ Sạc xe tích điểm theo giờ sạc và cấu hình của trạm.\n" +
+                $"{ZaloText.PointRateDescription(pointRateRules)}\n\n" +
                 $"👉 Chọn nút Menu bên dưới hoặc bấm nhanh:\n" +
                 $"• Tích điểm sạc: {urlTichDiem}\n" +
                 $"• {(TenantModules.IsAvailable(tenant, SourceModule.Pos) ? "Đổi quà & Gọi món" : "Đổi quà")}: {urlRewards}\n" +
@@ -149,8 +156,31 @@ public class ZaloOaController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>Bắt đầu luồng OAuth v4 (1 chạm) — chuyển chủ trạm sang trang cấp quyền của Zalo.</summary>
+    /// <summary>Màu thương hiệu trên trang khách của chủ đầu tư (/s/{slug}, /goi-mon). Trống = dùng màu nền tảng.</summary>
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateBrandColor(string? mau)
+    {
+        var raw = BrandColor.Normalize(mau);
+        if (!string.IsNullOrWhiteSpace(mau) && raw == null)
+        {
+            TempData["Error"] = "Mã màu không hợp lệ. Chọn màu trong bảng màu hoặc nhập dạng #0b6e4f.";
+            return RedirectToAction(nameof(Index));
+        }
+        var readable = BrandColor.Readable(raw);
+        var tenant = await _db.Tenants.FirstAsync(t => t.Id == Me);
+        tenant.MauThuongHieu = readable;
+        _audit.Add("Đổi màu thương hiệu trang khách", readable ?? "(màu mặc định)");
+        await _db.SaveChangesAsync();
+        TempData["Success"] = readable == null
+            ? "Trang khách đã về màu mặc định."
+            : readable != raw
+                ? $"Đã lưu màu {readable}. Màu bạn chọn hơi nhạt nên hệ thống làm đậm thêm để khách đọc chữ rõ."
+                : $"Đã lưu màu {readable} cho trang khách.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Bắt đầu luồng OAuth v4 (1 chạm) — chuyển chủ trạm sang trang cấp quyền của Zalo.</summary>
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public IActionResult ConnectOAuth()
     {
         if (!_options.HasPlatformApp)
@@ -163,14 +193,15 @@ public class ZaloOaController : Controller
         return Redirect(url);
     }
 
-    [HttpGet]
+    // OA riêng thương hiệu trạm chỉ có ở gói có tính năng này (gói khác dùng OA chung của nền tảng).
+    [HttpGet, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Create()
     {
         if (await MineAsync() != null) return RedirectToAction(nameof(Edit));
         return View(FormView, new ZaloOaFormViewModel { WebhookUrl = ZaloOaAdmin.WebhookUrl(_options) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Create(ZaloOaFormViewModel vm)
     {
         vm.Id = null;
@@ -191,7 +222,7 @@ public class ZaloOaController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
+    [HttpGet, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Edit()
     {
         var oa = await MineAsync();
@@ -199,7 +230,7 @@ public class ZaloOaController : Controller
         return View(FormView, ZaloOaAdmin.ToForm(oa, _options));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, RequireFeature(PlanFeature.ZaloOaRieng)]
     public async Task<IActionResult> Edit(ZaloOaFormViewModel vm)
     {
         var oa = await MineAsync();

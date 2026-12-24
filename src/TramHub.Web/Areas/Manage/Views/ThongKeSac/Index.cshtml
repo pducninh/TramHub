@@ -9,6 +9,9 @@
     var isOwner = User.IsInRole(Roles.ChuDauTu);
     var isVinMode = cfg.CheDoTinh == ChargingProfitMode.NhuongQuyenVin;
     var cmp = r.SoSanhKyTruoc;
+    // Tab thuộc gói cao hơn: ẩn mọi khối số liệu của tab (thanh tab vẫn đánh dấu theo Model.Tab).
+    var tab = Model.TabCanNangGoi != null ? "" : Model.Tab;
+    var dateRoute = Model.Preset == "custom";
 
     string GrowthBadge(double? pct, bool invertGood = false)
     {
@@ -76,9 +79,22 @@
         </a>
         @if (isOwner)
         {
-            <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#profitConfigBox" aria-expanded="false">
-                <i class="bi bi-sliders"></i> Cấu hình chia sẻ &amp; điện mặt trời
-            </button>
+            @if (tab == StatsTabs.LoiNhuan)
+            {
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#profitConfigBox" aria-expanded="false">
+                    <i class="bi bi-sliders"></i> Cấu hình chia sẻ &amp; điện mặt trời
+                </button>
+            }
+            else
+            {
+                <a class="btn btn-outline-primary" asp-action="Index" asp-route-tab="@StatsTabs.LoiNhuan" asp-route-cauHinh="1"
+                   asp-route-preset="@(dateRoute ? null : Model.Preset)"
+                   asp-route-tuNgay="@(dateRoute ? Model.TuNgay.ToString("yyyy-MM-dd") : null)"
+                   asp-route-denNgay="@(dateRoute ? Model.DenNgay.ToString("yyyy-MM-dd") : null)"
+                   asp-route-stationId="@Model.StationId" fragment="profitConfigBox">
+                    <i class="bi bi-sliders"></i> Cấu hình chia sẻ &amp; điện mặt trời
+                </a>
+            }
             <a class="btn btn-outline-secondary" asp-controller="KhungGioDiem" asp-action="Index">
                 <i class="bi bi-clock-history"></i> Khung giờ điểm
                 @if (Model.SoKhungGioDiemDangBat > 0)
@@ -100,13 +116,14 @@
 <div class="card shadow-sm p-3 mb-3">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="btn-group btn-group-sm" role="group">
-            <a class="btn @(Model.Preset == "7d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="7d" asp-route-stationId="@Model.StationId">7 ngày</a>
-            <a class="btn @(Model.Preset == "30d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="30d" asp-route-stationId="@Model.StationId">30 ngày</a>
-            <a class="btn @(Model.Preset == "90d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="90d" asp-route-stationId="@Model.StationId">90 ngày</a>
-            <a class="btn @(Model.Preset == "month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="month" asp-route-stationId="@Model.StationId">Tháng này</a>
-            <a class="btn @(Model.Preset == "prev-month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="prev-month" asp-route-stationId="@Model.StationId">Tháng trước</a>
+            <a class="btn @(Model.Preset == "7d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="7d" asp-route-stationId="@Model.StationId" asp-route-tab="@tab">7 ngày</a>
+            <a class="btn @(Model.Preset == "30d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="30d" asp-route-stationId="@Model.StationId" asp-route-tab="@tab">30 ngày</a>
+            <a class="btn @(Model.Preset == "90d" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="90d" asp-route-stationId="@Model.StationId" asp-route-tab="@tab">90 ngày</a>
+            <a class="btn @(Model.Preset == "month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="month" asp-route-stationId="@Model.StationId" asp-route-tab="@tab">Tháng này</a>
+            <a class="btn @(Model.Preset == "prev-month" ? "btn-ev" : "btn-outline-secondary")" asp-action="Index" asp-route-preset="prev-month" asp-route-stationId="@Model.StationId" asp-route-tab="@tab">Tháng trước</a>
         </div>
         <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+            <input type="hidden" name="tab" value="@tab" />
             @if (Model.Stations.Count > 1)
             {
                 <select class="form-select form-select-sm" name="stationId" style="width:auto">
@@ -125,12 +142,166 @@
     </div>
 </div>
 
+@* Tab: mỗi tab một chủ đề, cuộn ngang trên điện thoại *@
+<nav class="stats-tabs mb-3" aria-label="Chủ đề thống kê">
+    @foreach (var t in StatsTabs.All)
+    {
+        if (t.Key == StatsTabs.DoanhNghiep && !isOwner) { continue; }
+        <a class="stats-tab @(t.Key == Model.Tab ? "active" : "")" aria-current="@(t.Key == Model.Tab ? "page" : null)"
+           asp-action="Index" asp-route-tab="@t.Key"
+           asp-route-preset="@(dateRoute ? null : Model.Preset)"
+           asp-route-tuNgay="@(dateRoute ? Model.TuNgay.ToString("yyyy-MM-dd") : null)"
+           asp-route-denNgay="@(dateRoute ? Model.DenNgay.ToString("yyyy-MM-dd") : null)"
+           asp-route-stationId="@Model.StationId"><i class="bi @t.Icon"></i> @t.Nhan</a>
+    }
+</nav>
+
+@if (Model.TabCanNangGoi != null)
+{
+    <div class="card shadow-sm text-center mb-3">
+        <div class="card-body py-5 px-4">
+            <div class="display-6 text-warning mb-2"><i class="bi bi-stars"></i></div>
+            <h2 class="h5">"@Model.TabCanNangGoi" có ở gói cao hơn</h2>
+            <p class="text-secondary">Nâng gói để xem — số ngày còn lại của gói hiện tại được quy đổi, không mất tiền.</p>
+            @if (isOwner)
+            {
+                <a class="btn btn-warning btn-lg" asp-area="Manage" asp-controller="GoiDichVu" asp-action="Index"><i class="bi bi-arrow-up-circle"></i> Xem các gói</a>
+            }
+        </div>
+    </div>
+}
+
+@{
+    var openSolarInput = TempData["OpenSolarInput"] != null;
+}
+@if (r.SoPhienThieuKwh > 0 && tab is StatsTabs.TongQuan or StatsTabs.SacDien or StatsTabs.LoiNhuan)
+{
+    <div class="alert alert-warning">
+        Có <b>@r.SoPhienThieuKwh</b> phiên thiếu kWh trong kỳ. Tiền theo Excel vẫn được tính; các phiên này không được tính vào sản lượng kWh hoặc thống kê điện mặt trời và chưa thể cộng điểm.
+    </div>
+}
+@if (tab == StatsTabs.LoiNhuan)
+{
+<div class="stats-pane">
+<div class="card shadow-sm border-success-subtle mb-3">
+    <div class="card-header bg-success-subtle text-success-emphasis fw-semibold">
+        <i class="bi bi-sun"></i> Hiệu quả khai thác điện mặt trời
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-6 col-lg-3">
+                <div class="small text-secondary">Phiên giao khung giờ PV</div>
+                <div class="h5 mb-0">@r.SoPhienGiaoKhungGioMatTroi.ToString("N0") lượt (@r.TyTrongPhienGiaoKhungGioMatTroi.ToString("N1")%)</div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="small text-secondary">Nhu cầu sạc ước tính trong khung PV</div>
+                <div class="h5 mb-0">@r.KwhSacUocTinhTrongKhungGioMatTroi.ToString("N1") kWh</div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="small text-secondary">Sản lượng PV đã nhập trong kỳ</div>
+                <div class="h5 mb-0">@Model.TongKwhDienMatTroiDaNhap.ToString("N1") kWh</div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="small text-secondary">Nhu cầu sạc / sản lượng PV (ngày đã nhập)</div>
+                <div class="h5 mb-0">@(Model.TyLeNhuCauSacTrenSanLuongPv is double ratio ? $"{ratio:N1}%" : "Chưa đủ dữ liệu")</div>
+                <div class="small text-secondary">@Model.KwhSacUocTinhCacNgayDaNhapPv.ToString("N1") kWh sạc / @Model.TongKwhDienMatTroiDaNhap.ToString("N1") kWh PV</div>
+            </div>
+        </div>
+        <div class="alert alert-info py-2 small mt-3 mb-3">
+            Khung giờ lấy theo cấu hình điện mặt trời có hiệu lực từng ngày. kWh sạc là ước tính phân bổ đều theo thời lượng phiên.
+            Sản lượng PV nhập là tổng ngày; tỷ lệ trên chỉ để so sánh nhu cầu với sản lượng, <strong>không phải tỷ lệ điện PV tự dùng thực tế</strong>.
+            @if (r.SoPhienThieuThoiLuongTrongKhungGioMatTroi > 0)
+            {
+                <span>Có @r.SoPhienThieuThoiLuongTrongKhungGioMatTroi phiên thiếu giờ dừng nên chưa ước tính được kWh.</span>
+            }
+        </div>
+
+        @if (isOwner)
+        {
+            <button type="button" class="btn btn-sm btn-outline-success mb-3" data-bs-toggle="collapse" data-bs-target="#solarInputBox" aria-expanded="@(openSolarInput ? "true" : "false")">
+                <i class="bi bi-plus-circle"></i> Nhập sản lượng PV theo ngày
+            </button>
+            <div class="collapse @(openSolarInput ? "show" : "") mb-3" id="solarInputBox">
+                <form asp-action="LuuSanLuongDienMatTroi" method="post" data-loading>
+                    <input type="hidden" name="preset" value="@Model.Preset" />
+                    <input type="hidden" name="tuNgay" value="@Model.TuNgay.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="denNgay" value="@Model.DenNgay.ToString("yyyy-MM-dd")" />
+                    <input type="hidden" name="stationId" value="@Model.StationId" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-semibold" for="stationIdNhap">Trạm</label>
+                            <select class="form-select form-select-sm" id="stationIdNhap" name="stationIdNhap" required>
+                                <option value="">Chọn trạm</option>
+                                @foreach (var station in Model.Stations.Where(station => Model.StationId == null || station.Id == Model.StationId))
+                                {
+                                    <option value="@station.Id" selected="@(Model.TramNhapSanLuongId == station.Id)">@station.TenTram</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold" for="solarDate">Ngày ghi nhận</label>
+                            <input class="form-control form-control-sm" type="date" id="solarDate" name="ngay" value="@Model.NgayNhapSanLuong.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold" for="solarKwh">Điện PV phát trong ngày (kWh)</label>
+                            <input class="form-control form-control-sm" type="number" step="0.001" min="0" max="1000000" id="solarKwh" name="kwhPhat" value="@Model.KwhDienMatTroiNhap?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" required />
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <button class="btn btn-sm btn-success w-100"><i class="bi bi-check-lg"></i> Lưu số liệu</button>
+                        </div>
+                    </div>
+                    <div class="form-text">Chép tổng kWh từ inverter/công-tơ cho đúng ngày. Nếu ngày đó đã có số liệu, lưu lại sẽ cập nhật.</div>
+                </form>
+            </div>
+        }
+
+        @if (Model.SoSanhDienMatTroi.Count > 0)
+        {
+            <div class="table-responsive border rounded">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ngày</th>
+                            <th>Trạm</th>
+                            <th>Khung PV</th>
+                            <th class="text-end">Phiên giao khung</th>
+                            <th class="text-end">kWh sạc ước tính</th>
+                            <th class="text-end">kWh PV phát</th>
+                            <th class="text-end">Nhu cầu / PV</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.SoSanhDienMatTroi)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@row.Ngay.ToString("dd/MM/yyyy")</td>
+                                <td>@row.TenTram</td>
+                                <td class="text-nowrap">@row.TuGio.ToString(@"hh\:mm")–@row.DenGio.ToString(@"hh\:mm")</td>
+                                <td class="text-end">@row.SoPhien</td>
+                                <td class="text-end">@row.KwhSacUocTinh.ToString("N1")</td>
+                                <td class="text-end">@(row.KwhDienMatTroi?.ToString("N1") ?? "Chưa nhập")</td>
+                                <td class="text-end">@(row.KwhDienMatTroi is > 0 ? $"{100m * row.KwhSacUocTinh / row.KwhDienMatTroi.Value:N1}%" : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="small text-secondary">Chưa có phiên giao khung PV hoặc sản lượng PV đã nhập trong kỳ này.</div>
+        }
+    </div>
+</div>
+</div>
+}
+
 @* Cấu hình chia sẻ VinFast/V-Green theo công suất trụ + Điện mặt trời theo khung giờ EVN + Lịch sử theo ngày hiệu lực *@
-@if (isOwner)
+@if (isOwner && tab == StatsTabs.LoiNhuan)
 {
     var f = Model.CauHinhForm;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
-    var openConfig = TempData["OpenProfitConfig"] != null;
+    var openConfig = TempData["OpenProfitConfig"] != null || Context.Request.Query["cauHinh"] == "1";
     <div class="collapse @(openConfig ? "show" : "") mb-3" id="profitConfigBox">
         <div class="card shadow-sm border-primary-subtle">
             <div class="card-header bg-primary-subtle text-primary-emphasis fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -365,9 +536,12 @@
     </div>
 }
 
+@if (tab == StatsTabs.TongQuan)
+{
+<div class="stats-pane">
 @* 6 thẻ KPI chính kèm so sánh kỳ trước *@
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-4">
+    <div class="col-6 col-xl-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body">
                 <div class="label d-flex justify-content-between align-items-center">
@@ -389,7 +563,7 @@
         </div>
     </div>
 
-    <div class="col-6 col-xl-4">
+    <div class="col-6 col-xl-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body">
                 <div class="label d-flex justify-content-between align-items-center">
@@ -405,17 +579,35 @@
                         {
                             <span> · Bán ĐMT (@r.KwhDienMatTroi.ToString("N1") kWh): <strong class="text-warning-emphasis">@r.DoanhThuDienMatTroi.ToString("N0")đ</strong></span>
                         }
+                        @if (r.TienPhatQuaGio > 0)
+                        {
+                            <span> · Phạt quá giờ (hưởng 100%): <strong>@r.TienPhatQuaGio.ToString("N0")đ</strong></span>
+                        }
                     }
                     else
                     {
-                        <span>Tiền khách trả: @r.TongDoanhThuKhachTra.ToString("N0")đ (hưởng @cfg.TyLeChiaSeDoanhThu.ToString("0.#")%)</span>
+                        <span>Tiền điện khách trả: @((r.TongDoanhThuKhachTra - r.TienPhatQuaGio).ToString("N0"))đ (hưởng @cfg.TyLeChiaSeDoanhThu.ToString("0.#")%)</span>
+                        @if (r.TienPhatQuaGio > 0)
+                        {
+                            <span> · Phạt quá giờ (hưởng 100%): <strong>@r.TienPhatQuaGio.ToString("N0")đ</strong></span>
+                        }
                     }
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-12 col-xl-4">
+    <div class="col-6 col-xl-3">
+        <div class="card stat-card shadow-sm h-100 border-warning-subtle">
+            <div class="card-body">
+                <div class="label">Tiền phạt quá giờ trong kỳ</div>
+                <div class="value text-warning-emphasis">@r.TienPhatQuaGio.ToString("N0") <small class="fs-6">đ</small></div>
+                <div class="small text-secondary">Chủ trạm được hưởng toàn bộ</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
         <div class="card stat-card shadow-sm h-100 @(r.LoiNhuanGop >= 0 ? "border-success-subtle" : "border-danger-subtle")">
             <div class="card-body">
                 <div class="label d-flex justify-content-between align-items-center">
@@ -496,7 +688,13 @@
         @cmp.PhienKyTruoc.ToString("N0") phiên · @cmp.KwhKyTruoc.ToString("N1") kWh · lãi @cmp.LoiNhuanGopKyTruoc.ToString("N0") đ).
     </div>
 }
+<partial name="_TongQuanKhach" model="Model" />
+</div>
+}
 
+@if (tab == StatsTabs.LoiNhuan)
+{
+<div class="stats-pane">
 @* Phân tích lợi nhuận theo nguồn điện / khung giờ EVN + Đề xuất chương trình khuyến mãi *@
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
@@ -645,7 +843,26 @@
         </div>
     </div>
 </div>
+</div>
+}
 
+@if (tab == StatsTabs.TongQuan)
+{
+<div class="stats-pane">
+@if (Model.DoDong is TramHub.Core.Loyalty.StationBusyResult doDong)
+{
+    @* Độ đông theo giờ (giống ứng dụng trạm sạc): trung bình số ô tô đang sạc mỗi giờ trong kỳ đang lọc *@
+    <div class="card shadow-sm mb-3" id="do-dong">
+        <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-bar-chart-line"></i> Độ đông theo giờ</span>
+            <span class="small text-secondary fw-normal">@doDong.TuNgay.ToString("dd/MM") – @doDong.DenNgay.ToString("dd/MM/yyyy") · @doDong.SoPhien phiên@(Model.StationId == null ? " · mọi trạm" : "")</span>
+        </div>
+        <div class="card-body">
+            <partial name="_DoDong" model="doDong" />
+            <div class="small text-secondary mt-2">Cột = số ô tô đang sạc trung bình trong giờ đó; cột đậm là giờ đông. Tỷ lệ lấp đầy cần khai "Số cổng sạc"; lấp đầy theo điện cần "Tổng công suất mọi cổng" (sửa ở trang Trạm) cho mọi trạm đang xem.</div>
+        </div>
+    </div>
+}
 @* Biểu đồ Xu hướng sạc & lợi nhuận theo ngày + Tổng hợp theo tuần *@
 <div class="row g-3 mb-3">
     <div class="col-lg-8">
@@ -710,7 +927,12 @@
         </div>
     </div>
 </div>
+</div>
+}
 
+@if (tab == StatsTabs.SacDien)
+{
+<div class="stats-pane">
 @* Thời điểm Cao điểm / Thấp điểm 24h & Thống kê Thứ trong tuần *@
 <div class="row g-3 mb-3">
     <div class="col-lg-7">
@@ -1010,6 +1232,21 @@
         </div>
     </div>
 }
+</div>
+}
+
+@if (tab == StatsTabs.KhachHang && Model.KhachHang != null)
+{
+<partial name="_TabKhachHang" model="Model" />
+}
+@if (tab == StatsTabs.DichVu && Model.DichVu != null)
+{
+<partial name="_TabDichVu" model="Model" />
+}
+@if (tab == StatsTabs.DoanhNghiep && Model.DoanhNghiep != null)
+{
+<partial name="_TabDoanhNghiep" model="Model" />
+}
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -1082,6 +1319,39 @@
 
             if (!window.Chart) return;
             var fmtNum = function (v) { return new Intl.NumberFormat("vi-VN").format(v); };
+
+            // Biểu đồ của các tab Khách hàng / Dịch vụ / Doanh nghiệp: <canvas data-chart='{"labels":[],"datasets":[{"label","data","color"}],"unit":""}'>
+            // Một trục tung; ≥ 2 dãy thì có chú giải; di chuột / chạm để xem số.
+            document.querySelectorAll("canvas[data-chart]").forEach(function (el) {
+                var spec;
+                try { spec = JSON.parse(el.getAttribute("data-chart")); } catch (e) { return; }
+                var unit = spec.unit ? " " + spec.unit : "";
+                new Chart(el, {
+                    type: spec.type || "bar",
+                    data: {
+                        labels: spec.labels,
+                        datasets: spec.datasets.map(function (d) {
+                            return {
+                                label: d.label, data: d.data, backgroundColor: d.color, borderColor: d.color,
+                                borderRadius: 4, borderSkipped: "start", maxBarThickness: 28,
+                                borderWidth: spec.type === "line" ? 2 : 0, pointRadius: spec.type === "line" ? 0 : undefined, tension: 0.25
+                            };
+                        })
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: {
+                            legend: { display: spec.datasets.length > 1, position: "bottom", labels: { boxWidth: 12, boxHeight: 12 } },
+                            tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ": " + fmtNum(ctx.parsed.y) + unit; } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
+                            y: { beginAtZero: true, grid: { color: "rgba(0,0,0,.06)" }, ticks: { precision: 0 } }
+                        }
+                    }
+                });
+            });
 
             var dailyEl = document.getElementById("dailyTrendChart");
             if (dailyEl) {

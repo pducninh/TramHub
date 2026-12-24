@@ -1,0 +1,350 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Controllers.GoiMonViewModel
+@{
+    ViewData["Title"] = "Gọi món – " + Model.Tram.TenTram;
+    Layout = "_LayoutKhach";
+    var truQs = Model.ViTri != null ? "tru=" + Uri.EscapeDataString(Model.ViTri) : null;
+}
+
+@{
+    var se = Model.Seller;
+    // Người bán có thương hiệu riêng (quán, hoặc quầy có logo) → đầu trang mang tên + logo người bán.
+    var coThuongHieu = se != null && (se.ShopId != null || se.LogoUrl != null);
+}
+<div class="gm-hero">
+    @if (coThuongHieu)
+    {
+        <div class="d-flex align-items-center gap-3">
+            @PosMenuHtml.Logo(se!.LogoUrl, se.Ten, se.Icon, "thumb-64")
+            <div class="min-w-0">
+                <h1 class="text-truncate">@se.Ten</h1>
+                <p class="text-truncate"><i class="bi bi-ev-station"></i> @Model.Tram.TenTram@(se.GioMoCua != null ? " · " + se.GioMoCua : "")</p>
+            </div>
+        </div>
+        @if (se.MoTa != null) { <p class="mt-2 small">@se.MoTa</p> }
+    }
+    else
+    {
+        <h1><i class="bi bi-cup-hot-fill"></i> Gọi món ra xe</h1>
+        <p>@Model.Tram.TenTram</p>
+    }
+    <div class="gm-hero-tags">
+        <span><i class="bi bi-car-front"></i> Mang ra tận xe</span>
+        <span><i class="bi bi-shop"></i> Hoặc tự lấy tại quầy</span>
+        <span><i class="bi bi-cash-coin"></i> Trả tiền khi nhận</span>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+
+@if (Model.Sellers.Count == 0)
+{
+    <div class="alert alert-info">Trạm chưa có món để bán. Bạn quay lại sau nhé.</div>
+    return;
+}
+
+@if (Model.Seller == null)
+{
+    <p class="fw-semibold mb-2">Bạn muốn gọi món ở quán nào?</p>
+    <div class="mb-4">
+        @foreach (var s in Model.Sellers)
+        {
+            <a class="seller-card" href="/goi-mon/@Model.Tram.MaTram?quan=@TramHub.Web.Controllers.GoiMonViewModel.Key(s)@(truQs != null ? "&" + truQs : "")">
+                @PosMenuHtml.Logo(s.LogoUrl, s.Ten, s.Icon, "thumb-64")
+                <span class="flex-grow-1 min-w-0">
+                    <span class="d-block fw-bold text-truncate">@s.Ten</span>
+                    @if (s.MoTa != null) { <span class="meta d-block text-truncate">@s.MoTa</span> }
+                    @if (s.GioMoCua != null) { <span class="meta d-block"><i class="bi bi-clock"></i> @s.GioMoCua</span> }
+                </span>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
+        }
+    </div>
+    return;
+}
+
+@if (Model.Sellers.Count > 1)
+{
+    <div class="d-flex align-items-center gap-2 mb-2 small">
+        <span class="text-secondary">Đang xem thực đơn của <strong class="text-body">@Model.Seller.Ten</strong></span>
+        <a class="ms-auto" href="/goi-mon/@Model.Tram.MaTram@(truQs != null ? "?" + truQs : "")"><i class="bi bi-arrow-left-right"></i> Đổi quán</a>
+    </div>
+}
+
+@if (Model.Menu.Count == 0)
+{
+    <div class="alert alert-info">Quán chưa có món để bán. Bạn quay lại sau nhé.</div>
+    return;
+}
+
+@{
+    var groups = PosPhotoRules.Groups(Model.Menu);
+    var noiBat = Model.Menu.Where(p => p.NoiBat).ToList();
+    var eagerLeft = 4; // ảnh đầu trang tải ngay, còn lại tải lười (đỡ tốn 4G)
+    string Data(PosProduct p) => $"data-id=\"{p.Id}\" data-price=\"{(long)p.Gia}\"";
+}
+
+<nav class="gm-nav" aria-label="Nhóm món">
+    <div class="menu-chips">
+        @if (noiBat.Count > 0) { <a class="menu-chip active" href="#nhom-noi-bat" data-spy="nhom-noi-bat"><i class="bi bi-star-fill text-warning"></i> Nổi bật</a> }
+        @for (var i = 0; i < groups.Count; i++)
+        {
+            <a class="menu-chip @(noiBat.Count == 0 && i == 0 ? "active" : "")" href="#nhom-@i" data-spy="nhom-@i">@groups[i].Key</a>
+        }
+    </div>
+</nav>
+
+<form method="post" action="/goi-mon/@Model.Tram.MaTram" id="gm-form" data-loading="Đang gửi đơn..."
+      data-cart-key="gm-cart:@Model.Tram.MaTram:@TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller)">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="quan" value="@TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller)" />
+
+    @if (noiBat.Count > 0)
+    {
+        <h2 class="gm-section-title" id="nhom-noi-bat"><i class="bi bi-star-fill text-warning"></i> Món nổi bật</h2>
+        <div class="gm-feat-row">
+            @foreach (var p in noiBat)
+            {
+                <div class="gm-feat" @Html.Raw(Data(p))>
+                    <button type="button" class="gm-open border-0 p-0 bg-transparent d-block w-100 text-start" aria-label="Xem @p.Ten">
+                        @PosMenuHtml.Thumb(p, "thumb-square", eager: eagerLeft-- > 0)
+                        <div class="gm-feat-body">
+                            <div class="gm-name">@p.Ten</div>
+                            <div class="gm-price">@PosRules.Money(p.Gia)</div>
+                        </div>
+                    </button>
+                    <div class="gm-step">
+                        <button type="button" class="gm-minus" aria-label="Bớt @p.Ten">−</button>
+                        <span class="gm-qty">0</span>
+                        <button type="button" class="gm-plus" aria-label="Thêm @p.Ten">+</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @for (var i = 0; i < groups.Count; i++)
+    {
+        <h2 class="gm-section-title" id="nhom-@i">@groups[i].Key</h2>
+        <div class="gm-list">
+            @foreach (var p in groups[i])
+            {
+                <div class="gm-item gm-prod" @Html.Raw(Data(p))
+                     data-name="@p.Ten" data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)"
+                     data-tone="@PosPhotoRules.Tile(p.Nhom).Tone" data-icon="@PosPhotoRules.Tile(p.Nhom).Icon">
+                    <button type="button" class="gm-open" aria-label="Xem @p.Ten">@PosMenuHtml.Thumb(p, "thumb-96", eager: eagerLeft-- > 0)</button>
+                    <div class="gm-info">
+                        <button type="button" class="gm-open">
+                            @if (p.NoiBat) { <span class="gm-badge-hot"><i class="bi bi-fire"></i> Bán chạy</span> }
+                            <div class="gm-name">@p.Ten</div>
+                            @if (p.MoTa != null) { <div class="gm-desc">@p.MoTa</div> }
+                        </button>
+                        <div class="gm-row-end">
+                            <span class="gm-price">@PosRules.Money(p.Gia)</span>
+                            <div class="gm-step">
+                                <button type="button" class="gm-minus" aria-label="Bớt @p.Ten">−</button>
+                                <span class="gm-qty">0</span>
+                                <button type="button" class="gm-plus" aria-label="Thêm @p.Ten">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <section class="gm-checkout" id="gm-checkout">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-bag-check"></i> Đơn của bạn</h2>
+        <div id="gm-sum" class="mb-2"><div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div></div>
+        <div class="mb-2">
+            <div class="form-label">Nhận món</div>
+            <div class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="cachNhan" id="nhan-xe" value="xe" checked="@(Model.ViTri != null)" />
+                <label class="btn btn-outline-success btn-lg" for="nhan-xe"><i class="bi bi-car-front"></i> Mang ra xe</label>
+                <input type="radio" class="btn-check" name="cachNhan" id="nhan-quay" value="quay" checked="@(Model.ViTri == null)" />
+                <label class="btn btn-outline-success btn-lg" for="nhan-quay"><i class="bi bi-shop"></i> Tự lấy</label>
+            </div>
+        </div>
+        <div class="mb-2" id="vitri-box">
+            <label class="form-label" for="vitri">Số trụ / vị trí xe</label>
+            <input class="form-control form-control-lg" id="vitri" name="viTri" value="@Model.ViTri" maxlength="50" placeholder="VD: Trụ 3, xe trắng 51K…" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label" for="sdt">Số điện thoại <span class="text-secondary small">(để tích điểm, không bắt buộc)</span></label>
+            <input class="form-control form-control-lg" id="sdt" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="gc">Ghi chú</label>
+            <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="VD: ít đá, không đường · tên để gọi" />
+        </div>
+        <div id="gm-inputs"></div>
+        <button type="submit" class="btn btn-volt btn-lg w-100" id="gm-submit" disabled>Gửi đơn <span id="gm-total"></span></button>
+        <div class="small text-secondary text-center mt-2">Bạn trả tiền (hoặc dùng điểm) khi nhận món.</div>
+    </section>
+</form>
+
+<div class="gm-cartbar" id="gm-cartbar" aria-hidden="true">
+    <button type="button" class="btn btn-volt btn-lg w-100" id="gm-cartbtn">
+        <span class="gm-cart-count" id="gm-count">0</span>
+        <span class="flex-grow-1 text-start">Xem đơn</span>
+        <span class="fw-bold" id="gm-bar-total"></span>
+        <i class="bi bi-chevron-right"></i>
+    </button>
+</div>
+
+<div class="modal fade" id="gm-detail" tabindex="-1" aria-labelledby="gm-d-name" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered gm-sheet">
+        <div class="modal-content">
+            <div class="gm-sheet-img">
+                <span class="pos-thumb" id="gm-d-img"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="p-3">
+                <h2 class="h5 fw-bold mb-1" id="gm-d-name"></h2>
+                <div class="text-secondary mb-2" id="gm-d-desc"></div>
+                <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                    <span class="gm-price fs-5" id="gm-d-price"></span>
+                    <div class="gm-step has">
+                        <button type="button" class="gm-minus" id="gm-d-minus" aria-label="Bớt">−</button>
+                        <span class="gm-qty fs-5" id="gm-d-qty">1</span>
+                        <button type="button" class="gm-plus" id="gm-d-plus" aria-label="Thêm">+</button>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-volt btn-lg w-100" id="gm-d-ok">Thêm vào đơn</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const fmt = n => n.toLocaleString('vi-VN') + ' đ';
+    const form = document.getElementById('gm-form');
+    const key = form.dataset.cartKey;
+    const q = new Map();      // mã món → số lượng
+    const info = new Map();   // mã món → { name, price, img, tone, icon, desc }
+    document.querySelectorAll('.gm-prod').forEach(r => info.set(r.dataset.id, {
+        name: r.dataset.name, price: +r.dataset.price, desc: r.dataset.desc || '',
+        img: r.dataset.img || '', tone: r.dataset.tone, icon: r.dataset.icon,
+        thumb: r.querySelector('.pos-thumb img')?.getAttribute('src') || ''
+    }));
+
+    // Giữ giỏ khi tải lại trang (VD gửi lỗi quay lại) — xóa khi đặt xong.
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
+        Object.keys(saved).forEach(id => { if (info.has(id) && saved[id] > 0) q.set(id, Math.min(99, saved[id] | 0)); });
+    } catch { }
+
+    let count_ = 0, checkoutVisible = false;
+    const cartbar = document.getElementById('gm-cartbar'), checkout = document.getElementById('gm-checkout');
+    function bar() { cartbar.classList.toggle('show', count_ > 0 && !checkoutVisible); }
+
+    const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function thumb(p, cls) {
+        return p.thumb ? `<span class="pos-thumb ${cls}"><img src="${esc(p.thumb)}" alt=""></span>`
+                       : `<span class="pos-thumb tone-${p.tone} ${cls}"><i class="bi ${p.icon}"></i></span>`;
+    }
+
+    function render() {
+        let total = 0, count = 0, html = '', sum = '', i = 0;
+        q.forEach((n, id) => {
+            const p = info.get(id);
+            total += n * p.price; count += n;
+            html += `<input type="hidden" name="items[${i}].ProductId" value="${id}"><input type="hidden" name="items[${i}].Qty" value="${n}">`; i++;
+            sum += `<div class="gm-sum-line">${thumb(p, 'thumb-40')}<span class="flex-grow-1 min-w-0 text-truncate"><b>${n}×</b> ${esc(p.name)}</span><span class="text-nowrap">${fmt(n * p.price)}</span></div>`;
+        });
+        document.querySelectorAll('[data-id]').forEach(el => {
+            const n = q.get(el.dataset.id) || 0, step = el.querySelector('.gm-step');
+            if (!step) return;
+            step.classList.toggle('has', n > 0);
+            step.querySelector('.gm-qty').textContent = n;
+        });
+        document.getElementById('gm-inputs').innerHTML = html;
+        document.getElementById('gm-sum').innerHTML = count
+            ? sum + `<div class="gm-sum-line fw-bold border-top mt-1 pt-2"><span class="flex-grow-1">Tổng ${count} món</span><span class="gm-price">${fmt(total)}</span></div>`
+            : '<div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div>';
+        document.getElementById('gm-total').textContent = total ? '· ' + fmt(total) : '';
+        document.getElementById('gm-submit').disabled = total === 0;
+        document.getElementById('gm-count').textContent = count;
+        document.getElementById('gm-bar-total').textContent = fmt(total);
+        count_ = count; bar();
+        try { sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(q))); } catch { }
+    }
+    function change(id, d) {
+        const n = Math.max(0, Math.min(99, (q.get(id) || 0) + d));
+        if (n === 0) q.delete(id); else q.set(id, n);
+        render();
+    }
+    document.querySelectorAll('[data-id]').forEach(el => {
+        el.querySelector('.gm-plus')?.addEventListener('click', () => change(el.dataset.id, 1));
+        el.querySelector('.gm-minus')?.addEventListener('click', () => change(el.dataset.id, -1));
+        el.querySelectorAll('.gm-open').forEach(b => b.addEventListener('click', () => openDetail(el.dataset.id)));
+    });
+
+    // Xem chi tiết món: ảnh lớn + mô tả + chọn số lượng.
+    const modalEl = document.getElementById('gm-detail');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    let cur = null, curN = 1;
+    function detailQty() {
+        document.getElementById('gm-d-qty').textContent = curN;
+        const ok = document.getElementById('gm-d-ok');
+        ok.textContent = curN === 0 ? 'Bỏ món khỏi đơn'
+            : (q.get(cur) ? 'Cập nhật đơn · ' : 'Thêm vào đơn · ') + fmt(curN * info.get(cur).price);
+        ok.classList.toggle('btn-success', curN > 0);
+        ok.classList.toggle('btn-outline-danger', curN === 0);
+    }
+    function openDetail(id) {
+        const p = info.get(id); if (!p) return;
+        cur = id; curN = Math.max(1, q.get(id) || 1);
+        const box = document.getElementById('gm-d-img');
+        box.className = 'pos-thumb' + (p.img ? '' : ' tone-' + p.tone);
+        box.innerHTML = p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}">` : `<i class="bi ${p.icon}" style="font-size:4rem"></i>`;
+        document.getElementById('gm-d-name').textContent = p.name;
+        document.getElementById('gm-d-desc').textContent = p.desc;
+        document.getElementById('gm-d-price').textContent = fmt(p.price);
+        detailQty();
+        modal.show();
+    }
+    document.getElementById('gm-d-minus').addEventListener('click', () => { curN = Math.max(q.get(cur) ? 0 : 1, curN - 1); detailQty(); });
+    document.getElementById('gm-d-plus').addEventListener('click', () => { curN = Math.min(99, curN + 1); detailQty(); });
+    document.getElementById('gm-d-ok').addEventListener('click', () => {
+        if (curN === 0) q.delete(cur); else q.set(cur, curN);
+        render(); modal.hide();
+    });
+
+    // Thanh giỏ hàng ở đáy: hiện khi đã chọn món và khung "Đơn của bạn" chưa hiện trên màn hình.
+    if ('IntersectionObserver' in window)
+        new IntersectionObserver(es => { checkoutVisible = es[0].isIntersecting; bar(); }, { threshold: 0.15 }).observe(checkout);
+    document.getElementById('gm-cartbtn').addEventListener('click', () => checkout.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
+    // Thanh nhóm món: tô sáng nhóm đang xem khi cuộn.
+    const chips = document.querySelectorAll('.gm-nav [data-spy]');
+    if ('IntersectionObserver' in window && chips.length > 1) {
+        const spy = new IntersectionObserver(es => es.forEach(e => {
+            if (!e.isIntersecting) return;
+            chips.forEach(c => {
+                const on = c.dataset.spy === e.target.id;
+                c.classList.toggle('active', on);
+                if (on) c.scrollIntoView({ block: 'nearest', inline: 'center' });
+            });
+        }), { rootMargin: '-70px 0px -65% 0px' });
+        chips.forEach(c => { const s = document.getElementById(c.dataset.spy); if (s) spy.observe(s); });
+    }
+
+    // Tự lấy tại quầy: ẩn ô vị trí và không gửi; mang ra xe: bắt buộc ghi vị trí.
+    const viTri = document.getElementById('vitri'), viTriBox = document.getElementById('vitri-box');
+    function cachNhan() {
+        const xe = document.getElementById('nhan-xe').checked;
+        viTriBox.classList.toggle('d-none', !xe);
+        viTri.required = xe; viTri.disabled = !xe;
+    }
+    document.querySelectorAll('input[name=cachNhan]').forEach(r => r.addEventListener('change', cachNhan)); cachNhan();
+    const sdt = document.getElementById('sdt');
+    try { sdt.value = sdt.value || localStorage.getItem('th_sdt') || ''; } catch { }
+    form.addEventListener('submit', () => { try { if (sdt.value) localStorage.setItem('th_sdt', sdt.value); } catch { } });
+
+    render();
+})();
+</script>
+}

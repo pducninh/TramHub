@@ -8,7 +8,53 @@
     <h1 class="h4 mb-0">Quà đổi điểm</h1>
     @if (isOwner) { <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm quà</a> }
 </div>
-<p class="text-secondary small">1 kWh = 1 điểm. Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
+<p class="text-secondary small">Điểm tính theo kWh và <a asp-controller="KhungGioDiem" asp-action="Index">khung giờ tính điểm</a> (mặc định 1 kWh = 1 điểm). Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
+
+@if (isOwner)
+{
+    int? han = ViewBag.HanDiemThang;
+    <form asp-action="HanDiem" method="post" class="card mb-3" data-loading>
+        <div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <label class="fw-semibold" for="hd"><i class="bi bi-hourglass-split"></i> Hạn dùng điểm</label>
+            <select class="form-select w-auto" id="hd" name="thang">
+                <option value="" selected="@(han == null)">Không hết hạn</option>
+                @foreach (var m in new[] { 6, 12, 18, 24, 36 }) { <option value="@m" selected="@(han == m)">@m tháng</option> }
+            </select>
+            <button class="btn btn-outline-success">Lưu</button>
+            <div class="small text-secondary w-100">Điểm cộng trước mốc hạn mà khách chưa dùng sẽ tự trừ mỗi ngày (dùng điểm cũ trước). Hạn điểm khuyến khích khách quay lại sạc.</div>
+        </div>
+    </form>
+    int? gt = ViewBag.ThuongGioiThieu;
+    <form asp-action="ThuongGioiThieu" method="post" class="card mb-3" data-loading>
+        <div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <label class="fw-semibold" for="gtd"><i class="bi bi-people"></i> Thưởng giới thiệu bạn bè</label>
+            <select class="form-select w-auto" id="gtd" name="diem">
+                <option value="" selected="@(gt is null or 0)">Tắt</option>
+                @foreach (var m in TramHub.Core.Shared.ReferralRules.MucThuong) { <option value="@m" selected="@(gt == m)">@m điểm mỗi bên</option> }
+            </select>
+            <button class="btn btn-outline-success">Lưu</button>
+            <div class="small text-secondary w-100">Khách gửi link giới thiệu (trong ví) cho bạn bè. Khi bạn mới được cộng điểm lần đầu ở trạm của bạn (đã sạc thật), cả hai cùng nhận điểm — xét mỗi ngày, mỗi khách tối đa @TramHub.Core.Shared.ReferralRules.MaxRewardsPerMonth lần thưởng / tháng.</div>
+        </div>
+    </form>
+    int?[] cm = ViewBag.ChaoMung ?? new int?[2];
+    <form asp-action="ThuongChaoMung" method="post" class="card mb-3" data-loading>
+        <div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <span class="fw-semibold w-100"><i class="bi bi-gift"></i> Thưởng chào mừng khách mới</span>
+            <label class="small" for="cmkh">Kích hoạt ví (đặt mật khẩu)</label>
+            <select class="form-select w-auto" id="cmkh" name="kichHoat">
+                <option value="" selected="@(cm[0] is null or 0)">Tắt</option>
+                @foreach (var m in TramHub.Core.Shared.WelcomeBonusRules.MucThuong) { <option value="@m" selected="@(cm[0] == m)">@m điểm</option> }
+            </select>
+            <label class="small" for="cmzl">Liên kết Zalo OA</label>
+            <select class="form-select w-auto" id="cmzl" name="zalo">
+                <option value="" selected="@(cm[1] is null or 0)">Tắt</option>
+                @foreach (var m in TramHub.Core.Shared.WelcomeBonusRules.MucThuong) { <option value="@m" selected="@(cm[1] == m)">@m điểm</option> }
+            </select>
+            <button class="btn btn-outline-success">Lưu</button>
+            <div class="small text-secondary w-100">Mỗi khách nhận mỗi loại MỘT lần, chỉ khách tạo tài khoản trong @TramHub.Core.Shared.WelcomeBonusRules.XetTrongNgay ngày và đã được cộng điểm thật lần đầu ở trạm của bạn (đã sạc / mua hàng) — chặn tạo tài khoản ảo lấy điểm. Khách kích hoạt / liên kết trước khi có điểm thì được thưởng khi phiếu đầu tiên được duyệt (xét mỗi ngày).</div>
+        </div>
+    </form>
+}
 
 @if (Model.Count == 0)
 {
@@ -24,7 +70,7 @@ else
             {
                 var r = i.Reward;
                 <tr class="@(r.DangMo ? "" : "text-secondary")">
-                    <td class="fw-semibold">@r.Ten<div class="small text-secondary fw-normal">@r.MoTa</div></td>
+                    <td class="fw-semibold"><i class="bi @RewardCategories.Icon(r.LoaiQua) me-1" style="color:@RewardCategories.Color(r.LoaiQua)" title="@RewardCategories.Label(r.LoaiQua)"></i>@r.Ten<div class="small text-secondary fw-normal">@RewardCategories.Label(r.LoaiQua)@(r.MoTa != null ? " · " + r.MoTa : "")</div></td>
                     <td class="text-end">@r.SoDiem.ToString("N0")</td>
                     <td class="text-end">@(r.SoLuongCon?.ToString("N0") ?? "∞")</td>
                     <td class="text-end">@r.SoNgayHieuLuc ngày</td>

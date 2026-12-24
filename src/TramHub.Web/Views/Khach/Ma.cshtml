@@ -27,6 +27,10 @@
         <div class="card-body text-center">
             <div class="fw-semibold">@r.TenQua</div>
             <div class="small text-secondary mb-2">@i.TenChuDauTu · @r.SoDiem.ToString("N0") điểm</div>
+            @if (active && i.NoiNhan != null)
+            {
+                <div class="small text-primary mb-2"><i class="bi bi-shop"></i> Đưa mã cho nhân viên <strong>@i.NoiNhan</strong></div>
+            }
             @if (i.QrDataUri != null)
             {
                 <img class="qr-img" src="@i.QrDataUri" alt="QR mã khuyến mãi" />

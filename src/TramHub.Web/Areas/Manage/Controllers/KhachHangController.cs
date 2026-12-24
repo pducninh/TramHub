@@ -3,6 +3,8 @@ using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Core.Loyalty;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Data.Security;
+using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared;
 using TramHub.Web.Infrastructure;
@@ -24,12 +26,21 @@ public class KhachHangController : Controller
     private readonly AppDbContext _db;
     private readonly AuditWriter _audit;
     private readonly ITenantContext _tenant;
+    private readonly SystemDbFactory _dbf;
 
-    public KhachHangController(AppDbContext db, AuditWriter audit, ITenantContext tenant)
+    public KhachHangController(AppDbContext db, AuditWriter audit, ITenantContext tenant, SystemDbFactory dbf)
     {
         _db = db;
         _audit = audit;
         _tenant = tenant;
+        _dbf = dbf;
+    }
+
+    /// <summary>Khách còn dùng dịch vụ ở chủ đầu tư khác → không cấp mật khẩu tại quầy (chống chiếm ví chéo chủ đầu tư).</summary>
+    private async Task<bool> ResetBlockedAsync(int customerId)
+    {
+        await using var sys = _dbf.Create();
+        return await StaffCustomerReset.UsedByOtherTenantAsync(sys, customerId, _tenant.TenantId!.Value);
     }
 
     /// <summary>Khách có liên hệ với chủ đầu tư (phiếu sạc, sổ cái điểm hoặc lượt rửa xe).</summary>
@@ -147,6 +158,76 @@ public class KhachHangController : Controller
     public async Task<IActionResult> ChiTiet(int id) =>
         await DetailAsync(id) is { } vm ? View(vm) : NotFound();
 
+    /// <summary>
+    /// Tờ hướng dẫn khách mở ví điểm (kích hoạt tài khoản), in khổ A4 dán tại trạm. Chỉ in cách làm qua Zalo khi OA
+    /// phục vụ chủ đầu tư này đã kết nối API — OA chỉ có link thì không trả lời tin, khách làm theo sẽ bị kẹt.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> HuongDan(int? tram, [FromServices] StationScope scope, [FromServices] SiteOptions site, CancellationToken ct)
+    {
+        var tenantId = _tenant.TenantId!.Value;
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId, ct);
+        var stations = (await scope.StationsAsync()).Where(s => s.DangHoatDong).ToList();
+        var station = stations.FirstOrDefault(s => s.Id == tram) ?? (stations.Count == 1 ? stations[0] : null);
+
+        await using var sys = _dbf.Create();
+        var oa = await ZaloOaResolver.ForTenantAsync(sys, tenantId, ct);
+        var oaReady = oa is { OaSecretMaHoa: not null } && (oa.AccessTokenMaHoa != null || oa.RefreshTokenMaHoa != null);
+
+        var loginUrl = site.Url("/Khach/DangNhap");
+        return View(new ActivationGuideViewModel
+        {
+            TenNoiDan = station?.TenTram ?? tenant.Ten,
+            DiaChi = station?.DiaChi,
+            SoDienThoai = station?.SoDienThoai,
+            MauThuongHieu = tenant.MauThuongHieu,
+            Trams = stations,
+            TramId = station?.Id,
+            TenOa = oaReady ? oa!.Ten : null,
+            QrZalo = oaReady ? QrImage.DataUri("https://zalo.me/" + oa!.OaId, 10) : null,
+            QrDangNhap = QrImage.DataUri(loginUrl, 10),
+            LinkDangNhap = site.Host + "/Khach/DangNhap",
+            LinkDayDu = "/huong-dan/in" + (tenant.Slug == null ? "" : "?t=" + tenant.Slug),
+        });
+    }
+
+    /// <summary>
+    /// Bảng để bàn cho khách ngồi chờ sạc: Wi-Fi (quét là vào mạng), QR hướng dẫn tích điểm / đổi quà, QR Zalo OA.
+    /// In A4 = 2 tấm A5: gấp đôi dựng trên bàn (nửa trên in ngược) hoặc cắt rời cắm kệ mica.
+    /// Zalo OA chọn CHỈ qua <see cref="ZaloOaResolver.ForPublicAsync"/> — link tự khai thì không hứa tích điểm qua Zalo.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> BangDeBan(int? tram, string? kieu, [FromServices] StationScope scope, [FromServices] SiteOptions site, CancellationToken ct)
+    {
+        var tenantId = _tenant.TenantId!.Value;
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId, ct);
+        var stations = (await scope.StationsAsync()).Where(s => s.DangHoatDong).ToList();
+        var station = stations.FirstOrDefault(s => s.Id == tram) ?? (stations.Count == 1 ? stations[0] : null);
+
+        await using var sys = _dbf.Create();
+        var oa = await ZaloOaResolver.ForPublicAsync(sys, station?.MaTram, tenant.Slug, ct);
+        var wifi = StationWifi.QrPayload(station?.TenWifi, station?.MatKhauWifi);
+        var huongDan = site.Url("/huong-dan" + (tenant.Slug == null ? "" : "?t=" + tenant.Slug));
+
+        return View(new TableCardViewModel
+        {
+            TenNoiDan = station?.TenTram ?? tenant.Ten,
+            SoDienThoai = station?.SoDienThoai,
+            MauThuongHieu = tenant.MauThuongHieu,
+            Trams = stations,
+            TramId = station?.Id,
+            GapDoi = kieu != "cat",
+            TenWifi = wifi == null ? null : station!.TenWifi,
+            MatKhauWifi = wifi == null ? null : station!.MatKhauWifi,
+            QrWifi = wifi == null ? null : QrImage.DataUri(wifi, 10),
+            QrHuongDan = QrImage.DataUri(huongDan, 10),
+            LinkHuongDan = site.Host + "/huong-dan",
+            TenOa = oa?.Ten,
+            OaNhanPhieu = oa?.NhanPhieu == true,
+            QrZalo = oa == null ? null : QrImage.DataUri(oa.Link, 10),
+        });
+    }
+
     /// <summary>Cấp mã kích hoạt (cũng dùng để đặt lại mật khẩu khi khách quên).</summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> KichHoat(int id)
@@ -158,6 +239,11 @@ public class KhachHangController : Controller
             TempData["Error"] = "Tài khoản khách đang bị khóa.";
             return RedirectToAction(nameof(ChiTiet), new { id });
         }
+        if (await ResetBlockedAsync(c.Id))
+        {
+            TempData["Error"] = StaffCustomerReset.BlockedMessage;
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
         var token = CustomerAccountService.IssueActivation(c);
         _audit.Add(c.DaKichHoat ? "Cấp lại mật khẩu khách" : "Kích hoạt tài khoản khách", c.SoDienThoai);
         await _db.SaveChangesAsync();
@@ -167,6 +253,46 @@ public class KhachHangController : Controller
         vm.QrKichHoat = QrImage.DataUri(vm.LinkKichHoat!, 6);
         vm.HetHanKichHoat = c.KichHoatHetHan;
         return View(nameof(ChiTiet), vm);
+    }
+
+    /// <summary>
+    /// Cấp mã "LK" (dùng 1 lần, 15 phút) để khách nhắn vào Zalo OA → Zalo đó xem điểm, đổi quà, lấy OTP được.
+    /// Quyền ngang cấp mật khẩu nên cùng điều kiện chặn chéo chủ đầu tư.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> MaLienKetZalo(int id, [FromServices] ZaloLinkService links)
+    {
+        var c = await MyCustomers().FirstOrDefaultAsync(x => x.Id == id);
+        if (c == null) return NotFound();
+        if (!c.DangHoatDong || await ResetBlockedAsync(id))
+        {
+            TempData["Error"] = c.DangHoatDong ? StaffCustomerReset.BlockedMessage : "Tài khoản khách đang bị khóa.";
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
+        var code = await links.CreateCodeAsync(id, null);
+        _audit.Add("Cấp mã liên kết Zalo cho khách", c.SoDienThoai);
+        await _db.SaveChangesAsync();
+        var vm = (await DetailAsync(id))!;
+        vm.MaLienKetZalo = code;
+        return View(nameof(ChiTiet), vm);
+    }
+
+    /// <summary>Gỡ Zalo đang liên kết (chủ số báo Zalo lạ, khách đổi Zalo).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> GoLienKetZalo(int id, [FromServices] ZaloLinkService links)
+    {
+        var c = await MyCustomers().FirstOrDefaultAsync(x => x.Id == id);
+        if (c == null) return NotFound();
+        if (await ResetBlockedAsync(id))
+        {
+            TempData["Error"] = StaffCustomerReset.BlockedMessage;
+            return RedirectToAction(nameof(ChiTiet), new { id });
+        }
+        await links.UnlinkCustomerAsync(id);
+        _audit.Add("Gỡ liên kết Zalo của khách", c.SoDienThoai);
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã gỡ liên kết Zalo của khách.";
+        return RedirectToAction(nameof(ChiTiet), new { id });
     }
 
     /// <summary>Chủ đầu tư cộng/trừ điểm thủ công (bắt buộc lý do, ghi sổ cái).</summary>
@@ -207,8 +333,11 @@ public class KhachHangController : Controller
             SoDu = await _db.PointLedgers.Where(l => l.CustomerId == id).SumAsync(l => l.SoDiem),
             DiemCho = await _db.PointClaims.Where(p => p.CustomerId == id && (p.TrangThai == ClaimStatus.ChoDoiSoat || p.TrangThai == ClaimStatus.CanXemLai)).SumAsync(p => p.DiemDuKien),
             SoCai = ledger,
+            Diem12Thang = _db.CurrentTenantId is int tidHang ? await TramHub.Infrastructure.Shared.Wallet.PointExpiry.Earned12MonthsAsync(_db, id, tidHang, DateTime.Now) : 0,
             Phieu = await _db.PointClaims.AsNoTracking().Include(p => p.Station).Where(p => p.CustomerId == id).OrderByDescending(p => p.NgayGui).Take(50).ToListAsync(),
             Ma = await _db.Redemptions.AsNoTracking().Where(r => r.CustomerId == id).OrderByDescending(r => r.NgayDoi).Take(50).ToListAsync(),
+            DaLienKetZalo = await _db.ZaloFollowers.AnyAsync(f => f.CustomerId == id),
+            ChanCapMatKhau = await ResetBlockedAsync(id),
         };
     }
 }

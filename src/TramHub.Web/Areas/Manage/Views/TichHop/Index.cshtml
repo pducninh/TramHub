@@ -1,0 +1,181 @@
+@using TramHub.Core.Shared.Integrations
+@using TramHub.Web.Areas.Manage.Controllers
+@model TichHopViewModel
+@{
+    ViewData["Title"] = "Tích hợp API & webhook";
+}
+
+<h1 class="h4 mb-3"><i class="bi bi-plug"></i> Tích hợp API &amp; webhook</h1>
+<p class="text-secondary small">Kết nối phần mềm kế toán, CRM hay hệ thống riêng của chuỗi: đọc dữ liệu qua API, nhận báo tức thì qua webhook.</p>
+
+@if (Model.KhoaMoi != null)
+{
+    <div class="alert alert-success">
+        <div class="fw-semibold mb-1"><i class="bi bi-key"></i> Khóa API mới — chép ngay, khóa chỉ hiện MỘT lần</div>
+        <div class="input-group">
+            <input class="form-control font-monospace" id="khoa-moi" value="@Model.KhoaMoi" readonly />
+            <button class="btn btn-outline-success" type="button" data-copy="#khoa-moi"><i class="bi bi-clipboard"></i> Chép</button>
+        </div>
+    </div>
+}
+@if (Model.KhoaKyMoi != null)
+{
+    <div class="alert alert-success">
+        <div class="fw-semibold mb-1"><i class="bi bi-shield-lock"></i> Khóa ký webhook — chép ngay, khóa chỉ hiện MỘT lần</div>
+        <div class="input-group">
+            <input class="form-control font-monospace" id="khoa-ky" value="@Model.KhoaKyMoi" readonly />
+            <button class="btn btn-outline-success" type="button" data-copy="#khoa-ky"><i class="bi bi-clipboard"></i> Chép</button>
+        </div>
+        <div class="small mt-1">Dùng khóa này để kiểm chữ ký <code>X-Webhook-Signature</code> (xem hướng dẫn cuối trang).</div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold"><i class="bi bi-key"></i> Khóa API</div>
+            <div class="card-body">
+                <form asp-action="TaoKhoa" method="post" class="d-flex gap-2 mb-3" data-loading="Đang tạo...">
+                    <input class="form-control form-control-lg" name="ten" maxlength="100" placeholder="Tên khóa (VD: Phần mềm kế toán)" />
+                    <button class="btn btn-primary btn-lg text-nowrap" type="submit">Tạo khóa</button>
+                </form>
+                @if (Model.Keys.Count == 0)
+                {
+                    <div class="text-secondary small">Chưa có khóa nào.</div>
+                }
+                <div class="list-group">
+                    @foreach (var k in Model.Keys)
+                    {
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-semibold">@k.Ten</div>
+                                    <div class="small font-monospace text-secondary">@(IntegrationRules.KeyStart)@(k.Prefix)_••••</div>
+                                    <div class="small text-secondary">
+                                        Tạo @k.TaoLuc.ToString("dd/MM/yyyy")
+                                        · @(k.LanDungCuoi == null ? "chưa dùng" : "dùng lần cuối " + k.LanDungCuoi.Value.ToString("dd/MM HH:mm"))
+                                    </div>
+                                </div>
+                                @if (k.ConHieuLuc)
+                                {
+                                    <form asp-action="ThuHoi" asp-route-id="@k.Id" method="post">
+                                        <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Thu hồi khóa @k.Ten? Ứng dụng dùng khóa này sẽ bị từ chối ngay.">Thu hồi</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-secondary">Đã thu hồi</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold"><i class="bi bi-broadcast"></i> Webhook</div>
+            <div class="card-body">
+                <form asp-action="ThemWebhook" method="post" class="mb-3" data-loading="Đang thêm...">
+                    <input class="form-control form-control-lg mb-2" type="url" name="url" required placeholder="https://may-chu-cua-ban.vn/nhan-tin" inputmode="url" />
+                    <div class="mb-2">
+                        @foreach (var ev in WebhookEvents.All)
+                        {
+                            <div class="form-check py-1">
+                                <input class="form-check-input" type="checkbox" name="suKien" value="@ev" id="ev-@ev" checked />
+                                <label class="form-check-label" for="ev-@ev">@WebhookEvents.Label(ev) <code class="small">@ev</code></label>
+                            </div>
+                        }
+                    </div>
+                    <button class="btn btn-primary btn-lg w-100" type="submit">Thêm địa chỉ nhận</button>
+                    <div class="form-text">Chỉ nhận địa chỉ <b>https</b> công khai. Tối đa @IntegrationRules.MaxEndpoints địa chỉ.</div>
+                </form>
+                <div class="list-group">
+                    @foreach (var e in Model.Endpoints)
+                    {
+                        <div class="list-group-item">
+                            <div class="small font-monospace text-break">@e.Url</div>
+                            <div class="small text-secondary mb-2">
+                                @string.Join(" · ", e.Events.Select(WebhookEvents.Label))
+                            </div>
+                            <div class="mb-2">
+                                @if (e.DangBat) { <span class="badge text-bg-success">Đang bật</span> } else { <span class="badge text-bg-secondary">Đã tắt</span> }
+                                @if (e.LoiLienTiep > 0) { <span class="badge text-bg-warning">@e.LoiLienTiep lỗi liên tiếp</span> }
+                                @if (!string.IsNullOrEmpty(e.LoiCuoi)) { <div class="small text-danger text-break mt-1">@e.LoiCuoi</div> }
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <form asp-action="GuiThu" asp-route-id="@e.Id" method="post" data-loading>
+                                    <button class="btn btn-sm btn-outline-primary" type="submit" disabled="@(!e.DangBat)"><i class="bi bi-send"></i> Gửi thử</button>
+                                </form>
+                                <form asp-action="BatTat" asp-route-id="@e.Id" method="post">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">@(e.DangBat ? "Tắt" : "Bật lại")</button>
+                                </form>
+                                <form asp-action="XoaWebhook" asp-route-id="@e.Id" method="post">
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Xóa địa chỉ webhook này?">Xóa</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.GanDay.Count > 0)
+{
+    <h2 class="h6 mt-4">Lần gửi gần đây</h2>
+    <div class="list-group small">
+        @foreach (var d in Model.GanDay)
+        {
+            <div class="list-group-item d-flex justify-content-between gap-2">
+                <div class="text-break">
+                    <span class="fw-semibold">@WebhookEvents.Label(d.Event?.Loai ?? "")</span>
+                    <span class="text-secondary">· @d.TaoLuc.ToString("dd/MM HH:mm:ss")</span>
+                    <div class="text-secondary font-monospace">@d.Endpoint?.Url</div>
+                    @if (!string.IsNullOrEmpty(d.Loi)) { <div class="text-danger">@d.Loi</div> }
+                </div>
+                <div class="text-end text-nowrap">
+                    @switch (d.TrangThai)
+                    {
+                        case WebhookDeliveryStatus.DaGui: <span class="badge text-bg-success">Đã gửi @d.MaPhanHoi</span> break;
+                        case WebhookDeliveryStatus.Loi: <span class="badge text-bg-danger">Lỗi</span> break;
+                        default: <span class="badge text-bg-warning">Chờ gửi</span> break;
+                    }
+                    @if (d.SoLanThu > 0) { <div class="text-secondary">@d.SoLanThu lần thử</div> }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<details class="card shadow-sm mt-4">
+    <summary class="card-header fw-semibold"><i class="bi bi-book"></i> Hướng dẫn cho lập trình viên</summary>
+    <div class="card-body small">
+        <p class="mb-1">Địa chỉ gốc: <code>@Model.ApiBase</code> · gửi khóa ở header <code>Authorization: Bearer thk_…</code> (hoặc <code>X-Api-Key</code>). Tối đa 120 lượt / phút / khóa. Dữ liệu JSON, chỉ đọc.</p>
+        <ul>
+            <li><code>GET /tram</code> — danh sách trạm.</li>
+            <li><code>GET /phien-sac?tu=2026-12-01&amp;den=2026-12-31&amp;tram=&amp;trang=1</code> — phiên sạc (theo ngày kết thúc, tối đa 92 ngày, 500 dòng / trang).</li>
+            <li><code>GET /khach?trang=1</code> — khách và điểm khả dụng.</li>
+            <li><code>GET /khach/{soDienThoai}</code> — một khách.</li>
+            <li><code>GET /ban-hang?tu=&amp;den=&amp;tram=&amp;trang=1</code> — hóa đơn bán hàng đã thu.</li>
+        </ul>
+        <pre class="bg-light border rounded p-2">curl -H "Authorization: Bearer thk_..." @Model.ApiBase/tram</pre>
+        <p class="mb-1"><b>Webhook</b>: hệ thống gửi <code>POST</code> JSON <code>{ id, loai, thoiGian, duLieu }</code> kèm các header <code>X-Webhook-Id</code>, <code>X-Webhook-Event</code>, <code>X-Webhook-Timestamp</code>, <code>X-Webhook-Signature: sha256=…</code>.</p>
+        <p class="mb-1">Kiểm chữ ký: <code>HMAC-SHA256(khóa ký, timestamp + "." + nội dung thô)</code> dạng hex, so với phần sau <code>sha256=</code>; bỏ tin có timestamp lệch quá 5 phút. Trả mã 2xx trong 10 giây là thành công; lỗi thì gửi lại sau 1 phút, 5 phút, 30 phút, 2 giờ, 12 giờ. Dùng <code>id</code> để bỏ tin trùng.</p>
+        <p class="mb-0">Địa chỉ lỗi liên tiếp @IntegrationRules.TatSauLoiLienTiep lần sẽ tự tắt — sửa xong bấm "Bật lại".</p>
+    </div>
+</details>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+            const i = document.querySelector(b.dataset.copy);
+            i.select();
+            navigator.clipboard?.writeText(i.value);
+            b.innerHTML = '<i class="bi bi-check2"></i> Đã chép';
+        }));
+    </script>
+}

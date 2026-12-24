@@ -1,0 +1,19 @@
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Đăng ký dùng thử";
+}
+<section class="py-5">
+    <div class="container text-center" style="max-width:520px">
+        <i class="bi bi-telephone-inbound display-4 text-success"></i>
+        <h1 class="h4 mt-3">Liên hệ để được tạo tài khoản</h1>
+        <p class="text-secondary">Hiện chúng tôi tạo tài khoản dùng thử qua tư vấn trực tiếp để hướng dẫn bạn đưa trạm lên hệ thống.</p>
+        <div class="d-grid gap-2">
+            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe))
+            {
+                <a class="btn btn-volt btn-lg" href="tel:@Site.DienThoaiLienHe"><i class="bi bi-telephone"></i> Gọi @Site.DienThoaiLienHe</a>
+            }
+            <a class="btn btn-outline-secondary" href="/bang-gia">Xem bảng giá</a>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,40 @@
+@model TramHub.Core.Loyalty.StationBusyResult
+@* Biểu đồ số ô tô đang sạc theo giờ + 4 ô số liệu — dùng chung trang trạm công khai và Thống kê sạc. *@
+@{
+    var k = Model;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string Gt(double v) => v.ToString(v >= 10 || v == Math.Floor(v) ? "0" : "0.#", vi);
+    var max = Math.Max(k.TheoGio.Max(), 0.01);
+}
+<div class="busy-chart" role="img" aria-label="Số ô tô đang sạc trung bình theo giờ">
+    @for (var h = 0; h < 24; h++)
+    {
+        var v = k.TheoGio[h];
+        var cao = v >= max * 0.75 && v > 0;
+        <div class="bar@(cao ? " hot" : "")" title="@h giờ: @Gt(v) xe">
+            <span style="height:@((v / max * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+            <small>@(h % 3 == 0 ? h.ToString() : "")</small>
+        </div>
+    }
+</div>
+<div class="busy-grid">
+    <div><div class="l">Cao điểm</div><div class="v">@k.CaoDiem</div><div class="s">ô tô sạc cùng lúc</div></div>
+    <div><div class="l">Trung bình</div><div class="v">@Gt(k.TrungBinh)</div><div class="s">ô tô đang sạc</div></div>
+    <div><div class="l">Giờ cao điểm</div><div class="v">@(k.GioCaoDiem is int gcd ? $"{gcd}h" : "–")</div><div class="s">đông xe nhất</div></div>
+    @if (k.TyLeLapDay is double lapDay)
+    {
+        <div><div class="l">Tỷ lệ lấp đầy</div><div class="v">@Gt(lapDay)%</div><div class="s">theo số cổng sạc</div></div>
+    }
+    else
+    {
+        <div><div class="l">Lượt sạc</div><div class="v">@k.SoPhien</div><div class="s">trong kỳ</div></div>
+    }
+    @if (k.LapDayTheoDien is double ldd)
+    {
+        <div class="busy-wide">
+            <div class="l">Lấp đầy theo điện</div>
+            <div class="v">@Gt(ldd)%</div>
+            <div class="s">@Gt(k.TongKwh) kWh ÷ công suất trạm@(k.CongSuatUocTinh ? " (ước tính)" : "")</div>
+        </div>
+    }
+</div>

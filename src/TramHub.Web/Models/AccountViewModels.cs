@@ -37,3 +37,27 @@ public class ChangePasswordViewModel
     [Display(Name = "Nhập lại mật khẩu mới")]
     public string NhapLai { get; set; } = string.Empty;
 }
+
+/// <summary>Bước 2 khi đăng nhập: mã 6 số từ ứng dụng xác thực, hoặc mã dự phòng.</summary>
+public class TwoFactorLoginViewModel
+{
+    public string? Ma { get; set; }
+    public bool DungMaDuPhong { get; set; }
+    /// <summary>Giữ đăng nhập (theo ô "Ghi nhớ đăng nhập" ở bước 1).</summary>
+    public bool GhiNho { get; set; }
+    /// <summary>Không hỏi mã lại trên trình duyệt này (cookie nhớ thiết bị của Identity).</summary>
+    public bool NhoThietBi { get; set; }
+    public string? ReturnUrl { get; set; }
+}
+
+/// <summary>Trang bật / tắt xác thực 2 lớp của tài khoản quản trị.</summary>
+public class TwoFactorSetupViewModel
+{
+    public bool DaBat { get; set; }
+    public bool BatBuoc { get; set; }
+    public int SoMaDuPhongConLai { get; set; }
+    /// <summary>Khi chưa bật: khóa bí mật (nhóm 4 ký tự) và QR để thêm vào ứng dụng xác thực.</summary>
+    public string? KhoaHienThi { get; set; }
+    public string? QrCode { get; set; }
+    public string? Loi { get; set; }
+}

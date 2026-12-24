@@ -1,0 +1,190 @@
+@model TableCardViewModel
+@inject SiteOptions Site
+@{
+    Layout = null;
+    var soO = 1 + (Model.QrWifi != null ? 1 : 0) + (Model.QrZalo != null ? 1 : 0);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bảng để bàn – @Model.TenNoiDan</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <partial name="_BrandStyle" model="Model.MauThuongHieu" />
+    <style>
+        @@page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); color: var(--th-ink); background: var(--th-paper); line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+        .tools { max-width: 210mm; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+        .tools-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .tools a.btn, .tools button, .tools select { font: inherit; font-size: 16px; min-height: 44px; padding: 8px 18px; border-radius: var(--th-radius-sm); border: 1px solid var(--th-green); background: var(--th-surface); color: var(--th-green); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+        .tools button { background: var(--th-green); color: var(--th-surface); font-weight: 600; cursor: pointer; }
+        .tools select { border-color: var(--th-line); color: var(--th-ink); }
+        .tools a.btn.on { background: var(--th-green-soft); font-weight: 600; }
+        .tools p { margin: 0; color: var(--th-muted); }
+        .tools p a { color: var(--th-green); }
+        .tools .warn { color: var(--th-ink); background: var(--th-green-soft); padding: 10px 14px; border-radius: var(--th-radius-sm); }
+
+        /* Một tấm A5 nằm ngang. Trên màn hình: xem trước co giãn theo khung điện thoại. */
+        .card { background: var(--th-surface); max-width: 210mm; margin: 0 auto 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--th-line); border-radius: var(--th-radius-lg); }
+        .card.copy { display: none; }
+        .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 3px solid var(--th-green); padding-bottom: 8px; }
+        .head .hello { font-size: 15px; color: var(--th-muted); }
+        .head h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--th-green-deep); text-wrap: balance; }
+        .head .bolt { font-size: 34px; color: var(--th-green); line-height: 1; }
+        .cols { display: grid; gap: 14px; grid-template-columns: 1fr; }
+        .col { border: 2px solid var(--th-line); border-radius: var(--th-radius); padding: 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .col.main { border-color: var(--th-green); background: var(--th-green-soft); }
+        .col h2 { margin: 0; font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .col h2 i { color: var(--th-green); }
+        .col img { width: 170px; height: 170px; image-rendering: pixelated; background: #fff; padding: 4px; border-radius: 6px; }
+        .col p { margin: 0; font-size: 15px; text-wrap: balance; }
+        .wifi-info { width: 100%; display: grid; gap: 2px; }
+        .wifi-info span { font-size: 13px; color: var(--th-muted); }
+        .wifi-info strong { font-size: 18px; overflow-wrap: anywhere; }
+        .wifi-info .pass { font-family: ui-monospace, Consolas, monospace; font-size: 22px; letter-spacing: .04em; }
+        .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--th-muted); }
+
+        @@media (min-width: 640px) {
+            .cols { grid-template-columns: repeat(@soO, 1fr); }
+        }
+
+        @@media print {
+            .tools { display: none; }
+            body { background: none; }
+            .page { width: 210mm; height: 297mm; display: grid; grid-template-rows: 1fr 1fr; overflow: hidden; }
+            .card, .card.copy { display: flex; width: 210mm; height: 148.5mm; max-width: none; margin: 0; padding: 9mm 10mm 7mm; gap: 4mm; border: 0; border-radius: 0; overflow: hidden; }
+            .card + .card { border-top: 0.3mm dashed #999; }
+            .gap .card.copy { transform: rotate(180deg); }
+            .head h1 { font-size: 22pt; }
+            .head .hello { font-size: 11pt; }
+            .head .bolt { font-size: 26pt; }
+            .cols { flex: 1; grid-template-columns: repeat(@soO, 1fr); gap: 5mm; }
+            .col { padding: 3mm; gap: 1.5mm; break-inside: avoid; }
+            .col h2 { font-size: 14pt; }
+            .col img { width: @(soO == 3 ? "40mm" : "46mm"); height: @(soO == 3 ? "40mm" : "46mm"); }
+            .col p { font-size: 10.5pt; }
+            .wifi-info span { font-size: 9pt; }
+            .wifi-info strong { font-size: 12pt; }
+            .wifi-info .pass { font-size: 15pt; }
+            .foot { font-size: 9.5pt; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <div class="tools-row">
+            <button type="button" onclick="window.print()"><i class="bi bi-printer"></i> In bảng để bàn (A4)</button>
+            <a class="btn" asp-action="Index">Về trang Khách hàng</a>
+        </div>
+        <div class="tools-row">
+            <a class="btn @(Model.GapDoi ? "on" : "")" asp-route-tram="@Model.TramId" asp-route-kieu="dung">Gấp đôi, dựng trên bàn</a>
+            <a class="btn @(Model.GapDoi ? "" : "on")" asp-route-tram="@Model.TramId" asp-route-kieu="cat">2 tấm A5 cắt rời (kệ mica)</a>
+        </div>
+        @if (Model.Trams.Count > 1)
+        {
+            <form method="get" class="tools-row">
+                <input type="hidden" name="kieu" value="@(Model.GapDoi ? "dung" : "cat")" />
+                <label for="tram">Bảng cho trạm</label>
+                <select id="tram" name="tram" onchange="this.form.submit()">
+                    <option value="">Chọn trạm…</option>
+                    @foreach (var s in Model.Trams)
+                    {
+                        <option value="@s.Id" selected="@(s.Id == Model.TramId)">@s.TenTram</option>
+                    }
+                </select>
+            </form>
+        }
+        @if (Model.QrWifi == null)
+        {
+            <p class="warn">
+                @if (Model.TramId is int id)
+                {
+                    <span>Trạm chưa khai Wi-Fi nên bảng chưa có ô Wi-Fi. <a asp-controller="Tram" asp-action="Edit" asp-route-id="@id">Nhập tên và mật khẩu Wi-Fi</a> (chủ đầu tư) rồi mở lại trang này.</span>
+                }
+                else
+                {
+                    <span>Chọn trạm để in kèm Wi-Fi của trạm đó.</span>
+                }
+            </p>
+        }
+        @if (Model.QrZalo != null && !Model.OaNhanPhieu)
+        {
+            <p>Zalo OA chưa kết nối nên bảng chỉ mời khách quan tâm OA để nhận tin, chưa hướng dẫn tích điểm qua Zalo.</p>
+        }
+        <p>@(Model.GapDoi ? "In ra, gấp đôi theo đường chấm ngang, dựng hình chữ A — khách ngồi phía nào cũng đọc được." : "In ra, cắt theo đường chấm ngang được 2 tấm A5 để cắm kệ mica.") Bấm In rồi chọn "Lưu dưới dạng PDF" nếu muốn mang đi tiệm in.</p>
+    </div>
+
+    <div class="page @(Model.GapDoi ? "gap" : "")">
+        @for (var i = 0; i < 2; i++)
+        {
+            <main class="card @(i == 0 ? "" : "copy")" aria-hidden="@(i == 0 ? "false" : "true")">
+                <header class="head">
+                    <div>
+                        <div class="hello">Chào mừng quý khách đến</div>
+                        <h1>@Model.TenNoiDan</h1>
+                    </div>
+                    <i class="bi bi-lightning-charge-fill bolt" aria-hidden="true"></i>
+                </header>
+
+                <section class="cols">
+                    @if (Model.QrWifi != null)
+                    {
+                        <div class="col">
+                            <h2><i class="bi bi-wifi"></i> Wi-Fi miễn phí</h2>
+                            <img src="@Model.QrWifi" alt="Mã QR kết nối Wi-Fi" />
+                            <div class="wifi-info">
+                                <span>Tên mạng</span>
+                                <strong>@Model.TenWifi</strong>
+                                @if (!string.IsNullOrEmpty(Model.MatKhauWifi))
+                                {
+                                    <span>Mật khẩu</span>
+                                    <strong class="pass">@Model.MatKhauWifi</strong>
+                                }
+                            </div>
+                            <p>Mở camera, quét mã là vào mạng.</p>
+                        </div>
+                    }
+
+                    <div class="col main">
+                        <h2><i class="bi bi-gift"></i> Tích điểm, đổi quà</h2>
+                        <img src="@Model.QrHuongDan" alt="Mã QR hướng dẫn tích điểm đổi quà" />
+                        <p>Sạc xe là có điểm. Quét mã để xem cách tích điểm và quà đang có.</p>
+                        <p><strong>@Model.LinkHuongDan</strong></p>
+                    </div>
+
+                    @if (Model.QrZalo != null)
+                    {
+                        <div class="col">
+                            <h2><i class="bi bi-chat-dots"></i> Zalo của trạm</h2>
+                            <img src="@Model.QrZalo" alt="Mã QR Zalo OA @Model.TenOa" />
+                            @if (Model.OaNhanPhieu)
+                            {
+                                <p>Quét mã, bấm <strong>Quan tâm</strong>. Gửi ảnh phiếu sạc vào Zalo để tích điểm, nhắn <strong>1</strong> xem điểm.</p>
+                            }
+                            else
+                            {
+                                <p>Quét mã, bấm <strong>Quan tâm</strong> để nhận tin ưu đãi của trạm.</p>
+                            }
+                            <p><strong>@Model.TenOa</strong></p>
+                        </div>
+                    }
+                </section>
+
+                <footer class="foot">
+                    <span>
+                        @if (!string.IsNullOrWhiteSpace(Model.SoDienThoai))
+                        {
+                            <span>Cần hỗ trợ, gọi <strong>@Model.SoDienThoai</strong></span>
+                        }
+                    </span>
+                    <span>@Site.Ten – @Site.Host</span>
+                </footer>
+            </main>
+        }
+    </div>
+</body>
+</html>

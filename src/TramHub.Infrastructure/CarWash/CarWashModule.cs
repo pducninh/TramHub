@@ -1,3 +1,4 @@
+using TramHub.Infrastructure.Shared.Billing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TramHub.Core.CarWash;
@@ -12,8 +13,12 @@ public static class CarWashModule
     {
         var options = config?.GetSection(CarWashOptions.SectionName).Get<CarWashOptions>() ?? new CarWashOptions();
         services.AddSingleton(options);
+        services.AddSingleton(_ => new CarWashPollCache());
+        services.AddScoped<CarWashFirmwareService>();
         services.AddScoped<IIotCarWashDispatcher, HttpPollingCarWashDispatcher>();
         services.AddScoped<CarWashService>();
+        services.AddScoped<CarWashPaymentService>();
+        services.AddScoped<IBillableUnits, CarWashBillableUnits>();
         services.AddHostedService<CarWashCleanupWorker>();
         return services;
     }

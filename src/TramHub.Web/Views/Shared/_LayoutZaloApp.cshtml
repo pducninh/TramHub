@@ -18,12 +18,14 @@
         <meta name="zalo-platform-site-verification" content="@ZaloCfg["Zalo:XacThucTenMien"]" />
     }
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b6e4f" />
+    <meta name="theme-color" content="@(TramHub.Core.Shared.BrandColor.Readable(shell?.MauThuongHieu) ?? "#0b6e4f")" />
     <title>@title - @(shell?.TenantName ?? Site.Ten)</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <partial name="_BrandStyle" model="shell?.MauThuongHieu" />
 </head>
 <body class="zalo-app @(navCount > 0 ? "has-bottom-nav" : "")">
     <a class="skip-link" href="#noiDungChinh">Bỏ qua điều hướng</a>

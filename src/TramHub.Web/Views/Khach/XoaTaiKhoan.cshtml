@@ -1,0 +1,26 @@
+@model XoaTaiKhoanViewModel
+@{
+    ViewData["Title"] = "Xóa tài khoản";
+}
+
+<h1 class="h4 mb-2"><i class="bi bi-person-x"></i> Xóa tài khoản</h1>
+<div class="alert alert-warning">
+    <strong>Không hoàn tác được.</strong> Sau khi xóa:
+    <ul class="mb-0 mt-1 ps-3">
+        <li><strong>@Model.TongDiem.ToString("N0") điểm</strong> chưa dùng@(Model.SoMaChuaDung > 0 ? $" và {Model.SoMaChuaDung} mã quà chưa dùng" : "") bị hủy.</li>
+        <li>Số điện thoại, tên, biển số, ảnh phiếu, đánh giá và liên kết Zalo bị xóa.</li>
+        <li>Phiên sạc đã tích điểm không tích lại được.</li>
+    </ul>
+</div>
+<p class="small text-secondary">Lịch sử giao dịch chỉ còn ở dạng ẩn danh (không gắn với bạn) để trạm đối soát. Nếu sau này dùng lại số @Model.SoDienThoaiChe, bạn sẽ là khách mới.</p>
+
+<form asp-action="XoaTaiKhoan" method="post" data-loading="Đang xóa...">
+    @if (Model.Loi != null)
+    {
+        <div class="alert alert-danger py-2 small">@Model.Loi</div>
+    }
+    <label class="form-label" for="matKhau">Nhập mật khẩu ví để xác nhận</label>
+    <input id="matKhau" name="matKhau" type="password" class="form-control form-control-lg mb-3" autocomplete="current-password" required />
+    <button type="submit" class="btn btn-danger btn-lg w-100" data-confirm="Xóa vĩnh viễn tài khoản và hủy toàn bộ điểm?">Xóa vĩnh viễn tài khoản</button>
+</form>
+<a class="btn btn-link w-100 mt-2" asp-action="Index">Không xóa nữa, quay lại ví</a>

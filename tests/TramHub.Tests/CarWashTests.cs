@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -750,6 +751,119 @@ public class CarWashTests
         Assert.Equal(20000m, s.SoTien); // 30.000 - 10.000
         Assert.Equal(10000m, s.SoTienGiam);
         Assert.Equal(11, s.PromotionId);
+    }
+
+    private async Task SetMachinesAsync(CarWashMachines khoang, CarWashMachines goi)
+    {
+        await using var db = _dbf.Create();
+        (await db.CarWashBays.SingleAsync(b => b.Id == BayA)).ThietBi = khoang;
+        (await db.CarWashPackages.SingleAsync(p => p.Id == PackageA)).ThietBi = goi;
+        await db.SaveChangesAsync();
+    }
+
+    private const CarWashMachines DuMay =
+        CarWashMachines.MayRua | CarWashMachines.BotTuyet | CarWashMachines.HutBui | CarWashMachines.DenKhoang;
+
+    [Fact]
+    public async Task Multi_machine_bay_sends_only_package_machines_plus_light_and_waits_for_button()
+    {
+        await _wallet.EarnAsync(CustomerId, TenantA, 100, SourceModule.Loyalty, "PHIEN-MAY-1");
+        await SetMachinesAsync(DuMay, CarWashMachines.MayRua | CarWashMachines.BotTuyet);
+        await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.2.0");
+
+        var start = await _service.StartByCustomerAsync(CustomerId, TenantA, BayA, PackageA);
+        Assert.True(start.Ok, start.Error);
+
+        var poll = await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.2.0");
+        Assert.Equal(IotPollCommandKind.Start, poll.Kind);
+        Assert.Equal(1 + 2 + 8, poll.Outputs);
+        Assert.True(poll.ChonBangNut);
+
+        var status = await _service.GetCustomerSessionStatusAsync(TenantA, CustomerId, start.MaLuot!);
+        Assert.Equal("Xịt nước · Bọt tuyết", status!.MayDuocChon);
+    }
+
+    [Fact]
+    public async Task Single_machine_bay_keeps_starting_immediately_with_old_firmware()
+    {
+        await _wallet.EarnAsync(CustomerId, TenantA, 100, SourceModule.Loyalty, "PHIEN-MAY-2");
+        await BringBayAOnlineAsync();
+        Assert.True((await _service.StartByCustomerAsync(CustomerId, TenantA, BayA, PackageA)).Ok);
+
+        var poll = await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.0.0");
+        Assert.Equal((1, false), (poll.Outputs, poll.ChonBangNut));
+    }
+
+    [Theory]
+    [InlineData(CarWashMachines.MayRua, "1.2.0")] // khoang không có máy bọt
+    [InlineData(DuMay, "1.1.0")]                  // chương trình cũ không hiểu lệnh nhiều máy
+    public async Task Package_the_bay_cannot_serve_is_refused_before_charging(CarWashMachines khoang, string firmware)
+    {
+        await _wallet.EarnAsync(CustomerId, TenantA, 100, SourceModule.Loyalty, "PHIEN-MAY-3");
+        await SetMachinesAsync(khoang, CarWashMachines.MayRua | CarWashMachines.BotTuyet);
+        await _service.HandlePollAsync(BayA, "CW-A-01", null, firmware);
+
+        Assert.False((await _service.StartByCustomerAsync(CustomerId, TenantA, BayA, PackageA)).Ok);
+        Assert.Equal(100, await _wallet.GetAvailableAsync(CustomerId, TenantA));
+        await using var db = _dbf.Create();
+        Assert.Empty(await db.CarWashSessions.ToListAsync());
+    }
+
+    private async Task<string> StartMultiMachineWashAsync(string firmware)
+    {
+        await _wallet.EarnAsync(CustomerId, TenantA, 100, SourceModule.Loyalty, "PHIEN-CHON");
+        await SetMachinesAsync(DuMay, CarWashMachines.MayRua | CarWashMachines.BotTuyet);
+        await _service.HandlePollAsync(BayA, "CW-A-01", null, firmware);
+        var start = await _service.StartByCustomerAsync(CustomerId, TenantA, BayA, PackageA);
+        Assert.True(start.Ok, start.Error);
+        Assert.True((await _service.HandleAckAsync(BayA, start.MaLuot, ok: true, reason: null)).Allow);
+        return start.MaLuot!;
+    }
+
+    [Fact]
+    public async Task Phone_selection_reaches_device_then_expires_and_status_shows_what_really_runs()
+    {
+        var ma = await StartMultiMachineWashAsync("1.3.0");
+        Assert.Null((await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.3.0")).SelectOutput);
+
+        Assert.True((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.BotTuyet)).Ok);
+        var poll = await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.3.0");
+        Assert.Equal((2, 1, ma), (poll.SelectOutput, poll.SelectSeq, poll.SessionCode));
+
+        await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.3.0", default, ma, 2);
+        Assert.Equal(CarWashMachines.BotTuyet, (await _service.GetCustomerSessionStatusAsync(TenantA, CustomerId, ma))!.MayDangChay);
+
+        // Tạm dừng cũng là một lệnh có số thứ tự mới.
+        Assert.True((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.None)).Ok);
+        poll = await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.3.0");
+        Assert.Equal((0, 2), (poll.SelectOutput, poll.SelectSeq));
+
+        // Lệnh cũ không được làm máy tự bật muộn.
+        _clock.Advance(CarWashMachineRules.HanLenhChonMay);
+        Assert.Null((await _service.HandlePollAsync(BayA, "CW-A-01", null, "1.3.0")).SelectOutput);
+    }
+
+    [Fact]
+    public async Task Phone_selection_is_refused_for_other_people_other_machines_and_finished_washes()
+    {
+        var ma = await StartMultiMachineWashAsync("1.3.0");
+        Assert.False((await _service.SelectMachineAsync(TenantA, null, ma, CarWashMachines.MayRua)).Ok);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId + 1, ma, CarWashMachines.MayRua)).Ok);
+        Assert.False((await _service.SelectMachineAsync(TenantB, CustomerId, ma, CarWashMachines.MayRua)).Ok);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.HutBui)).Ok);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.DenKhoang)).Ok);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.MayRua | CarWashMachines.BotTuyet)).Ok);
+
+        await _service.HandleDoneAsync(BayA, ma, ok: true, reason: null);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.MayRua)).Ok);
+    }
+
+    [Fact]
+    public async Task Phone_selection_needs_new_firmware()
+    {
+        var ma = await StartMultiMachineWashAsync("1.2.0");
+        Assert.False((await _service.GetCustomerSessionStatusAsync(TenantA, CustomerId, ma))!.ChonTrenDienThoai);
+        Assert.False((await _service.SelectMachineAsync(TenantA, CustomerId, ma, CarWashMachines.MayRua)).Ok);
     }
 
     [Fact]

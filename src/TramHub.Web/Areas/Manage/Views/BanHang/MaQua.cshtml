@@ -1,0 +1,82 @@
+@using TramHub.Core.Loyalty
+@using TramHub.Web.Areas.Manage.Controllers
+@model ShopCodeViewModel
+@{
+    ViewData["Title"] = "Xác nhận mã quà";
+    var r = Model.Redemption;
+}
+
+<div class="mx-auto" style="max-width: 520px">
+    <h1 class="h4 mb-2"><i class="bi bi-gift"></i> Xác nhận mã quà</h1>
+    <p class="small text-secondary">Khách đổi điểm lấy quà nhận tại quán (VD 1 ly cà phê) — nhập hoặc quét mã khách đưa.</p>
+
+    <form method="get" id="codeForm" class="mb-2">
+        <div class="input-group input-group-lg">
+            <input class="form-control font-mono text-uppercase" id="ma" name="ma" value="@Model.Ma" placeholder="EV-XXXX-XXXX" autocomplete="off" autofocus aria-label="Mã quà" />
+            <button class="btn btn-primary" aria-label="Kiểm tra mã"><i class="bi bi-search"></i></button>
+        </div>
+    </form>
+    <button type="button" class="btn btn-outline-success btn-lg w-100 mb-3" id="scanBtn"><i class="bi bi-qr-code-scan"></i> Quét QR bằng camera</button>
+    <div id="scanBox" class="d-none mb-3 text-center">
+        <video id="scanVideo" playsinline muted style="width:100%;max-width:360px;border-radius:8px"></video>
+        <div class="small text-secondary" id="scanMsg">Đưa mã QR của khách vào khung hình…</div>
+    </div>
+
+    @if (Model.Loi != null)
+    {
+        <div class="alert alert-danger"><i class="bi bi-x-circle"></i> @Model.Loi</div>
+    }
+
+    @if (r != null)
+    {
+        <div class="card shadow-sm mb-3 @(r.TrangThai == RedemptionStatus.ChuaDung ? "border-success" : "border-danger")">
+            <div class="card-body">
+                <div class="code-big">@RedemptionCode.Display(r.MaKhuyenMai)</div>
+                <div class="fs-5 fw-semibold mt-1">@r.TenQua</div>
+                <div class="small text-secondary">Nhận tại @Model.Quan?.Ten · khách <span class="font-mono">@r.Customer?.SoDienThoai</span> · đổi @r.NgayDoi.ToString("dd/MM HH:mm")</div>
+                <hr />
+                @switch (r.TrangThai)
+                {
+                    case RedemptionStatus.ChuaDung:
+                        <div class="text-success mb-2"><i class="bi bi-check-circle-fill"></i> Mã hợp lệ – hạn đến @r.HetHan.ToString("dd/MM/yyyy")</div>
+                        <form asp-action="DungQua" method="post" data-loading="Đang xác nhận...">
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <button class="btn btn-success btn-lg w-100"><i class="bi bi-check2-all"></i> Đã giao quà cho khách</button>
+                        </form>
+                        break;
+                    case RedemptionStatus.DaDung:
+                        <div class="text-danger fw-semibold"><i class="bi bi-x-octagon-fill"></i> Mã ĐÃ DÙNG lúc @r.DungLuc?.ToString("dd/MM/yyyy HH:mm") (@r.NhanVienXacNhanTen)</div>
+                        break;
+                    case RedemptionStatus.HetHan:
+                        <div class="text-danger fw-semibold"><i class="bi bi-clock-history"></i> Mã đã hết hạn (điểm đã hoàn cho khách).</div>
+                        break;
+                    default:
+                        <div class="text-danger fw-semibold"><i class="bi bi-slash-circle"></i> Mã đã bị khách hủy.</div>
+                        break;
+                }
+            </div>
+        </div>
+    }
+
+    <div class="fw-semibold mb-1">Đã giao hôm nay (@Model.DungHomNay.Count)</div>
+    @if (Model.DungHomNay.Count == 0)
+    {
+        <div class="text-secondary small">Chưa có.</div>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var d in Model.DungHomNay)
+            {
+                <li class="list-group-item d-flex justify-content-between small">
+                    <span>@d.DungLuc?.ToString("HH:mm") · @d.TenQua</span>
+                    <span class="font-mono text-secondary">@RedemptionCode.Display(d.MaKhuyenMai)</span>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/qr-scan.js" asp-append-version="true"></script>
+}

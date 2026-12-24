@@ -42,6 +42,9 @@
                     <hr />
                     @switch (r.TrangThai)
                     {
+                        case RedemptionStatus.ChuaDung when Model.QuanChuKhac != null:
+                            <div class="alert alert-warning mb-0"><i class="bi bi-shop"></i> Mã hợp lệ, nhưng quà nhận tại <strong>@Model.QuanChuKhac</strong>. Mời khách đưa mã cho nhân viên quán xác nhận.</div>
+                            break;
                         case RedemptionStatus.ChuaDung:
                             <div class="text-success mb-2"><i class="bi bi-check-circle-fill"></i> Mã hợp lệ – hạn đến @r.HetHan.ToString("dd/MM/yyyy")</div>
                             <form asp-action="XacNhan" method="post" data-loading="Đang xác nhận...">
@@ -96,44 +99,5 @@
 </div>
 
 @section Scripts {
-    <script>
-        (function () {
-            var btn = document.getElementById('scanBtn');
-            if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
-                btn.innerHTML = '<i class="bi bi-info-circle"></i> Trình duyệt này chưa hỗ trợ quét QR – vui lòng nhập mã';
-                btn.disabled = true;
-                return;
-            }
-            var stream = null;
-            btn.addEventListener('click', async function () {
-                try {
-                    var detector = new BarcodeDetector({ formats: ['qr_code'] });
-                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                    var video = document.getElementById('scanVideo');
-                    video.srcObject = stream;
-                    await video.play();
-                    document.getElementById('scanBox').classList.remove('d-none');
-                    btn.classList.add('d-none');
-                    var tick = async function () {
-                        if (!stream) return;
-                        try {
-                            var codes = await detector.detect(video);
-                            if (codes.length) {
-                                stream.getTracks().forEach(function (t) { t.stop(); });
-                                stream = null;
-                                document.getElementById('ma').value = codes[0].rawValue;
-                                document.getElementById('codeForm').submit();
-                                return;
-                            }
-                        } catch (e) { }
-                        requestAnimationFrame(tick);
-                    };
-                    tick();
-                } catch (e) {
-                    document.getElementById('scanMsg').textContent = 'Không mở được camera. Vui lòng cho phép truy cập camera hoặc nhập mã.';
-                    document.getElementById('scanBox').classList.remove('d-none');
-                }
-            });
-        })();
-    </script>
+    <script src="~/js/qr-scan.js" asp-append-version="true"></script>
 }

@@ -32,6 +32,9 @@ public class CarWashBay : ITenantOwned
     /// <summary>Băm SHA-256 của khóa bí mật thiết bị (không bao giờ lưu khóa gốc).</summary>
     public string DeviceSecretHash { get; set; } = string.Empty;
 
+    /// <summary>Các máy đang lắp trong khoang (xem <see cref="CarWashMachineRules"/>).</summary>
+    public CarWashMachines ThietBi { get; set; } = CarWashMachines.MayRua;
+
     public bool DangHoatDong { get; set; } = true;
 
     /// <summary>Thời điểm nhận heartbeat (poll) gần nhất từ ESP32.</summary>
@@ -41,6 +44,8 @@ public class CarWashBay : ITenantOwned
 
     public string? IpGanNhat { get; set; }
     public string? FirmwareVersion { get; set; }
+    /// <summary>Lỗi cập nhật chương trình từ xa ESP32 báo gần nhất (VD "1.5.1: sai chữ ký"); đổi phiên bản thì xóa.</summary>
+    public string? LoiCapNhat { get; set; }
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
     public Station? Station { get; set; }

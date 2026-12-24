@@ -1,10 +1,13 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Shared;
+using TramHub.Infrastructure.Shared.Fleet;
 using TramHub.Infrastructure.Shared.Wallet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,6 +22,9 @@ public sealed record ClaimSubmission
     public required ReceiptData Receipt { get; init; }
     public bool KhachSuaTay { get; init; }
     public int? StationIdFromLink { get; init; }
+
+    /// <summary>Mã giới thiệu bạn bè (chỉ dùng khi tạo khách mới).</summary>
+    public string? MaGioiThieu { get; init; }
 
     /// <summary>Chỉ nhận trạm của chủ đầu tư này (phiếu gửi qua Zalo OA riêng của chủ đầu tư).</summary>
     public int? TenantScope { get; init; }
@@ -44,9 +50,13 @@ public sealed class ClaimResult
 public static class ClaimCredit
 {
     /// <summary>ReferenceId = mã phiên (duy nhất toàn nền tảng) → CSDL chặn cộng điểm hai lần cho một phiên.</summary>
-    public static PointLedger Add(AppDbContext db, PointClaim claim, int points, string? userId = null, string? userName = null) =>
-        WalletLedger.Add(db, claim.TenantId, claim.CustomerId, LedgerType.Cong, points, SourceModule.Loyalty, claim.MaPhien,
+    public static PointLedger Add(AppDbContext db, PointClaim claim, int points, string? userId = null, string? userName = null)
+    {
+        TramHub.Infrastructure.Shared.Integrations.Webhooks.Enqueue(db, claim.TenantId, TramHub.Core.Shared.Integrations.WebhookEvents.CongDiem,
+            new { maPhien = claim.MaPhien, tramId = claim.StationId, khachId = claim.CustomerId, soDiem = points });
+        return WalletLedger.Add(db, claim.TenantId, claim.CustomerId, LedgerType.Cong, points, SourceModule.Loyalty, claim.MaPhien,
             $"Phiên sạc {claim.MaPhien}", userName, DateTime.Now, userId);
+    }
 }
 
 /// <summary>Khách gửi ảnh phiếu sạc (không cần đăng nhập).</summary>
@@ -129,7 +139,7 @@ public sealed class ClaimService
         if (id != null && station != null)
             session = await db.ChargingSessions.AsNoTracking()
                 .Where(x => x.MaPhien == id && x.StationId == station.Id)
-                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh, x.KetThuc))
+                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh, x.KetThuc, x.ThieuKwh))
                 .FirstOrDefaultAsync(ct);
 
         List<PointRateRule>? rateRules = null;
@@ -153,6 +163,13 @@ public sealed class ClaimService
             }
         }
 
+        // Biển số: khách ghi trên phiếu; để trống thì dùng xe đang dùng của khách.
+        // Hệ số điểm doanh nghiệp CHỈ theo SĐT tài xế chủ trạm đã đăng ký (không theo biển số khách tự khai).
+        var plate = VehiclePlate.Normalize(s.BienSo);
+        if (plate == null && customer != null)
+            plate = await CustomerVehicles.CurrentAsync(db, customer.Id, ct);
+        var heSo = station != null ? await FleetLookup.MultiplierAsync(db, station.TenantId, s.Phone, ct) : 1m;
+
         var decision = ClaimRules.Evaluate(new ClaimInput
         {
             Receipt = r,
@@ -166,6 +183,7 @@ public sealed class ClaimService
             SoPhieuCuaKhachHomNay = todayCount,
             TrungGioPhieuKhac = overlap,
             RateRules = rateRules,
+            HeSoDiem = heSo,
         });
         if (!decision.BiTuChoi && extraFlags.Count > 0)
         {
@@ -184,14 +202,16 @@ public sealed class ClaimService
         var isNew = customer == null;
         if (customer == null)
         {
-            customer = new Customer { SoDienThoai = s.Phone, HoTen = Clean(s.HoTen), BienSo = Clean(s.BienSo)?.ToUpperInvariant() };
+            customer = new Customer { SoDienThoai = s.Phone, HoTen = Clean(s.HoTen) };
+            customer.GioiThieuBoiId = await Referrals.FindReferrerAsync(db, s.MaGioiThieu, ct);
             db.Customers.Add(customer);
         }
         else
         {
             customer.HoTen ??= Clean(s.HoTen);
-            customer.BienSo ??= Clean(s.BienSo)?.ToUpperInvariant();
         }
+        if (plate != null)
+            await CustomerVehicles.UseAsync(db, customer, plate, now, boXeCuNhat: true, ct);
 
         var ext = Path.GetExtension(s.TempImagePath).ToLowerInvariant();
         var rel = Path.Combine("receipts", station!.TenantId.ToString(), now.ToString("yyyyMM"), $"{id}{ext}");
@@ -216,6 +236,8 @@ public sealed class ClaimService
             TrangThai = decision.Status,
             GhiChu = decision.GhiChu,
             SessionId = session?.Id,
+            BienSo = plate,
+            HeSoDiem = heSo,
             DiemDuKien = decision.DiemDuKien,
             DiemCong = decision.DiemCong,
             NgayXuLy = decision.Status == ClaimStatus.DaXacNhan ? now : null,
@@ -260,9 +282,16 @@ public sealed class ClaimService
         };
     }
 
-    /// <summary>Trạm còn nhận phiếu: trạm hoạt động, chủ đầu tư hoạt động VÀ bật module tích điểm.</summary>
-    private static IQueryable<Station> ActiveStations(AppDbContext db) =>
-        db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty);
+    /// <summary>
+    /// Trạm còn nhận phiếu: trạm hoạt động, chủ đầu tư hoạt động, bật module tích điểm VÀ gói chưa tạm ngưng
+    /// (gói quá hạn ở chế độ chỉ xem vẫn nhận phiếu để không ảnh hưởng uy tín trạm).
+    /// </summary>
+    private static IQueryable<Station> ActiveStations(AppDbContext db)
+    {
+        var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
+        return db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty
+            && (x.Tenant.HetHan == null || x.Tenant.HetHan >= tamNgung || x.Tenant.TamKichHoatDen >= DateTime.Today));
+    }
 
     private void MoveImage(string temp, string rel)
     {

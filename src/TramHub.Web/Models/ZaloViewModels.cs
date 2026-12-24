@@ -70,6 +70,8 @@ public class ZaloOaStatusViewModel
     public string TenantSlug { get; set; } = string.Empty;
     public string? ZaloOaUrl { get; set; }
     public string? ZaloOaQrDataUri { get; set; }
+    /// <summary>Màu thương hiệu đã lưu (null = màu nền tảng).</summary>
+    public string? MauThuongHieu { get; set; }
     public string UrlTichDiem { get; set; } = string.Empty;
     public string UrlRewards { get; set; } = string.Empty;
     public string UrlCarWash { get; set; } = string.Empty;

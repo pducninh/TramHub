@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Discovery;
 
 namespace TramHub.Core.Shared;
@@ -11,6 +12,8 @@ public class Tenant
     public string? Slug { get; set; }
     /// <summary>Link Zalo OA công khai của chủ đầu tư (VD https://zalo.me/...), dùng để tạo QR và cho khách tương tác.</summary>
     public string? ZaloOaUrl { get; set; }
+    /// <summary>Màu thương hiệu "#rrggbb" trên trang khách của chủ đầu tư (/s/{slug}, /goi-mon); null = màu nền tảng. Chuẩn hóa CHỈ qua BrandColor.Readable.</summary>
+    public string? MauThuongHieu { get; set; }
     public string? NguoiLienHe { get; set; }
     public string? SoDienThoai { get; set; }
     public string? Email { get; set; }
@@ -26,6 +29,47 @@ public class Tenant
     /// <summary>Điều khiển rửa xe tự động (ESP32).</summary>
     public bool EnableCarWashIoT { get; set; }
 
+    // ---- Gói dịch vụ & hạn dùng (trạng thái tính qua SubscriptionRules, đổi CHỈ qua BillingService) ----
+    public int? PlanId { get; set; }
+    /// <summary>Ngày CUỐI CÙNG còn dùng được (trọn ngày). Null = không giới hạn thời gian.</summary>
+    public DateTime? HetHan { get; set; }
+    public bool LaDungThu { get; set; }
+    /// <summary>Mở tạm đến hết ngày này (đã gửi ảnh chuyển khoản khớp hóa đơn, chờ đối soát). Không đổi HetHan.</summary>
+    public DateTime? TamKichHoatDen { get; set; }
+    /// <summary>Đã dùng quyền gia hạn dùng thử (tối đa 1 lần).</summary>
+    public bool DaGiaHanDungThu { get; set; }
+    /// <summary>Số trạm đã trả phí ở kỳ gần nhất.</summary>
+    public int SoTramDangKy { get; set; }
+
+    // Thông tin xuất hóa đơn
+    public string? HoaDonTenDonVi { get; set; }
+    public string? HoaDonMaSoThue { get; set; }
+    public string? HoaDonDiaChi { get; set; }
+    public string? HoaDonEmail { get; set; }
+
+    // Tự đăng ký & giới thiệu (mã giới thiệu = Slug của chủ đầu tư giới thiệu)
+    public bool TuDangKy { get; set; }
+    public int? GioiThieuBoiId { get; set; }
+    /// <summary>Đã thưởng ngày cho cả hai bên khi chủ đầu tư này trả phí lần đầu.</summary>
+    public bool DaThuongGioiThieu { get; set; }
+
+    /// <summary>Điểm hết hạn sau bao nhiêu tháng kể từ lúc cộng (null = không hết hạn). Chủ đầu tư tự bật.</summary>
+    public int? HanDiemThang { get; set; }
+
+    /// <summary>Khách giới thiệu khách: số điểm thưởng CHO MỖI BÊN khi bạn được giới thiệu sạc lần đầu ở chủ đầu tư này (null/0 = tắt).</summary>
+    public int? ThuongGioiThieuDiem { get; set; }
+
+    /// <summary>Thưởng chào mừng khi khách mới đặt mật khẩu ví (null/0 = tắt). Xem <see cref="WelcomeBonusRules"/>.</summary>
+    public int? ThuongKichHoatDiem { get; set; }
+
+    /// <summary>Thưởng chào mừng khi khách mới liên kết Zalo OA với ví (null/0 = tắt).</summary>
+    public int? ThuongLienKetZaloDiem { get; set; }
+
+    /// <summary>Đại lý mang chủ đầu tư về (hưởng hoa hồng theo <see cref="Billing.Agent.SoThangHuong"/> tính từ <see cref="DaiLyGanLuc"/>).</summary>
+    public int? DaiLyId { get; set; }
+    public DateTime? DaiLyGanLuc { get; set; }
+
+    public Plan? Plan { get; set; }
     public List<Station> Stations { get; set; } = new();
 }
 
@@ -67,7 +111,13 @@ public class Station : ITenantOwned
     public string? MoTa { get; set; }
     public int? SoCongSac { get; set; }
     public int? CongSuatToiDaKw { get; set; }
+    /// <summary>Tổng công suất mọi cổng (kW, VD 4×120 + 1×20 = 500) — mẫu số của "lấp đầy theo điện". Trống = ước tính số cổng × công suất tối đa.</summary>
+    public int? TongCongSuatKw { get; set; }
     public StationAmenity TienIch { get; set; }
+
+    /// <summary>Wi-Fi cho khách (in trên bảng để bàn, KHÔNG hiện trang công khai) — quy tắc ở <see cref="StationWifi"/>.</summary>
+    public string? TenWifi { get; set; }
+    public string? MatKhauWifi { get; set; }
 
     public GeoPoint? ViTri => GeoPoint.From(ViDo, KinhDo);
 

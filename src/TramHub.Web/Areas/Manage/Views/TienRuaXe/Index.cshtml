@@ -1,0 +1,157 @@
+@model TramHub.Web.Areas.Manage.Controllers.TienRuaXeViewModel
+@{
+    ViewData["Title"] = "Tiền chuyển khoản rửa xe";
+    var s = Model.Setting;
+    var coTaiKhoan = s is { CoVietQr: true };
+    var coKhoa = s?.SePayKhoaHash != null;
+    var daChay = s is { TuNhanTien: true };
+}
+
+<h1 class="h4 mb-3"><i class="bi bi-lightning-charge text-ev"></i> Tự nhận tiền rửa xe</h1>
+
+<div class="card shadow-sm mb-4" id="ket-noi">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0">Kết nối SePay</h2>
+            @if (daChay) { <span class="badge text-bg-success">Đang hoạt động</span> }
+            else if (coKhoa) { <span class="badge text-bg-warning">Chờ tin đầu tiên từ SePay</span> }
+            else { <span class="badge text-bg-secondary">Chưa kết nối</span> }
+        </div>
+        <p class="mb-2">Khách chuyển khoản xong, SePay báo tiền về và máy tự chạy, không cần nhân viên duyệt. Tiền vào thẳng tài khoản của bạn.</p>
+        @if (s?.SePayTinCuoiLuc is DateTime tin)
+        {
+            <p class="small text-secondary mb-2">Nhận tin lần cuối: @tin.ToString("HH:mm dd/MM/yyyy")</p>
+        }
+
+        @if (!coTaiKhoan)
+        {
+            <div class="alert alert-warning mb-0">
+                Bạn chưa khai tài khoản nhận tiền.
+                <a asp-controller="GoiRuaXe" asp-action="Index" asp-fragment="vietqr">Khai tài khoản VietQR</a> trước rồi quay lại đây.
+            </div>
+        }
+        else
+        {
+            @if (Model.KhoaMoi != null)
+            {
+                <div class="alert alert-success">
+                    <div class="fw-semibold mb-1">Khóa kết nối mới. Chép ngay, khóa chỉ hiện một lần.</div>
+                    <div class="input-group">
+                        <input class="form-control font-monospace" readonly value="@Model.KhoaMoi" aria-label="Khóa kết nối" />
+                        <button type="button" class="btn btn-success" data-copy="@Model.KhoaMoi">Chép</button>
+                    </div>
+                    <div class="small mt-1">Dán khóa này vào SePay ở bước 3. Không gửi cho người khác.</div>
+                </div>
+            }
+            <details @(daChay ? "" : "open")>
+                <summary class="fw-semibold py-2">Hướng dẫn kết nối từng bước</summary>
+                <ol class="mt-2 ps-3">
+                    <li class="mb-3">
+                        <strong>Liên kết ngân hàng ở SePay.</strong> Đăng nhập <a href="https://my.sepay.vn/bankaccount" target="_blank" rel="noopener">my.sepay.vn</a>,
+                        vào <em>Ngân hàng</em> → <em>Kết nối tài khoản</em>, chọn đúng tài khoản <strong>@s!.BankName @s.BankAccountNo</strong>.
+                        <div class="small text-secondary">Nếu SePay yêu cầu khách chuyển vào tài khoản ảo (VA), hãy khai số VA đó làm tài khoản nhận tiền ở trang <a asp-controller="GoiRuaXe" asp-action="Index" asp-fragment="vietqr">Gói rửa &amp; VietQR</a>.</div>
+                    </li>
+                    <li class="mb-3">
+                        <strong>Tạo khóa kết nối.</strong>
+                        <form asp-action="TaoKhoa" method="post" class="mt-1" data-loading>
+                            @if (coKhoa)
+                            {
+                                <button class="btn btn-outline-success" data-confirm="Tạo khóa mới? Khóa cũ ngừng ngay, bạn phải dán khóa mới vào SePay.">Tạo khóa mới</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-success btn-lg">Tạo khóa</button>
+                            }
+                        </form>
+                    </li>
+                    <li class="mb-3">
+                        <strong>Tạo webhook ở SePay.</strong> Vào <a href="https://my.sepay.vn/webhooks" target="_blank" rel="noopener">Tích hợp → Webhooks</a> → <em>Thêm webhook</em>:
+                        <ul class="mt-1">
+                            <li>
+                                URL:
+                                <div class="input-group my-1">
+                                    <input class="form-control font-monospace" readonly value="@Model.WebhookUrl" aria-label="Địa chỉ nhận tin" />
+                                    <button type="button" class="btn btn-outline-success" data-copy="@Model.WebhookUrl">Chép</button>
+                                </div>
+                            </li>
+                            <li>Loại sự kiện: <em>Tiền vào</em></li>
+                            <li>Định dạng: <code>application/json</code></li>
+                            <li>Bật <em>Tự động gửi lại khi server trả lỗi</em></li>
+                            <li>Tài khoản: <em>Chọn cụ thể</em>, chọn tài khoản ở bước 1</li>
+                            <li>Không chọn lọc tiền tố và <strong>tắt</strong> <em>Bỏ qua giao dịch không có mã</em>. Bật lên thì tiền rửa xe có thể không được báo về.</li>
+                            <li>Bảo mật: <em>API Key</em>, dán khóa ở bước 2</li>
+                        </ul>
+                    </li>
+                    <li class="mb-3">
+                        <strong>Gửi thử.</strong> Ở webhook vừa tạo, bấm <em>⋮</em> → <em>Gửi thử</em>. Tải lại trang này, trạng thái phải đổi thành <em>Đang hoạt động</em>.
+                    </li>
+                    <li>
+                        <strong>Thử thật.</strong> Tạo một gói rửa giá thấp, tự chuyển khoản bằng mã QR và xem máy có chạy không.
+                    </li>
+                </ol>
+            </details>
+            <details>
+                <summary class="fw-semibold py-2">SePay báo lỗi thì làm gì?</summary>
+                <ul class="small mt-2">
+                    <li><strong>Lỗi 401:</strong> sai khóa hoặc chưa chọn <em>API Key</em>. Tạo khóa mới và dán lại.</li>
+                    <li><strong>Lỗi 400:</strong> định dạng gửi không phải <code>application/json</code>.</li>
+                    <li><strong>Thành công nhưng máy không chạy:</strong> xem lý do trong danh sách tiền về, bấm <em>Hiện cả khoản khác</em> nếu không thấy.</li>
+                </ul>
+            </details>
+            @if (coKhoa)
+            {
+                <form asp-action="NgatKetNoi" method="post" class="mt-2">
+                    <button class="btn btn-sm btn-outline-danger" data-confirm="Ngắt SePay? Nhân viên sẽ phải duyệt tiền chuyển khoản bằng tay.">Ngắt kết nối</button>
+                </form>
+            }
+        }
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h5 mb-0">Tiền về gần đây</h2>
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-tatCa="@(Model.TatCa ? null : "true")">@(Model.TatCa ? "Chỉ hiện tiền rửa xe" : "Hiện cả khoản khác")</a>
+</div>
+@if (Model.TatCa)
+{
+    <p class="small text-secondary">Khoản không có mã lượt rửa tự xóa sau @CarWashPaymentRules.NgayGiuKhoanLa ngày.</p>
+}
+@if (Model.Items.Count == 0)
+{
+    <p class="text-secondary">Chưa có khoản nào.</p>
+}
+<div class="list-group">
+    @foreach (var p in Model.Items)
+    {
+        var can = CarWashPaymentRules.CanXuLy(p);
+        <div class="list-group-item">
+            <div class="d-flex justify-content-between gap-2">
+                <strong>@CarWashRules.FormatMoney(p.SoTien)</strong>
+                <span class="badge align-self-start @CarWashPaymentRules.Badge(p.KetQua)">@CarWashPaymentRules.Label(p.KetQua)</span>
+            </div>
+            <div class="small text-secondary text-break">@p.ThoiGianGiaoDich.ToString("HH:mm dd/MM/yyyy")@(string.IsNullOrEmpty(p.NoiDung) ? "" : " · " + p.NoiDung)</div>
+            @if (p.Session != null)
+            {
+                <div class="small">@p.Session.Bay?.TenKhoang · @p.Session.TenGoi · <strong>@CarWashRules.StatusLabel(p.Session.TrangThai)</strong></div>
+            }
+            @if (!string.IsNullOrEmpty(p.GhiChu)) { <div class="small">@p.GhiChu</div> }
+            @if (p.KetQua == CarWashPaymentResult.DaKhop && can) { <div class="small text-danger">Đã nhận tiền nhưng máy chưa chạy xong. @p.Session!.LyDoLoi</div> }
+            @if (p.XuLyLuc != null) { <div class="small text-success">Đã xử lý lúc @p.XuLyLuc.Value.ToString("HH:mm dd/MM") bởi @p.NguoiXuLy</div> }
+            @if (can)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    @if (p.KetQua == CarWashPaymentResult.DaKhop && CarWashPaymentRules.CoTheBatMay(p.Session!, Model.Now))
+                    {
+                        <form asp-controller="KhoangRuaXe" asp-action="DuyetThanhToan" method="post" data-loading="Đang bật máy...">
+                            <input type="hidden" name="sessionId" value="@p.SessionId" />
+                            <button class="btn btn-success" data-confirm="Bật máy tại @p.Session!.Bay?.TenKhoang cho lượt đã trả tiền này?">Bật máy</button>
+                        </form>
+                    }
+                    <form asp-action="DaXuLy" asp-route-id="@p.Id" method="post">
+                        <button class="btn btn-outline-secondary" data-confirm="Đánh dấu đã giải quyết xong khoản này (đã hoàn tiền hoặc cho khách rửa lại)?">Đã xử lý xong</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+</div>

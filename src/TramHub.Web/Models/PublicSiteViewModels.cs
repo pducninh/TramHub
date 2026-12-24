@@ -12,6 +12,8 @@ public class LandingViewModel
     public IReadOnlyList<ProvinceCount> TheoTinh { get; init; } = [];
     /// <summary>Danh sách in sẵn trong HTML (máy tìm kiếm đọc được, trình duyệt chặn JS vẫn thấy).</summary>
     public IReadOnlyList<PublicStation> Tram { get; init; } = [];
+    /// <summary>Số trạm có dịch vụ tích điểm & đổi quà.</summary>
+    public int SoTramTichDiem { get; init; }
 }
 
 public class TimTramViewModel
@@ -29,7 +31,16 @@ public class TramCongKhaiViewModel
     public PublicStation Tram { get; init; } = null!;
     public IReadOnlyList<Reward> Qua { get; init; } = [];
     public IReadOnlyList<StationHit> GanDo { get; init; } = [];
+    /// <summary>Khung giờ tính điểm đang bật áp cho trạm này (chung chủ đầu tư hoặc riêng trạm).</summary>
+    public IReadOnlyList<PointRateRule> KhungGio { get; init; } = [];
+    public IReadOnlyList<PublicReview> DanhGia { get; init; } = [];
+    public double DiemTrungBinh { get; init; }
+    public int SoDanhGia { get; init; }
+    /// <summary>Thống kê độ đông theo kỳ 1 / 7 / 30 ngày (rỗng = chưa đủ dữ liệu, ẩn khối).</summary>
+    public IReadOnlyList<TramHub.Core.Loyalty.StationBusyResult> DoDong { get; init; } = [];
 }
+
+public sealed record PublicReview(string Ten, int SoSao, string? NhanXet, DateTime Ngay, string? PhanHoi);
 
 /// <summary>Bản ghi trạm trả cho bản đồ / ô tìm kiếm (JSON). Chỉ thông tin công khai.</summary>
 public sealed record StationJson(
@@ -83,4 +94,11 @@ public sealed class HuongDanViewModel
     public IReadOnlyList<Reward> Qua { get; init; } = [];
     public string UrlGuiPhieu { get; init; } = "/TichDiem";
     public string? ZaloOaUrl { get; init; }
+    public string? MauThuongHieu { get; init; }
+
+    /// <summary>OA trả lời tin tự động được (đã kết nối API) — chưa thì không hướng dẫn khách làm qua Zalo.</summary>
+    public bool CoZalo { get; init; }
+    public string? TenOa { get; init; }
+    public string? LinkZalo { get; init; }
+    public string UrlBanIn => "/huong-dan/in" + (TenantSlug == null ? "" : "?t=" + TenantSlug);
 }

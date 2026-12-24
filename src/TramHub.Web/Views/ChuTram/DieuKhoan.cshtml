@@ -1,0 +1,120 @@
+@model OperatorInfo
+@inject SiteOptions Site
+@{
+    Layout = "_LayoutSite";
+    ViewData["Title"] = "Điều khoản sử dụng";
+    const string HieuLuc = "15/12/2026";
+    var donVi = string.IsNullOrWhiteSpace(Model.TenDonVi) ? $"đơn vị vận hành {Site.Ten}" : Model.TenDonVi;
+}
+<section class="py-4">
+    <div class="container legal-doc" style="max-width:760px">
+        <h1 class="h3 mb-1">Điều khoản sử dụng</h1>
+        <p class="text-secondary small">Có hiệu lực từ ngày @HieuLuc · Áp dụng cho mọi người dùng @Site.Ten tại @Site.Host, các trang tích điểm, ví điểm, gọi món, rửa xe và Zalo OA.</p>
+
+        <nav class="small mb-4">
+            <strong>Phần A — Chung:</strong> <a href="#a1">Dịch vụ</a> · <a href="#a2">Tài khoản</a> · <a href="#a3">Hành vi bị cấm</a><br />
+            <strong>Phần B — Khách hàng:</strong> <a href="#b1">Tích điểm</a> · <a href="#b2">Điểm và quà</a> · <a href="#b3">Gọi món, rửa xe</a><br />
+            <strong>Phần C — Chủ trạm:</strong> <a href="#c1">Gói dịch vụ</a> · <a href="#c2">Dữ liệu khách</a> · <a href="#c3">Trách nhiệm</a><br />
+            <strong>Phần D:</strong> <a href="#d1">Giới hạn trách nhiệm, tranh chấp, liên hệ</a>
+        </nav>
+
+        <h2 class="h4 mt-4">Phần A — Điều khoản chung</h2>
+
+        <h3 class="h5 mt-3" id="a1">A1. Dịch vụ</h3>
+        <p>@Site.Ten là nền tảng phần mềm do <strong>@donVi</strong> ("chúng tôi") vận hành, giúp chủ đầu tư trạm sạc xe điện ("chủ trạm") chạy chương trình tích điểm, đổi quà, bán hàng tại quầy / gọi món tại xe và rửa xe tự động, kết nối Zalo OA. Chương trình điểm, quà tặng, sản phẩm và giá tại mỗi trạm do <strong>chủ trạm</strong> quyết định và chịu trách nhiệm; chúng tôi cung cấp công cụ.</p>
+        <p>Khi dùng dịch vụ, bạn đồng ý với Điều khoản này và <a href="/quyen-rieng-tu">Chính sách quyền riêng tư</a>.</p>
+
+        <h3 class="h5 mt-3" id="a2">A2. Tài khoản</h3>
+        <ul>
+            <li>Thông tin bạn cung cấp phải đúng sự thật. Tài khoản khách gắn với một số điện thoại, dùng chung tại mọi trạm trên nền tảng.</li>
+            <li>Bạn tự giữ bí mật mật khẩu và mã OTP. <strong>Không đưa mã OTP cho bất kỳ ai, kể cả nhân viên trạm.</strong> Thao tác thực hiện bằng tài khoản của bạn được coi là của bạn, trừ khi bạn đã báo mất quyền kiểm soát tài khoản.</li>
+            <li>Chúng tôi có thể tạm khóa tài khoản có dấu hiệu bị chiếm đoạt, gian lận hoặc vi phạm Điều khoản, và thông báo lý do khi có thể.</li>
+            <li>Khách có thể tự xóa tài khoản trong trang Ví điểm; chủ trạm muốn chấm dứt sử dụng thì liên hệ chúng tôi.</li>
+        </ul>
+
+        <h3 class="h5 mt-3" id="a3">A3. Hành vi bị cấm</h3>
+        <ul>
+            <li>Gửi ảnh phiếu sạc giả, đã chỉnh sửa, của người khác; khai sai số liệu để nhận điểm.</li>
+            <li>Dò mật khẩu, mã OTP, mã quà; dùng công cụ tự động gửi yêu cầu hàng loạt; tấn công, khai thác lỗ hổng hệ thống.</li>
+            <li>Dùng dịch vụ để gửi tin rác, lừa đảo, nội dung trái pháp luật; thu thập dữ liệu người khác trái phép.</li>
+        </ul>
+        <p>Phát hiện lỗi bảo mật? Hãy báo cho chúng tôi theo mục D3 — chúng tôi cảm ơn và không truy cứu người báo lỗi thiện chí, không khai thác gây hại.</p>
+
+        <h2 class="h4 mt-5">Phần B — Dành cho khách hàng</h2>
+
+        <h3 class="h5 mt-3" id="b1">B1. Tích điểm</h3>
+        <ul>
+            <li>Gửi ảnh chụp màn hình chi tiết phiên sạc (ứng dụng VinFast) trong thời hạn trạm quy định. Ảnh được đọc tự động; <strong>điểm chỉ được cộng chính thức khi khớp dữ liệu phiên sạc của trạm</strong> (số kWh, thời gian theo dữ liệu trạm).</li>
+            <li>Mỗi phiên sạc chỉ tích điểm một lần. Phiếu có dấu hiệu bất thường được nhân viên kiểm tra lại; phiếu sai sự thật bị từ chối và có thể khóa tài khoản.</li>
+            <li>Điểm cộng theo cách tính của từng trạm (số kWh, khung giờ, ưu đãi doanh nghiệp…) hiện trên trang tích điểm.</li>
+        </ul>
+
+        <h3 class="h5 mt-3" id="b2">B2. Điểm và quà</h3>
+        <ul>
+            <li>Điểm là ưu đãi khách hàng thân thiết, <strong>không có giá trị quy đổi thành tiền mặt</strong>, không chuyển nhượng, không mua bán. Ví điểm tách theo từng chủ trạm — điểm ở chủ trạm này chỉ dùng tại hệ thống trạm của chủ trạm đó.</li>
+            <li>Điểm có thể hết hạn theo quy định của chủ trạm (hiện trên ví). Mã quà có thời hạn sử dụng ghi trên mã.</li>
+            <li>Quà, ưu đãi do chủ trạm cung cấp và chịu trách nhiệm; chủ trạm có thể thay đổi danh mục quà, nhưng mã đã đổi còn hạn vẫn được dùng.</li>
+            <li>Điểm cộng sai (lỗi hệ thống, phiếu gian lận) có thể bị điều chỉnh, có ghi lý do trong lịch sử ví.</li>
+            <li>Khi chủ trạm ngừng chương trình, chúng tôi đề nghị chủ trạm thông báo trước để khách dùng hết điểm.</li>
+        </ul>
+
+        <h3 class="h5 mt-3" id="b3">B3. Gọi món và rửa xe</h3>
+        <ul>
+            <li>Đơn gọi món do quán tại trạm chuẩn bị và thu tiền khi giao; giá, chất lượng sản phẩm thuộc trách nhiệm của quán.</li>
+            <li>Dùng điểm trả tiền tại quầy cần mã OTP của chính bạn (lấy qua Zalo OA). Rửa xe bằng điểm: điểm chỉ bị trừ khi máy xác nhận đã chạy; máy không chạy thì điểm tự hoàn.</li>
+        </ul>
+
+        <h2 class="h4 mt-5">Phần C — Dành cho chủ trạm (chủ đầu tư) và nhân viên</h2>
+
+        <h3 class="h5 mt-3" id="c1">C1. Gói dịch vụ, dùng thử và thanh toán</h3>
+        <ul>
+            <li>Tài khoản mới được dùng thử miễn phí theo thời hạn ghi ở trang <a href="/bang-gia">Bảng giá</a>, không tự động trừ tiền. Mỗi số điện thoại chỉ đăng ký một lần dùng thử.</li>
+            <li>Phí tính theo gói và số trạm, trả trước theo kỳ bằng chuyển khoản; gói kích hoạt khi tiền về đúng nội dung hóa đơn. Giới hạn của gói (số trạm, nhân viên, lượt AI đọc phiếu) hiện ở trang Gói dịch vụ — hết lượt AI thì khách nhập tay, không chặn khách.</li>
+            <li>Quá hạn: 7 ngày ân hạn dùng bình thường → chỉ xem (khách vẫn gửi phiếu nhưng tạm dừng đổi quà, rửa xe) → sau 97 ngày quá hạn tạm ngưng, trạm ẩn khỏi trang tìm trạm. Thanh toán bất kỳ lúc nào để dùng lại; dữ liệu được giữ.</li>
+            <li>Phí đã thanh toán không hoàn lại khi chủ trạm tự ngừng sử dụng giữa kỳ. Nếu chúng tôi chấm dứt dịch vụ, hoặc dịch vụ không thể tiếp tục do lỗi của chúng tôi, chủ trạm được <strong>hoàn tiền tương ứng phần thời gian chưa sử dụng</strong> của gói. Ví dụ: trả trước 12 tháng, đã dùng 8 tháng → hoàn tiền 4 tháng còn lại (tính theo số tiền thực trả của kỳ đó, chia đều theo ngày).</li>
+        </ul>
+
+        <h3 class="h5 mt-3" id="c2">C2. Dữ liệu khách hàng</h3>
+        <p>Với dữ liệu khách phát sinh tại trạm của mình, chủ trạm là bên quyết định mục đích sử dụng; chúng tôi xử lý dữ liệu theo chỉ dẫn của chủ trạm thông qua phần mềm và theo <a href="/quyen-rieng-tu">Chính sách quyền riêng tư</a>. Chủ trạm cam kết:</p>
+        <ul>
+            <li>Chỉ dùng dữ liệu khách (số điện thoại, lịch sử sạc, đơn hàng) cho chương trình khách hàng của trạm; không bán, không chuyển cho bên thứ ba, không xuất ra để gửi tin rác.</li>
+            <li>Chỉ cấp tài khoản cho nhân viên cần thiết, giao đúng trạm; thu hồi ngay khi nhân viên nghỉ việc. Bật xác thực 2 lớp cho tài khoản chủ đầu tư được khuyến nghị.</li>
+            <li>Chỉ cấp mật khẩu ví tại quầy khi đã kiểm tra khách đúng là chủ số điện thoại.</li>
+            <li>Giữ bí mật khóa API, và bảo vệ dữ liệu nhận qua API / webhook như dữ liệu trong phần mềm.</li>
+            <li>Phối hợp xử lý khi khách yêu cầu xem, sửa, xóa dữ liệu hoặc khi có sự cố lộ dữ liệu.</li>
+        </ul>
+        <p>Dữ liệu vận hành của trạm (phiên sạc, thu chi, sản phẩm) thuộc về chủ trạm; chủ trạm có thể xuất báo cáo Excel trong phần mềm, hoặc yêu cầu chúng tôi trích xuất dữ liệu khi chấm dứt sử dụng.</p>
+
+        <h3 class="h5 mt-3" id="c3">C3. Trách nhiệm của chủ trạm</h3>
+        <ul>
+            <li>Chịu trách nhiệm về chương trình tích điểm, quà tặng, sản phẩm, giá bán, hóa đơn bán hàng và nghĩa vụ thuế của trạm, quán.</li>
+            <li>Tin nhắn chiến dịch qua Zalo phải tuân thủ chính sách của Zalo và quy định về quảng cáo.</li>
+            <li>Thiết bị rửa xe tự động lắp tại trạm do chủ trạm chịu trách nhiệm an toàn vận hành.</li>
+            <li>Chịu trách nhiệm mọi thao tác của tài khoản nhân viên do mình tạo.</li>
+        </ul>
+
+        <h2 class="h4 mt-5" id="d1">Phần D — Giới hạn trách nhiệm, tranh chấp, liên hệ</h2>
+
+        <h3 class="h5 mt-3">D1. Giới hạn trách nhiệm</h3>
+        <ul>
+            <li>Chúng tôi cố gắng duy trì dịch vụ liên tục và sao lưu dữ liệu định kỳ. Dịch vụ có thể gián đoạn khi bảo trì (báo trước khi có thể) hoặc do nhà cung cấp bên thứ ba (Zalo, ngân hàng, dịch vụ AI, máy chủ, mạng).</li>
+            <li>Chúng tôi không chịu trách nhiệm về thiệt hại gián tiếp, và về quà, sản phẩm, dịch vụ do chủ trạm cung cấp. Mức bồi thường tối đa của chúng tôi với chủ trạm là <strong>số tiền tương ứng phần thời gian chưa sử dụng</strong> của gói đang trả trước (cách tính như mục C1), trừ trường hợp pháp luật quy định khác.</li>
+        </ul>
+
+        <h3 class="h5 mt-3">D2. Thay đổi điều khoản, luật áp dụng, tranh chấp</h3>
+        <ul>
+            <li>Điều khoản có thể được cập nhật; thay đổi quan trọng được thông báo trước ít nhất 15 ngày qua Zalo, email hoặc website. Tiếp tục sử dụng sau ngày hiệu lực là đồng ý với bản mới.</li>
+            <li>Điều khoản được điều chỉnh theo pháp luật Việt Nam. Tranh chấp được ưu tiên thương lượng; không thương lượng được thì giải quyết tại Tòa án có thẩm quyền của Việt Nam.</li>
+        </ul>
+
+        <h3 class="h5 mt-3" id="d3">D3. Liên hệ</h3>
+        <p class="mb-1"><strong>@donVi</strong></p>
+        <ul class="list-unstyled">
+            @if (!string.IsNullOrWhiteSpace(Model.DiaChi)) { <li>Địa chỉ: @Model.DiaChi</li> }
+            @if (!string.IsNullOrWhiteSpace(Model.MaSoThue)) { <li>Mã số thuế: @Model.MaSoThue</li> }
+            @if (!string.IsNullOrWhiteSpace(Site.DienThoaiLienHe)) { <li>Điện thoại: <a href="tel:@Site.DienThoaiLienHe">@Site.DienThoaiLienHe</a></li> }
+            @if (!string.IsNullOrWhiteSpace(Site.EmailLienHe)) { <li>Email: <a href="mailto:@Site.EmailLienHe">@Site.EmailLienHe</a></li> }
+        </ul>
+        <p class="small text-secondary">Thắc mắc về điểm, quà tại một trạm cụ thể: liên hệ trực tiếp chủ trạm (thông tin trên trang trạm).</p>
+    </div>
+</section>

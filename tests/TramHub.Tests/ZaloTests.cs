@@ -43,8 +43,8 @@ public class ZaloRulesTests
     [InlineData("4", false, ZaloCommandKind.Otp)]
     [InlineData("5", false, ZaloCommandKind.CachTichDiem)]
     [InlineData("6", true, ZaloCommandKind.BaoCao)]
-    public void Menu_digits_map_to_commands(string text, bool quanTri, ZaloCommandKind kind) =>
-        Assert.Equal(kind, ZaloMenu.Choice(text, quanTri));
+    public void Menu_digits_map_to_commands(string text, bool laChuTram, ZaloCommandKind kind) =>
+        Assert.Equal(kind, ZaloMenu.Choice(text, laChuTram));
 
     [Theory]
     [InlineData("6")]   // báo cáo chỉ dành cho quản trị
@@ -57,17 +57,139 @@ public class ZaloRulesTests
     [Fact]
     public void Help_greets_by_name_and_lists_numbered_menu()
     {
-        var khach = ZaloText.Help("TramHub", laQuanTri: false, daLienKet: false, tenKhach: "An");
+        var khach = ZaloText.Help("TramHub", laChuTram: false, daLienKet: false, tenKhach: "An");
         Assert.StartsWith("👋 Chào An!", khach);
+        Assert.Contains("Tỷ lệ mặc định: 1 kWh = 1 điểm.", khach);
         Assert.Contains("1️⃣ Xem điểm", khach);
         Assert.Contains("5️⃣ Hướng dẫn chụp ảnh", khach);
         Assert.DoesNotContain("6️⃣", khach);
-        Assert.Contains("Chia sẻ", khach);
+        Assert.Contains("Lần đầu dùng", khach);
 
-        var quanTri = ZaloText.Help("TramHub", laQuanTri: true, daLienKet: true);
-        Assert.StartsWith("👋 Chào bạn!", quanTri);
-        Assert.Contains("6️⃣ Báo cáo hôm nay", quanTri);
-        Assert.DoesNotContain("Chia sẻ", quanTri);
+        var chuTram = ZaloText.Help("TramHub", laChuTram: true, daLienKet: true);
+        Assert.StartsWith("👋 Chào bạn!", chuTram);
+        Assert.Contains("6️⃣ Báo cáo hôm nay", chuTram);
+        Assert.DoesNotContain("Lần đầu dùng", chuTram);
+    }
+
+    [Fact]
+    public void Daily_report_includes_customer_activity_and_points_used_by_service()
+    {
+        var text = ZaloText.Report(new DailyReport
+        {
+            TenChuDauTu = "Chủ A",
+            Ngay = new DateTime(2026, 12, 15),
+            KhachLanDauTichDiem = 2,
+            KhachCuQuayLai = 3,
+            DiemDoiQua = 40,
+            DiemDungPos = 20,
+            DiemDungRuaXe = 10,
+        });
+
+        Assert.Contains("Khách lần đầu tích điểm: 2", text);
+        Assert.Contains("Khách cũ quay lại tích điểm: 3", text);
+        Assert.Contains("Đổi quà, mã dịch vụ: 40", text);
+        Assert.Contains("Thanh toán POS: 20", text);
+        Assert.Contains("Rửa xe: 10", text);
+    }
+
+    [Fact]
+    public void Parses_report_day_arguments()
+    {
+        var today = new DateTime(2026, 12, 15);
+        Assert.Equal(today, ZaloCommandParser.ParseReportDay(null, today));
+        Assert.Equal(today.AddDays(-1), ZaloCommandParser.ParseReportDay("hôm qua", today));
+        Assert.Equal(new DateTime(2026, 12, 14), ZaloCommandParser.ParseReportDay("14/12", today));
+        Assert.Equal(new DateTime(2025, 12, 20), ZaloCommandParser.ParseReportDay("20/12", today));
+        Assert.Equal(new DateTime(2026, 11, 1), ZaloCommandParser.ParseReportDay("01/11/2026", today));
+        Assert.Null(ZaloCommandParser.ParseReportDay("abc", today));
+
+        var cmd = ZaloCommandParser.Parse("bc hôm qua");
+        Assert.Equal(ZaloCommandKind.BaoCao, cmd.Kind);
+        Assert.Equal("hôm qua", cmd.Value);
+    }
+
+    [Fact]
+    public void Daily_report_includes_charging_and_per_station_breakdown()
+    {
+        var text = ZaloText.Report(new DailyReport
+        {
+            TenChuDauTu = "Chủ A",
+            Ngay = new DateTime(2026, 12, 15),
+            PhienSacTrongNgay = 5,
+            KwhTrongNgay = 123.4m,
+            DoanhThuSacTrongNgay = 450000m,
+            TheoTram = new[]
+            {
+                new StationDailyStat("Trạm 1", 3, 80.0m, 300000m),
+                new StationDailyStat("Trạm 2", 2, 43.4m, 150000m),
+            },
+        });
+
+        Assert.Contains("Sạc điện trong ngày: 5 phiên, 123.4 kWh, 450,000 đ", text);
+        Assert.Contains("Trạm 1: 3 phiên, 80.0 kWh, 300,000 đ", text);
+        Assert.Contains("Trạm 2: 2 phiên, 43.4 kWh, 150,000 đ", text);
+    }
+
+    [Fact]
+    public void Point_rate_description_shows_enabled_tenant_and_station_rules()
+    {
+        var text = ZaloText.PointRateDescription(new[]
+        {
+            new PointRateRule
+            {
+                Ten = "Giờ ưu đãi",
+                TuGio = new TimeSpan(9, 0, 0),
+                DenGio = new TimeSpan(16, 0, 0),
+                DiemMoiKwh = 2m,
+            },
+            new PointRateRule
+            {
+                Ten = "Riêng trạm",
+                TuGio = new TimeSpan(22, 0, 0),
+                DenGio = new TimeSpan(6, 0, 0),
+                DiemMoiKwh = 3m,
+                StationId = 12,
+                Station = new Station { Id = 12, TenTram = "Trạm A" },
+            },
+            new PointRateRule
+            {
+                Ten = "Đã tắt",
+                TuGio = TimeSpan.Zero,
+                DenGio = TimeSpan.FromHours(1),
+                DiemMoiKwh = 9m,
+                DangBat = false,
+            },
+        });
+
+        Assert.Contains("Mọi trạm: Giờ ưu đãi (09:00–16:00) — 2 điểm/kWh", text);
+        Assert.Contains("Trạm A: Riêng trạm (22:00–06:00) — 3 điểm/kWh", text);
+        Assert.DoesNotContain("Đã tắt", text);
+        Assert.Contains("Ngoài các khung giờ đã cấu hình: 1 kWh = 1 điểm.", text);
+    }
+
+    [Fact]
+    public void Receipt_summary_does_not_guess_points_from_kwh()
+    {
+        var text = ZaloText.ReceiptSummary(new ReceiptData { Kwh = 40m });
+
+        Assert.Contains("40 kWh", text);
+        Assert.Contains("giờ sạc và cấu hình của trạm", text);
+        Assert.DoesNotContain("40 điểm", text);
+    }
+
+    [Fact]
+    public void Same_day_claim_explains_vinfast_data_arrives_after_day_end()
+    {
+        var text = ZaloText.ClaimResult(new ClaimDecision
+        {
+            Status = ClaimStatus.ChoDoiSoat,
+            BatDauTheoMa = DateTime.Today.AddHours(10),
+            DiemDuKien = 40,
+        }, "Trạm A", "Chủ trạm A", 0);
+
+        Assert.Contains("sau khi VinFast cập nhật dữ liệu chính xác", text);
+        Assert.Contains("sau khi hết ngày", text);
+        Assert.Contains("dự kiến từ ngày mai", text);
     }
 
     [Theory]
@@ -207,7 +329,6 @@ public sealed class FakeZaloApi : IZaloApi
 {
     public List<(string Token, string User, string Text)> Texts { get; } = new();
     public List<(string User, string Caption)> Images { get; } = new();
-    public List<string> InfoRequests { get; } = new();
     public int Refreshes { get; private set; }
     public byte[]? Image { get; set; }
     public Func<string, ZaloApiResult>? TextResult { get; set; }
@@ -222,12 +343,6 @@ public sealed class FakeZaloApi : IZaloApi
     public Task<ZaloApiResult> SendImageAsync(string accessToken, string userId, byte[] png, string caption, CancellationToken ct)
     {
         Images.Add((userId, caption));
-        return Task.FromResult(ZaloApiResult.Success());
-    }
-
-    public Task<ZaloApiResult> RequestUserInfoAsync(string accessToken, string userId, string title, string subtitle, string imageUrl, CancellationToken ct)
-    {
-        InfoRequests.Add(userId);
         return Task.FromResult(ZaloApiResult.Success());
     }
 
@@ -272,7 +387,7 @@ public class ZaloFlowTests : IDisposable
     private readonly StorageOptions _storage;
     private readonly SystemDbFactory _dbf;
     private readonly ZaloSecretProtector _secrets = new(new EphemeralDataProtectionProvider());
-    private readonly ZaloOptions _zo = new() { PublicUrl = "https://evs.test", WorkerEnabled = false };
+    private readonly ZaloOptions _zo = new() { PublicUrl = "https://evs.test", WorkerEnabled = false, GioYenLang = false };
     private readonly FakeZaloApi _api = new();
     private readonly FakeReader _reader = new();
     private readonly DateTime _start = TestIds.Sec(DateTime.Now.AddHours(-3));
@@ -356,10 +471,21 @@ public class ZaloFlowTests : IDisposable
         return await db.ZaloFollowers.AsNoTracking().SingleAsync(f => f.ZaloUserId == user && f.ZaloOaId == oa);
     }
 
-    private async Task<int> LinkAsync(string user, string phone = "0912345678")
+    /// <summary>Liên kết bằng mã LK (như nhân viên cấp tại quầy).</summary>
+    private async Task<int> LinkAsync(string user, string phone = "0912345678", int oa = OaChung)
     {
-        await SharePhoneAsync(user, phone);
-        return (await FollowerAsync(user)).CustomerId!.Value;
+        await SharePhoneAsync(user, phone, oa);     // biểu mẫu Zalo chỉ cho tên hiển thị, không liên kết
+        Assert.Null((await FollowerAsync(user, oa)).CustomerId);
+        int cid;
+        await using (var db = _dbf.Create())
+        {
+            var c = await db.Customers.FirstOrDefaultAsync(x => x.SoDienThoai == phone);
+            if (c == null) db.Customers.Add(c = new Customer { SoDienThoai = phone, HoTen = "Nguyễn Văn An" });
+            await db.SaveChangesAsync();
+            cid = c.Id;
+        }
+        await TextAsync(user, "LK " + await new ZaloLinkService(_dbf).CreateCodeAsync(cid, null), oa);
+        return (await FollowerAsync(user, oa)).CustomerId!.Value;
     }
 
     // ------------------------------------------------------------ chào + menu
@@ -500,7 +626,6 @@ public class ZaloFlowTests : IDisposable
         AiReads();
         await ImageAsync("u1");
         Assert.Contains("Nhắn SỐ ĐIỆN THOẠI", _api.AllTo("u1"));
-        Assert.Contains("u1", _api.InfoRequests);
         Assert.Equal(ZaloStates.ChoSoDienThoai, (await FollowerAsync("u1")).TrangThai);
 
         await TextAsync("u1", "0912 345 678");
@@ -508,18 +633,163 @@ public class ZaloFlowTests : IDisposable
 
         await TextAsync("u1", "1");
         Assert.Contains("Đã nhận phiếu", _api.LastText);
+        Assert.Contains("báo bạn qua Zalo", _api.LastText);
+        Assert.Contains("Ví chưa kích hoạt. Nhắn 4", _api.LastText);   // nhắc đặt mật khẩu
         await using var db = _dbf.Create();
         var claim = await db.PointClaims.Include(c => c.Customer).SingleAsync();
         Assert.Equal("0912345678", claim.Customer!.SoDienThoai);
         Assert.False(claim.KhachSuaTay);
 
         var f = await FollowerAsync("u1");
-        Assert.Null(f.CustomerId);                 // SĐT tự nhắn chưa xác minh → không liên kết
-        Assert.Equal("0912345678", f.SoDienThoaiTam);
+        Assert.Equal(claim.CustomerId, f.CustomerId);   // số mới, ví vừa tạo → liên kết luôn
         Assert.Null(f.TrangThai);
 
-        await TextAsync("u1", "diem");             // chưa xác minh → không cho xem điểm
+        await TextAsync("u1", "diem");
+        Assert.Contains("+47 chờ đối soát", _api.LastText);
+    }
+
+    [Fact]
+    public void Account_line_hides_name_until_zalo_is_linked()
+    {
+        Assert.Equal("👤 Khách hàng: Nguyễn Văn An – 0912 *** 678", ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: true));
+        Assert.Equal("👤 Khách hàng: Nguyễn V*** A*** – 0912 *** 678", ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: false));
+        Assert.Equal("👤 Khách hàng: 0912 *** 678", ZaloText.Account("0912345678", null, daXacMinh: true));
+    }
+
+    [Fact]
+    public async Task Typed_phone_claim_reply_shows_masked_customer()
+    {
+        await using (var db = _dbf.Create())
+        {
+            db.Customers.Add(new Customer { SoDienThoai = "0912345678", HoTen = "Nguyễn Văn An" });
+            await db.SaveChangesAsync();
+        }
+        AiReads();
+        await ImageAsync("u1");
+        await TextAsync("u1", "0912345678");
+        await TextAsync("u1", "1");
+        Assert.Contains("Đã nhận phiếu", _api.LastText);
+        Assert.Contains("👤 Khách hàng: Nguyễn V*** A*** – 0912 *** 678", _api.LastText);
+        Assert.DoesNotContain("Nguyễn Văn An", _api.LastText);
+        Assert.DoesNotContain("báo bạn qua Zalo", _api.LastText);   // chưa liên kết → không gửi tin báo được
+        Assert.Contains("nhắn KICH HOAT", _api.LastText);
+
+        Assert.Null((await FollowerAsync("u1")).CustomerId);         // ví đã có từ trước → không tự liên kết
+        await TextAsync("u1", "diem");
         Assert.Contains("chưa liên kết", _api.LastText);
+        await TextAsync("u1", "otp");
+        await using var db2 = _dbf.Create();
+        Assert.False(await db2.CustomerOtps.AnyAsync());
+    }
+
+    // ------------------------------------------------------------ tự kích hoạt bằng phiên sạc cũ
+
+    private string OldId(int i) => TestIds.For(_start.AddDays(-20 + i), "0123456789abcde" + i);
+
+    /// <summary>Ví mở bằng phiếu 0 trên web, thêm các phiếu 1..n-1 (đều đã cộng điểm).</summary>
+    private async Task<int> OldWalletAsync(int soPhieu, Action<Customer>? sua = null, ClaimStatus dau = ClaimStatus.DaXacNhan, int tenantCuoi = 1)
+    {
+        await using var db = _dbf.Create();
+        var mo = DateTime.Now.AddDays(-19);
+        var cus = new Customer { SoDienThoai = "0912345678", NgayTao = mo };
+        sua?.Invoke(cus);
+        db.Customers.Add(cus);
+        await db.SaveChangesAsync();
+        for (var i = 0; i < soPhieu; i++)
+        {
+            var tid = i == soPhieu - 1 ? tenantCuoi : 1;
+            db.PointClaims.Add(new PointClaim
+            {
+                TenantId = tid, StationId = await db.Stations.Where(s => s.TenantId == tid).Select(s => s.Id).FirstAsync(),
+                CustomerId = cus.Id, MaPhien = OldId(i), AnhPath = "x" + i, AnhSha256 = "sha" + i,
+                NgayGui = mo.AddDays(i), BatDauTheoMa = _start.AddDays(-20 + i), TrangThai = i == 0 ? dau : ClaimStatus.DaXacNhan,
+            });
+            await db.SaveChangesAsync();
+        }
+        return cus.Id;
+    }
+
+    [Fact]
+    public async Task Customer_activates_with_first_two_old_sessions()
+    {
+        var cid = await OldWalletAsync(3);
+        await TextAsync("u1", "Kích hoạt");
+        Assert.Contains("SỐ ĐIỆN THOẠI", _api.LastText);
+        await TextAsync("u1", "0912345678");
+        Assert.Contains(_start.AddDays(-20).ToString("dd/MM/yyyy"), _api.LastText);
+
+        AiReads(id: OldId(0));
+        await ImageAsync("u1");
+        Assert.Contains("Đúng rồi", _api.LastText);
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+        await ImageAsync("u1");                              // gửi lại đúng ảnh cũ → vẫn thiếu phiên thứ hai
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+
+        await TextAsync("u1", OldId(1));                     // dán mã thay ảnh cũng được
+        Assert.Equal(cid, (await FollowerAsync("u1")).CustomerId);
+        Assert.Contains("Đã xác minh", _api.AllTo("u1"));
+        await using var db = _dbf.Create();
+        Assert.Equal(1, await db.CustomerOtps.CountAsync(o => o.CustomerId == cid));
+        Assert.Equal(3, await db.PointClaims.CountAsync());  // ảnh xác minh không thành phiếu mới
+    }
+
+    [Fact]
+    public async Task Single_claim_wallet_needs_only_that_session()
+    {
+        var cid = await OldWalletAsync(1);
+        await TextAsync("u1", "kich hoat");
+        await TextAsync("u1", "0912345678");
+        await TextAsync("u1", OldId(0));
+        Assert.Equal(cid, (await FollowerAsync("u1")).CustomerId);
+    }
+
+    [Fact]
+    public async Task Later_claims_prove_nothing_and_wrong_attempts_are_limited()
+    {
+        await OldWalletAsync(4);
+        await TextAsync("ke-gian", "kich hoat");
+        await TextAsync("ke-gian", "0912345678");
+        // Kẻ gian tự gửi phiếu 2, 3 của mình vào số này rồi dùng chính chúng để xác minh.
+        for (var i = 0; i < 5; i++) await TextAsync("ke-gian", OldId(2 + i % 2));
+        Assert.Contains("không đúng phiên", _api.LastText);
+        await TextAsync("ke-gian", OldId(0));
+        Assert.Contains("quá nhiều lần", _api.LastText);
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+    }
+
+    [Theory]
+    [InlineData("mat-khau")]
+    [InlineData("zalo-khac")]
+    [InlineData("nhieu-chu")]
+    [InlineData("vi-mo-truoc")]
+    [InlineData("cho-doi-soat")]
+    public async Task Wallets_that_cannot_self_activate(string ca)
+    {
+        var cid = await OldWalletAsync(2,
+            c =>
+            {
+                if (ca == "mat-khau") { c.MatKhauHash = "x"; c.KichHoatLuc = DateTime.Now; }
+                if (ca == "vi-mo-truoc") c.NgayTao = c.NgayTao.AddDays(-3);
+            },
+            ca == "cho-doi-soat" ? ClaimStatus.ChoDoiSoat : ClaimStatus.DaXacNhan, ca == "nhieu-chu" ? 2 : 1);
+        if (ca == "zalo-khac") await LinkAsync("chu-that");
+        await TextAsync("u1", "kich hoat");
+        await TextAsync("u1", "0912345678");
+        Assert.Contains(ca == "cho-doi-soat" ? "đang chờ trạm đối soát" : "chưa tự kích hoạt", _api.LastText);
+        await TextAsync("u1", OldId(0));
+        await TextAsync("u1", OldId(1));
+        Assert.Null((await FollowerAsync("u1")).CustomerId);
+        await using var db = _dbf.Create();
+        Assert.False(await db.ZaloFollowers.AnyAsync(f => f.CustomerId == cid && f.ZaloUserId == "u1"));
+    }
+
+    [Fact]
+    public void Activation_nudge_only_when_something_is_missing()
+    {
+        Assert.Null(ZaloText.ActivationNudge(true, true));
+        Assert.Contains("Nhắn 4", ZaloText.ActivationNudge(true, false));
+        Assert.Contains("nhân viên", ZaloText.ActivationNudge(false, false));
+        Assert.Contains("Liên kết Zalo", ZaloText.ActivationNudge(false, true));
     }
 
     [Fact]
@@ -544,21 +814,20 @@ public class ZaloFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Shared_phone_links_account_and_submits_pending_draft()
+    public async Task Zalo_form_phone_never_takes_over_existing_wallet()
     {
+        var owner = await LinkAsync("chu-that");
+        await SharePhoneAsync("ke-gian", "84912345678");   // biểu mẫu Zalo sửa được số
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+        Assert.Equal(owner, (await FollowerAsync("chu-that")).CustomerId);
+
         AiReads();
-        await ImageAsync("u1");
-        await SharePhoneAsync("u1", "84912345678");
-
-        var f = await FollowerAsync("u1");
-        Assert.NotNull(f.CustomerId);
-        Assert.Equal("Nguyễn Văn An", f.TenHienThi);
-        await using var db = _dbf.Create();
-        Assert.Equal(f.CustomerId, (await db.PointClaims.SingleAsync()).CustomerId);
-        Assert.Contains("Đã liên kết", _api.AllTo("u1"));
-
-        await TextAsync("u1", "diem");
-        Assert.Contains("Chủ A: 0 điểm (+47 chờ đối soát)", _api.LastText);
+        await ImageAsync("ke-gian");
+        await SharePhoneAsync("ke-gian", "84912345678");   // đang chờ phiếu → chỉ như số tự gõ, phải xác nhận
+        Assert.Contains("Có đúng là bạn?", _api.LastText);
+        await TextAsync("ke-gian", "1");
+        Assert.Null((await FollowerAsync("ke-gian")).CustomerId);
+        Assert.Equal(owner, (await FollowerAsync("chu-that")).CustomerId);
     }
 
     [Fact]
@@ -569,13 +838,17 @@ public class ZaloFlowTests : IDisposable
         await ImageAsync("u1");
         Assert.Contains("Đã nhận phiếu", _api.LastText);
         Assert.DoesNotContain(_api.Texts, t => t.Text.Contains("Nhắn 1"));
+        Assert.Contains("báo bạn qua Zalo", _api.LastText);
+        Assert.Contains("👤 Khách hàng: ", _api.LastText);   // nói rõ ghi cho khách nào
+        Assert.Contains("0912 *** 678", _api.LastText);
+        Assert.DoesNotContain("0912345678", _api.LastText);
     }
 
     [Fact]
     public async Task Tenant_oa_only_accepts_its_own_stations()
     {
         AiReads(); // ảnh trạm Lê Duẩn của chủ A gửi vào OA riêng của chủ B
-        await SharePhoneAsync("u9", "0912345678", OaB);
+        await LinkAsync("u9", oa: OaB);
         await ImageAsync("u9", OaB);
         Assert.Contains("Phiếu chưa được nhận", _api.LastText);
         Assert.Contains("chỉ nhận phiếu tại các trạm của Trạm B", _api.LastText);
@@ -632,6 +905,119 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal("owner1", (await FollowerAsync("u3")).UserId);
         await TextAsync("u3", "bc");
         Assert.Contains("Báo cáo ngày", _api.LastText);
+    }
+
+    [Fact]
+    public async Task Only_owner_sees_and_runs_the_station_report_menu()
+    {
+        await using (var db = _dbf.Create())
+        {
+            db.Roles.Add(new IdentityRole { Id = "r-staff", Name = "Staff", NormalizedName = "STAFF" });
+            db.Users.Add(new ApplicationUser { Id = "staff1", UserName = "0912222222", HoTen = "Nhân viên", TenantId = 1 });
+            db.UserRoles.Add(new IdentityUserRole<string> { UserId = "staff1", RoleId = "r-staff" });
+            await db.SaveChangesAsync();
+        }
+
+        var code = await new ZaloLinkService(_dbf).CreateCodeAsync(null, "staff1");
+        await TextAsync("staff-user", "LK " + code);
+        await TextAsync("staff-user", "6");
+        Assert.Contains("1️⃣ Xem điểm", _api.LastText);
+        Assert.DoesNotContain("6️⃣ Báo cáo hôm nay", _api.LastText);
+
+        await TextAsync("staff-user", "bc");
+        Assert.Contains("Báo cáo ngày chỉ dành cho tài khoản chủ đầu tư", _api.LastText);
+    }
+
+    [Fact]
+    public async Task Daily_report_counts_first_time_and_returning_customers_and_service_points()
+    {
+        var day = DateTime.Today;
+        const int oldSessionId = 101;
+        const int repeatSessionId = 102;
+        const int newSessionId = 103;
+        int repeatCustomerId;
+        int newCustomerId;
+        await using (var db = _dbf.Create())
+        {
+            var repeatCustomer = new Customer { SoDienThoai = "0913333333" };
+            var newCustomer = new Customer { SoDienThoai = "0914444444" };
+            db.Customers.AddRange(repeatCustomer, newCustomer);
+            await db.SaveChangesAsync();
+            repeatCustomerId = repeatCustomer.Id;
+            newCustomerId = newCustomer.Id;
+
+            var oldSessionDay = day.AddDays(-1);
+            db.ImportBatches.Add(new ImportBatch { Id = 20, TenantId = 1, TenFile = "test.xlsx", Sha256 = "x" });
+            db.ChargingSessions.AddRange(
+                new ChargingSession
+                {
+                    Id = oldSessionId, TenantId = 1, StationId = 10, MaPhien = "old",
+                    BatDau = oldSessionDay.AddHours(10), KetThuc = oldSessionDay.AddHours(11), ImportBatchId = 20,
+                },
+                new ChargingSession
+                {
+                    Id = repeatSessionId, TenantId = 1, StationId = 10, MaPhien = "repeat",
+                    BatDau = day.AddHours(8), KetThuc = day.AddHours(9), ImportBatchId = 20,
+                },
+                new ChargingSession
+                {
+                    Id = newSessionId, TenantId = 1, StationId = 10, MaPhien = "new",
+                    BatDau = day.AddHours(9), KetThuc = day.AddHours(10), ImportBatchId = 20,
+                });
+            db.PointClaims.AddRange(
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "old", SessionId = oldSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = oldSessionDay.AddHours(12) },
+                // Phiếu cộng điểm hôm nay cho phiên đã kết thúc hôm qua (Excel nhập trễ) vẫn phải được đếm.
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = repeatCustomerId, MaPhien = "repeat", SessionId = repeatSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = day.AddHours(10) },
+                new PointClaim { TenantId = 1, StationId = 10, CustomerId = newCustomerId, MaPhien = "new", SessionId = oldSessionId, TrangThai = ClaimStatus.DaXacNhan, NgayXuLy = day.AddHours(11) });
+            WalletLedger.Add(db, 1, repeatCustomerId, LedgerType.Tru, -40, SourceModule.PartnerRedeem, "red", "Đổi quà", null, day.AddHours(1));
+            WalletLedger.Add(db, 1, repeatCustomerId, LedgerType.Tru, -20, SourceModule.Pos, "pos", "POS", null, day.AddHours(1));
+            WalletLedger.Add(db, 1, newCustomerId, LedgerType.Tru, -10, SourceModule.CarWash, "wash", "Rửa xe", null, day.AddHours(1));
+            await db.SaveChangesAsync();
+        }
+
+        await using var reportDb = _dbf.Create();
+        var report = await ZaloReports.BuildAsync(reportDb, 1, day);
+        Assert.Equal(1, report.KhachLanDauTichDiem);
+        Assert.Equal(1, report.KhachCuQuayLai);
+        Assert.Equal(40, report.DiemDoiQua);
+        Assert.Equal(20, report.DiemDungPos);
+        Assert.Equal(10, report.DiemDungRuaXe);
+        Assert.Equal(2, report.PhienSacTrongNgay);
+    }
+
+    [Fact]
+    public async Task Owner_can_query_yesterday_report_with_station_breakdown()
+    {
+        var yesterday = DateTime.Today.AddDays(-1);
+        await using (var db = _dbf.Create())
+        {
+            db.Stations.Add(new Station { Id = 11, TenantId = 1, MaTram = "ST11", TenTram = "Trạm Phụ", DangHoatDong = true });
+            db.ImportBatches.Add(new ImportBatch { Id = 21, TenantId = 1, TenFile = "y.xlsx", Sha256 = "y" });
+            db.ChargingSessions.AddRange(
+                new ChargingSession
+                {
+                    Id = 201, TenantId = 1, StationId = 10, MaPhien = "y1",
+                    BatDau = yesterday.AddHours(8), KetThuc = yesterday.AddHours(9),
+                    Kwh = 30m, TongTien = 100000m, ImportBatchId = 21,
+                },
+                new ChargingSession
+                {
+                    Id = 202, TenantId = 1, StationId = 11, MaPhien = "y2",
+                    BatDau = yesterday.AddHours(10), KetThuc = yesterday.AddHours(11),
+                    Kwh = 20m, TongTien = 70000m, ImportBatchId = 21,
+                });
+            await db.SaveChangesAsync();
+        }
+
+        var code = await new ZaloLinkService(_dbf).CreateCodeAsync(null, "owner1");
+        await TextAsync("owner-z", "LK " + code);
+        await TextAsync("owner-z", "bc hôm qua");
+        Assert.Contains($"Báo cáo ngày {yesterday:dd/MM/yyyy}", _api.LastText);
+        Assert.Contains("Sạc điện trong ngày: 2 phiên, 50.0 kWh, 170,000 đ", _api.LastText);
+        Assert.Contains("Trạm Phụ: 1 phiên, 20.0 kWh, 70,000 đ", _api.LastText);
+
+        await TextAsync("owner-z", "bc xyz");
+        Assert.Contains("Ngày báo cáo không hợp lệ", _api.LastText);
     }
 
     [Fact]
@@ -735,6 +1121,34 @@ public class ZaloFlowTests : IDisposable
         return await new ZaloOutboxProcessor(Sender(), _zo).RunAsync(db, now ?? DateTime.Now.AddMinutes(2));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Instant_credit_shows_balance_only_when_linked(bool daLienKet)
+    {
+        await ImportAsync(47.73m);                  // đã có Excel → cộng điểm ngay khi gửi
+        if (daLienKet) await LinkAsync("u1");
+        AiReads();
+        await ImageAsync("u1");
+        if (!daLienKet)
+        {
+            await using (var db = _dbf.Create())
+            {
+                db.Customers.Add(new Customer { SoDienThoai = "0912345678" });
+                await db.SaveChangesAsync();
+            }
+            await TextAsync("u1", "0912345678");
+            await TextAsync("u1", "1");
+        }
+        Assert.Contains("Đã cộng 47 điểm", _api.LastText);
+        if (daLienKet) Assert.Contains("Số dư Chủ A: 47 điểm", _api.LastText);
+        else
+        {
+            Assert.DoesNotContain("Số dư Chủ A", _api.LastText);
+            Assert.Contains("Ví chưa kích hoạt", _api.LastText);
+        }
+    }
+
     [Fact]
     public async Task Reconcile_credit_is_sent_once_with_balance()
     {
@@ -747,10 +1161,35 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal(0, await RunOutboxAsync(DateTime.Now));       // chờ gom tin
         Assert.Equal(1, await RunOutboxAsync());
         Assert.Contains("Đã cộng 47 điểm", _api.LastText);
+        Assert.Contains("👤 Khách hàng: ", _api.LastText);
+        Assert.Contains("0912 *** 678", _api.LastText);
         Assert.Contains("Số dư Chủ A: 47 điểm", _api.LastText);
         Assert.Equal(0, await RunOutboxAsync());                     // không gửi lại
         await using var db = _dbf.Create();
         Assert.Equal(ZaloOutboundStatus.DaGui, (await db.ZaloOutbounds.SingleAsync(o => o.Loai == ZaloKinds.CongDiem)).TrangThai);
+    }
+
+    [Fact]
+    public async Task Customer_notices_wait_for_morning_but_security_does_not()
+    {
+        var cid = await LinkAsync("u1");
+        _api.Texts.Clear();
+        _zo.GioYenLang = true;
+        var dem = DateTime.Today.AddHours(23);
+        await using (var db = _dbf.Create())
+        {
+            db.ZaloOutbounds.Add(new ZaloOutbound { DoiTuong = ZaloRecipientKind.Khach, TenantId = 1, CustomerId = cid, Loai = ZaloKinds.CongDiem, NoiDung = "cộng", TaoLuc = dem });
+            db.ZaloOutbounds.Add(new ZaloOutbound { DoiTuong = ZaloRecipientKind.Khach, TenantId = 1, CustomerId = cid, Loai = ZaloKinds.BaoMat, NoiDung = "bảo mật", TaoLuc = dem });
+            (await db.ZaloFollowers.SingleAsync()).TuongTacCuoi = dem;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(1, await RunOutboxAsync(dem.AddMinutes(5)));
+        Assert.Contains("bảo mật", _api.LastText);
+        Assert.DoesNotContain("cộng", _api.LastText);
+        Assert.Equal(0, await RunOutboxAsync(dem.AddHours(7).AddMinutes(59)));   // 6:59 vẫn chờ
+        Assert.Equal(1, await RunOutboxAsync(dem.AddHours(8)));                  // 7:00 gửi
+        Assert.Contains("cộng", _api.LastText);
+        Assert.False(ZaloQuietHours.IsQuiet(DateTime.Today.AddHours(20).AddMinutes(59)));
     }
 
     [Fact]
@@ -830,7 +1269,8 @@ public class ZaloFlowTests : IDisposable
         await using (var db = _dbf.Create())
         {
             var c = await db.PointClaims.Include(x => x.Station).SingleAsync();
-            ZaloNotify.Customer(db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station!.TenTram, "Ảnh bị chỉnh sửa"));
+            ZaloNotify.Customer(db, c.TenantId, c.CustomerId, ZaloKinds.TuChoi, ZaloText.Rejected(c.MaPhien, c.Station!.TenTram, "Ảnh bị chỉnh sửa",
+                ZaloText.Account("0912345678", "Nguyễn Văn An", daXacMinh: true)));
             await db.SaveChangesAsync();
         }
         await RunOutboxAsync();
@@ -884,7 +1324,8 @@ public class ZaloFlowTests : IDisposable
         Assert.Equal(1, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.MaHetHan));
         Assert.Equal(2, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.NhacExcel)); // cả 2 chủ đầu tư chưa nhập hôm qua
         Assert.True((await db2.Redemptions.SingleAsync()).DaNhacHetHan);
-        Assert.Equal(2, await db2.ScheduledJobRuns.CountAsync());
+        Assert.Equal(4, await db2.ScheduledJobRuns.CountAsync()); // nhắc Excel, nhắc mã, nhắc gia hạn, thưởng liên kết Zalo
+        Assert.Equal(0, await db2.ZaloOutbounds.CountAsync(o => o.Loai == ZaloKinds.GiaHan)); // gói không giới hạn: không nhắc
     }
 
     [Fact]
@@ -948,7 +1389,6 @@ public class ZaloFlowTests : IDisposable
 
         Assert.Contains("quá 7 ngày", _api.LastText);
         Assert.DoesNotContain("số điện thoại", _api.LastText, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(_api.InfoRequests);
         var follower = await FollowerAsync("u-expired");
         Assert.Null(follower.TrangThai);
     }

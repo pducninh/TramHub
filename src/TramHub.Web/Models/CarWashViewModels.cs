@@ -50,6 +50,9 @@ public sealed class CarWashBayFormViewModel
     [StringLength(300), Display(Name = "Mô tả ngắn")]
     public string? MoTa { get; set; }
 
+    [Display(Name = "Máy lắp trong khoang")]
+    public List<CarWashMachines> ThietBi { get; set; } = new();
+
     [Display(Name = "Đang hoạt động")]
     public bool DangHoatDong { get; set; } = true;
 
@@ -96,8 +99,23 @@ public sealed class CarWashPackageFormViewModel
     [StringLength(300), Display(Name = "Mô tả")]
     public string? MoTa { get; set; }
 
+    [Display(Name = "Khách được dùng máy nào")]
+    public List<CarWashMachines> ThietBi { get; set; } = new();
+
     [Range(10, 3600, ErrorMessage = "Thời lượng từ 10 giây đến 3.600 giây (60 phút)."), Display(Name = "Thời lượng chạy máy (giây)")]
     public int ThoiLuongGiay { get; set; } = 180;
+
+    /// <summary>false = một tổng thời gian chung; true = thời gian riêng từng máy (phút).</summary>
+    public bool TheoTungMay { get; set; }
+
+    [Range(1, 60, ErrorMessage = "Từ 1 đến 60 phút.")]
+    public int? PhutXitNuoc { get; set; }
+
+    [Range(1, 60, ErrorMessage = "Từ 1 đến 60 phút.")]
+    public int? PhutBotTuyet { get; set; }
+
+    [Range(1, 60, ErrorMessage = "Từ 1 đến 60 phút.")]
+    public int? PhutHutBui { get; set; }
 
     [Range(1000, 5000000, ErrorMessage = "Giá tiền từ 1.000 đ đến 5.000.000 đ."), Display(Name = "Giá tiền mỗi lượt (VNĐ)")]
     public decimal? GiaTien { get; set; }

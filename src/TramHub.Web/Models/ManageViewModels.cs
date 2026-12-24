@@ -8,12 +8,17 @@ namespace TramHub.Web.Models;
 
 public class DashboardViewModel
 {
+    /// <summary>Các bước khởi đầu (chỉ chủ đầu tư, khi chưa xong hết).</summary>
+    public List<OnboardingStep>? KhoiDau { get; set; }
+
     public int SoTram { get; set; }
     public int PhienHomQua { get; set; }
     public decimal KwhHomQua { get; set; }
     public int Phien30Ngay { get; set; }
     public decimal Kwh30Ngay { get; set; }
     public decimal Tien30Ngay { get; set; }
+    public decimal TienPhatQuaGio30Ngay { get; set; }
+    public int SoPhienThieuKwh30Ngay { get; set; }
     public DateTime? PhienMoiNhat { get; set; }
     public ImportBatch? LanNhapGanNhat { get; set; }
     public List<DayStat> TheoNgay { get; set; } = new();
@@ -112,7 +117,19 @@ public class StationFormViewModel
     [Display(Name = "Công suất tối đa (kW)")]
     public int? CongSuatToiDaKw { get; set; }
 
+    [Range(1, 20000, ErrorMessage = "Tổng công suất từ 1 đến 20.000 kW.")]
+    [Display(Name = "Tổng công suất mọi cổng (kW)")]
+    public int? TongCongSuatKw { get; set; }
+
     public List<StationAmenity> TienIch { get; set; } = new();
+
+    [StringLength(32, ErrorMessage = "Tên Wi-Fi tối đa 32 ký tự.")]
+    [Display(Name = "Tên Wi-Fi cho khách")]
+    public string? TenWifi { get; set; }
+
+    [StringLength(63, ErrorMessage = "Mật khẩu Wi-Fi tối đa 63 ký tự.")]
+    [Display(Name = "Mật khẩu Wi-Fi")]
+    public string? MatKhauWifi { get; set; }
 
     /// <summary>Ảnh giới thiệu (chỉ hiển thị, không nhận từ form).</summary>
     [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
@@ -194,6 +211,8 @@ public class SessionListViewModel
     public int TongSo { get; set; }
     public decimal TongKwh { get; set; }
     public decimal TongTien { get; set; }
+    public decimal TongTienPhatQuaGio { get; set; }
+    public int SoPhienThieuKwh { get; set; }
     public int SoTrang { get; set; }
     public const int PageSize = 50;
 }

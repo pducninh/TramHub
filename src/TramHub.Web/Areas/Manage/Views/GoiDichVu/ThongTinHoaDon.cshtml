@@ -1,0 +1,39 @@
+@model ThongTinHoaDonViewModel
+@{
+    ViewData["Title"] = "Thông tin xuất hóa đơn";
+}
+
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+        <h1 class="h5 mb-0">Thông tin xuất hóa đơn</h1>
+    </div>
+    <p class="small text-secondary">Dùng để xuất hóa đơn cho phí dịch vụ. Để trống mã số thuế nếu không cần hóa đơn đỏ.</p>
+
+    <form asp-action="ThongTinHoaDon" method="post" class="card card-body shadow-sm" data-loading>
+        <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+        <div class="mb-3">
+            <label asp-for="HoaDonTenDonVi" class="form-label"></label>
+            <input asp-for="HoaDonTenDonVi" class="form-control form-control-lg" autocomplete="organization" />
+            <span asp-validation-for="HoaDonTenDonVi" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="HoaDonMaSoThue" class="form-label"></label>
+            <input asp-for="HoaDonMaSoThue" class="form-control form-control-lg font-mono" inputmode="numeric" maxlength="14" />
+            <span asp-validation-for="HoaDonMaSoThue" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="HoaDonDiaChi" class="form-label"></label>
+            <input asp-for="HoaDonDiaChi" class="form-control form-control-lg" autocomplete="street-address" />
+            <span asp-validation-for="HoaDonDiaChi" class="text-danger small"></span>
+        </div>
+        <div class="mb-4">
+            <label asp-for="HoaDonEmail" class="form-label"></label>
+            <input asp-for="HoaDonEmail" class="form-control form-control-lg" type="email" inputmode="email" autocomplete="email" />
+            <span asp-validation-for="HoaDonEmail" class="text-danger small"></span>
+        </div>
+        <button class="btn btn-success btn-lg w-100"><i class="bi bi-check2"></i> Lưu</button>
+    </form>
+</div>
+</div>

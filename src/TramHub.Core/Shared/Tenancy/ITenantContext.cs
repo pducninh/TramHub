@@ -25,13 +25,17 @@ public static class Roles
     public const string ChuDauTu = "ChuDauTu";
     public const string NhanVien = "NhanVien";
 
-    public static readonly string[] All = { SuperAdmin, ChuDauTu, NhanVien };
+    /// <summary>Nhân viên / quản lý một quán tại trạm (có thể không phải người của chủ trạm): chỉ bán hàng cho quán được gán.</summary>
+    public const string NhanVienQuan = "NhanVienQuan";
+
+    public static readonly string[] All = { SuperAdmin, ChuDauTu, NhanVien, NhanVienQuan };
 
     public static string Label(string role) => role switch
     {
         SuperAdmin => "Quản trị nền tảng",
         ChuDauTu => "Chủ đầu tư",
         NhanVien => "Nhân viên",
+        NhanVienQuan => "Nhân viên quán",
         _ => role
     };
 }

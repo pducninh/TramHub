@@ -27,7 +27,9 @@ public class ChargingSession : ITenantOwned
     public DateTime? Dung { get; set; }
     public DateTime? KetThuc { get; set; }
     public decimal Kwh { get; set; }
+    public bool ThieuKwh { get; set; }
     public decimal? TongTien { get; set; }
+    public decimal TienPhatQuaGio { get; set; }
 
     /// <summary>Giờ trong mã phiên khớp giờ bắt đầu (lệch ≤ 2 phút).</summary>
     public bool MaPhienKhopGio { get; set; }
@@ -37,6 +39,24 @@ public class ChargingSession : ITenantOwned
 
     public Station? Station { get; set; }
     public ImportBatch? ImportBatch { get; set; }
+}
+
+/// <summary>
+/// Ngày ghi nhận (đối soát) của phiên sạc — giống V-Green: tính theo lúc KẾT THÚC phiên
+/// (Kết thúc → Dừng sạc → Bắt đầu). Phiên bắt đầu 23:40 ngày 11 và kết thúc 00:30 ngày 12
+/// thuộc ngày 12. Truy vấn EF viết cùng thứ tự: <c>(s.KetThuc ?? s.Dung ?? s.BatDau)</c>.
+/// Phân tích giờ trong ngày (giờ cao điểm, bản đồ nhiệt) vẫn dùng giờ bắt đầu.
+/// </summary>
+public static class SessionDay
+{
+    public static DateTime MocGhiNhan(DateTime batDau, DateTime? dung, DateTime? ketThuc) =>
+        ketThuc ?? dung ?? batDau;
+
+    public static DateTime Of(DateTime batDau, DateTime? dung, DateTime? ketThuc) =>
+        MocGhiNhan(batDau, dung, ketThuc).Date;
+
+    /// <summary>Lùi mốc lọc theo giờ bắt đầu để không sót phiên kéo dài qua đêm (dùng được chỉ mục BatDau).</summary>
+    public static readonly TimeSpan LuiLocBatDau = TimeSpan.FromDays(2);
 }
 
 /// <summary>Một lần nhập file Excel.</summary>

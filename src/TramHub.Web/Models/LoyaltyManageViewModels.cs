@@ -28,11 +28,22 @@ public class ClaimDetailViewModel
 {
     public PointClaim Claim { get; set; } = null!;
     public ChargingSession? Session { get; set; }
+    public ImportBatch? ImportBatch { get; set; }
 
     /// <summary>Phiên trong Excel cùng mã nhưng chưa gắn (phiếu nhập trước file).</summary>
     public bool CoTheDuyet { get; set; }
     public int? DiemNeuDuyet { get; set; }
-    public List<string> GhiChuDong => Claim.GhiChu?.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList() ?? new();
+    public int SoPhieuTruoc { get; set; }
+    public int SoPhienDaTichDiemTruoc { get; set; }
+    public int DiemDaCongTruoc { get; set; }
+    public int DiemKhaDung { get; set; }
+    public List<string> KetQuaDoiSoatExcel { get; set; } = new();
+    public bool ExcelCanXemLai { get; set; }
+    public bool KhachMoi => SoPhieuTruoc == 0;
+    public List<string> GhiChuDong => Claim.GhiChu?
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Distinct(StringComparer.Ordinal)
+        .ToList() ?? new();
 }
 
 public class CustomerListItem
@@ -69,6 +80,11 @@ public class CustomerListViewModel
 
 public class CustomerDetailViewModel
 {
+    public bool DaLienKetZalo { get; set; }
+    /// <summary>Mã LK vừa cấp (chỉ hiện một lần).</summary>
+    public string? MaLienKetZalo { get; set; }
+    /// <summary>Điểm tích 12 tháng gần nhất (xếp hạng thành viên).</summary>
+    public int Diem12Thang { get; set; }
     public Customer Customer { get; set; } = null!;
     public int SoDu { get; set; }
     public int DiemCho { get; set; }
@@ -80,6 +96,50 @@ public class CustomerDetailViewModel
     public string? LinkKichHoat { get; set; }
     public string? QrKichHoat { get; set; }
     public DateTime? HetHanKichHoat { get; set; }
+
+    /// <summary>Khách còn dùng dịch vụ ở chủ đầu tư khác → nhân viên không cấp mật khẩu tại quầy (khách tự đặt qua OTP Zalo).</summary>
+    public bool ChanCapMatKhau { get; set; }
+}
+
+/// <summary>Tờ hướng dẫn khách mở ví điểm, in dán tại trạm (/Manage/KhachHang/HuongDan).</summary>
+public sealed class ActivationGuideViewModel
+{
+    public string TenNoiDan { get; init; } = string.Empty;
+    public string? DiaChi { get; init; }
+    public string? SoDienThoai { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<Station> Trams { get; init; } = [];
+    public int? TramId { get; init; }
+
+    /// <summary>null = Zalo OA chưa kết nối → tờ in chỉ có cách làm tại quầy.</summary>
+    public string? TenOa { get; init; }
+    public string? QrZalo { get; init; }
+    public string QrDangNhap { get; init; } = string.Empty;
+    public string LinkDangNhap { get; init; } = string.Empty;
+    /// <summary>Bản hướng dẫn đầy đủ 2 trang (công khai).</summary>
+    public string LinkDayDu { get; init; } = "/huong-dan/in";
+}
+
+/// <summary>Bảng để bàn cho khách (Wi-Fi + hướng dẫn tích điểm + Zalo OA). Ô nào null thì không in.</summary>
+public sealed class TableCardViewModel
+{
+    public string TenNoiDan { get; init; } = string.Empty;
+    public string? SoDienThoai { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<Station> Trams { get; init; } = [];
+    public int? TramId { get; init; }
+    /// <summary>true = gấp đôi dựng trên bàn (nửa trên in ngược); false = 2 tấm A5 cắt rời.</summary>
+    public bool GapDoi { get; init; } = true;
+
+    public string? TenWifi { get; init; }
+    public string? MatKhauWifi { get; init; }
+    public string? QrWifi { get; init; }
+    public string QrHuongDan { get; init; } = string.Empty;
+    public string LinkHuongDan { get; init; } = string.Empty;
+    public string? TenOa { get; init; }
+    /// <summary>OA đã kết nối: gửi ảnh phiếu vào Zalo là tích được điểm.</summary>
+    public bool OaNhanPhieu { get; init; }
+    public string? QrZalo { get; init; }
 }
 
 public class RewardFormViewModel
@@ -106,6 +166,20 @@ public class RewardFormViewModel
 
     [Display(Name = "Đang mở đổi")]
     public bool DangMo { get; set; } = true;
+
+    /// <summary>Loại quà — để thống kê khách đổi điểm sang rửa xe / cà phê / nước uống… Trống = tự nhận theo tên quà.</summary>
+    [Display(Name = "Loại quà")]
+    public RewardCategory? LoaiQua { get; set; }
+
+    /// <summary>Quà nhận tại quán nào ở trạm (null = tại quầy / trạm).</summary>
+    public int? QuanId { get; set; }
+
+    [Range(0, 10_000_000, ErrorMessage = "Số tiền không hợp lệ."), Display(Name = "Chủ trạm trả quán mỗi lượt (đ)")]
+    public decimal? TraQuanVnd { get; set; }
+
+    /// <summary>Quán đang hoạt động để chọn (chỉ khi bật Bán hàng và đã khai báo quán).</summary>
+    public List<TramHub.Core.Pos.PosShop> Shops { get; set; } = new();
+    public int GiaTriMotDiemVnd { get; set; }
 }
 
 public class RewardListItem
@@ -124,4 +198,6 @@ public class CodeCheckViewModel
     public List<Station> Trams { get; set; } = new();
     public string? TenTramDung { get; set; }
     public List<Redemption> DungHomNay { get; set; } = new();
+    /// <summary>Quà nhận tại quán của chủ khác: chỉ nhân viên quán xác nhận (để đối soát đúng quán đã giao).</summary>
+    public string? QuanChuKhac { get; set; }
 }

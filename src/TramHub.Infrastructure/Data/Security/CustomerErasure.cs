@@ -1,0 +1,89 @@
+using Microsoft.EntityFrameworkCore;
+using TramHub.Core.Loyalty;
+using TramHub.Infrastructure.Shared;
+
+namespace TramHub.Infrastructure.Data.Security;
+
+/// <summary>
+/// Khách tự xóa tài khoản (quyền xóa dữ liệu — Chính sách quyền riêng tư mục 9). Ẩn danh thay vì xóa dòng:
+/// sổ cái điểm, phiếu, hóa đơn GIỮ NGUYÊN (không được sửa/xóa bút toán, chủ trạm cần số liệu, mã phiên phải tiếp tục bị chặn
+/// tích lại) nhưng mọi thông tin nhận diện được xóa: SĐT (thay bằng "X{id}" — không phải số hợp lệ nên không ai đăng nhập được,
+/// số thật đăng ký lại sẽ thành khách mới), tên, biển số, mật khẩu, xe, đánh giá, ảnh phiếu, liên kết Zalo, tin nhắn đã xử lý.
+/// Điểm chưa dùng và mã quà chưa dùng bị hủy. Nơi ghép (Data) vì chạm dữ liệu Loyalty, POS, Zalo trên CSDL hệ thống.
+/// </summary>
+public static class CustomerErasure
+{
+    public static string AnonymousPhone(int customerId) => "X" + customerId;
+
+    public static bool IsErased(string soDienThoai) => soDienThoai.StartsWith('X');
+
+    /// <summary>Ẩn danh khách trên CSDL hệ thống. Trả đường dẫn ảnh phiếu cần xóa SAU khi lưu thành công. Gọi SaveChanges.</summary>
+    public static async Task<List<string>> EraseAsync(AppDbContext db, StorageOptions storage, int customerId, DateTime now, CancellationToken ct = default)
+    {
+        var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == customerId, ct);
+        if (c == null || IsErased(c.SoDienThoai)) return [];
+
+        c.SoDienThoai = AnonymousPhone(c.Id);
+        c.HoTen = null;
+        c.BienSo = null;
+        c.MatKhauHash = null;
+        c.KichHoatTokenHash = null;
+        c.KichHoatHetHan = null;
+        c.MaGioiThieu = null;
+        c.DangHoatDong = false;
+        c.BaoMatStamp = Guid.NewGuid().ToString("N"); // đăng xuất mọi phiên
+
+        db.CustomerVehicles.RemoveRange(await db.CustomerVehicles.Where(v => v.CustomerId == c.Id).ToListAsync(ct));
+        db.CustomerOtps.RemoveRange(await db.CustomerOtps.Where(o => o.CustomerId == c.Id).ToListAsync(ct));
+        db.StationReviews.RemoveRange(await db.StationReviews.Where(r => r.CustomerId == c.Id).ToListAsync(ct));
+
+        var files = new List<string>();
+        foreach (var p in await db.PointClaims.Where(p => p.CustomerId == c.Id).ToListAsync(ct))
+        {
+            if (!string.IsNullOrEmpty(p.AnhPath))
+            {
+                try { files.Add(storage.Resolve(p.AnhPath)); } catch (InvalidOperationException) { /* đường dẫn lạ — bỏ qua */ }
+            }
+            p.AnhPath = string.Empty;
+            p.BienSo = null;
+        }
+
+        foreach (var r in await db.Redemptions.Where(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung).ToListAsync(ct))
+            r.TrangThai = RedemptionStatus.Huy;
+
+        foreach (var o in await db.PosOrders.Where(o => o.CustomerId == c.Id).ToListAsync(ct))
+            o.SoDienThoai = null;
+
+        // Nội dung chuyển khoản rửa xe có thể chứa tên người chuyển — xóa chữ, giữ số tiền để đối soát.
+        foreach (var t in await db.CarWashPayments.Where(t => t.Session != null && t.Session.CustomerId == c.Id).ToListAsync(ct))
+            t.NoiDung = null;
+
+        var followers = await db.ZaloFollowers.Where(f => f.CustomerId == c.Id).ToListAsync(ct);
+        foreach (var f in followers)
+        {
+            f.CustomerId = null;
+            f.LienKetLuc = null;
+            f.SoDienThoaiTam = null;
+            f.TrangThai = null;
+            f.DuLieuTam = null;
+            f.TrangThaiHetHan = null;
+            // Tin nhắn khách đã gửi OA (ảnh phiếu, SĐT…) — chỉ xóa tin đã xử lý, và chỉ khi Zalo này không phải tài khoản quản trị.
+            if (f.UserId == null && f.ZaloUserId != null)
+                db.ZaloInbounds.RemoveRange(await db.ZaloInbounds
+                    .Where(i => i.ZaloOaId == f.ZaloOaId && i.ZaloUserId == f.ZaloUserId && i.XuLyLuc != null).ToListAsync(ct));
+        }
+        db.ZaloOutbounds.RemoveRange(await db.ZaloOutbounds.Where(o => o.CustomerId == c.Id).ToListAsync(ct));
+
+        await db.SaveChangesAsync(ct);
+        return files;
+    }
+
+    /// <summary>Xóa ảnh phiếu trên đĩa (sau khi CSDL đã lưu). Lỗi từng tệp bỏ qua.</summary>
+    public static void DeleteFiles(IEnumerable<string> files)
+    {
+        foreach (var f in files)
+        {
+            try { if (File.Exists(f)) File.Delete(f); } catch { /* bỏ qua */ }
+        }
+    }
+}

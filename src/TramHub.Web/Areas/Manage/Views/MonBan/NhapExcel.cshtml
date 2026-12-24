@@ -1,0 +1,83 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosImportViewModel
+@{
+    ViewData["Title"] = "Xem trước nhập thực đơn";
+    var them = Model.Count(PosImportAction.Them);
+    var sua = Model.Count(PosImportAction.CapNhat);
+    var boQua = Model.Count(PosImportAction.BoQua);
+    var loi = Model.Count(PosImportAction.Loi);
+}
+
+<div class="mb-3">
+    <a class="small text-decoration-none" asp-action="Index" asp-route-ban="@Model.Ban"><i class="bi bi-chevron-left"></i> Thực đơn</a>
+    <h1 class="h4 mb-1 mt-1"><i class="bi bi-file-earmark-excel text-success"></i> Xem trước nhập thực đơn</h1>
+    <div class="small text-secondary">@Model.TenFile → <strong>@Model.NoiBan</strong></div>
+</div>
+
+<div class="row g-2 mb-3 text-center">
+    <div class="col-3"><div class="card h-100"><div class="card-body p-2"><div class="h5 mb-0 text-success">@them</div><div class="small text-secondary">Thêm mới</div></div></div></div>
+    <div class="col-3"><div class="card h-100"><div class="card-body p-2"><div class="h5 mb-0 text-primary">@sua</div><div class="small text-secondary">Cập nhật</div></div></div></div>
+    <div class="col-3"><div class="card h-100"><div class="card-body p-2"><div class="h5 mb-0 text-secondary">@boQua</div><div class="small text-secondary">Bỏ qua</div></div></div></div>
+    <div class="col-3"><div class="card h-100"><div class="card-body p-2"><div class="h5 mb-0 @(loi > 0 ? "text-danger" : "text-secondary")">@loi</div><div class="small text-secondary">Lỗi</div></div></div></div>
+</div>
+
+@if (loi > 0)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-exclamation-triangle"></i> @loi dòng lỗi sẽ <strong>không</strong> được nhập. Bạn có thể nhập phần còn lại ngay, hoặc sửa file rồi chọn lại.
+    </div>
+}
+
+<div class="list-group shadow-sm mb-4">
+    @foreach (var x in Model.Plan)
+    {
+        var r = x.Row;
+        var (badge, text) = x.Action switch
+        {
+            PosImportAction.Them => ("text-bg-success", "Thêm"),
+            PosImportAction.CapNhat => ("text-bg-primary", "Cập nhật"),
+            PosImportAction.BoQua => ("text-bg-secondary", "Bỏ qua"),
+            _ => ("text-bg-danger", "Lỗi"),
+        };
+        <div class="list-group-item @(x.Action == PosImportAction.Loi ? "list-group-item-danger" : "")">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="min-w-0">
+                    <div class="fw-semibold text-break">
+                        @(string.IsNullOrEmpty(r.Ten) ? "(không tên)" : r.Ten)
+                        @if (r.NoiBat == true) { <i class="bi bi-star-fill text-warning small"></i> }
+                        @if (r.DangBan == false) { <span class="badge text-bg-light border">Ngưng bán</span> }
+                    </div>
+                    <div class="small text-secondary">
+                        Dòng @r.Dong@(r.Nhom != null ? " · " + r.Nhom : "")@(r.ThuTu is int tt ? " · thứ tự " + tt : "")
+                    </div>
+                    @if (r.MoTa != null) { <div class="small text-secondary text-truncate">@r.MoTa</div> }
+                    @if (x.GhiChu != null) { <div class="small @(x.Action == PosImportAction.Loi ? "text-danger" : "text-primary")">@x.GhiChu</div> }
+                </div>
+                <div class="text-end flex-shrink-0">
+                    <span class="badge @badge">@text</span>
+                    @if (r.Gia > 0) { <div class="fw-semibold mt-1 text-nowrap">@PosRules.Money(r.Gia)</div> }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="pos-sticky-actions">
+    @if (them + sua > 0)
+    {
+        <form asp-action="NhapExcelLuu" method="post" data-loading="Đang nhập...">
+            <input type="hidden" name="ban" value="@Model.Ban" />
+            <input type="hidden" name="capNhat" value="@(Model.CapNhat ? "true" : "false")" />
+            <input type="hidden" name="data" value="@Model.Data" />
+            <button class="btn btn-success btn-lg w-100" type="submit">
+                <i class="bi bi-check2-circle"></i> Nhập @(them > 0 ? $"{them} món mới" : "")@(them > 0 && sua > 0 ? " + " : "")@(sua > 0 ? $"cập nhật {sua} món" : "")
+            </button>
+        </form>
+    }
+    else
+    {
+        <div class="alert alert-secondary mb-2">Không có món nào để nhập — hãy sửa file rồi chọn lại.</div>
+    }
+    <a class="btn btn-link w-100" asp-action="Index" asp-route-ban="@Model.Ban" asp-fragment="nhap-excel">Chọn file khác</a>
+</div>

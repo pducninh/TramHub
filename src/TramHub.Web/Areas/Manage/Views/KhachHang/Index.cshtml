@@ -5,7 +5,13 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0">Khách hàng <span class="badge bg-secondary">@Model.TongSo.ToString("N0")</span></h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" asp-action="BangDeBan"><i class="bi bi-wifi"></i> In bảng để bàn</a>
+        <a class="btn btn-outline-primary" asp-action="HuongDan"><i class="bi bi-printer"></i> In hướng dẫn cho khách</a>
+    </div>
 </div>
+
+<partial name="_HuongDanKichHoat" />
 
 @if (Model.Top10Thang.Count > 0)
 {

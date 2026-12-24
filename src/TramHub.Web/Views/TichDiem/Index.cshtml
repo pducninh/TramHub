@@ -5,7 +5,7 @@
 }
 
 <h1 class="h4 mb-1"><i class="bi bi-lightning-charge-fill text-success"></i> Tích điểm phiên sạc</h1>
-<p class="text-secondary mb-3">1 kWh = 1 điểm. Gửi ảnh chụp màn hình chi tiết phiên sạc trong ứng dụng VinFast trong vòng 7 ngày.</p>
+<p class="text-secondary mb-3">Điểm tính theo số kWh, giờ sạc và cấu hình của trạm. Gửi ảnh chi tiết phiên sạc trong ứng dụng VinFast trong vòng 7 ngày.</p>
 <div class="claim-wizard-head mb-3" aria-label="Các bước gửi phiếu">
     <span class="claim-wizard-step active"><b>1</b> Số điện thoại</span>
     <span class="claim-wizard-step"><b>2</b> Chọn ảnh</span>
@@ -15,6 +15,21 @@
 @if (Model.TenTram != null)
 {
     <div class="alert alert-success py-2"><i class="bi bi-geo-alt-fill"></i> Trạm: <strong>@Model.TenTram</strong></div>
+    @if (Model.KhungGioUuDai.Count == 0)
+    {
+        <p class="small text-secondary">Trạm này áp dụng mặc định 1 kWh = 1 điểm.</p>
+    }
+    else
+    {
+        <div class="alert alert-info py-2 small">
+            <strong>Điểm theo khung giờ:</strong>
+            @foreach (var r in Model.KhungGioUuDai)
+            {
+                <div>@r.Ten (@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm")) — @r.DiemMoiKwh.ToString("0.##") điểm/kWh</div>
+            }
+            <div class="mt-1">Ngoài các khung giờ trên: mặc định 1 kWh = 1 điểm.</div>
+        </div>
+    }
 }
 @if (Model.Loi != null)
 {
@@ -29,7 +44,7 @@
             <input class="form-control form-control-lg" id="soDienThoai" name="soDienThoai" value="@Model.SoDienThoai"
                    data-phone-persist="1"
                    type="tel" inputmode="numeric" autocomplete="tel" placeholder="VD 0912345678" required />
-            <div class="form-text">Điểm được cộng vào tài khoản theo số điện thoại này.</div>
+            <div class="form-text">Chưa có tài khoản? Hệ thống sẽ tạo khi phiếu đầu tiên được nhận.</div>
         </div>
     </div>
 
@@ -52,8 +67,12 @@
         </div>
     </div>
 
-    <button type="submit" class="btn btn-success btn-lg w-100"><i class="bi bi-send"></i> Gửi phiếu</button>
+    <button type="submit" class="btn btn-volt btn-lg w-100"><i class="bi bi-send"></i> Gửi phiếu</button>
+    <p class="small text-secondary text-center mt-2 mb-0"><i class="bi bi-shield-check"></i> Ví chưa kích hoạt thì chưa đổi quà được. Nhắn KICH HOAT vào Zalo OA của trạm hoặc nhờ nhân viên, miễn phí.</p>
+    <p class="small text-secondary text-center mt-2 mb-0">Bấm gửi là bạn đồng ý với <a href="/quyen-rieng-tu" target="_blank" rel="noopener">Chính sách quyền riêng tư</a>.</p>
 </form>
+
+@await Component.InvokeAsync("ZaloOaTram", new { maTram = Model.MaTram, tenantSlug = (string?)null })
 
 <p class="text-center small text-secondary mt-4">
     Đã có tài khoản? <a asp-controller="Khach" asp-action="DangNhap">Đăng nhập để xem điểm và đổi quà</a>

@@ -13,7 +13,8 @@ internal sealed class LoyaltyModel :
     IEntityTypeConfiguration<Reward>,
     IEntityTypeConfiguration<Redemption>,
     IEntityTypeConfiguration<PointRateRule>,
-    IEntityTypeConfiguration<ChargingProfitSetting>
+    IEntityTypeConfiguration<ChargingProfitSetting>,
+    IEntityTypeConfiguration<ChargingSolarProduction>
 {
     public void Configure(EntityTypeBuilder<Charger> e)
     {
@@ -29,7 +30,9 @@ internal sealed class LoyaltyModel :
         e.Property(x => x.Loai).HasMaxLength(50);
         e.Property(x => x.Model).HasMaxLength(100);
         e.Property(x => x.Kwh).HasPrecision(10, 3);
+        e.Property(x => x.ThieuKwh).HasDefaultValue(false);
         e.Property(x => x.TongTien).HasPrecision(18, 0);
+        e.Property(x => x.TienPhatQuaGio).HasPrecision(18, 0);
         e.HasIndex(x => new { x.TenantId, x.BatDau });
         e.HasIndex(x => new { x.StationId, x.BatDau });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
@@ -59,6 +62,9 @@ internal sealed class LoyaltyModel :
         e.Property(x => x.AnhDiaChi).HasMaxLength(500);
         e.Property(x => x.GhiChu).HasMaxLength(2000);
         e.Property(x => x.NguoiXuLyTen).HasMaxLength(150);
+        e.Property(x => x.BienSo).HasMaxLength(12).IsUnicode(false);
+        e.HasIndex(x => new { x.TenantId, x.BienSo });
+        e.Property(x => x.HeSoDiem).HasPrecision(4, 2).HasDefaultValue(1m);
         e.HasIndex(x => new { x.TenantId, x.TrangThai, x.NgayGui });
         e.HasIndex(x => new { x.CustomerId, x.NgayGui });
         e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
@@ -70,7 +76,9 @@ internal sealed class LoyaltyModel :
     {
         e.Property(x => x.Ten).HasMaxLength(150).IsRequired();
         e.Property(x => x.MoTa).HasMaxLength(500);
+        e.Property(x => x.TraQuanVnd).HasPrecision(14, 0);
         e.HasIndex(x => x.TenantId);
+        e.HasIndex(x => x.QuanId); // không khóa ngoại sang bảng của module Bán hàng (ranh giới module)
     }
 
     public void Configure(EntityTypeBuilder<Redemption> e)
@@ -111,5 +119,13 @@ internal sealed class LoyaltyModel :
         e.Property(x => x.ChiPhiKhacMoiKwh).HasPrecision(18, 0);
         e.Property(x => x.ChiPhiCoDinhThang).HasPrecision(18, 0);
         e.HasIndex(x => new { x.TenantId, x.ApDungTuNgay }).IsUnique();
+    }
+
+    public void Configure(EntityTypeBuilder<ChargingSolarProduction> e)
+    {
+        e.Property(x => x.Ngay).HasColumnType("date");
+        e.Property(x => x.KwhPhat).HasPrecision(12, 3);
+        e.HasIndex(x => new { x.TenantId, x.StationId, x.Ngay }).IsUnique();
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

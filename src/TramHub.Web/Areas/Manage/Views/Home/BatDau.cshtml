@@ -1,0 +1,44 @@
+@model BatDauViewModel
+@{
+    ViewData["Title"] = "Bắt đầu";
+    var tiep = Model.Tiep;
+}
+
+<div style="max-width:640px" class="mx-auto">
+    <h1 class="h4 mb-1">Bắt đầu với @Model.TenChuDauTu</h1>
+    <p class="text-secondary mb-2">Làm lần lượt các bước dưới đây — mỗi bước vài phút. Bước nào xong sẽ tự đánh dấu.</p>
+    <div class="progress mb-3" role="progressbar" aria-label="Tiến độ" aria-valuenow="@Model.SoXong" aria-valuemin="0" aria-valuemax="@Model.Steps.Count" style="height:10px">
+        <div class="progress-bar bg-success" style="width:@(Model.SoXong * 100 / Math.Max(1, Model.Steps.Count))%"></div>
+    </div>
+    <p class="small mb-3"><strong>@Model.SoXong / @Model.Steps.Count</strong> bước đã xong</p>
+
+    @if (Model.XongHet)
+    {
+        <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Tuyệt vời! Trạm của bạn đã sẵn sàng. Theo dõi kết quả ở <a asp-action="Index">Tổng quan</a>.</div>
+    }
+
+    <div class="list-group mb-3">
+        @for (var i = 0; i < Model.Steps.Count; i++)
+        {
+            var s = Model.Steps[i];
+            var laTiep = tiep != null && s.Key == tiep.Key;
+            <div class="list-group-item py-3 @(laTiep ? "border-success border-2" : "")">
+                <div class="d-flex gap-3">
+                    <div class="fs-4 lh-1 @(s.Xong ? "text-success" : "text-secondary")">
+                        <i class="bi @(s.Xong ? "bi-check-circle-fill" : "bi-" + (i + 1) + "-circle")"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold @(s.Xong ? "text-decoration-line-through text-secondary" : "")">@s.Ten</div>
+                        <div class="small text-secondary">@s.MoTa</div>
+                        @if (!s.Xong)
+                        {
+                            <a class="btn @(laTiep ? "btn-success btn-lg w-100" : "btn-outline-secondary") mt-2" href="@s.Link">@s.NutChu</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <p class="small text-secondary">Cần trợ giúp? Xem <a asp-controller="GoiDichVu" asp-action="Index">Gói dịch vụ</a> để biết hạn dùng thử, hoặc gọi số hỗ trợ ở chân trang.</p>
+</div>

@@ -19,14 +19,16 @@ public class HomeController : Controller
     private readonly StationScope _scope;
     private readonly ModuleAccess _modules;
     private readonly CarWashOptions _cwOptions;
+    private readonly CarWashPollCache _cwPoll;
     private readonly TimeProvider _clock;
 
-    public HomeController(AppDbContext db, StationScope scope, ModuleAccess modules, CarWashOptions cwOptions, TimeProvider clock)
+    public HomeController(AppDbContext db, StationScope scope, ModuleAccess modules, CarWashOptions cwOptions, CarWashPollCache cwPoll, TimeProvider clock)
     {
         _db = db;
         _scope = scope;
         _modules = modules;
         _cwOptions = cwOptions;
+        _cwPoll = cwPoll;
         _clock = clock;
     }
 
@@ -38,9 +40,13 @@ public class HomeController : Controller
 
         var today = DateTime.Today;
         var from30 = today.AddDays(-29);
-        var last30 = await sessions.Where(s => s.BatDau >= from30)
-            .Select(s => new { s.BatDau, s.Kwh, s.TongTien, s.StationId })
-            .ToListAsync(ct);
+        // Ngày ghi nhận theo lúc kết thúc phiên (giống V-Green) — xem SessionDay.
+        var last30 = (await sessions.Where(s => s.BatDau >= from30 - SessionDay.LuiLocBatDau)
+                .Select(s => new { s.BatDau, s.Dung, s.KetThuc, s.Kwh, s.TongTien, s.ThieuKwh, s.TienPhatQuaGio, s.StationId })
+                .ToListAsync(ct))
+            .Select(s => new { Ngay = SessionDay.Of(s.BatDau, s.Dung, s.KetThuc), s.Kwh, s.TongTien, s.ThieuKwh, s.TienPhatQuaGio, s.StationId })
+            .Where(s => s.Ngay >= from30)
+            .ToList();
 
         var stations = await _scope.StationsAsync();
         var names = stations.ToDictionary(s => s.Id, s => s.TenTram);
@@ -48,18 +54,20 @@ public class HomeController : Controller
         var vm = new DashboardViewModel
         {
             SoTram = stations.Count,
-            PhienHomQua = last30.Count(s => s.BatDau.Date == today.AddDays(-1)),
-            KwhHomQua = last30.Where(s => s.BatDau.Date == today.AddDays(-1)).Sum(s => s.Kwh),
+            PhienHomQua = last30.Count(s => s.Ngay == today.AddDays(-1)),
+            KwhHomQua = last30.Where(s => s.Ngay == today.AddDays(-1)).Sum(s => s.Kwh),
             Phien30Ngay = last30.Count,
             Kwh30Ngay = last30.Sum(s => s.Kwh),
-            Tien30Ngay = last30.Sum(s => s.TongTien ?? 0),
+            Tien30Ngay = last30.Sum(s => (s.TongTien ?? 0) + s.TienPhatQuaGio),
+            TienPhatQuaGio30Ngay = last30.Sum(s => s.TienPhatQuaGio + (s.ThieuKwh ? s.TongTien ?? 0 : 0)),
+            SoPhienThieuKwh30Ngay = last30.Count(s => s.ThieuKwh),
             PhienMoiNhat = await sessions.MaxAsync(s => (DateTime?)s.BatDau, ct),
             LanNhapGanNhat = User.IsInRole(Roles.ChuDauTu)
                 ? await _db.ImportBatches.AsNoTracking().OrderByDescending(b => b.ThoiGian).FirstOrDefaultAsync(ct)
                 : null,
             TheoNgay = Enumerable.Range(0, 14)
                 .Select(i => today.AddDays(-13 + i))
-                .Select(d => new DayStat(d, last30.Count(s => s.BatDau.Date == d), last30.Where(s => s.BatDau.Date == d).Sum(s => s.Kwh)))
+                .Select(d => new DayStat(d, last30.Count(s => s.Ngay == d), last30.Where(s => s.Ngay == d).Sum(s => s.Kwh)))
                 .ToList(),
             TheoTram = last30.GroupBy(s => s.StationId)
                 .Select(g => new StationStat(names.GetValueOrDefault(g.Key, "?"), g.Count(), g.Sum(x => x.Kwh)))
@@ -95,7 +103,7 @@ public class HomeController : Controller
             vm.RuaXe = new CarWashDashboardSummary
             {
                 TongKhoang = bays.Count,
-                KhoangOnline = bays.Count(b => CarWashRules.IsOnline(b.LanCuoiOnline, now, _cwOptions.DeviceOnlineThreshold)),
+                KhoangOnline = bays.Count(b => CarWashRules.IsOnline(_cwPoll.LastSeen(b.Id, b.LanCuoiOnline), now, _cwOptions.DeviceOnlineThreshold)),
                 KhoangDangRua = cw30.Where(s => s.TrangThai == CarWashSessionStatus.DangRua).Select(s => s.BayId).Distinct().Count(),
                 YeuCauChoThanhToan = cw30.Count(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.TaoLuc > unpaidCutoff),
                 LuotHomNay = okToday.Count,
@@ -108,6 +116,20 @@ public class HomeController : Controller
             };
         }
 
+        if (User.IsInRole(Roles.ChuDauTu) && _db.CurrentTenantId is int tid)
+        {
+            var steps = await Onboarding.StepsAsync(_db, tid, ct);
+            if (steps.Any(s => !s.Xong)) vm.KhoiDau = steps;
+        }
         return View(vm);
+    }
+
+    /// <summary>Hướng dẫn khởi đầu cho chủ trạm mới (trang đầu tiên sau khi tự đăng ký).</summary>
+    [HttpGet("/Manage/BatDau"), Authorize(Policy = Policies.ChuDauTu)]
+    public async Task<IActionResult> BatDau(CancellationToken ct)
+    {
+        if (_db.CurrentTenantId is not int tid) return RedirectToAction(nameof(Index));
+        var ten = await _db.Tenants.Where(t => t.Id == tid).Select(t => t.Ten).FirstAsync(ct);
+        return View(new BatDauViewModel { TenChuDauTu = ten, Steps = await Onboarding.StepsAsync(_db, tid, ct) });
     }
 }

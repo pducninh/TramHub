@@ -1,0 +1,20 @@
+@model TramHub.Infrastructure.Channels.Zalo.ZaloOaPublic
+@{ var qr = QrImage.DataUri(Model.Link, 10); }
+<section class="card shadow-sm mt-4" aria-label="Zalo của trạm">
+    <div class="card-body">
+        <div class="d-flex gap-3 align-items-center">
+            <img src="@qr" width="112" height="112" class="flex-shrink-0" alt="Mã QR Zalo @Model.Ten" />
+            <div>
+                <h2 class="h6 fw-bold mb-1">@(Model.NhanPhieu ? "Lần sau gửi ảnh qua Zalo cho nhanh" : "Zalo của trạm")</h2>
+                <p class="small text-secondary mb-0">
+                    @if (Model.NhanPhieu) { <text>Quan tâm <strong>@Model.Ten</strong> rồi gửi ảnh phiên sạc vào đó là được tích điểm.</text> }
+                    else { <text>Quan tâm <strong>@Model.Ten</strong> để liên hệ với trạm.</text> }
+                </p>
+            </div>
+        </div>
+        <div class="d-grid gap-2 mt-3">
+            <a class="btn btn-outline-success btn-lg" href="@Model.Link" target="_blank" rel="noopener"><i class="bi bi-chat-dots-fill"></i> Mở Zalo</a>
+            <a class="btn btn-link" href="@qr" download="ma-qr-zalo.png"><i class="bi bi-download"></i> Lưu mã QR về máy</a>
+        </div>
+    </div>
+</section>

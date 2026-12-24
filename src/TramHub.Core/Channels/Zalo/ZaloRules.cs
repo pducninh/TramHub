@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using TramHub.Core.Loyalty;
+using TramHub.Core.Shared.Billing;
+using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Text;
 
 namespace TramHub.Core.Channels.Zalo;
@@ -20,6 +22,12 @@ public enum ZaloCommandKind
     SoDienThoai,
     BaoCao,
     CachTichDiem,
+
+    /// <summary>"kich hoat" = tự xác minh chủ ví bằng ảnh phiên sạc cũ.</summary>
+    KichHoat,
+
+    /// <summary>"xe" = xem xe của tôi; "xe 51K12345" = chọn xe đang sạc (Value = biển số chuẩn hóa, "" = biển số sai).</summary>
+    Xe,
 }
 
 public sealed record ZaloCommand(ZaloCommandKind Kind, string? Value = null);
@@ -57,17 +65,46 @@ public static class ZaloCommandParser
         var phone = TextNormalizer.Phone(raw);
         if (phone != null && raw.Count(char.IsLetter) == 0) return new(ZaloCommandKind.SoDienThoai, phone);
 
+        // "xe", "xe cua toi", "xe 51K-123.45", "bien so 51K12345"
+        if (all is "xe" or "xecuatoi" or "xetoi" or "bienso") return new(ZaloCommandKind.Xe);
+        if (first is "xe" or "bs" && words.Length >= 2)
+            return new(ZaloCommandKind.Xe, VehiclePlate.Normalize(string.Concat(words.Skip(1))) ?? "");
+        if (all.StartsWith("bienso") && words.Length >= 2)
+            return new(ZaloCommandKind.Xe, VehiclePlate.Normalize(all[6..]) ?? "");
+
+        if (first is "bc" or "baocao" or "baocaongay" && words.Length >= 2)
+            return new(ZaloCommandKind.BaoCao, string.Join(' ', words.Skip(1)));
+
         return all switch
         {
             "diem" or "xemdiem" or "sodiem" or "vidiem" or "tradiem" => new(ZaloCommandKind.Diem),
             "qua" or "doiqua" or "xemqua" or "danhmucqua" or "uudai" => new(ZaloCommandKind.Qua),
             "ma" or "makhuyenmai" or "makm" or "xemma" or "macuatoi" => new(ZaloCommandKind.Ma),
             "otp" or "maotp" or "dangnhap" or "laymadangnhap" or "quenmatkhau" => new(ZaloCommandKind.Otp),
+            "kichhoat" or "kichhoatvi" or "kichhoattaikhoan" => new(ZaloCommandKind.KichHoat),
             "bc" or "baocao" or "baocaongay" => new(ZaloCommandKind.BaoCao),
             "cachtichdiem" or "tichdiem" or "huongdanchup" or "cachchup" or "chupanh" or "guianh" or "lamsaotichdiem" => new(ZaloCommandKind.CachTichDiem),
             "menu" or "hd" or "huongdan" or "help" or "trogiup" or "batdau" or "xinchao" or "chao" or "hi" or "hello" => new(ZaloCommandKind.HuongDan),
             _ => new(ZaloCommandKind.Khac),
         };
+    }
+
+    /// <summary>Đọc tham số ngày sau lệnh "bc" (VD: "hôm qua", "14/12", "14/12/2026"); trống → hôm nay; sai định dạng → null.</summary>
+    public static DateTime? ParseReportDay(string? arg, DateTime today)
+    {
+        if (string.IsNullOrWhiteSpace(arg)) return today.Date;
+        var key = TextNormalizer.Key(arg);
+        if (key is "homnay" or "nay") return today.Date;
+        if (key is "homqua" or "qua") return today.Date.AddDays(-1);
+
+        var raw = arg.Trim().Replace('-', '/');
+        if (DateTime.TryParseExact(raw, ["d/M/yyyy", "dd/MM/yyyy"], System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var full))
+            return full.Date;
+        if (DateTime.TryParseExact($"{raw}/{today.Year}", ["d/M/yyyy", "dd/MM/yyyy"], System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var shortDate))
+            return shortDate.Date > today.Date ? shortDate.Date.AddYears(-1) : shortDate.Date;
+        return null;
     }
 }
 
@@ -84,17 +121,17 @@ public static class ZaloMenu
         (3, ZaloCommandKind.Ma, "Mã khuyến mãi của tôi"),
         (4, ZaloCommandKind.Otp, "Lấy mã đăng nhập trang tích điểm"),
         (5, ZaloCommandKind.CachTichDiem, "Hướng dẫn chụp ảnh tích điểm"),
-        (6, ZaloCommandKind.BaoCao, "Báo cáo hôm nay (quản trị)"),
+        (6, ZaloCommandKind.BaoCao, "Báo cáo hôm nay (chủ trạm)"),
     ];
 
     /// <summary>Tin chỉ gồm một chữ số 1–6 → lệnh tương ứng; mục 6 chỉ dành cho quản trị. Không phải số menu → null.</summary>
-    public static ZaloCommandKind? Choice(string? text, bool laQuanTri)
+    public static ZaloCommandKind? Choice(string? text, bool laChuTram)
     {
         var t = text?.Trim().TrimEnd('.', ')');
         if (t is not { Length: 1 } || !char.IsAsciiDigit(t[0])) return null;
         var item = Items.FirstOrDefault(i => i.So == t[0] - '0');
         if (item.So == 0) return null;
-        if (item.Lenh == ZaloCommandKind.BaoCao && !laQuanTri) return null;
+        if (item.Lenh == ZaloCommandKind.BaoCao && !laChuTram) return null;
         return item.Lenh;
     }
 }
@@ -190,6 +227,13 @@ public static class ZaloKinds
     public const string MaHetHan = "ma-het-han";
     public const string NhacExcel = "nhac-excel";
     public const string BaoCao = "bao-cao";
+    public const string GiaHan = "gia-han";
+    public const string SuCo = "su-co";
+    public const string ChienDich = "chien-dich";
+    /// <summary>Báo khách tài khoản ví vừa đặt / đổi mật khẩu (phát hiện người khác chiếm tài khoản).</summary>
+    public const string BaoMat = "bao-mat";
+    /// <summary>Báo chủ trạm có tiền rửa xe chuyển khoản không tự xử lý được.</summary>
+    public const string TienRuaXe = "tien-rua-xe";
 
     /// <summary>Loại tin báo khách liên quan điểm — kèm số dư ví khi gửi.</summary>
     public static bool ShowsBalance(string loai) => loai is CongDiem or TuChoi or KhongTimThay;
@@ -197,9 +241,24 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
+}
+
+/// <summary>
+/// Giờ yên lặng: tin báo thường ngày cho khách (cộng điểm, phiếu, mã sắp hết hạn, chiến dịch) phát sinh từ 21:00 đến trước 7:00
+/// — VD nhập Excel đối soát ban đêm — được giữ lại, 7:00 sáng mới gửi (vẫn gom 1 tin / người). Tin bảo mật, trả lời trực tiếp
+/// và tin cho chủ trạm không chờ.
+/// </summary>
+public static class ZaloQuietHours
+{
+    public const int BatDau = 21, KetThuc = 7;
+
+    public static readonly string[] LoaiCho =
+        [ZaloKinds.CongDiem, ZaloKinds.TuChoi, ZaloKinds.KhongTimThay, ZaloKinds.PhieuXemLai, ZaloKinds.MaHetHan, ZaloKinds.ChienDich];
+
+    public static bool IsQuiet(DateTime now) => now.Hour >= BatDau || now.Hour < KetThuc;
 }
 
 public sealed record WalletLine(string TenChuDauTu, int SoDu, int DiemCho);
@@ -211,6 +270,8 @@ public sealed record RewardGroup(string TenChuDauTu, int SoDu, IReadOnlyList<Rew
 
 public sealed record CodeLine(string Ma, string TenQua, DateTime HetHan, string TenChuDauTu);
 
+public sealed record StationDailyStat(string TenTram, int SoPhien, decimal Kwh, decimal DoanhThu);
+
 public sealed record DailyReport
 {
     public required string TenChuDauTu { get; init; }
@@ -221,6 +282,15 @@ public sealed record DailyReport
     public int ChoDoiSoat { get; init; }
     public int CanXemLai { get; init; }
     public int MaDaDung { get; init; }
+    public int KhachLanDauTichDiem { get; init; }
+    public int KhachCuQuayLai { get; init; }
+    public int DiemDoiQua { get; init; }
+    public int DiemDungPos { get; init; }
+    public int DiemDungRuaXe { get; init; }
+    public int PhienSacTrongNgay { get; init; }
+    public decimal KwhTrongNgay { get; init; }
+    public decimal DoanhThuSacTrongNgay { get; init; }
+    public IReadOnlyList<StationDailyStat> TheoTram { get; init; } = Array.Empty<StationDailyStat>();
     public DateTime? NgayDuLieuMoiNhat { get; init; }
     public int PhienNgayMoiNhat { get; init; }
     public decimal KwhNgayMoiNhat { get; init; }
@@ -257,21 +327,25 @@ public static class ZaloText
     /// Câu chào + menu số — gửi khi khách quan tâm OA và MỖI KHI tin nhắn không đúng cú pháp
     /// (khách không bao giờ bị bỏ lơ hay nhận câu "sai lệnh" khô khan).
     /// </summary>
-    public static string Help(string tenOa, bool laQuanTri, bool daLienKet, string? tenKhach = null)
+    public static string Help(string tenOa, bool laChuTram, bool daLienKet, string? tenKhach = null, string? thongTinTichDiem = null)
     {
         var sb = new StringBuilder();
         var ten = string.IsNullOrWhiteSpace(tenKhach) ? "bạn" : tenKhach.Trim();
-        sb.AppendLine($"👋 Chào {ten}! {tenOa} tích điểm cho mỗi lần sạc: 1 kWh = 1 điểm, đổi điểm lấy quà.");
+        sb.AppendLine($"👋 Chào {ten}! {tenOa} tích điểm mỗi lần sạc, đổi điểm lấy quà.");
+        sb.AppendLine();
+        sb.AppendLine(thongTinTichDiem ?? PointRateDescription(null));
         sb.AppendLine();
         sb.AppendLine("📸 Muốn tích điểm: gửi ngay ẢNH chụp chi tiết phiên sạc vào đây.");
         sb.AppendLine();
         sb.AppendLine("Hoặc nhắn MỘT SỐ để chọn:");
         foreach (var (so, lenh, nhan) in ZaloMenu.Items)
         {
-            if (lenh == ZaloCommandKind.BaoCao && !laQuanTri) continue;
+            if (lenh == ZaloCommandKind.BaoCao && !laChuTram) continue;
             sb.AppendLine($"{so}️⃣ {nhan}");
         }
-        if (laQuanTri)
+        sb.AppendLine();
+        sb.AppendLine("🚗 Đổi xe đang sạc: nhắn xe + biển số (VD: xe 51K12345).");
+        if (laChuTram)
         {
             sb.AppendLine();
             sb.AppendLine("📊 Chủ trạm: gửi thẳng file Excel (.xlsx) từ V-Green vào đây để nhập & đối soát.");
@@ -279,9 +353,35 @@ public static class ZaloText
         if (!daLienKet)
         {
             sb.AppendLine();
-            sb.Append("🔗 Lần đầu dùng: khi được hỏi, bấm \"Chia sẻ\" số điện thoại để xem điểm và đổi quà ngay trên Zalo.");
+            sb.Append("🔗 Lần đầu dùng: gửi ảnh phiếu sạc rồi nhắn số điện thoại, ví điểm được mở ngay trên Zalo.");
         }
         return sb.ToString().TrimEnd();
+    }
+
+    public static string PointRateDescription(IReadOnlyList<PointRateRule>? rules)
+    {
+        var activeRules = rules?
+            .Where(r => r.DangBat && r.DiemMoiKwh > 0)
+            .OrderByDescending(r => r.StationId != null)
+            .ThenBy(r => r.UuTien)
+            .ThenBy(r => r.TuGio)
+            .ToList();
+        if (activeRules == null || activeRules.Count == 0)
+            return "Tỷ lệ mặc định: 1 kWh = 1 điểm.";
+
+        var sb = new StringBuilder("Điểm được tính theo giờ sạc và cấu hình của trạm:");
+        foreach (var rule in activeRules)
+        {
+            var tram = string.IsNullOrWhiteSpace(rule.Station?.TenTram)
+                ? rule.StationId == null ? "Mọi trạm" : "Trạm riêng"
+                : rule.Station.TenTram;
+            var tenKhung = string.IsNullOrWhiteSpace(rule.Ten) ? "Khung giờ" : rule.Ten.Trim();
+            sb.AppendLine();
+            sb.Append($"• {tram}: {tenKhung} ({rule.TuGio:hh\\:mm}–{rule.DenGio:hh\\:mm}) — {rule.DiemMoiKwh:0.##} điểm/kWh");
+        }
+        sb.AppendLine();
+        sb.Append("Ngoài các khung giờ đã cấu hình: 1 kWh = 1 điểm.");
+        return sb.ToString();
     }
 
     /// <summary>Mục 5 — hướng dẫn chụp ảnh đúng trang để AI đọc được.</summary>
@@ -299,10 +399,38 @@ public static class ZaloText
         return msg;
     }
 
+    /// <summary>
+    /// KHÔNG dùng biểu mẫu "chia sẻ thông tin" của Zalo: khách sửa được số trong biểu mẫu nên không chứng minh được chủ số.
+    /// </summary>
     public static string NeedLink(string tenOa) =>
-        "🔒 Zalo của bạn chưa liên kết với số điện thoại tích điểm.\n" +
-        "• Bấm \"Chia sẻ\" ở tin bên dưới để Zalo gửi số điện thoại của bạn, hoặc\n" +
-        $"• Đăng nhập trang tích điểm → \"Liên kết Zalo\" → nhắn \"LK mã\" vào {tenOa}.";
+        "🔒 Zalo của bạn chưa liên kết với ví điểm.\n" +
+        "• Chưa từng tích điểm: gửi ảnh phiếu sạc vào đây, ví được mở và liên kết luôn.\n" +
+        "• Đã có điểm: nhắn KICH HOAT để tự xác minh bằng ảnh phiên sạc cũ, hoặc nhờ nhân viên tại trạm cấp mã liên kết.\n" +
+        $"• Đã có mật khẩu ví: đăng nhập trang tích điểm → \"Liên kết Zalo\" → nhắn mã vào {tenOa}.";
+
+    public const string ProofAskPhone =
+        "🔐 Kích hoạt ví: nhắn SỐ ĐIỆN THOẠI bạn dùng để tích điểm (VD 0912345678). Nhắn 0 để thôi.";
+
+    public static string ProofAskImages(string phone, IReadOnlyList<DateTime> ngay) =>
+        $"🔐 Kích hoạt ví {Masking.Phone(phone)}.\n" +
+        "Mở ứng dụng VinFast → Pin và Sạc → Lịch sử sạc, chụp màn hình chi tiết phiên sạc:\n" +
+        string.Join('\n', ngay.Select(d => $"• Ngày {d:dd/MM/yyyy}")) +
+        (ngay.Count > 1 ? "\nGửi lần lượt từng ảnh vào đây." : "\nGửi ảnh vào đây.") +
+        " Không phải số này thì nhắn số khác, nhắn 0 để thôi.";
+
+    public static string VehicleChosen(string bienSo) =>
+        $"🚗 Đã chọn xe {bienSo}.\nCác phiếu tích điểm gửi từ bây giờ sẽ ghi cho xe này. Đổi xe khác: nhắn xe + biển số.";
+
+    public static string Vehicles(IReadOnlyList<string> bienSo)
+    {
+        if (bienSo.Count == 0)
+            return "🚗 Bạn chưa lưu xe nào.\nNhắn xe + biển số để chọn xe đang sạc (VD: xe 51K12345).";
+        var sb = new StringBuilder("🚗 Xe của bạn:\n");
+        for (var i = 0; i < bienSo.Count; i++)
+            sb.AppendLine($"• {bienSo[i]}{(i == 0 ? " (đang dùng)" : "")}");
+        sb.Append("Đổi xe: nhắn xe + biển số (VD: xe 51K12345).");
+        return sb.ToString();
+    }
 
     public static string Wallets(IReadOnlyList<WalletLine> wallets, string? linkVi)
     {
@@ -387,29 +515,69 @@ public static class ZaloText
     /// <summary>Ghi nhật ký thay cho tin OTP — không lưu mã.</summary>
     public const string OtpLog = "🔑 [Mã đăng nhập — đã ẩn khỏi nhật ký]";
 
-    public static string ClaimResult(ClaimDecision d, string? tenTram, string? tenChuDauTu, int soDu)
+    /// <summary>Báo khách mật khẩu ví vừa được đặt / đổi — nếu không phải khách làm thì lấy OTP đặt lại ngay.</summary>
+    public static string PasswordChanged(DateTime at, string linkDatLai) =>
+        $"🔐 Mật khẩu ví điểm của bạn vừa được đặt lúc {at:HH:mm dd/MM}.\n" +
+        $"Nếu KHÔNG phải bạn: nhắn \"4\" lấy mã OTP rồi đặt lại mật khẩu ngay, và báo nhân viên trạm.\n{linkDatLai}";
+
+    /// <summary>
+    /// Dòng "tài khoản nhận điểm" trong tin về phiếu tích điểm. SĐT luôn che bớt; tên chỉ hiện đủ khi Zalo đã liên kết
+    /// (<paramref name="daXacMinh"/>) — SĐT khách tự gõ có thể là số của người khác nên tên cũng phải che.
+    /// </summary>
+    public static string Account(string? phone, string? hoTen, bool daXacMinh)
+    {
+        var ten = string.IsNullOrWhiteSpace(hoTen) ? null : daXacMinh ? hoTen.Trim() : Masking.Name(hoTen);
+        return $"👤 Khách hàng: {(ten == null ? "" : ten + " – ")}{Masking.Phone(phone)}";
+    }
+
+    /// <param name="taiKhoan">Dòng <see cref="Account"/> của khách được ghi phiếu.</param>
+    /// <param name="soDu">null = Zalo chưa liên kết (SĐT tự gõ) → không cho xem số dư, không hứa báo tin.</param>
+    /// <param name="nhacKichHoat">Câu <see cref="ActivationNudge"/> đặt cuối tin.</param>
+    public static string ClaimResult(ClaimDecision d, string? tenTram, string? tenChuDauTu, int? soDu, string? taiKhoan = null, string? nhacKichHoat = null)
     {
         if (d.BiTuChoi)
             return "❌ Phiếu chưa được nhận:\n" + string.Join('\n', d.LyDoTuChoi.Select(x => "• " + x));
         var sb = new StringBuilder();
+        var khach = taiKhoan == null ? "" : taiKhoan + "\n";
         var phien = d.MaPhien == null ? "" : $" (phiên …{d.MaPhien[^6..]})";
         switch (d.Status)
         {
             case ClaimStatus.DaXacNhan:
                 sb.AppendLine($"✅ Đã cộng {d.DiemCong:N0} điểm{phien} tại {tenTram}.");
-                sb.Append($"Số dư {tenChuDauTu}: {soDu:N0} điểm.");
+                sb.Append(khach);
+                if (soDu is { } du) sb.Append($"Số dư {tenChuDauTu}: {du:N0} điểm.");
                 break;
             case ClaimStatus.CanXemLai:
-                sb.AppendLine($"📝 Đã nhận phiếu{phien}, dự kiến {d.DiemDuKien:N0} điểm. Nhân viên trạm sẽ kiểm tra lại:");
+                sb.AppendLine($"📝 Đã nhận phiếu{phien}, dự kiến {d.DiemDuKien:N0} điểm.");
+                sb.Append(khach);
+                sb.AppendLine("Nhân viên trạm sẽ kiểm tra lại:");
                 sb.Append(string.Join('\n', d.CanXemLai.Select(x => "• " + x)));
                 break;
             default:
                 sb.AppendLine($"📥 Đã nhận phiếu{phien} tại {tenTram}, dự kiến {d.DiemDuKien:N0} điểm.");
-                sb.Append("Điểm được cộng sau khi trạm đối soát dữ liệu (thường 1–2 ngày), hệ thống sẽ báo bạn qua Zalo.");
+                sb.Append(khach);
+                if (d.BatDauTheoMa?.Date == DateTime.Today)
+                    sb.Append("Phiên sạc hôm nay sẽ được đối soát sau khi VinFast cập nhật dữ liệu chính xác, thường sau khi hết ngày. "
+                        + (soDu == null ? "Dự kiến có điểm từ ngày mai." : "Hệ thống sẽ báo bạn qua Zalo, dự kiến từ ngày mai."));
+                else
+                    sb.Append("Điểm được cộng sau khi trạm đối soát dữ liệu (thường 1–2 ngày)" + (soDu == null ? "." : ", hệ thống sẽ báo bạn qua Zalo."));
                 break;
         }
-        return sb.ToString();
+        var text = sb.ToString().TrimEnd();
+        return nhacKichHoat == null ? text : text + "\n\n" + nhacKichHoat;
     }
+
+    /// <summary>
+    /// Nhắc khách kích hoạt ví để giữ quyền lợi (gắn cuối tin trả lời phiếu). Đã liên kết Zalo và đã đặt mật khẩu → null.
+    /// Zalo đã liên kết tự lấy OTP được (menu 4); chưa liên kết thì chỉ nhân viên hoặc trang đã đăng nhập cấp được mã LK.
+    /// </summary>
+    public static string? ActivationNudge(bool daLienKet, bool daKichHoat) => (daLienKet, daKichHoat) switch
+    {
+        (true, true) => null,
+        (true, false) => "🔐 Ví chưa kích hoạt. Nhắn 4 để lấy mã và đặt mật khẩu: giúp bạn giữ điểm khi đổi Zalo và đổi quà cả trên web.",
+        (false, false) => "⚠️ Ví chưa kích hoạt nên bạn chưa xem điểm và đổi quà được. Để giữ quyền lợi, nhắn KICH HOAT để tự làm ngay tại đây, hoặc nhờ nhân viên tại trạm. Miễn phí, chỉ làm một lần.",
+        (false, true) => "🔗 Zalo này chưa liên kết ví. Đăng nhập trang tích điểm → \"Liên kết Zalo\" để lấy mã, rồi xem điểm và đổi quà ngay tại đây.",
+    };
 
     public static string ConfirmPhone(string phone, bool khachMoi, string? tenChe) => khachMoi
         ? $"Số {Masking.Phone(phone)} chưa có tài khoản tích điểm. Nhắn 1 để TẠO TÀI KHOẢN và tích điểm, nhắn 0 để hủy."
@@ -419,8 +587,9 @@ public static class ZaloText
     {
         var sb = new StringBuilder("🔎 Đã đọc ảnh:");
         if (r.BatDau != null) sb.Append($"\n• Ngày {r.BatDau:dd/MM/yyyy}, cắm {r.BatDau:HH:mm}{(r.KetThuc != null ? $", rút {r.KetThuc:HH:mm}" : "")}");
-        if (r.Kwh != null) sb.Append($"\n• {r.Kwh:0.##} kWh → khoảng {PointRules.FromKwh(r.Kwh.Value):N0} điểm");
+        if (r.Kwh != null) sb.Append($"\n• {r.Kwh:0.##} kWh");
         if (!string.IsNullOrWhiteSpace(r.DiaChi)) sb.Append($"\n• {r.DiaChi}");
+        sb.Append("\nĐiểm sẽ tính theo giờ sạc và cấu hình của trạm, sau khi đối soát phiên.");
         return sb.ToString();
     }
 
@@ -433,22 +602,36 @@ public static class ZaloText
         return Truncate(sb.ToString().TrimEnd());
     }
 
-    public static string Credited(int diem, string maPhien, string tenTram) =>
-        $"✅ Đã cộng {diem:N0} điểm cho phiên sạc …{maPhien[^6..]} tại {tenTram}.";
+    public static string Credited(int diem, string maPhien, string tenTram, string taiKhoan) =>
+        $"✅ Đã cộng {diem:N0} điểm cho phiên sạc …{maPhien[^6..]} tại {tenTram}.\n{taiKhoan}";
 
     public static string Balance(string tenChuDauTu, int soDu) => $"💰 Số dư {tenChuDauTu}: {soDu:N0} điểm.";
 
-    public static string Rejected(string maPhien, string tenTram, string? lyDo) =>
-        $"❌ Phiếu phiên sạc …{maPhien[^6..]} tại {tenTram} không được cộng điểm.{(string.IsNullOrWhiteSpace(lyDo) ? "" : "\nLý do: " + lyDo)}";
+    public static string Rejected(string maPhien, string tenTram, string? lyDo, string taiKhoan) =>
+        $"❌ Phiếu phiên sạc …{maPhien[^6..]} tại {tenTram} không được cộng điểm.\n{taiKhoan}{(string.IsNullOrWhiteSpace(lyDo) ? "" : "\nLý do: " + lyDo)}";
 
-    public static string NotFound(string maPhien, string tenTram) =>
-        $"⚠️ Chưa tìm thấy phiên sạc …{maPhien[^6..]} trong dữ liệu của {tenTram}. Nhân viên trạm sẽ kiểm tra; nếu cần bạn hãy liên hệ trạm kèm ảnh phiếu.";
+    public static string NotFound(string maPhien, string tenTram, string taiKhoan) =>
+        $"⚠️ Chưa tìm thấy phiên sạc …{maPhien[^6..]} trong dữ liệu của {tenTram}. Nhân viên trạm sẽ kiểm tra; nếu cần bạn hãy liên hệ trạm kèm ảnh phiếu.\n{taiKhoan}";
 
     public static string ExpiringCode(string ma, string tenQua, DateTime hetHan) =>
         $"⏰ Mã {RedemptionCode.Display(ma)} ({tenQua}) hết hạn ngày {hetHan:dd/MM/yyyy}. Nhớ dùng trước hạn nhé — quá hạn điểm sẽ được hoàn lại.";
 
     public static string ToReview(string maPhien, string tenTram, string? vanDe) =>
         $"📝 Phiếu …{maPhien[^6..]} tại {tenTram} cần xem lại{(string.IsNullOrWhiteSpace(vanDe) ? "" : ": " + vanDe)}";
+
+    /// <summary>Nhắc chủ đầu tư gia hạn gói (ngắn, link cuối tin).</summary>
+    public static string RenewalReminder(string tenChuDauTu, TenantAccess a, string link)
+    {
+        var icon = a.TrangThai is TenantLifecycle.ChiXem or TenantLifecycle.TamNgung ? "⛔" : a.TrangThai == TenantLifecycle.AnHan ? "⚠️" : "🔔";
+        var action = a.TrangThai == TenantLifecycle.DungThu ? "Chọn gói để tiếp tục dùng" : "Gia hạn";
+        return Truncate($"{icon} {tenChuDauTu}: {SubscriptionRules.Describe(a)}\n{action} (quét mã QR chuyển khoản, kích hoạt ngay khi nhận tiền): {link}");
+    }
+
+    public static string PaymentConfirmed(string maHoaDon, decimal soTien, string tenGoi, DateTime hetHan) =>
+        $"✅ Đã nhận {soTien:N0} đ cho hóa đơn {maHoaDon}. Gói {tenGoi} dùng đến hết {hetHan:dd/MM/yyyy}. Cảm ơn bạn!";
+
+    public static string PaymentPartial(string maHoaDon, decimal soTien, decimal conThieu, string link) =>
+        $"💳 Đã nhận {soTien:N0} đ cho hóa đơn {maHoaDon}, còn thiếu {conThieu:N0} đ. Chuyển nốt để kích hoạt gói: {link}";
 
     public static string ImportReminder(string tenChuDauTu, DateTime ngay, string link) =>
         $"📊 {tenChuDauTu}: chưa có dữ liệu phiên sạc ngày {ngay:dd/MM/yyyy}. Gửi thẳng file Excel (.xlsx) vào đây hoặc nhập trên web: {link}";
@@ -496,15 +679,37 @@ public static class ZaloText
     public static string Report(DailyReport r)
     {
         var sb = new StringBuilder($"📊 Báo cáo ngày {r.Ngay:dd/MM/yyyy} — {r.TenChuDauTu}\n");
+        if (r.PhienSacTrongNgay > 0)
+        {
+            var rev = r.DoanhThuSacTrongNgay > 0 ? $", {r.DoanhThuSacTrongNgay:N0} đ" : "";
+            sb.AppendLine($"• Sạc điện trong ngày: {r.PhienSacTrongNgay:N0} phiên, {r.KwhTrongNgay:N1} kWh{rev}");
+            if (r.TheoTram.Count > 1)
+            {
+                foreach (var st in r.TheoTram.Take(5))
+                {
+                    var stRev = st.DoanhThu > 0 ? $", {st.DoanhThu:N0} đ" : "";
+                    sb.AppendLine($"  - {st.TenTram}: {st.SoPhien:N0} phiên, {st.Kwh:N1} kWh{stRev}");
+                }
+                if (r.TheoTram.Count > 5)
+                    sb.AppendLine($"  - … và {r.TheoTram.Count - 5:N0} trạm khác");
+            }
+        }
         sb.AppendLine($"• Phiếu khách gửi: {r.PhieuGui:N0}");
         sb.AppendLine($"• Phiếu được cộng điểm: {r.PhieuCongDiem:N0} ({r.DiemDaCong:N0} điểm)");
         sb.AppendLine($"• Đang chờ đối soát: {r.ChoDoiSoat:N0}");
         sb.AppendLine($"• Cần xem lại: {r.CanXemLai:N0}");
         sb.AppendLine($"• Mã khuyến mãi đã dùng: {r.MaDaDung:N0}");
+        sb.AppendLine($"• Khách lần đầu tích điểm: {r.KhachLanDauTichDiem:N0}");
+        sb.AppendLine($"• Khách cũ quay lại tích điểm: {r.KhachCuQuayLai:N0}");
+        sb.AppendLine("• Điểm đổi/dùng trong ngày:");
+        sb.AppendLine($"  - Đổi quà, mã dịch vụ: {r.DiemDoiQua:N0}");
+        sb.AppendLine($"  - Thanh toán POS: {r.DiemDungPos:N0}");
+        sb.AppendLine($"  - Rửa xe: {r.DiemDungRuaXe:N0}");
+        sb.AppendLine("(Khách tính theo phiếu được cộng điểm trong ngày.)");
         if (r.NgayDuLieuMoiNhat != null)
             sb.Append($"• Dữ liệu Excel mới nhất: ngày {r.NgayDuLieuMoiNhat:dd/MM}, {r.PhienNgayMoiNhat:N0} phiên, {r.KwhNgayMoiNhat:N1} kWh");
         else
             sb.Append("• Chưa nhập dữ liệu Excel.");
-        return sb.ToString().TrimEnd();
+        return Truncate(sb.ToString().TrimEnd());
     }
 }

@@ -20,6 +20,7 @@ public class KhoangRuaXeController : Controller
     private readonly ITenantContext _tenant;
     private readonly CarWashService _service;
     private readonly CarWashOptions _options;
+    private readonly CarWashPollCache _poll;
     private readonly TimeProvider _clock;
     private readonly SiteOptions _site;
     private readonly AuditWriter _audit;
@@ -32,7 +33,8 @@ public class KhoangRuaXeController : Controller
         CarWashOptions options,
         TimeProvider clock,
         SiteOptions site,
-        AuditWriter audit)
+        AuditWriter audit,
+        CarWashPollCache poll)
     {
         _db = db;
         _scope = scope;
@@ -42,6 +44,7 @@ public class KhoangRuaXeController : Controller
         _clock = clock;
         _site = site;
         _audit = audit;
+        _poll = poll;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -89,6 +92,8 @@ public class KhoangRuaXeController : Controller
             ? await _db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => t.Slug).FirstOrDefaultAsync(ct)
             : null;
 
+        // CSDL chỉ ghi "lần cuối trực tuyến" 30 giây/lần; mốc tức thời ở bộ nhớ (danh sách đọc AsNoTracking nên sửa tại chỗ được).
+        foreach (var b in bays) b.LanCuoiOnline = _poll.LastSeen(b.Id, b.LanCuoiOnline);
         var items = bays.Select(b =>
         {
             byBay.TryGetValue(b.Id, out var active);

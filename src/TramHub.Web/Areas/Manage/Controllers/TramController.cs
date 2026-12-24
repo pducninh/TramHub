@@ -99,6 +99,7 @@ public class TramController : Controller
             MoTa = s.MoTa,
             SoCongSac = s.SoCongSac, CongSuatToiDaKw = s.CongSuatToiDaKw, TongCongSuatKw = s.TongCongSuatKw,
             TienIch = StationAmenities.All.Select(a => a.Value).Where(a => s.TienIch.HasFlag(a)).ToList(),
+            TenWifi = s.TenWifi, MatKhauWifi = s.MatKhauWifi,
         });
     }
 
@@ -223,6 +224,9 @@ public class TramController : Controller
         s.CongSuatToiDaKw = vm.CongSuatToiDaKw;
         s.TongCongSuatKw = vm.TongCongSuatKw;
         s.TienIch = StationAmenities.Combine(vm.TienIch);
+        s.TenWifi = Clean(vm.TenWifi);
+        s.MatKhauWifi = s.TenWifi == null || string.IsNullOrEmpty(vm.MatKhauWifi) ? null : vm.MatKhauWifi;
+        if (s.TenWifi != null) s.TienIch |= StationAmenity.Wifi;
     }
 
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
@@ -238,6 +242,8 @@ public class TramController : Controller
                 : "Không đọc được vị trí. Nhập dạng \"10.7769, 106.7009\", dán link Google Maps hoặc bấm chọn trên bản đồ.");
         if (!string.IsNullOrWhiteSpace(vm.ZaloOaUrl) && TextNormalizer.ZaloOaUrl(vm.ZaloOaUrl) == null)
             ModelState.AddModelError(nameof(vm.ZaloOaUrl), "Vui lòng nhập OA ID (chỉ gồm chữ số) hoặc link Zalo hợp lệ (VD: https://zalo.me/...).");
+        if (StationWifi.Validate(vm.TenWifi, vm.MatKhauWifi) is { } wifiLoi)
+            ModelState.AddModelError(wifiLoi.Contains("Mật khẩu") ? nameof(vm.MatKhauWifi) : nameof(vm.TenWifi), wifiLoi);
         if (vm.HienThiCongKhai && vm.DangHoatDong && string.IsNullOrWhiteSpace(vm.ViTri) && string.IsNullOrWhiteSpace(vm.TinhThanh))
             ModelState.AddModelError(nameof(vm.TinhThanh), "Trạm hiện công khai cần ít nhất tỉnh/thành để khách tìm thấy.");
     }

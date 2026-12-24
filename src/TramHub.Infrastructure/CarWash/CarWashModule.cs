@@ -13,6 +13,8 @@ public static class CarWashModule
     {
         var options = config?.GetSection(CarWashOptions.SectionName).Get<CarWashOptions>() ?? new CarWashOptions();
         services.AddSingleton(options);
+        services.AddSingleton(_ => new CarWashPollCache());
+        services.AddScoped<CarWashFirmwareService>();
         services.AddScoped<IIotCarWashDispatcher, HttpPollingCarWashDispatcher>();
         services.AddScoped<CarWashService>();
         services.AddScoped<CarWashPaymentService>();

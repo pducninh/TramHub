@@ -115,6 +115,10 @@ public class Station : ITenantOwned
     public int? TongCongSuatKw { get; set; }
     public StationAmenity TienIch { get; set; }
 
+    /// <summary>Wi-Fi cho khách (in trên bảng để bàn, KHÔNG hiện trang công khai) — quy tắc ở <see cref="StationWifi"/>.</summary>
+    public string? TenWifi { get; set; }
+    public string? MatKhauWifi { get; set; }
+
     public GeoPoint? ViTri => GeoPoint.From(ViDo, KinhDo);
 
     public Tenant? Tenant { get; set; }

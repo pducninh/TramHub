@@ -123,6 +123,14 @@ public class StationFormViewModel
 
     public List<StationAmenity> TienIch { get; set; } = new();
 
+    [StringLength(32, ErrorMessage = "Tên Wi-Fi tối đa 32 ký tự.")]
+    [Display(Name = "Tên Wi-Fi cho khách")]
+    public string? TenWifi { get; set; }
+
+    [StringLength(63, ErrorMessage = "Mật khẩu Wi-Fi tối đa 63 ký tự.")]
+    [Display(Name = "Mật khẩu Wi-Fi")]
+    public string? MatKhauWifi { get; set; }
+
     /// <summary>Ảnh giới thiệu (chỉ hiển thị, không nhận từ form).</summary>
     [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
     public List<StationPhoto> Anh { get; set; } = new();

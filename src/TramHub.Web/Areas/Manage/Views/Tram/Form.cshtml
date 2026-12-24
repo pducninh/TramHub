@@ -120,6 +120,23 @@
                         }
                     </div>
                 </div>
+                <div class="col-12 col-md-6">
+                    <label asp-for="TenWifi" class="form-label"></label>
+                    <input asp-for="TenWifi" class="form-control form-control-lg" autocomplete="off" spellcheck="false" placeholder="VD: Tram Sac Hong Thanh" />
+                    <span asp-validation-for="TenWifi" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label asp-for="MatKhauWifi" class="form-label"></label>
+                    <input asp-for="MatKhauWifi" class="form-control form-control-lg font-mono" autocomplete="off" spellcheck="false" placeholder="Để trống nếu mạng không có mật khẩu" />
+                    <span asp-validation-for="MatKhauWifi" class="text-danger small"></span>
+                </div>
+                <div class="col-12 form-text mt-1">
+                    <i class="bi bi-wifi"></i> Chỉ in trên bảng để bàn (khách quét mã là vào mạng), không hiện trên trang công khai.
+                    @if (Model.Id is int tramId)
+                    {
+                        <a asp-controller="KhachHang" asp-action="BangDeBan" asp-route-tram="@tramId">In bảng để bàn</a>
+                    }
+                </div>
                 <div class="col-12">
                     <label asp-for="ZaloOaUrl" class="form-label"></label>
                     <input asp-for="ZaloOaUrl" class="form-control font-mono" placeholder="VD: https://zalo.me/1234567890 hoặc nhập OA ID" />

@@ -86,6 +86,7 @@ public sealed class CarWashService
     private readonly TimeProvider _clock;
     private readonly ILogger<CarWashService> _log;
     private readonly ICustomerChargingStats? _chargingStats;
+    private readonly CarWashPollCache _poll;
 
     public CarWashService(
         SystemDbFactory dbf,
@@ -94,7 +95,8 @@ public sealed class CarWashService
         CarWashOptions options,
         TimeProvider clock,
         ILogger<CarWashService> log,
-        ICustomerChargingStats? chargingStats = null)
+        ICustomerChargingStats? chargingStats = null,
+        CarWashPollCache? pollCache = null)
     {
         _dbf = dbf;
         _wallet = wallet;
@@ -103,6 +105,7 @@ public sealed class CarWashService
         _clock = clock;
         _log = log;
         _chargingStats = chargingStats;
+        _poll = pollCache ?? new CarWashPollCache();
     }
 
     private DateTime Now => _clock.GetLocalNow().DateTime;
@@ -374,7 +377,7 @@ public sealed class CarWashService
         var bay = session.Bay;
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return CarWashStartResult.Fail("Khoang rửa đang tạm ngưng hoạt động.");
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
             return CarWashStartResult.Fail("Máy tại khoang này đang ngoại tuyến (mất mạng hoặc mất điện). Thử lại sau ít phút hoặc báo nhân viên trạm.");
         if (CarWashMachineRules.KiemTra(bay, session.ThietBi, session) is string thieuMay)
             return CarWashStartResult.Fail(thieuMay);
@@ -577,7 +580,7 @@ public sealed class CarWashService
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return CarWashStartResult.Fail("Khoang rửa không tồn tại hoặc đang tạm ngưng.");
 
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
             return CarWashStartResult.Fail("Thiết bị tại khoang này đang ngoại tuyến. Vui lòng kiểm tra nguồn và mạng của ESP32.");
         if (CarWashMachineRules.KiemTra(bay, bay.ThietBi) is string loiMay)
             return CarWashStartResult.Fail(loiMay);
@@ -676,19 +679,34 @@ public sealed class CarWashService
         var code = CarWashRules.NormalizeDeviceCode(deviceId);
         if (code == null || string.IsNullOrWhiteSpace(deviceKey)) return null;
 
+        // Khoang đã xác thực gần đây và chưa đổi (khoang / trạm / chủ đầu tư) thì không hỏi CSDL; khóa vẫn kiểm lại.
+        var now = Now;
+        if (_poll.CachedBay(code, now) is { } cached)
+            return CarWashRules.VerifyDeviceSecret(deviceKey, cached.DeviceSecretHash) ? cached : null;
+
         await using var db = _dbf.Create();
+        var idOnly = await db.CarWashBays.AsNoTracking().Where(b => b.MaThietBi == code).Select(b => (int?)b.Id).FirstOrDefaultAsync(ct);
+        if (idOnly == null) return null;
+        var version = CarWashPollSignal.Version(idOnly.Value);
+
         var bay = await db.CarWashBays.AsNoTracking()
             .Include(b => b.Station)
-            .FirstOrDefaultAsync(b => b.MaThietBi == code, ct);
+            .FirstOrDefaultAsync(b => b.Id == idOnly.Value, ct);
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true }) return null;
 
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == bay.TenantId, ct);
         if (tenant is not { DangHoatDong: true } || !TenantModules.IsEnabled(tenant, SourceModule.CarWash)) return null;
 
-        return CarWashRules.VerifyDeviceSecret(deviceKey, bay.DeviceSecretHash) ? bay : null;
+        if (!CarWashRules.VerifyDeviceSecret(deviceKey, bay.DeviceSecretHash)) return null;
+        _poll.RememberBay(code, bay, version, now);
+        return bay;
     }
 
-    /// <summary>ESP32 gọi GET /api/v1/iot/poll: ghi nhận heartbeat, dọn lệnh hết hạn của khoang và trả lệnh tiếp theo.</summary>
+    /// <summary>
+    /// ESP32 gọi GET /api/v1/iot/poll: ghi nhận heartbeat, dọn lệnh hết hạn của khoang và trả lệnh tiếp theo.
+    /// Đường nhanh: khoang vừa biết "không có lệnh" (và tủ không báo đang rửa) thì trả lời từ bộ nhớ, không hỏi CSDL;
+    /// "lần cuối trực tuyến" chỉ ghi CSDL mỗi <see cref="CarWashOptions.HeartbeatPersist"/> (xem <see cref="CarWashPollCache"/>).
+    /// </summary>
     public async Task<IotPollResponse> HandlePollAsync(
         int bayId,
         string maThietBi,
@@ -697,18 +715,29 @@ public sealed class CarWashService
         CancellationToken ct = default,
         string? luotDangChay = null,
         int mayDangChay = 0,
-        string? daDungGiay = null)
+        string? daDungGiay = null,
+        string? loiCapNhat = null)
     {
-        await using var db = _dbf.Create();
         var now = Now;
+        ip = string.IsNullOrWhiteSpace(ip) ? null : Cut(ip.Trim(), 45);
+        firmware = string.IsNullOrWhiteSpace(firmware) ? null : Cut(firmware.Trim(), 32);
+        loiCapNhat = CarWashFirmwareRules.CleanError(loiCapNhat);
+        var persist = _poll.Seen(bayId, now, ip, firmware, _options.HeartbeatPersist) || loiCapNhat != null;
+
+        if (string.IsNullOrWhiteSpace(luotDangChay) && _poll.IdlePollMs(bayId, now) is int idleMs)
+        {
+            if (persist) await PersistHeartbeatAsync(bayId, now, ip, firmware, loiCapNhat, ct);
+            return IotPollResponse.Idle(idleMs);
+        }
+
+        var version = CarWashPollSignal.Version(bayId); // đọc TRƯỚC khi hỏi CSDL
+        await using var db = _dbf.Create();
 
         var bay = await db.CarWashBays.FirstOrDefaultAsync(b => b.Id == bayId, ct);
         if (bay == null || !bay.DangHoatDong)
             return IotPollResponse.Idle(_options.EffectivePollIntervalMs);
 
-        bay.LanCuoiOnline = now;
-        if (!string.IsNullOrWhiteSpace(ip)) bay.IpGanNhat = Cut(ip.Trim(), 45);
-        if (!string.IsNullOrWhiteSpace(firmware)) bay.FirmwareVersion = Cut(firmware.Trim(), 32);
+        if (persist) ApplyHeartbeat(bay, now, ip, firmware, loiCapNhat);
 
         if (!string.IsNullOrWhiteSpace(luotDangChay))
         {
@@ -722,7 +751,36 @@ public sealed class CarWashService
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
         await db.SaveChangesAsync(ct);
 
-        return await _dispatcher.PollNextAsync(maThietBi, ct);
+        var res = await _dispatcher.PollNextAsync(maThietBi, ct);
+        // Không có lệnh nào và tủ không đang rửa → các lượt hỏi sau trả lời từ bộ nhớ đến khi khoang đổi / hết hạn.
+        if (res.Kind == IotPollCommandKind.Idle && res.SelectOutput == null && string.IsNullOrWhiteSpace(luotDangChay)
+            && _options.IdleCache > TimeSpan.Zero)
+            _poll.MarkIdle(bayId, version, now + _options.IdleCache, res.PollMs);
+        else
+            _poll.ForgetIdle(bayId);
+        return res;
+    }
+
+    /// <summary>Ghi nhịp sống xuống CSDL (thưa — xem <see cref="CarWashPollCache.Seen"/>).</summary>
+    private static void ApplyHeartbeat(CarWashBay bay, DateTime now, string? ip, string? firmware, string? loiCapNhat)
+    {
+        bay.LanCuoiOnline = now;
+        if (ip != null) bay.IpGanNhat = ip;
+        if (firmware != null && firmware != bay.FirmwareVersion)
+        {
+            bay.FirmwareVersion = firmware;
+            bay.LoiCapNhat = null; // đã lên bản khác: lỗi cũ không còn đúng
+        }
+        if (loiCapNhat != null) bay.LoiCapNhat = loiCapNhat;
+    }
+
+    private async Task PersistHeartbeatAsync(int bayId, DateTime now, string? ip, string? firmware, string? loiCapNhat, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var bay = await db.CarWashBays.FirstOrDefaultAsync(b => b.Id == bayId, ct);
+        if (bay == null) return;
+        ApplyHeartbeat(bay, now, ip, firmware, loiCapNhat);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -745,7 +803,7 @@ public sealed class CarWashService
             return (false, "Khoang này chỉ chọn máy bằng nút tại khoang.");
         if (!CarWashMachineRules.ChonHopLe(session.ThietBi, may))
             return (false, "Máy này không có trong gói bạn đã mua.");
-        if (!CarWashRules.IsOnline(session.Bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
+        if (!_poll.IsOnline(session.Bay, now, _options.DeviceOnlineThreshold))
             return (false, "Khoang đang mất mạng. Hãy bấm nút tại khoang.");
 
         session.MayYeuCau = may;
@@ -977,11 +1035,12 @@ public sealed class CarWashService
         return bays.Select(b =>
         {
             byBay.TryGetValue(b.Id, out var active);
-            var online = CarWashRules.IsOnline(b.LanCuoiOnline, now, _options.DeviceOnlineThreshold);
+            var lanCuoi = _poll.LastSeen(b.Id, b.LanCuoiOnline);
+            var online = CarWashRules.IsOnline(lanCuoi, now, _options.DeviceOnlineThreshold);
             var conLai = active != null ? CarWashRules.RemainingWashSeconds(active, now) : 0;
             return new CarWashBayView(
                 b.Id, b.StationId, b.Station!.TenTram, b.MaThietBi, b.TenKhoang, b.MoTa,
-                online, active != null, conLai, b.LanCuoiOnline, b.ThietBi);
+                online, active != null, conLai, lanCuoi, b.ThietBi);
         }).ToList();
     }
 
@@ -1109,7 +1168,7 @@ public sealed class CarWashService
         if (bay == null || !bay.DangHoatDong || bay.Station is not { DangHoatDong: true })
             return (false, "Không tìm thấy khoang rửa xe đang hoạt động.", null, null);
 
-        if (!CarWashRules.IsOnline(bay.LanCuoiOnline, now, _options.DeviceOnlineThreshold))
+        if (!_poll.IsOnline(bay, now, _options.DeviceOnlineThreshold))
             return (false, "Khoang rửa này đang ngoại tuyến, chưa kết nối được thiết bị. Vui lòng chọn khoang khác hoặc báo nhân viên.", null, null);
 
         var pkg = await db.CarWashPackages.AsNoTracking()

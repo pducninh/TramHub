@@ -191,6 +191,43 @@ public class KhachHangController : Controller
         });
     }
 
+    /// <summary>
+    /// Bảng để bàn cho khách ngồi chờ sạc: Wi-Fi (quét là vào mạng), QR hướng dẫn tích điểm / đổi quà, QR Zalo OA.
+    /// In A4 = 2 tấm A5: gấp đôi dựng trên bàn (nửa trên in ngược) hoặc cắt rời cắm kệ mica.
+    /// Zalo OA chọn CHỈ qua <see cref="ZaloOaResolver.ForPublicAsync"/> — link tự khai thì không hứa tích điểm qua Zalo.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> BangDeBan(int? tram, string? kieu, [FromServices] StationScope scope, [FromServices] SiteOptions site, CancellationToken ct)
+    {
+        var tenantId = _tenant.TenantId!.Value;
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId, ct);
+        var stations = (await scope.StationsAsync()).Where(s => s.DangHoatDong).ToList();
+        var station = stations.FirstOrDefault(s => s.Id == tram) ?? (stations.Count == 1 ? stations[0] : null);
+
+        await using var sys = _dbf.Create();
+        var oa = await ZaloOaResolver.ForPublicAsync(sys, station?.MaTram, tenant.Slug, ct);
+        var wifi = StationWifi.QrPayload(station?.TenWifi, station?.MatKhauWifi);
+        var huongDan = site.Url("/huong-dan" + (tenant.Slug == null ? "" : "?t=" + tenant.Slug));
+
+        return View(new TableCardViewModel
+        {
+            TenNoiDan = station?.TenTram ?? tenant.Ten,
+            SoDienThoai = station?.SoDienThoai,
+            MauThuongHieu = tenant.MauThuongHieu,
+            Trams = stations,
+            TramId = station?.Id,
+            GapDoi = kieu != "cat",
+            TenWifi = wifi == null ? null : station!.TenWifi,
+            MatKhauWifi = wifi == null ? null : station!.MatKhauWifi,
+            QrWifi = wifi == null ? null : QrImage.DataUri(wifi, 10),
+            QrHuongDan = QrImage.DataUri(huongDan, 10),
+            LinkHuongDan = site.Host + "/huong-dan",
+            TenOa = oa?.Ten,
+            OaNhanPhieu = oa?.NhanPhieu == true,
+            QrZalo = oa == null ? null : QrImage.DataUri(oa.Link, 10),
+        });
+    }
+
     /// <summary>Cấp mã kích hoạt (cũng dùng để đặt lại mật khẩu khi khách quên).</summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> KichHoat(int id)

@@ -13,6 +13,8 @@ public sealed class StorageOptions
     public string PosPhotosDir => Path.Combine(Root, "pos-photos");
     /// <summary>Ảnh chuyển khoản chủ đầu tư gửi khi thanh toán gói (riêng tư, chỉ xem qua action có kiểm quyền).</summary>
     public string PaymentProofsDir => Path.Combine(Root, "payment-proofs");
+    /// <summary>Chương trình ESP32 tủ rửa xe để cập nhật từ xa (Super Admin tải lên; giữ tệp gốc + chữ ký ở nơi khác).</summary>
+    public string FirmwareDir => Path.Combine(Root, "firmware");
 
     /// <summary>Ảnh tạm của các lượt gửi bỏ dở (quá 2 giờ) — xóa cho gọn.</summary>
     public void CleanupTemp()

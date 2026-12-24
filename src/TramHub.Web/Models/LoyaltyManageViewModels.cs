@@ -120,6 +120,28 @@ public sealed class ActivationGuideViewModel
     public string LinkDayDu { get; init; } = "/huong-dan/in";
 }
 
+/// <summary>Bảng để bàn cho khách (Wi-Fi + hướng dẫn tích điểm + Zalo OA). Ô nào null thì không in.</summary>
+public sealed class TableCardViewModel
+{
+    public string TenNoiDan { get; init; } = string.Empty;
+    public string? SoDienThoai { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<Station> Trams { get; init; } = [];
+    public int? TramId { get; init; }
+    /// <summary>true = gấp đôi dựng trên bàn (nửa trên in ngược); false = 2 tấm A5 cắt rời.</summary>
+    public bool GapDoi { get; init; } = true;
+
+    public string? TenWifi { get; init; }
+    public string? MatKhauWifi { get; init; }
+    public string? QrWifi { get; init; }
+    public string QrHuongDan { get; init; } = string.Empty;
+    public string LinkHuongDan { get; init; } = string.Empty;
+    public string? TenOa { get; init; }
+    /// <summary>OA đã kết nối: gửi ảnh phiếu vào Zalo là tích được điểm.</summary>
+    public bool OaNhanPhieu { get; init; }
+    public string? QrZalo { get; init; }
+}
+
 public class RewardFormViewModel
 {
     public int? Id { get; set; }

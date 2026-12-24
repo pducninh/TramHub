@@ -57,7 +57,7 @@ try {
     Write-NhatKy "Đã sao lưu CSDL: $tepBak"
 
     # 2. Dữ liệu App_Data
-    $thuMuc = @("receipts", "station-photos", "pos-photos", "payment-proofs", "dp-keys") |
+    $thuMuc = @("receipts", "station-photos", "pos-photos", "payment-proofs", "firmware", "dp-keys") |
         ForEach-Object { Join-Path $AppData $_ } |
         Where-Object { Test-Path $_ }
     if ($thuMuc.Count -eq 0) { throw "Không thấy thư mục dữ liệu nào trong $AppData." }

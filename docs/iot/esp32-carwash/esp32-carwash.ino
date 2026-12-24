@@ -4,10 +4,12 @@
  *   - GET  /api/v1/iot/poll  (heartbeat + nhận lệnh START / STOP / IDLE)
  *   - POST /api/v1/iot/ack   (xác nhận đã đóng relay → chờ server duyệt allow=true)
  *   - POST /api/v1/iot/done  (báo kết thúc chu trình hoặc đã dừng khẩn cấp)
+ *   - GET  /api/v1/iot/firmware/{id} (từ 1.5.0: tải bản chương trình mới khi máy chủ mời — xem mục CẬP NHẬT TỪ XA)
  *
  * Thư viện cần cài trong Arduino IDE (Library Manager):
  *   - ArduinoJson (v7.x của Benoit Blanchon)
  * Board: ESP32 Dev Module (esp32 by Espressif Systems >= 3.x)
+ * Partition Scheme: "Minimal SPIFFS (1.9MB APP with OTA)" — BẮT BUỘC để cập nhật từ xa (cần hai vùng chương trình)
  * Mạng: cắm dây LAN (bo ESP32-ETH01) hoặc Wi-Fi; có dây LAN thì ưu tiên dây
  */
 
@@ -23,6 +25,11 @@
 #include <ArduinoJson.h>
 #include <esp_idf_version.h>
 #include <esp_task_wdt.h>
+#include <esp_ota_ops.h>
+#include <Update.h>
+#include <mbedtls/sha256.h>
+#include <mbedtls/pk.h>
+#include <mbedtls/base64.h>
 
 // ======================== LOẠI BO ========================
 // 1 = ESP32-ETH01 / WT32-ETH01 (có cổng mạng LAN) · 0 = ESP32 DevKit thường (chỉ Wi-Fi)
@@ -40,7 +47,18 @@ const char* DEVICE_KEY      = "DAN_KHOA_BI_MAT_48_KY_TU_VAO_DAY";  // Khóa hi�
 // Mật khẩu của Wi-Fi tạm do ESP32 phát khi cài đặt (8-63 ký tự). NÊN ĐỔI trước khi nạp.
 const char* SETUP_AP_PASSWORD = "caidat-ruaxe";
 
-const char* FIRMWARE_VERSION = "1.4.0";
+const char* FIRMWARE_VERSION = "1.5.0";
+
+// Khóa công khai kiểm chữ ký bản cập nhật từ xa (tạo bằng tools/ky-chuong-trinh.ps1 -TaoKhoa, dán nguyên văn tệp
+// khoa-cong-khai.pem). Để nullptr = KHÔNG nhận cập nhật từ xa. Chỉ bản có chữ ký đúng khóa riêng tương ứng mới được ghi,
+// nên dù máy chủ hay đường truyền bị giả mạo cũng không nạp được chương trình lạ vào tủ.
+// VD:
+// const char* FIRMWARE_PUBLIC_KEY_PEM =
+//   "-----BEGIN PUBLIC KEY-----\n"
+//   "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE....................................\n"
+//   "................................................................==\n"
+//   "-----END PUBLIC KEY-----\n";
+const char* FIRMWARE_PUBLIC_KEY_PEM = nullptr;
 
 // Chứng chỉ Root CA cho HTTPS sản xuất (để nullptr chỉ dùng khi thử nghiệm nội bộ).
 // Nên dán chứng chỉ Root CA (VD: ISRG Root X1 của Let's Encrypt) khi triển khai thực tế.
@@ -77,6 +95,10 @@ constexpr uint32_t FIRST_CONNECT_MS  = 60000;  // Vừa lưu mà 60 giây chưa 
 constexpr uint32_t SWITCH_DELAY_MS   = 500;   // Nghỉ giữa hai máy khi khách đổi máy, tránh hai máy cùng đóng
 constexpr uint32_t DEBOUNCE_MS       = 50;    // Nút phải giữ yên chừng này mới tính (chống nhiễu do contactor)
 constexpr uint32_t WDT_TIMEOUT_SEC   = 15;    // Watchdog tự khởi động lại nếu treo mạch
+constexpr uint32_t OTA_IDLE_MS       = 120000;  // Chỉ cập nhật khi tủ đã nghỉ 2 phút (không ai vừa rửa xong)
+constexpr uint32_t OTA_RETRY_MS      = 3600000; // Bản vừa lỗi: 1 giờ sau mới thử lại
+constexpr uint32_t OTA_VERIFY_MS     = 300000;  // Bản mới phải hỏi được máy chủ trong 5 phút, không thì quay về bản cũ
+constexpr uint32_t OTA_READ_TIMEOUT_MS = 15000; // Mạng đứng quá lâu khi đang tải thì bỏ
 
 // ======================== TRẠNG THÁI CHẠY ========================
 enum class WashState {
@@ -144,6 +166,22 @@ String    wifiOptions     = "";
 uint32_t  pollIntervalMs  = DEFAULT_POLL_MS;
 uint32_t  lastPollMs      = 0;
 int       lastSelectSeq   = 0;  // Lệnh chọn máy từ điện thoại đã làm gần nhất trong lượt này
+uint32_t  lastWashEndMs   = 0;  // Lúc lượt rửa gần nhất kết thúc (cập nhật từ xa chờ tủ nghỉ đủ lâu)
+
+// Bản cập nhật máy chủ đang mời (chỉ nhận khi tủ nghỉ; lần hỏi nào không mời thì bỏ)
+struct OtaOffer {
+  bool     ready = false;
+  String   version;
+  String   url;
+  uint32_t size = 0;
+  String   sha256;
+  String   sig;
+};
+OtaOffer  otaOffer;
+String    otaFailedVersion = "";  // Bản vừa cập nhật lỗi, chờ OTA_RETRY_MS mới thử lại
+uint32_t  otaFailedMs      = 0;
+String    otaErrorReport   = "";  // Gửi kèm lần hỏi kế tiếp (header X-Ota-Error, chỉ chữ không dấu) rồi xóa
+bool      firmwareConfirmed = false;
 uint32_t  lastWifiCheckMs = 0;
 uint32_t  lastLedToggleMs = 0;
 bool      ledState        = false;
@@ -450,6 +488,7 @@ void finishWash(bool okFlag, const char* reason, uint32_t elapsedSec) {
 
   currentState = WashState::Idle;
   activeSession = "";
+  lastWashEndMs = millis();
 
   Serial.printf("[WASH] Đã ngắt mọi máy, lượt %s (đã chạy %lus, ok=%d, lý do=%s)\n",
                 finishedCode.c_str(), (unsigned long)elapsedSec, okFlag ? 1 : 0, reason ? reason : "Hoàn tất");
@@ -536,6 +575,8 @@ void pollServer() {
     // Số giây từng máy đã chạy (xịt nước, bọt tuyết, hút bụi) để điện thoại hiện phút còn lại từng máy
     http.addHeader("X-Wash-Used", String(now.usedMs[0] / 1000) + "," + String(now.usedMs[1] / 1000) + "," + String(now.usedMs[2] / 1000));
   }
+  String sentOtaError = otaErrorReport;
+  if (!sentOtaError.isEmpty()) http.addHeader("X-Ota-Error", sentOtaError);
 
   int httpCode = http.GET();
   String payload = (httpCode > 0) ? http.getString() : "";
@@ -555,6 +596,11 @@ void pollServer() {
     Serial.println("[POLL] Lỗi phân tích JSON.");
     return;
   }
+
+  // Máy chủ đã nhận: bản chương trình này chạy được (hủy quay về bản cũ), lỗi cập nhật đã báo xong
+  confirmFirmware();
+  if (otaErrorReport == sentOtaError) otaErrorReport = "";
+  readOtaOffer(doc);
 
   uint32_t serverPollMs = doc["poll_ms"] | DEFAULT_POLL_MS;
   pollIntervalMs = constrain(serverPollMs, 1000UL, 10000UL);
@@ -592,6 +638,158 @@ void pollServer() {
     }
     handleStartCommand(code, durationSec, expiresInSec, outputs, choose, limitSec);
   }
+}
+
+// ======================== CẬP NHẬT TỪ XA (OTA) ========================
+// Máy chủ mời trong câu trả lời IDLE: {"ota":{"version","url","size","sha256","sig"}}. Tủ chỉ tải khi đã nghỉ
+// OTA_IDLE_MS, ghi vào vùng chương trình CÒN LẠI (bản đang chạy không bị đụng), rồi kiểm 3 lớp trước khi chuyển:
+// đủ kích thước · SHA-256 đúng · chữ ký ECDSA đúng FIRMWARE_PUBLIC_KEY_PEM. Sai bất kỳ lớp nào thì bỏ, tủ chạy tiếp bản cũ.
+
+// Lõi Arduino ESP32 gọi hàm này lúc khởi động: true = để chương trình tự xác nhận bản mới chạy được (confirmFirmware),
+// không tự xác nhận ngay. Bootloader có bật quay về (rollback) thì bản mới treo / khởi động lại trước khi xác nhận sẽ tự quay về.
+extern "C" bool verifyRollbackLater() { return true; }
+
+bool firmwarePendingVerify() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  esp_ota_img_states_t state;
+  return running != nullptr && esp_ota_get_state_partition(running, &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+// Gọi khi hỏi máy chủ thành công
+void confirmFirmware() {
+  if (firmwareConfirmed) return;
+  firmwareConfirmed = true;
+  if (firmwarePendingVerify()) {
+    esp_ota_mark_app_valid_cancel_rollback();
+    Serial.printf("[CẬP NHẬT] Bản %s chạy tốt, đã xác nhận.\n", FIRMWARE_VERSION);
+  }
+}
+
+// Bản mới mà 5 phút chưa hỏi được máy chủ (lỗi mạng trong bản mới) thì quay về bản cũ
+void checkFirmwareTrial() {
+  if (firmwareConfirmed || currentState != WashState::Idle || millis() < OTA_VERIFY_MS) return;
+  if (firmwarePendingVerify()) {
+    Serial.println("[CẬP NHẬT] Bản mới không kết nối được máy chủ, quay về bản cũ.");
+    esp_ota_mark_app_invalid_rollback_and_reboot();
+  }
+  firmwareConfirmed = true; // Không phải bản đang thử: thôi kiểm
+}
+
+void otaFail(const String& version, const char* code) {
+  otaFailedVersion = version;
+  otaFailedMs = millis();
+  otaErrorReport = version + ":" + code;
+  Serial.printf("[CẬP NHẬT] Bản %s không cập nhật được (%s). Vẫn chạy bản %s.\n", version.c_str(), code, FIRMWARE_VERSION);
+}
+
+void readOtaOffer(JsonDocument& doc) {
+  otaOffer.ready = false;
+  JsonObject o = doc["ota"].as<JsonObject>();
+  if (o.isNull()) return;
+  String version = o["version"] | "";
+  String url = o["url"] | "";
+  uint32_t size = o["size"] | 0;
+  if (version.isEmpty() || version == FIRMWARE_VERSION || !url.startsWith("/") || size == 0) return;
+  if (version == otaFailedVersion && millis() - otaFailedMs < OTA_RETRY_MS) return;
+  if (FIRMWARE_PUBLIC_KEY_PEM == nullptr) {
+    otaFail(version, "nokey");
+    return;
+  }
+  otaOffer.version = version;
+  otaOffer.url = url;
+  otaOffer.size = size;
+  otaOffer.sha256 = o["sha256"] | "";
+  otaOffer.sig = o["sig"] | "";
+  otaOffer.ready = true;
+}
+
+bool sha256Matches(const uint8_t hash[32], const String& hex) {
+  if (hex.length() != 64) return false;
+  char buf[65];
+  for (int i = 0; i < 32; i++) snprintf(buf + i * 2, 3, "%02x", hash[i]);
+  return hex.equalsIgnoreCase(buf);
+}
+
+bool signatureValid(const uint8_t hash[32], const String& sigBase64) {
+  uint8_t sig[160];
+  size_t sigLen = 0;
+  if (mbedtls_base64_decode(sig, sizeof(sig), &sigLen, (const uint8_t*)sigBase64.c_str(), sigBase64.length()) != 0) return false;
+  mbedtls_pk_context pk;
+  mbedtls_pk_init(&pk);
+  int rc = mbedtls_pk_parse_public_key(&pk, (const uint8_t*)FIRMWARE_PUBLIC_KEY_PEM, strlen(FIRMWARE_PUBLIC_KEY_PEM) + 1);
+  if (rc == 0) rc = mbedtls_pk_can_do(&pk, MBEDTLS_PK_ECKEY) ? mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, sig, sigLen) : -1;
+  mbedtls_pk_free(&pk);
+  return rc == 0;
+}
+
+bool otaReadyToRun() {
+  return otaOffer.ready && currentState == WashState::Idle && !pendingDoneReport && !setupMode
+      && millis() >= OTA_IDLE_MS && millis() - lastWashEndMs >= OTA_IDLE_MS && !isEmergencyButtonPressed();
+}
+
+void performOta() {
+  OtaOffer o = otaOffer;
+  otaOffer.ready = false;
+  Serial.printf("[CẬP NHẬT] Tải bản %s (%lu byte)...\n", o.version.c_str(), (unsigned long)o.size);
+
+  WiFiClient plainClient;
+  WiFiClientSecure secureClient;
+  HTTPClient http;
+  if (!beginRequest(http, plainClient, secureClient, o.url)) { otaFail(o.version, "connect"); return; }
+  http.setTimeout(OTA_READ_TIMEOUT_MS);
+  int code = http.GET();
+  if (code != 200) {
+    http.end();
+    otaFail(o.version, code == 404 ? "notfound" : "http");
+    return;
+  }
+  if (http.getSize() != (int)o.size) { http.end(); otaFail(o.version, "size"); return; }
+  if (!Update.begin(o.size, U_FLASH)) { http.end(); otaFail(o.version, "space"); return; }
+
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts(&sha, 0);
+  WiFiClient* stream = http.getStreamPtr();
+  static uint8_t buf[2048];
+  uint32_t got = 0;
+  uint32_t lastData = millis();
+  bool writeOk = true;
+  while (got < o.size) {
+    esp_task_wdt_reset();
+    size_t avail = stream->available();
+    if (avail == 0) {
+      if (!http.connected() || millis() - lastData > OTA_READ_TIMEOUT_MS) break;
+      delay(5);
+      continue;
+    }
+    size_t want = min(min(avail, sizeof(buf)), (size_t)(o.size - got));
+    int n = stream->readBytes(buf, want);
+    if (n <= 0) break;
+    lastData = millis();
+    mbedtls_sha256_update(&sha, buf, n);
+    if (Update.write(buf, n) != (size_t)n) { writeOk = false; break; }
+    got += n;
+  }
+  http.end();
+  uint8_t hash[32];
+  mbedtls_sha256_finish(&sha, hash);
+  mbedtls_sha256_free(&sha);
+
+  const char* err = nullptr;
+  if (!writeOk) err = "write";
+  else if (got != o.size) err = "timeout";
+  else if (!sha256Matches(hash, o.sha256)) err = "sha";
+  else if (!signatureValid(hash, o.sig)) err = "sig";
+  if (err != nullptr) {
+    Update.abort();
+    otaFail(o.version, err);
+    return;
+  }
+  if (!Update.end(true)) { otaFail(o.version, "image"); return; }
+
+  Serial.printf("[CẬP NHẬT] Đã ghi bản %s, khởi động lại.\n", o.version.c_str());
+  delay(300);
+  ESP.restart();
 }
 
 void ensureWifiConnected() {
@@ -936,6 +1134,10 @@ void loop() {
     lastPollMs = now;
     pollServer();
   }
+
+  // 3. Cập nhật chương trình từ xa: chỉ khi tủ nghỉ đủ lâu; bản mới không kết nối được thì quay về bản cũ
+  checkFirmwareTrial();
+  if (otaReadyToRun()) performOta();
 
   delay(20);
 }

@@ -19,14 +19,16 @@ public class HomeController : Controller
     private readonly StationScope _scope;
     private readonly ModuleAccess _modules;
     private readonly CarWashOptions _cwOptions;
+    private readonly CarWashPollCache _cwPoll;
     private readonly TimeProvider _clock;
 
-    public HomeController(AppDbContext db, StationScope scope, ModuleAccess modules, CarWashOptions cwOptions, TimeProvider clock)
+    public HomeController(AppDbContext db, StationScope scope, ModuleAccess modules, CarWashOptions cwOptions, CarWashPollCache cwPoll, TimeProvider clock)
     {
         _db = db;
         _scope = scope;
         _modules = modules;
         _cwOptions = cwOptions;
+        _cwPoll = cwPoll;
         _clock = clock;
     }
 
@@ -101,7 +103,7 @@ public class HomeController : Controller
             vm.RuaXe = new CarWashDashboardSummary
             {
                 TongKhoang = bays.Count,
-                KhoangOnline = bays.Count(b => CarWashRules.IsOnline(b.LanCuoiOnline, now, _cwOptions.DeviceOnlineThreshold)),
+                KhoangOnline = bays.Count(b => CarWashRules.IsOnline(_cwPoll.LastSeen(b.Id, b.LanCuoiOnline), now, _cwOptions.DeviceOnlineThreshold)),
                 KhoangDangRua = cw30.Where(s => s.TrangThai == CarWashSessionStatus.DangRua).Select(s => s.BayId).Distinct().Count(),
                 YeuCauChoThanhToan = cw30.Count(s => s.TrangThai == CarWashSessionStatus.ChoThanhToan && s.TaoLuc > unpaidCutoff),
                 LuotHomNay = okToday.Count,

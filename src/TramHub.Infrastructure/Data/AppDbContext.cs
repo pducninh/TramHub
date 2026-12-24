@@ -7,6 +7,7 @@ using TramHub.Core.Shared;
 using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Fleet;
 using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.CarWash;
 using TramHub.Infrastructure.Shared.Discovery;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +93,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CarWashSetting> CarWashSettings => Set<CarWashSetting>();
     public DbSet<CarWashPromotion> CarWashPromotions => Set<CarWashPromotion>();
     public DbSet<CarWashPayment> CarWashPayments => Set<CarWashPayment>();
+    public DbSet<CarWashFirmware> CarWashFirmwares => Set<CarWashFirmware>();
 
     // ---- Kênh Zalo OA ----
     public DbSet<ZaloOa> ZaloOas => Set<ZaloOa>();
@@ -134,8 +136,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         ApplyTenantRules();
         var directory = TouchesDirectory();
+        var wash = CarWashChanges();
         var n = base.SaveChanges(acceptAllChangesOnSuccess);
         if (directory) StationDirectoryCache.Invalidate();
+        SignalCarWash(wash, directory);
         return n;
     }
 
@@ -143,9 +147,48 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         ApplyTenantRules();
         var directory = TouchesDirectory();
+        var wash = CarWashChanges();
         var n = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         if (directory) StationDirectoryCache.Invalidate();
+        SignalCarWash(wash, directory);
         return n;
+    }
+
+    /// <summary>Cột tủ tự báo mỗi lần hỏi lệnh — đổi các cột này KHÔNG làm mới bộ đệm hỏi lệnh.</summary>
+    private static readonly HashSet<string> BayHeartbeatColumns =
+        [nameof(CarWashBay.LanCuoiOnline), nameof(CarWashBay.IpGanNhat), nameof(CarWashBay.FirmwareVersion), nameof(CarWashBay.LoiCapNhat)];
+
+    /// <summary>Lượt rửa / khoang / chương trình ESP32 sắp đổi (lấy thực thể trước khi lưu, đọc mã khoang sau khi lưu).</summary>
+    private (List<object> Entities, bool All) CarWashChanges()
+    {
+        var list = new List<object>();
+        var all = false;
+        foreach (var e in ChangeTracker.Entries())
+        {
+            if (e.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+            switch (e.Entity)
+            {
+                case CarWashSession:
+                    list.Add(e.Entity);
+                    break;
+                case CarWashBay when e.State != EntityState.Modified
+                                     || e.Properties.Any(p => p.IsModified && !BayHeartbeatColumns.Contains(p.Metadata.Name)):
+                    list.Add(e.Entity);
+                    break;
+                case CarWashFirmware:
+                    all = true;
+                    break;
+            }
+        }
+        return (list, all);
+    }
+
+    /// <summary>Báo bộ đệm hỏi lệnh của tủ rửa xe (xem <see cref="CarWashPollSignal"/>).</summary>
+    private static void SignalCarWash((List<object> Entities, bool All) wash, bool directory)
+    {
+        if (wash.All || directory) CarWashPollSignal.BumpAll();
+        foreach (var x in wash.Entities)
+            CarWashPollSignal.Bump(x switch { CarWashSession s => s.BayId, CarWashBay b => b.Id, _ => 0 });
     }
 
     /// <summary>Đổi trạm / ảnh trạm / chủ đầu tư → danh bạ công khai tramhub.vn làm mới ngay.</summary>

@@ -133,8 +133,9 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--soft);padding:
 <tr><td><code>SETUP_AP_PASSWORD</code></td><td><strong>Đổi</strong> thành mật khẩu riêng 8–63 ký tự, ghi lên tờ giấy dán trong tủ điện.</td></tr>
 <tr><td><code>WIFI_SSID</code>, <code>WIFI_PASSWORD</code>, <code>DEVICE_ID</code>, <code>DEVICE_KEY</code></td><td>Không cần điền — nhập bằng điện thoại ở bước 10 (một bản nạp dùng cho mọi bo).</td></tr>
 <tr><td><code>ROOT_CA_PEM</code></td><td>Chạy thật trên HTTPS: dán chứng chỉ gốc của máy chủ (VD ISRG Root X1 nếu dùng Let's Encrypt).</td></tr>
+<tr><td><code>FIRMWARE_PUBLIC_KEY_PEM</code></td><td>Dán khóa công khai do <code>tools/ky-chuong-trinh.ps1 -TaoKhoa</code> in ra (người quản trị nền tảng giữ). Có khóa này tủ mới tự cập nhật chương trình qua mạng; để <code>nullptr</code> thì phải nạp dây mỗi lần sửa.</td></tr>
 </tbody></table></li>
-<li>Vào <em>Tools</em>, chọn: <strong>Board → esp32 → ESP32 Dev Module</strong> · <strong>Upload Speed 921600</strong> · <strong>Erase All Flash Before Sketch Upload → Enabled</strong> (lần đầu nên xóa sạch bo mới).</li>
+<li>Vào <em>Tools</em>, chọn: <strong>Board → esp32 → ESP32 Dev Module</strong> · <strong>Partition Scheme → Minimal SPIFFS (1.9MB APP with OTA)</strong> (bắt buộc để sau này cập nhật qua mạng) · <strong>Upload Speed 921600</strong> · <strong>Erase All Flash Before Sketch Upload → Enabled</strong> (lần đầu nên xóa sạch bo mới).</li>
 <li>Bấm nút <strong>✓ Verify</strong>. Lần đầu biên dịch mất 2–5 phút. Phải thấy "Done compiling", không có dòng đỏ.</li>
 </ol></div>
 

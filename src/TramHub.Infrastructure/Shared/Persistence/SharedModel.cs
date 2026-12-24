@@ -65,6 +65,8 @@ internal sealed class SharedModel :
         e.Property(x => x.SoDienThoai).HasMaxLength(20).IsUnicode(false);
         e.Property(x => x.ZaloOaUrl).HasMaxLength(300).IsUnicode(false);
         e.Property(x => x.MoTa).HasMaxLength(500);
+        e.Property(x => x.TenWifi).HasMaxLength(StationWifi.MaxTen);
+        e.Property(x => x.MatKhauWifi).HasMaxLength(StationWifi.MaxMatKhau);
         e.Property(x => x.HienThiCongKhai).HasDefaultValue(true).HasSentinel(true);
         e.Ignore(x => x.ViTri);
         e.HasIndex(x => x.TenantId);

@@ -20,8 +20,13 @@ namespace TramHub.Web.Controllers;
 public class IotCarWashController : ControllerBase
 {
     private readonly CarWashService _service;
+    private readonly CarWashFirmwareService _firmware;
 
-    public IotCarWashController(CarWashService service) => _service = service;
+    public IotCarWashController(CarWashService service, CarWashFirmwareService firmware)
+    {
+        _service = service;
+        _firmware = firmware;
+    }
 
     /// <summary>ESP32 gọi định kỳ 2–3 giây/lần để gửi nhịp sống (heartbeat) và nhận lệnh START/STOP/IDLE.</summary>
     [HttpGet("poll")]
@@ -35,7 +40,8 @@ public class IotCarWashController : ControllerBase
         var res = await _service.HandlePollAsync(bay.Id, bay.MaThietBi, ip, fw, ct,
             Request.Headers["X-Wash-Session"].FirstOrDefault(),
             int.TryParse(Request.Headers["X-Wash-Machine"].FirstOrDefault(), out var may) ? may : 0,
-            Request.Headers["X-Wash-Used"].FirstOrDefault());
+            Request.Headers["X-Wash-Used"].FirstOrDefault(),
+            Request.Headers["X-Ota-Error"].FirstOrDefault());
 
         return res.Kind switch
         {
@@ -64,12 +70,44 @@ public class IotCarWashController : ControllerBase
                 select_seq = res.SelectSeq,
                 poll_ms = res.PollMs,
             }),
-            _ => Ok(new
-            {
-                cmd = "IDLE",
-                poll_ms = res.PollMs,
-            }),
+            _ => await IdleAsync(bay.MaThietBi, fw, res.PollMs, ct),
         };
+    }
+
+    /// <summary>
+    /// Không có lệnh: tủ đang nghỉ (không báo X-Wash-Session) thì mời cập nhật chương trình nếu có bản mới hơn.
+    /// Tủ tự quyết lúc nào tải (chỉ khi nghỉ đủ lâu) và tự kiểm SHA-256 + chữ ký trước khi ghi.
+    /// </summary>
+    private async Task<IActionResult> IdleAsync(string maThietBi, string? fw, int pollMs, CancellationToken ct)
+    {
+        var offer = string.IsNullOrEmpty(Request.Headers["X-Wash-Session"].FirstOrDefault())
+            ? await _firmware.OfferAsync(maThietBi, fw, ct)
+            : null;
+        if (offer == null) return Ok(new { cmd = "IDLE", poll_ms = pollMs });
+        return Ok(new
+        {
+            cmd = "IDLE",
+            poll_ms = pollMs,
+            ota = new
+            {
+                version = offer.PhienBan,
+                url = $"/api/v1/iot/firmware/{offer.Id}",
+                size = offer.KichThuoc,
+                sha256 = offer.Sha256,
+                sig = offer.ChuKy,
+            },
+        });
+    }
+
+    /// <summary>Tủ tải tệp chương trình được mời (chỉ bản tủ này được nhận). Tủ kiểm chữ ký nên lộ tệp cũng không sao.</summary>
+    [HttpGet("firmware/{id:int}")]
+    public async Task<IActionResult> Firmware(int id, CancellationToken ct)
+    {
+        var bay = await AuthenticateAsync(ct);
+        if (bay == null) return UnauthorizedDevice();
+        var file = await _firmware.OpenForDeviceAsync(id, bay.MaThietBi, ct);
+        if (file == null) return NotFound(new { ok = false, error = "Không có bản chương trình này cho thiết bị." });
+        return PhysicalFile(file.Value.Path, "application/octet-stream");
     }
 
     /// <summary>ESP32 xác nhận đã đóng điện (hoặc báo lỗi) ngay sau khi thực thi lệnh START.</summary>

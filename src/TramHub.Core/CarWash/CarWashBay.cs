@@ -44,6 +44,8 @@ public class CarWashBay : ITenantOwned
 
     public string? IpGanNhat { get; set; }
     public string? FirmwareVersion { get; set; }
+    /// <summary>Lỗi cập nhật chương trình từ xa ESP32 báo gần nhất (VD "1.5.1: sai chữ ký"); đổi phiên bản thì xóa.</summary>
+    public string? LoiCapNhat { get; set; }
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
     public Station? Station { get; set; }

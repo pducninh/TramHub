@@ -1,0 +1,148 @@
+@using TramHub.Core.CarWash
+@using TramHub.Web.Areas.Platform.Controllers
+@model ChuongTrinhRuaXeViewModel
+@{
+    ViewData["Title"] = "Chương trình tủ rửa xe";
+    var moiNhat = Model.Firmwares.Where(f => f.TrangThai == CarWashFirmwareStatus.PhatHanh)
+        .Select(f => CarWashFirmwareRules.ParseVersion(f.PhienBan)).Where(v => v != null).Max();
+    var canNapDay = Model.Bays.Count(b => !CarWashFirmwareRules.CoTheCapNhatTuXa(b.FirmwareVersion));
+    var daMoiNhat = moiNhat == null ? 0 : Model.Bays.Count(b => CarWashFirmwareRules.ParseVersion(b.FirmwareVersion) >= moiNhat);
+    var theoBan = Model.Bays.GroupBy(b => b.FirmwareVersion ?? "chưa rõ").OrderByDescending(g => CarWashFirmwareRules.ParseVersion(g.Key)).ToList();
+    string Badge(CarWashFirmwareStatus s) => s switch
+    {
+        CarWashFirmwareStatus.PhatHanh => "text-bg-success",
+        CarWashFirmwareStatus.ThuNghiem => "text-bg-warning",
+        CarWashFirmwareStatus.Ngung => "text-bg-secondary",
+        _ => "text-bg-light border",
+    };
+}
+
+<h1 class="h4 mb-1"><i class="bi bi-cpu"></i> Chương trình tủ rửa xe</h1>
+<p class="text-secondary mb-3">Cập nhật chương trình ESP32 cho mọi tủ qua mạng, không phải đến từng trạm. Tủ chỉ tự cập nhật khi đã nghỉ 2 phút, và chỉ ghi khi chữ ký đúng.</p>
+
+@if (!Model.DaCoKhoa)
+{
+    <div class="alert alert-warning">
+        <strong>Chưa bật.</strong> Tạo cặp khóa bằng <code>tools/ky-chuong-trinh.ps1 -TaoKhoa</code>, dán nội dung tệp khóa công khai vào
+        <code>CarWash:FirmwarePublicKeyPem</code> trong appsettings của máy chủ và vào <code>FIRMWARE_PUBLIC_KEY_PEM</code> trong tệp .ino.
+        Khóa riêng giữ trên máy của bạn, KHÔNG chép lên máy chủ.
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-secondary">Tủ đang hoạt động</div><div class="fs-3 fw-bold">@Model.Bays.Count</div>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-secondary">Đã lên bản phát hành mới nhất</div>
+        <div class="fs-3 fw-bold">@(moiNhat == null ? "—" : $"{daMoiNhat}/{Model.Bays.Count}")</div>
+        @if (moiNhat != null) { <div class="small text-secondary">bản @moiNhat.ToString(3)</div> }
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-secondary">Cần nạp dây một lần</div><div class="fs-3 fw-bold @(canNapDay > 0 ? "text-danger" : "")">@canNapDay</div>
+        <div class="small text-secondary">chương trình dưới @CarWashFirmwareRules.FirmwareCapNhatTuXa.ToString(3)</div>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+        <div class="small text-secondary">Báo lỗi cập nhật</div><div class="fs-3 fw-bold @(Model.Bays.Any(b => b.LoiCapNhat != null) ? "text-danger" : "")">@Model.Bays.Count(b => b.LoiCapNhat != null)</div>
+    </div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5 order-lg-2">
+        <form asp-action="TaiLen" method="post" enctype="multipart/form-data" class="card shadow-sm mb-3" data-loading="Đang kiểm chữ ký...">
+            <div class="card-header bg-white fw-semibold">Tải lên bản mới</div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label" for="pb">Phiên bản (đúng FIRMWARE_VERSION trong .ino)</label>
+                    <input class="form-control form-control-lg" id="pb" name="phienBan" required placeholder="1.5.1" inputmode="decimal" pattern="\d+\.\d+\.\d+" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="bin">Tệp chương trình (.bin)</label>
+                    <input class="form-control form-control-lg" id="bin" name="tepBin" type="file" accept=".bin" required />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="sig">Tệp chữ ký (.sig)</label>
+                    <input class="form-control form-control-lg" id="sig" name="tepChuKy" type="file" accept=".sig" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="gc">Ghi chú thay đổi</label>
+                    <textarea class="form-control" id="gc" name="ghiChu" rows="2" maxlength="500" placeholder="Sửa lỗi nút bọt tuyết…"></textarea>
+                </div>
+                <button class="btn btn-primary btn-lg w-100" disabled="@(!Model.DaCoKhoa)"><i class="bi bi-upload"></i> Tải lên và kiểm chữ ký</button>
+                <div class="form-text mt-2">Arduino IDE: Sketch → Export Compiled Binary, chọn bảng phân vùng "Minimal SPIFFS (1.9MB APP with OTA)". Ký bằng <code>tools/ky-chuong-trinh.ps1 -Tep đường-dẫn.bin</code>.</div>
+            </div>
+        </form>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-semibold">Tủ theo phiên bản</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var g in theoBan)
+                {
+                    <li class="list-group-item d-flex justify-content-between"><span>@g.Key</span><strong>@g.Count() tủ</strong></li>
+                }
+                @if (theoBan.Count == 0) { <li class="list-group-item text-secondary">Chưa có tủ nào.</li> }
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <h2 class="h6 text-secondary text-uppercase">Các bản đã tải lên</h2>
+        @if (Model.Firmwares.Count == 0)
+        {
+            <p class="text-secondary">Chưa có bản nào.</p>
+        }
+        @foreach (var f in Model.Firmwares)
+        {
+            var soTu = Model.Bays.Count(b => b.FirmwareVersion == f.PhienBan);
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fs-5 fw-bold">@f.PhienBan <span class="badge @Badge(f.TrangThai) align-middle">@ChuongTrinhRuaXeController.Label(f.TrangThai)</span></div>
+                            <div class="small text-secondary">@f.TaiLenLuc.ToString("dd/MM/yyyy HH:mm") · @((f.KichThuoc / 1024.0).ToString("N0")) KB · @soTu tủ đang chạy · SHA-256 <span class="font-monospace">@f.Sha256[..12]…</span></div>
+                            @if (f.TrangThai == CarWashFirmwareStatus.ThuNghiem) { <div class="small">Tủ thử: <span class="font-monospace">@f.MaThietBiThuNghiem</span></div> }
+                            @if (!string.IsNullOrEmpty(f.GhiChu)) { <div class="small mt-1">@f.GhiChu</div> }
+                        </div>
+                    </div>
+                    @if (f.TrangThai != CarWashFirmwareStatus.Ngung)
+                    {
+                        <form asp-action="TrangThai" method="post" class="d-flex flex-wrap gap-2 mt-3" data-loading>
+                            <input type="hidden" name="id" value="@f.Id" />
+                            <input class="form-control flex-grow-1" style="min-width:12rem;min-height:44px" name="maThietBi" value="@f.MaThietBiThuNghiem" placeholder="Mã tủ thử, VD CW-LDO-01" aria-label="Mã tủ thử nghiệm" />
+                            <button class="btn btn-outline-warning" name="trangThai" value="@((int)CarWashFirmwareStatus.ThuNghiem)" style="min-height:44px">Thử nghiệm</button>
+                            @if (f.TrangThai != CarWashFirmwareStatus.PhatHanh)
+                            {
+                                <button class="btn btn-success" name="trangThai" value="@((int)CarWashFirmwareStatus.PhatHanh)" style="min-height:44px"
+                                        data-confirm="Phát hành bản @f.PhienBan cho MỌI tủ có chương trình cũ hơn?">Phát hành</button>
+                            }
+                            <button class="btn btn-outline-secondary" name="trangThai" value="@((int)CarWashFirmwareStatus.Ngung)" style="min-height:44px"
+                                    data-confirm="Ngừng mời tủ cập nhật bản @f.PhienBan? Tủ đã cập nhật vẫn giữ bản này.">Ngừng</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+
+        <h2 class="h6 text-secondary text-uppercase mt-4">Từng tủ</h2>
+        <div class="list-group shadow-sm">
+            @foreach (var b in Model.Bays.OrderByDescending(b => b.LoiCapNhat != null).ThenBy(b => b.MaThietBi))
+            {
+                var online = CarWashRules.IsOnline(b.LanCuoiOnline, Model.Now, Model.OnlineThreshold);
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div>
+                            <span class="font-monospace fw-semibold">@b.MaThietBi</span>
+                            <span class="small text-secondary">@b.TenKhoang · @b.TenTram</span>
+                        </div>
+                        <div class="text-nowrap">
+                            <i class="bi bi-circle-fill small @(online ? "text-success" : "text-secondary")" title="@(online ? "Trực tuyến" : "Ngoại tuyến")"></i>
+                            <span class="badge text-bg-light border">@(b.FirmwareVersion ?? "?")</span>
+                        </div>
+                    </div>
+                    @if (b.LoiCapNhat != null) { <div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle"></i> @b.LoiCapNhat</div> }
+                    @if (!CarWashFirmwareRules.CoTheCapNhatTuXa(b.FirmwareVersion)) { <div class="small text-secondary mt-1">Bản cũ, chưa tự cập nhật được: nạp dây một lần bản @CarWashFirmwareRules.FirmwareCapNhatTuXa.ToString(3).</div> }
+                </div>
+            }
+        </div>
+    </div>
+</div>

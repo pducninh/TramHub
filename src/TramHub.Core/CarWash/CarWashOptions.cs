@@ -20,6 +20,21 @@ public sealed class CarWashOptions
     /// <summary>Chu kỳ gợi ý ESP32 gọi poll (mili giây, mặc định 2000 ms).</summary>
     public int PollIntervalMs { get; set; } = 2000;
 
+    /// <summary>Ghi "lần cuối trực tuyến" vào CSDL thưa nhất bao lâu (giây). Trạng thái trực tuyến tức thời giữ trong bộ nhớ.</summary>
+    public int HeartbeatPersistSeconds { get; set; } = 30;
+
+    /// <summary>Khoang đã biết "không có lệnh" thì trả lời từ bộ nhớ tối đa bao lâu (giây) trước khi hỏi lại CSDL.</summary>
+    public int IdleCacheSeconds { get; set; } = 20;
+
+    /// <summary>
+    /// Khóa công khai (PEM, ECDSA P-256) kiểm chữ ký chương trình ESP32 tải lên. Trống = tắt cập nhật từ xa.
+    /// Phải đúng cặp với FIRMWARE_PUBLIC_KEY_PEM trong .ino; khóa riêng KHÔNG để trên máy chủ.
+    /// </summary>
+    public string? FirmwarePublicKeyPem { get; set; }
+
+    public TimeSpan HeartbeatPersist => TimeSpan.FromSeconds(Math.Clamp(HeartbeatPersistSeconds, 5, 300));
+    public TimeSpan IdleCache => TimeSpan.FromSeconds(Math.Clamp(IdleCacheSeconds, 0, 60));
+
     public TimeSpan HoldTimeout => TimeSpan.FromSeconds(Math.Clamp(HoldTimeoutSeconds, 3, 60));
 
     /// <summary>Hạn lệnh START luôn ngắn hơn hạn tạm giữ ít nhất 1 giây.</summary>

@@ -105,6 +105,8 @@ builder.Services.AddAuthorization(o =>
     o.AddPolicy(Policies.ChuDauTu, p => p.RequireRole(Roles.ChuDauTu).RequireClaim(AppClaims.TenantId));
     o.AddPolicy(Policies.NhanVienTram, p => p.RequireRole(Roles.ChuDauTu, Roles.NhanVien).RequireClaim(AppClaims.TenantId));
     o.AddPolicy(Policies.BanHang, p => p.RequireRole(Roles.ChuDauTu, Roles.NhanVien, Roles.NhanVienQuan).RequireClaim(AppClaims.TenantId));
+    o.AddPolicy(Policies.LapTuRuaXe, p => p.RequireAssertion(ctx => ctx.User.IsInRole(Roles.SuperAdmin)
+        || ((ctx.User.IsInRole(Roles.ChuDauTu) || ctx.User.IsInRole(Roles.NhanVien)) && ctx.User.HasClaim(c => c.Type == AppClaims.TenantId))));
     // Trang nào không khai báo quyền thì mặc định phải đăng nhập.
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 });

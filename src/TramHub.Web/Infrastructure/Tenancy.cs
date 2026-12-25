@@ -21,6 +21,8 @@ public static class Policies
     public const string NhanVienTram = "NhanVienTram";
     /// <summary>Màn hình bán hàng: chủ đầu tư, nhân viên trạm, nhân viên quán (mỗi người chỉ thấy người bán được phép — PosAccess).</summary>
     public const string BanHang = "BanHang";
+    /// <summary>Hướng dẫn lắp tủ rửa xe: nhân viên trạm, chủ đầu tư và Super Admin (người phát hành chương trình tủ).</summary>
+    public const string LapTuRuaXe = "LapTuRuaXe";
 }
 
 /// <summary>Chủ đầu tư lấy từ claim của người đăng nhập.</summary>

@@ -13,6 +13,11 @@
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
+  <!-- Hướng dẫn lắp tủ rửa xe: dùng nguyên tệp ở docs/ (một nguồn), xem trong /Manage/KhoangRuaXe/HuongDan. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\iot\esp32-carwash\*.html;..\..\docs\iot\esp32-carwash\esp32-carwash.ino" LogicalName="LapTu/%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

@@ -231,3 +231,18 @@ public sealed class CarWashPromotionFormViewModel
     public List<Station> Stations { get; set; } = new();
     public List<CarWashPackage> Packages { get; set; } = new();
 }
+
+/// <summary>Trang "Hướng dẫn lắp tủ" (<c>/Manage/LapTuRuaXe</c>).</summary>
+public sealed class CarWashInstallViewModel
+{
+    /// <summary>Phiên bản chương trình trong tệp .ino tải về.</summary>
+    public string? PhienBan { get; init; }
+    /// <summary>Máy chủ đã cấu hình khóa công khai kiểm chữ ký (<c>CarWash:FirmwarePublicKeyPem</c>).</summary>
+    public bool CoKhoaKiemChuKy { get; init; }
+    public string MayChu { get; init; } = "";
+    public int TongKhoang { get; init; }
+    /// <summary>Khoang chưa tự cập nhật qua mạng được (chưa kết nối lần nào hoặc chương trình &lt; 1.5.0).</summary>
+    public IReadOnlyList<CarWashInstallBay> CanNapDay { get; init; } = [];
+}
+
+public sealed record CarWashInstallBay(string Tram, string Khoang, string MaThietBi, string? PhienBan);

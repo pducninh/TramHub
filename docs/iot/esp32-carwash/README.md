@@ -2,6 +2,8 @@
 
 Thư mục này chứa mã nguồn firmware mẫu [`esp32-carwash.ino`](esp32-carwash.ino) dành cho bo mạch **ESP32**, khớp 100% với giao thức HTTP Polling của máy chủ.
 
+> Chủ trạm và thợ lắp xem các hướng dẫn này ngay trong hệ thống: **Quản lý → Rửa xe IoT → Khoang & Thiết bị → Hướng dẫn lắp tủ** (`/Manage/LapTuRuaXe`). Tệp `.ino` tải ở đó đã điền sẵn địa chỉ máy chủ và khóa kiểm chữ ký. Các trang HTML ở thư mục này được nhúng nguyên văn: sửa ở đây là trang trong hệ thống tự cập nhật sau khi triển khai.
+
 ---
 
 ## 1. Phần cứng & Đấu nối mặc định

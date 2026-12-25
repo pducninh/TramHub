@@ -1,0 +1,120 @@
+@using TramHub.Core.CarWash
+@model CarWashInstallViewModel
+@{
+    ViewData["Title"] = "Hướng dẫn lắp tủ rửa xe";
+    var minOta = CarWashFirmwareRules.FirmwareCapNhatTuXa.ToString(3);
+    var sa = User.IsInRole(Roles.SuperAdmin);
+}
+
+<div class="mb-3">
+    @if (sa)
+    {
+        <a class="small text-decoration-none" asp-area="Platform" asp-controller="ChuongTrinhRuaXe" asp-action="Index"><i class="bi bi-arrow-left"></i> Chương trình tủ</a>
+    }
+    else
+    {
+        <a class="small text-decoration-none" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-arrow-left"></i> Khoang &amp; Thiết bị</a>
+    }
+    <h1 class="h4 mt-1 mb-1"><i class="bi bi-tools text-ev"></i> Hướng dẫn lắp tủ rửa xe</h1>
+    <div class="small text-secondary">Đấu dây, nạp chương trình cho mạch ESP32 và cài Wi-Fi cho tủ. Xem được trên điện thoại khi đứng tại tủ.</div>
+</div>
+
+<div class="alert alert-info small mb-3">
+    <i class="bi bi-info-circle-fill"></i>
+    <strong>Mọi mạch đều phải nạp dây một lần</strong> lên bản @(Model.PhienBan ?? minOta): cả mạch mới mua lẫn mạch đã nạp bản cũ (dưới @minOta).
+    Sau lần đó, bản mới tự cập nhật qua mạng, không phải mở tủ nữa.
+</div>
+
+@if (Model.CanNapDay.Count > 0)
+{
+    <div class="card border-warning mb-3">
+        <div class="card-body p-3">
+            <h2 class="h6 fw-bold mb-2"><i class="bi bi-usb-plug-fill text-warning"></i> @Model.CanNapDay.Count / @Model.TongKhoang khoang cần nạp dây</h2>
+            <ul class="list-unstyled small mb-0">
+                @foreach (var b in Model.CanNapDay)
+                {
+                    <li class="d-flex justify-content-between gap-2 border-top py-2">
+                        <span><strong>@b.Khoang</strong> · @b.Tram<br /><span class="text-secondary font-mono">@b.MaThietBi</span></span>
+                        <span class="text-nowrap text-secondary">@(string.IsNullOrEmpty(b.PhienBan) ? "chưa kết nối" : "bản " + b.PhienBan)</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+else if (Model.TongKhoang > 0)
+{
+    <div class="alert alert-success small mb-3"><i class="bi bi-check-circle-fill"></i> Cả @Model.TongKhoang khoang đã tự cập nhật qua mạng được.</div>
+}
+
+<ol class="list-unstyled d-grid gap-3 mb-3">
+    <li class="card">
+        <div class="card-body p-3">
+            <h2 class="h6 fw-bold mb-1"><span class="badge bg-success me-1">1</span> Đấu dây tủ</h2>
+            <p class="small text-secondary mb-2">Nguồn, rơ-le, 3 nút chọn máy (nhấn nhả) và nút dừng nấm đỏ (có chốt, xoay mới nhả).</p>
+            <a class="btn btn-outline-success w-100" asp-action="Trang" asp-route-tep="so-do-dau-noi.html"><i class="bi bi-diagram-3"></i> Sơ đồ đấu nối</a>
+        </div>
+    </li>
+    <li class="card">
+        <div class="card-body p-3">
+            <h2 class="h6 fw-bold mb-1"><span class="badge bg-success me-1">2</span> Nạp chương trình bằng dây</h2>
+            <p class="small text-secondary mb-2">Làm trên máy tính có Arduino IDE. Tải tệp chương trình ở dưới, đặt vào thư mục tên <code>esp32-carwash</code>.</p>
+            <div class="d-grid gap-2">
+                <a class="btn btn-outline-success" asp-action="Trang" asp-route-tep="huong-dan-lan-dau.html"><i class="bi bi-box-seam"></i> Mạch mới mua: nạp lần đầu</a>
+                <a class="btn btn-outline-success" asp-action="Trang" asp-route-tep="huong-dan-nap.html"><i class="bi bi-arrow-repeat"></i> Mạch đã dùng: nạp lại</a>
+            </div>
+        </div>
+    </li>
+    <li class="card">
+        <div class="card-body p-3">
+            <h2 class="h6 fw-bold mb-1"><span class="badge bg-success me-1">3</span> Tạo khoang, lấy mã và khóa</h2>
+            <p class="small text-secondary mb-2">Chủ đầu tư bấm "Thêm khoang". Khóa chỉ hiện một lần, chép lại ngay.</p>
+            @if (!sa)
+            {
+                <a class="btn btn-outline-success w-100" asp-controller="KhoangRuaXe" asp-action="Index"><i class="bi bi-key"></i> Khoang &amp; Thiết bị</a>
+            }
+        </div>
+    </li>
+    <li class="card">
+        <div class="card-body p-3">
+            <h2 class="h6 fw-bold mb-1"><span class="badge bg-success me-1">4</span> Cài Wi-Fi bằng điện thoại</h2>
+            <p class="small text-secondary mb-0">
+                Bật tủ, trên điện thoại vào Wi-Fi <strong>RuaXe-…</strong>, trang cài đặt tự mở (hoặc vào <code>http://192.168.4.1</code>).
+                Nhập Wi-Fi trạm, máy chủ <code class="text-break">@Model.MayChu</code>, mã và khóa thiết bị, bấm <strong>Lưu và kết nối</strong>.
+            </p>
+        </div>
+    </li>
+</ol>
+
+<div class="card mb-3">
+    <div class="card-body p-3">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-file-earmark-code"></i> Tệp chương trình @(Model.PhienBan is { } v ? "bản " + v : "")</h2>
+        <ul class="small mb-2 ps-3">
+            <li>Đã điền sẵn máy chủ <code class="text-break">@Model.MayChu</code>; Wi-Fi, mã và khóa tủ để trống, cài bằng điện thoại.</li>
+            @if (Model.CoKhoaKiemChuKy)
+            {
+                <li>Đã có khóa kiểm chữ ký: tủ nhận được bản cập nhật qua mạng.</li>
+            }
+        </ul>
+        @if (!Model.CoKhoaKiemChuKy)
+        {
+            <div class="alert alert-danger small py-2 mb-2">
+                <i class="bi bi-exclamation-triangle-fill"></i> Máy chủ chưa có khóa kiểm chữ ký. Tủ nạp tệp này sẽ <strong>không nhận được cập nhật qua mạng</strong>.
+                Báo quản trị hệ thống cấu hình khóa trước khi nạp hàng loạt.
+            </div>
+        }
+        <a class="btn btn-success btn-lg w-100" asp-action="ChuongTrinh"><i class="bi bi-download"></i> Tải esp32-carwash.ino</a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body p-3">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-sliders"></i> Chọn đúng trong Arduino IDE (Tools)</h2>
+        <dl class="row small mb-0">
+            <dt class="col-5">Board</dt><dd class="col-7">ESP32 Dev Module</dd>
+            <dt class="col-5">Partition Scheme</dt><dd class="col-7"><strong>@CarWashInstallGuide.BangPhanVung</strong></dd>
+            <dt class="col-5">Erase All Flash</dt><dd class="col-7">Disabled (giữ Wi-Fi, khóa đã cài)</dd>
+            <dt class="col-5">Loại bo</dt><dd class="col-7"><code>BO_ETH01 1</code> có cổng LAN · <code>0</code> chỉ Wi-Fi</dd>
+        </dl>
+    </div>
+</div>

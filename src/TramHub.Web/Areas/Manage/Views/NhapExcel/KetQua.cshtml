@@ -34,6 +34,7 @@
         <div class="fw-semibold mb-1"><i class="bi bi-arrow-repeat"></i> Đối soát phiếu tích điểm</div>
         <div>Cộng điểm tự động: <b>@ds.XacNhan</b> phiếu (@ds.DiemCong.ToString("N0") điểm)</div>
         @if (ds.CanXemLai > 0) { <div>Cần xem lại: <b>@ds.CanXemLai</b> phiếu · <a asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="CanXemLai">Xem ngay</a></div> }
+        @if (ds.ChuyenTram > 0) { <div>Tự chuyển về đúng trạm: <b>@ds.ChuyenTram</b> phiếu (theo mã phiên trong Excel)</div> }
         @if (ds.KhongTimThay > 0) { <div>Không tìm thấy phiên: <b>@ds.KhongTimThay</b> phiếu · <a asp-controller="PhieuTichDiem" asp-action="Index" asp-route-TrangThai="KhongTimThay">Xem</a></div> }
     </div>
 }

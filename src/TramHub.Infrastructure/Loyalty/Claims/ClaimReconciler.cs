@@ -13,6 +13,9 @@ public sealed class ReconcileSummary
     public int DiemCong { get; set; }
     public int CanXemLai { get; set; }
     public int KhongTimThay { get; set; }
+
+    /// <summary>Phiếu nhận nhầm trạm đã được chuyển về đúng trạm theo Excel.</summary>
+    public int ChuyenTram { get; set; }
 }
 
 /// <summary>
@@ -40,7 +43,10 @@ public static class ClaimReconciler
             .GroupBy(s => s.StationId).Select(g => new { g.Key, Max = g.Max(x => x.BatDau) })
             .ToDictionaryAsync(x => x.Key, x => x.Max, ct);
 
-        var stationNames = await db.Stations.Where(x => stationIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.TenTram, ct);
+        var stations = await db.Stations.Where(x => x.TenantId == tenantId)
+            .Select(x => new StationCandidate(x.Id, x.TenantId, x.TenTram, x.DiaChi, x.TenNhanDien, x.DonGiaKwh))
+            .ToListAsync(ct);
+        var stationNames = stations.ToDictionary(x => x.Id, x => x.TenTram);
         string Name(int id) => stationNames.GetValueOrDefault(id, "trạm");
 
         // Tin Zalo ghi rõ khách nào được cộng điểm (hàng đợi chỉ gửi tới Zalo đã liên kết với chính khách đó).
@@ -61,10 +67,22 @@ public static class ClaimReconciler
         var now = DateTime.Now;
         foreach (var c in pending)
         {
-            if (byId.TryGetValue(c.MaPhien, out var s) && s.StationId == c.StationId)
+            if (byId.TryGetValue(c.MaPhien, out var s))
             {
                 c.SessionId = s.Id;
+                string? moveIssue = null;
+                if (s.StationId != c.StationId)
+                {
+                    // Phiếu nhận nhầm trạm (trùng tên, khách chọn nhầm) → theo trạm của mã phiên trong Excel.
+                    var note = $"Đã tự chuyển từ trạm {Name(c.StationId)} sang {Name(s.StationId)} theo mã phiên trong Excel.";
+                    c.GhiChu = c.TrangThai == ClaimStatus.KhongTimThay || string.IsNullOrEmpty(c.GhiChu) ? note : c.GhiChu + "\n" + note;
+                    c.StationId = s.StationId;
+                    summary.ChuyenTram++;
+                    if (StationMatcher.Conflicts(c.AnhDiaChi, s.StationId, stations))
+                        moveIssue = $"Địa chỉ trên ảnh không khớp trạm {Name(s.StationId)} ghi trong Excel.";
+                }
                 var issues = ClaimRules.CompareWithSession(c.AnhKwh, c.AnhBatDau, new SessionFacts(s.Id, s.BatDau, s.Kwh, s.KetThuc, s.ThieuKwh));
+                if (moveIssue != null) issues.Insert(0, moveIssue);
                 if (c.TrangThai != ClaimStatus.CanXemLai && issues.Count == 0)
                 {
                     c.TrangThai = ClaimStatus.DaXacNhan;

@@ -42,6 +42,11 @@ public class XacNhanPhieuViewModel
     [StringLength(150)] public string? HoTen { get; set; }
     [StringLength(20)] public string? BienSo { get; set; }
 
+    /// <summary>Trạm khách chọn khi nhiều trạm trùng tên trên ảnh.</summary>
+    public int? TramId { get; set; }
+    /// <summary>Các trạm trùng tên để khách chọn (trống = đã rõ trạm, không hỏi).</summary>
+    public IReadOnlyList<StationCandidate> TramCanChon { get; set; } = [];
+
     public bool CoTheUocTinhDiem { get; set; }
     public int DiemUocTinh { get; set; }
     /// <summary>Hệ số điểm doanh nghiệp (lớn hơn 1 khi SĐT là tài xế doanh nghiệp đăng ký với chủ trạm).</summary>

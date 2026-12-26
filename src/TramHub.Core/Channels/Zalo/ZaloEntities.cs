@@ -90,6 +90,8 @@ public static class ZaloStates
 {
     public const string ChoSoDienThoai = "cho-sdt";
     public const string ChoXacNhanPhieu = "cho-xac-nhan";
+    /// <summary>Nhiều trạm trùng tên trên phiếu, chờ khách nhắn số thứ tự trạm.</summary>
+    public const string ChonTram = "chon-tram";
     /// <summary>Đã gửi danh sách quà đánh số, chờ khách nhắn số món quà.</summary>
     public const string ChonQua = "chon-qua";
     /// <summary>Đã chọn quà, chờ khách nhắn 1 để đổi.</summary>
@@ -99,7 +101,7 @@ public static class ZaloStates
     public const string KichHoat = "kich-hoat";
 
     /// <summary>Trạng thái gửi phiếu (DuLieuTam là bản nháp phiếu có ảnh tạm).</summary>
-    public static bool IsClaim(string? state) => state is ChoSoDienThoai or ChoXacNhanPhieu;
+    public static bool IsClaim(string? state) => state is ChoSoDienThoai or ChoXacNhanPhieu or ChonTram;
 
     public static bool IsReward(string? state) => state is ChonQua or XacNhanDoiQua;
 }

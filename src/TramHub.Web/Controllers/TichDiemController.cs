@@ -214,6 +214,14 @@ public class TichDiemController : Controller
             return View("XacNhan", posted);
         }
 
+        var tram = await _claims.ResolveStationAsync(edited, draft.StationId, draft.TenantScope, posted.TramId, ct);
+        if (tram.CanChon.Count > 0)
+        {
+            posted.Loi = tram.Problem;
+            await FillConfirmAsync(posted, draft);
+            return View("XacNhan", posted);
+        }
+
         // Khách nhập tay (AI không đọc được) hoặc sửa số AI đọc → nhân viên kiểm tra lại.
         var suaTay = !draft.AiOk || Differs(draft.Receipt, edited);
         var temp = Path.Combine(_storage.TempDir, Path.GetFileName(draft.TempFile));
@@ -227,6 +235,7 @@ public class TichDiemController : Controller
             Receipt = edited,
             KhachSuaTay = suaTay,
             StationIdFromLink = draft.StationId,
+            TramKhachChon = posted.TramId,
             MaGioiThieu = Request.Cookies[GioiThieuCookie],
             TenantScope = draft.TenantScope,
             TempImagePath = temp,
@@ -280,7 +289,12 @@ public class TichDiemController : Controller
         vm.KhachMoi = c == null;
         vm.DaKichHoat = c?.DaKichHoat == true;
         vm.TenKhachChe = c?.HoTen == null ? null : Masking.Name(c.HoTen);
-        StationCandidate? st = draft.StationId is int sid ? await _claims.GetStationAsync(sid) : null;
+        // Hiện danh sách trạm khi trùng tên, kể cả sau khi khách đã chọn (để còn đổi lại được).
+        var doc = draft.Receipt with { MaPhien = vm.MaPhien, DiaChi = vm.DiaChi };
+        var tram = await _claims.ResolveStationAsync(doc, draft.StationId, draft.TenantScope, null);
+        vm.TramCanChon = tram.CanChon;
+        var st = tram.Station ?? tram.CanChon.FirstOrDefault(x => x.Id == vm.TramId);
+        if (st == null && draft.StationId is int sid) st = await _claims.GetStationAsync(sid);
         if (st != null) vm.TenTram = st.TenTram;
         vm.CoTheUocTinhDiem = st != null;
         if (st != null)

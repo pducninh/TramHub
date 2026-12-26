@@ -23,6 +23,9 @@ public sealed record ClaimSubmission
     public bool KhachSuaTay { get; init; }
     public int? StationIdFromLink { get; init; }
 
+    /// <summary>Trạm khách tự chọn khi nhiều trạm trùng tên trên ảnh (chỉ nhận nếu nằm trong danh sách trùng).</summary>
+    public int? TramKhachChon { get; init; }
+
     /// <summary>Mã giới thiệu bạn bè (chỉ dùng khi tạo khách mới).</summary>
     public string? MaGioiThieu { get; init; }
 
@@ -96,6 +99,60 @@ public sealed class ClaimService
             .FirstOrDefaultAsync();
     }
 
+    /// <summary>Tìm trạm của phiếu trước khi gửi (để hỏi khách khi nhiều trạm trùng tên).</summary>
+    public async Task<StationResolution> ResolveStationAsync(ReceiptData r, int? linkId, int? tenantScope, int? tramKhachChon, CancellationToken ct = default)
+    {
+        await using var db = _dbf.Create();
+        return await ResolveStationAsync(db, r, linkId, tenantScope, tramKhachChon, ct);
+    }
+
+    /// <summary>
+    /// Thứ tự: (1) mã phiên đã có trong Excel → trạm theo Excel; (2) QR tại trạm, đối chiếu tên trên ảnh;
+    /// (3) tên trên ảnh; trùng nhiều trạm → khách chọn. Trạm khách chọn chỉ có giá trị khi nằm trong danh sách trùng tên.
+    /// </summary>
+    private static async Task<StationResolution> ResolveStationAsync(AppDbContext db, ReceiptData r, int? linkId, int? tenantScope,
+        int? tramKhachChon, CancellationToken ct)
+    {
+        var all = await ActiveStations(db).Where(x => tenantScope == null || x.TenantId == tenantScope)
+            .OrderBy(x => x.TenTram).ThenBy(x => x.Id)
+            .Select(x => new StationCandidate(x.Id, x.TenantId, x.TenTram, x.DiaChi, x.TenNhanDien, x.DonGiaKwh))
+            .ToListAsync(ct);
+
+        if (SessionIdDecoder.Normalize(r.MaPhien) is { } id)
+        {
+            var excelStationId = await db.ChargingSessions.AsNoTracking()
+                .Where(x => x.MaPhien == id).Select(x => (int?)x.StationId).FirstOrDefaultAsync(ct);
+            if (excelStationId is int sid)
+            {
+                var st = all.FirstOrDefault(x => x.Id == sid);
+                if (st == null)
+                    return new StationResolution { Problem = "Phiên sạc này thuộc trạm không còn tham gia hoặc không thuộc chương trình tích điểm này." };
+                return new StationResolution
+                {
+                    Station = st,
+                    CanXemLai = StationMatcher.Conflicts(r.DiaChi, sid, all)
+                        ? $"Địa chỉ trên ảnh không khớp trạm {st.TenTram} ghi trong Excel." : null,
+                };
+            }
+        }
+
+        if (linkId is int lid)
+        {
+            var linked = all.FirstOrDefault(x => x.Id == lid);
+            if (linked == null) return new StationResolution { Problem = "Trạm không còn tham gia chương trình tích điểm." };
+            if (string.IsNullOrWhiteSpace(r.DiaChi))
+                return new StationResolution { Station = linked, CanXemLai = "Không đọc được địa chỉ trạm trên ảnh." };
+            return StationMatcher.Matches(r.DiaChi, linked)
+                ? new StationResolution { Station = linked }
+                : new StationResolution { Problem = $"Địa chỉ trên ảnh không phải trạm {linked.TenTram}." };
+        }
+
+        var matches = StationMatcher.Match(r.DiaChi, all);
+        if (matches.Count <= 1) return new StationResolution { Station = matches.FirstOrDefault() };
+        if (matches.FirstOrDefault(x => x.Id == tramKhachChon) is { } chon) return new StationResolution { Station = chon };
+        return new StationResolution { CanChon = matches, Problem = "Có nhiều trạm trùng tên. Vui lòng chọn đúng trạm bạn đã sạc." };
+    }
+
     public async Task<ClaimResult> SubmitAsync(ClaimSubmission s, CancellationToken ct = default)
     {
         await using var db = _dbf.Create();
@@ -106,30 +163,11 @@ public sealed class ClaimService
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.SoDienThoai == s.Phone, ct);
 
         // 1. Xác định trạm
-        StationCandidate? station = null;
-        string? stationProblem = null;
+        var found = await ResolveStationAsync(db, r, s.StationIdFromLink, s.TenantScope, s.TramKhachChon, ct);
+        var station = found.Station;
+        var stationProblem = found.Problem;
         var extraFlags = new List<string>();
-        var all = await ActiveStations(db).Where(x => s.TenantScope == null || x.TenantId == s.TenantScope)
-            .Select(x => new StationCandidate(x.Id, x.TenantId, x.TenTram, x.DiaChi, x.TenNhanDien, x.DonGiaKwh))
-            .ToListAsync(ct);
-        if (s.StationIdFromLink is int linkId)
-        {
-            var linked = all.FirstOrDefault(x => x.Id == linkId);
-            if (linked == null) stationProblem = "Trạm không còn tham gia chương trình tích điểm.";
-            else if (string.IsNullOrWhiteSpace(r.DiaChi))
-            {
-                station = linked;
-                extraFlags.Add("Không đọc được địa chỉ trạm trên ảnh.");
-            }
-            else if (StationMatcher.Matches(r.DiaChi, linked)) station = linked;
-            else stationProblem = $"Địa chỉ trên ảnh không phải trạm {linked.TenTram}.";
-        }
-        else
-        {
-            var matches = StationMatcher.Match(r.DiaChi, all);
-            if (matches.Count == 1) station = matches[0];
-            else if (matches.Count > 1) stationProblem = "Không xác định được trạm. Vui lòng quét mã QR dán tại trạm để gửi phiếu.";
-        }
+        if (found.CanXemLai != null) extraFlags.Add(found.CanXemLai);
 
         // 2. Tra cứu chống gian lận
         var claimed = id != null && await db.PointClaims.AnyAsync(c => c.MaPhien == id, ct);

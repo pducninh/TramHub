@@ -26,6 +26,10 @@ public sealed class ZaloClaimDraft
     public string? AiModel { get; set; }
     public ReceiptData Receipt { get; set; } = new();
     public string? Phone { get; set; }
+
+    /// <summary>Các trạm trùng tên đã gửi khách, theo đúng thứ tự đánh số.</summary>
+    public List<int> TramIds { get; set; } = new();
+    public int? TramChon { get; set; }
 }
 
 /// <summary>Bước tự kích hoạt đang dở: SĐT của ví và các phiên đã chứng minh được.</summary>
@@ -153,6 +157,12 @@ public sealed class ZaloConversationService
             await c.Db.SaveChangesAsync(c.Ct);
             state = null;
         }
+        // Đang chọn trạm trùng tên: số là số thứ tự trạm, không phải mục menu.
+        if (state == ZaloStates.ChonTram && ZaloCommandParser.Number(text) is int soTram and > 0)
+        {
+            await PickStationAsync(c, soTram);
+            return;
+        }
         var laChuTram = c.F.UserId != null
             && ZaloMenu.Choice(text, laChuTram: true) == ZaloCommandKind.BaoCao
             && await ZaloReports.OwnerTenantIdAsync(c.Db, c.F.UserId, c.Oa.TenantId, c.Ct) != null;
@@ -227,6 +237,9 @@ public sealed class ZaloConversationService
         // Không đúng cú pháp → LUÔN chào + menu; đang dở phiếu thì nhắc việc đang chờ trước.
         if (state == ZaloStates.ChoXacNhanPhieu)
             await ReplyAsync(c, "📝 Bạn đang gửi dở một phiếu: nhắn 1 để xác nhận tích điểm, 0 để hủy, hoặc nhắn số điện thoại khác.\n" +
+                                "(Nhắn 0 rồi nhắn \"menu\" nếu muốn làm việc khác.)");
+        else if (state == ZaloStates.ChonTram)
+            await ReplyAsync(c, "📝 Bạn đang gửi dở một phiếu: nhắn SỐ của trạm trong danh sách ở tin trên để tích điểm, hoặc 0 để hủy.\n" +
                                 "(Nhắn 0 rồi nhắn \"menu\" nếu muốn làm việc khác.)");
         else if (state == ZaloStates.ChoSoDienThoai)
             await HelpAsync(c, "📝 Bạn đang gửi dở một phiếu: nhắn số điện thoại 10 chữ số (VD 0912345678) để tích điểm, hoặc 0 để hủy.");
@@ -550,8 +563,37 @@ public sealed class ZaloConversationService
         await ReplyAsync(c, $"Đã ghi nhận số {Masking.Phone(phone)} để gửi phiếu.\n\n" + ZaloText.NeedLink(c.Oa.Ten));
     }
 
+    private async Task PickStationAsync(Ctx c, int so)
+    {
+        var draft = LoadDraft(c.F);
+        if (draft?.Phone == null)
+        {
+            await DraftExpiredAsync(c);
+            return;
+        }
+        if (so > draft.TramIds.Count)
+        {
+            await ReplyAsync(c, $"Danh sách chỉ có {draft.TramIds.Count} trạm. Nhắn số từ 1 đến {draft.TramIds.Count}, hoặc 0 để hủy.");
+            return;
+        }
+        draft.TramChon = draft.TramIds[so - 1];
+        await SubmitAsync(c, draft);
+    }
+
     private async Task SubmitAsync(Ctx c, ZaloClaimDraft draft)
     {
+        // Nhiều trạm trùng tên trên ảnh → hỏi khách trước, giữ nguyên bản nháp.
+        var tram = await _claims.ResolveStationAsync(draft.Receipt, null, ZaloOaResolver.TenantScope(c.Oa), draft.TramChon, c.Ct);
+        if (tram.CanChon.Count > 0)
+        {
+            var ds = tram.CanChon.Take(ZaloText.MaxStationChoices).ToList();
+            draft.TramIds = ds.Select(x => x.Id).ToList();
+            draft.TramChon = null;
+            SetState(c.F, ZaloStates.ChonTram, draft);
+            await c.Db.SaveChangesAsync(c.Ct);
+            await ReplyAsync(c, ZaloText.StationChoices(ds, ds.Count < tram.CanChon.Count ? await ClaimFormUrlAsync(c) : null));
+            return;
+        }
         var temp = Path.Combine(_storage.TempDir, Path.GetFileName(draft.TempFile));
         DiscardDraft(c.F, deleteFile: false);
         await c.Db.SaveChangesAsync(c.Ct);
@@ -566,6 +608,7 @@ public sealed class ZaloConversationService
             HoTen = c.F.TenHienThi,
             Receipt = draft.Receipt,
             KhachSuaTay = false,
+            TramKhachChon = draft.TramChon,
             TenantScope = ZaloOaResolver.TenantScope(c.Oa),
             TempImagePath = temp,
             ImageSha256 = draft.Sha256,

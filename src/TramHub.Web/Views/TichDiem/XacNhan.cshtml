@@ -71,6 +71,28 @@ else if (!Model.AiDocDuocMaPhien)
         <partial name="Site/_NhacKichHoat" />
     }
 
+    @if (Model.TramCanChon.Count > 0)
+    {
+        <fieldset class="card shadow-sm mb-3">
+            <div class="card-body pb-2">
+                <legend class="h6 mb-1"><i class="bi bi-geo-alt text-success"></i> Bạn vừa sạc ở trạm nào?</legend>
+                <div class="text-secondary small">Có nhiều trạm trùng tên, chọn đúng trạm để được cộng điểm.</div>
+            </div>
+            <div class="list-group list-group-flush">
+                @foreach (var t in Model.TramCanChon)
+                {
+                    <label class="list-group-item d-flex gap-2 py-3">
+                        <input class="form-check-input flex-shrink-0" type="radio" name="TramId" value="@t.Id" required checked="@(Model.TramId == t.Id)" />
+                        <span>
+                            <span class="fw-semibold d-block">@t.TenTram</span>
+                            @if (!string.IsNullOrWhiteSpace(t.DiaChi)) { <span class="small text-secondary">@t.DiaChi</span> }
+                        </span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+    }
+
     <div class="card shadow-sm mb-3">
         <div class="card-body">
             <label class="form-label fw-semibold mb-1" for="BienSo"><i class="bi bi-car-front text-success"></i> Xe sạc lần này</label>

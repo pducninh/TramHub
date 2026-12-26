@@ -583,6 +583,24 @@ public static class ZaloText
         ? $"Số {Masking.Phone(phone)} chưa có tài khoản tích điểm. Nhắn 1 để TẠO TÀI KHOẢN và tích điểm, nhắn 0 để hủy."
         : $"Số {Masking.Phone(phone)} đã có tài khoản{(tenChe == null ? "" : $" ({tenChe})")}. Có đúng là bạn? Nhắn 1 để tích điểm vào tài khoản này, 0 để hủy.";
 
+    /// <summary>Số trạm tối đa trong danh sách chọn trạm (tin ngắn, chọn bằng số).</summary>
+    public const int MaxStationChoices = 15;
+
+    /// <summary>Phiếu trùng tên nhiều trạm → khách nhắn số thứ tự trạm đã sạc.</summary>
+    public static string StationChoices(IReadOnlyList<StationCandidate> stations, string? linkWeb)
+    {
+        var sb = new StringBuilder("📍 Có nhiều trạm trùng tên. Bạn vừa sạc ở trạm nào?\n");
+        for (var i = 0; i < stations.Count; i++)
+        {
+            var diaChi = stations[i].DiaChi?.Trim();
+            if (diaChi?.Length > 70) diaChi = diaChi[..69] + "…";
+            sb.Append($"\n{i + 1}. {stations[i].TenTram}{(string.IsNullOrEmpty(diaChi) ? "" : " — " + diaChi)}");
+        }
+        sb.Append("\n\n👉 Nhắn SỐ của trạm (VD 1), nhắn 0 để hủy.");
+        if (linkWeb != null) sb.Append("\nKhông thấy trạm của bạn? Gửi phiếu tại: " + linkWeb);
+        return sb.ToString();
+    }
+
     public static string ReceiptSummary(ReceiptData r)
     {
         var sb = new StringBuilder("🔎 Đã đọc ảnh:");

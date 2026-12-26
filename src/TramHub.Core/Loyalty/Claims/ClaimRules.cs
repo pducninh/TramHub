@@ -147,6 +147,19 @@ public static class ClaimRules
     }
 }
 
+/// <summary>Kết quả tìm trạm của phiếu: đã rõ trạm, có vấn đề, hoặc cần khách chọn trong <see cref="CanChon"/>.</summary>
+public sealed class StationResolution
+{
+    public StationCandidate? Station { get; init; }
+    public string? Problem { get; init; }
+
+    /// <summary>Nhiều trạm cùng tên trên ảnh → khách chọn một trạm trong danh sách này.</summary>
+    public IReadOnlyList<StationCandidate> CanChon { get; init; } = [];
+
+    /// <summary>Điểm nhân viên cần xem lại (phiếu vẫn được nhận).</summary>
+    public string? CanXemLai { get; init; }
+}
+
 /// <summary>Nhận ra trạm từ dòng "Địa chỉ" trên ảnh.</summary>
 public static class StationMatcher
 {
@@ -160,6 +173,16 @@ public static class StationMatcher
     }
 
     public static bool Matches(string? diaChi, StationCandidate s) => Match(diaChi, new[] { s }).Count == 1;
+
+    /// <summary>
+    /// Địa chỉ trên ảnh chỉ rõ trạm KHÁC với trạm ghi trong Excel (dấu hiệu ảnh bị sửa hoặc khai nhầm tên trạm).
+    /// Không nhận ra trạm nào (chủ trạm chưa khai tên) thì không coi là mâu thuẫn.
+    /// </summary>
+    public static bool Conflicts(string? diaChi, int excelStationId, IEnumerable<StationCandidate> stations)
+    {
+        var matches = Match(diaChi, stations);
+        return matches.Count > 0 && matches.All(s => s.Id != excelStationId);
+    }
 
     private static IEnumerable<string> Keys(StationCandidate s)
     {

@@ -200,7 +200,8 @@ public class PhieuTichDiemController : Controller
     public async Task<IActionResult> DoiSoat()
     {
         var s = await ClaimReconciler.ReconcileAsync(_db, _tenant.TenantId!.Value);
-        TempData["Success"] = $"Đối soát xong: {s.XacNhan} phiếu được cộng điểm ({s.DiemCong:N0} điểm), {s.CanXemLai} phiếu cần xem lại, {s.KhongTimThay} phiếu không tìm thấy phiên.";
+        TempData["Success"] = $"Đối soát xong: {s.XacNhan} phiếu được cộng điểm ({s.DiemCong:N0} điểm), {s.CanXemLai} phiếu cần xem lại, {s.KhongTimThay} phiếu không tìm thấy phiên."
+            + (s.ChuyenTram > 0 ? $" Đã tự chuyển {s.ChuyenTram} phiếu về đúng trạm theo Excel." : "");
         return RedirectToAction(nameof(Index));
     }
 

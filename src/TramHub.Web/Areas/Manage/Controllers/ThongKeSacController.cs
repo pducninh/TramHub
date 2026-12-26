@@ -116,6 +116,7 @@ public class ThongKeSacController : Controller
             StationId = stationId,
             Stations = stations,
             Report = report,
+            ChiTietNgay = tab == StatsTabs.TongQuan ? DailyTable(report, solarProductions, stations, stationId) : null,
             CauHinhForm = ChargingProfitSettingFormViewModel.FromEntity(latestSetting, resolvedPreset, from, to, stationId),
             LichSuCauHinh = schedules.OrderByDescending(s => s.ApDungTuNgay).ToList(),
             SoKhungGioDiemDangBat = activeRules.Count,
@@ -436,9 +437,28 @@ public class ThongKeSacController : Controller
         var solarProductions = await solarQuery.ToListAsync(ct);
 
         var report = ChargingStats.Build(currentRows, from, to, schedules, previousRows, activeRules);
-        var bytes = ChargingStats.ExportExcel(report, stationName, solarProductions);
+        var (kw, kwUocTinh) = ScopeCapacity(stations, stationId);
+        var bytes = ChargingStats.ExportExcel(report, stationName, solarProductions, kw, kwUocTinh);
         var fileName = $"thong-ke-sac-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    private static ChargingDailyTable DailyTable(ChargingStatsReport report, IEnumerable<ChargingSolarProduction> solar,
+        IReadOnlyList<Station> stations, int? stationId)
+    {
+        var (kw, uocTinh) = ScopeCapacity(stations, stationId);
+        return ChargingDailyTables.Build(report, solar.Select(x => (x.Ngay, x.KwhPhat)), kw, uocTinh);
+    }
+
+    /// <summary>
+    /// Công suất các trạm đang xem (một trạm đã chọn, hoặc mọi trạm đang hoạt động trong phạm vi) — như
+    /// <c>StationBusyQueries.ForPeriodAsync</c>: thiếu công suất ở một trạm thì không tính lấp đầy (tránh tỷ lệ sai).
+    /// </summary>
+    private static (double? Kw, bool UocTinh) ScopeCapacity(IReadOnlyList<Station> stations, int? stationId)
+    {
+        var sts = stationId != null ? stations.Where(s => s.Id == stationId) : stations.Where(s => s.DangHoatDong);
+        var caps = sts.Select(s => StationCapacity.Of(s.TongCongSuatKw, s.SoCongSac, s.CongSuatToiDaKw)).ToList();
+        return caps.Count > 0 && caps.All(c => c.Kw > 0) ? (caps.Sum(c => c.Kw!.Value), caps.Any(c => c.UocTinh)) : (null, false);
     }
 
     private async Task<List<ChargingProfitSetting>> GetSchedulesAsync(CancellationToken ct) =>

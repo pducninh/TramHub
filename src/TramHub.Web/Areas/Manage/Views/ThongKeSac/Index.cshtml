@@ -927,6 +927,10 @@
         </div>
     </div>
 </div>
+@if (Model.ChiTietNgay != null && r.TongPhien > 0)
+{
+    <partial name="_ChiTietNgay" model="Model.ChiTietNgay" view-data='new ViewDataDictionary(ViewData) { ["StationId"] = Model.StationId }' />
+}
 </div>
 }
 

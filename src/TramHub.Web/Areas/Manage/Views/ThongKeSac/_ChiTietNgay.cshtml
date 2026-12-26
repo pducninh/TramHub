@@ -1,0 +1,210 @@
+@using TramHub.Core.Loyalty
+@model ChargingDailyTable
+@* Tầng 2 của báo cáo: chi tiết từng ngày (kỳ > 62 ngày thì theo tháng). Cùng bảng với trang "Xu hướng ngày" của tệp Excel. *@
+@{
+    var b = Model;
+    var t = b.Tong;
+    var a = b.TrungBinhNgay;
+    var stationId = ViewData["StationId"] as int?;
+    var donVi = b.TheoThang ? "tháng" : "ngày";
+    string Money(decimal v) => v.ToString("N0") + "đ";
+    string LaiCss(decimal v) => v >= 0 ? "text-success" : "text-danger";
+    string FlagCss(ChargingDayFlag f) => f switch
+    {
+        ChargingDayFlag.Cao => "bg-success-subtle text-success-emphasis",
+        ChargingDayFlag.Thap => "bg-warning-subtle text-warning-emphasis",
+        ChargingDayFlag.KhongCoLuot => "bg-danger-subtle text-danger-emphasis",
+        _ => "",
+    };
+}
+<div class="card shadow-sm mb-3" id="chi-tiet-ngay">
+    <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-table text-ev"></i> Chi tiết từng @donVi</span>
+        <span class="small text-secondary fw-normal">
+            @b.Dong.Count @donVi · mới nhất trước
+            @if (b.SoNgayBatThuong > 0)
+            {
+                <span>· <span class="badge bg-warning-subtle text-warning-emphasis">@b.SoNgayBatThuong ngày bất thường</span></span>
+            }
+        </span>
+    </div>
+
+    @* ---- Máy tính / máy tính bảng: bảng đủ cột ---- *@
+    <div class="table-responsive d-none d-md-block daily-table-wrap">
+        <table class="table table-sm table-hover mb-0 align-middle daily-table">
+            <thead class="table-light">
+                <tr>
+                    <th>@(b.TheoThang ? "Tháng" : "Ngày")</th>
+                    <th class="text-end">Lượt sạc</th>
+                    <th class="text-end">kWh</th>
+                    <th class="text-end">kWh/lượt</th>
+                    <th class="text-end">Doanh thu</th>
+                    <th class="text-end" title="Tiền điện + chi phí theo kWh">Chi phí</th>
+                    <th class="text-end" title="Doanh thu thực nhận − chi phí trực tiếp; chưa trừ chi phí cố định">Lãi gộp</th>
+                    <th class="text-end">Lãi/kWh</th>
+                    <th class="text-end" title="Lượt có thời gian sạc rơi vào khung giờ điện mặt trời">Lượt giờ ĐMT</th>
+                    <th class="text-end" title="Ước tính: kWh của phiên chia đều theo thời gian sạc">kWh giờ ĐMT*</th>
+                    <th class="text-end">% giờ ĐMT</th>
+                    @if (b.CoDmtPhat)
+                    {
+                        <th class="text-end" title="Sản lượng điện mặt trời chủ trạm đã nhập">ĐMT phát</th>
+                    }
+                    @if (b.CoCongSuat)
+                    {
+                        <th class="text-end" title="kWh ÷ (công suất × 24 giờ)">Lấp đầy@(b.CongSuatUocTinh ? "*" : "")</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in b.Dong)
+                {
+                    <tr class="@(d.LaCuoiTuan ? "is-weekend" : "") @(d.SoPhien == 0 ? "is-empty" : "")">
+                        <td class="text-nowrap">
+                            <a class="text-decoration-none" asp-controller="PhienSac" asp-action="Index"
+                               asp-route-TuNgay="@d.TuNgay.ToString("yyyy-MM-dd")"
+                               asp-route-DenNgay="@d.DenNgay.ToString("yyyy-MM-dd")"
+                               asp-route-TramId="@stationId">@d.Nhan</a>
+                            @if (d.DanhDau != ChargingDayFlag.BinhThuong)
+                            {
+                                <span class="badge @FlagCss(d.DanhDau) ms-1">@ChargingDailyTables.FlagLabel(d.DanhDau)</span>
+                            }
+                        </td>
+                        <td class="text-end">@d.SoPhien.ToString("N0")</td>
+                        <td class="text-end fw-semibold">@d.Kwh.ToString("N1")</td>
+                        <td class="text-end">@(d.SoPhien == 0 ? "—" : d.KwhMoiLuot.ToString("N1"))</td>
+                        <td class="text-end text-nowrap">@Money(d.DoanhThuThucNhan)</td>
+                        <td class="text-end text-nowrap text-secondary">@Money(d.ChiPhiTrucTiep)</td>
+                        <td class="text-end text-nowrap fw-semibold @LaiCss(d.LaiGop)">@Money(d.LaiGop)</td>
+                        <td class="text-end text-nowrap">@(d.Kwh > 0 ? Money(d.LaiMoiKwh) : "—")</td>
+                        <td class="text-end">@d.PhienGioDmt.ToString("N0")</td>
+                        <td class="text-end">@d.KwhGioDmt.ToString("N1")</td>
+                        <td class="text-end">@(d.Kwh > 0 ? d.PhanTramGioDmt.ToString("N1") + "%" : "—")</td>
+                        @if (b.CoDmtPhat)
+                        {
+                            <td class="text-end">@(d.KwhDmtPhat?.ToString("N1") ?? "—")</td>
+                        }
+                        @if (b.CoCongSuat)
+                        {
+                            <td class="text-end">@(d.LapDayDienPhanTram?.ToString("N1") + "%")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="daily-total">
+                    <td>Tổng <span class="small text-secondary fw-normal">(@t.SoNgay ngày)</span></td>
+                    <td class="text-end">@t.SoPhien.ToString("N0")</td>
+                    <td class="text-end">@t.Kwh.ToString("N1")</td>
+                    <td class="text-end">@t.KwhMoiLuot.ToString("N1")</td>
+                    <td class="text-end text-nowrap">@Money(t.DoanhThuThucNhan)</td>
+                    <td class="text-end text-nowrap">@Money(t.ChiPhiTrucTiep)</td>
+                    <td class="text-end text-nowrap @LaiCss(t.LaiGop)">@Money(t.LaiGop)</td>
+                    <td class="text-end text-nowrap">@Money(t.LaiMoiKwh)</td>
+                    <td class="text-end">@t.PhienGioDmt.ToString("N0")</td>
+                    <td class="text-end">@t.KwhGioDmt.ToString("N1")</td>
+                    <td class="text-end">@t.PhanTramGioDmt.ToString("N1")%</td>
+                    @if (b.CoDmtPhat)
+                    {
+                        <td class="text-end">@(t.KwhDmtPhat?.ToString("N1") ?? "—")</td>
+                    }
+                    @if (b.CoCongSuat)
+                    {
+                        <td class="text-end">@(t.LapDayDienPhanTram?.ToString("N1") + "%")</td>
+                    }
+                </tr>
+                <tr class="daily-avg">
+                    <td>Trung bình / ngày</td>
+                    <td class="text-end">@a.SoPhien.ToString("N1")</td>
+                    <td class="text-end">@a.Kwh.ToString("N1")</td>
+                    <td class="text-end text-secondary">—</td>
+                    <td class="text-end text-nowrap">@Money(a.DoanhThuThucNhan)</td>
+                    <td class="text-end text-nowrap">@Money(a.ChiPhiTrucTiep)</td>
+                    <td class="text-end text-nowrap @LaiCss(a.LaiGop)">@Money(a.LaiGop)</td>
+                    <td class="text-end text-secondary">—</td>
+                    <td class="text-end">@a.PhienGioDmt.ToString("N1")</td>
+                    <td class="text-end">@a.KwhGioDmt.ToString("N1")</td>
+                    <td class="text-end text-secondary">—</td>
+                    @if (b.CoDmtPhat)
+                    {
+                        <td class="text-end">@(a.KwhDmtPhat?.ToString("N1") ?? "—")</td>
+                    }
+                    @if (b.CoCongSuat)
+                    {
+                        <td class="text-end text-secondary">—</td>
+                    }
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    @* ---- Điện thoại: tổng ở trên, mỗi ngày một thẻ (4 số chính, bấm để xem thêm) ---- *@
+    <div class="d-md-none">
+        <div class="daily-sum p-3">
+            <div class="row g-2 text-center">
+                <div class="col-3"><div class="small text-secondary">Lượt</div><div class="fw-semibold">@t.SoPhien.ToString("N0")</div><div class="small text-secondary">@a.SoPhien.ToString("N1")/ngày</div></div>
+                <div class="col-3"><div class="small text-secondary">kWh</div><div class="fw-semibold">@t.Kwh.ToString("N0")</div><div class="small text-secondary">@a.Kwh.ToString("N1")/ngày</div></div>
+                <div class="col-3"><div class="small text-secondary">Lãi gộp</div><div class="fw-semibold @LaiCss(t.LaiGop)">@((t.LaiGop / 1000m).ToString("N0"))k</div><div class="small text-secondary">@((a.LaiGop / 1000m).ToString("N0"))k/ngày</div></div>
+                <div class="col-3"><div class="small text-secondary">Giờ ĐMT</div><div class="fw-semibold">@t.PhanTramGioDmt.ToString("N0")%</div><div class="small text-secondary">@t.KwhGioDmt.ToString("N0") kWh</div></div>
+            </div>
+        </div>
+        <ul class="list-group list-group-flush daily-list">
+            @foreach (var d in b.Dong)
+            {
+                <li class="list-group-item @(d.LaCuoiTuan ? "is-weekend" : "")">
+                    <details>
+                        <summary class="d-flex justify-content-between align-items-center gap-2">
+                            <span class="fw-semibold text-nowrap">
+                                @d.Nhan
+                                @if (d.DanhDau != ChargingDayFlag.BinhThuong)
+                                {
+                                    <span class="badge @FlagCss(d.DanhDau) fw-normal">@ChargingDailyTables.FlagLabel(d.DanhDau)</span>
+                                }
+                            </span>
+                            <span class="small text-end">
+                                @d.SoPhien lượt · <b>@d.Kwh.ToString("N1")</b> kWh<br />
+                                <span class="@LaiCss(d.LaiGop)">@Money(d.LaiGop)</span> · ĐMT @d.KwhGioDmt.ToString("N1")
+                            </span>
+                        </summary>
+                        <dl class="row small mb-0 mt-2">
+                            <dt class="col-6 fw-normal text-secondary">kWh/lượt</dt><dd class="col-6 text-end mb-1">@(d.SoPhien == 0 ? "—" : d.KwhMoiLuot.ToString("N1"))</dd>
+                            <dt class="col-6 fw-normal text-secondary">Doanh thu</dt><dd class="col-6 text-end mb-1">@Money(d.DoanhThuThucNhan)</dd>
+                            <dt class="col-6 fw-normal text-secondary">Chi phí</dt><dd class="col-6 text-end mb-1">@Money(d.ChiPhiTrucTiep)</dd>
+                            <dt class="col-6 fw-normal text-secondary">Lãi/kWh</dt><dd class="col-6 text-end mb-1">@(d.Kwh > 0 ? Money(d.LaiMoiKwh) : "—")</dd>
+                            <dt class="col-6 fw-normal text-secondary">Lượt giờ ĐMT</dt><dd class="col-6 text-end mb-1">@d.PhienGioDmt (@(d.Kwh > 0 ? d.PhanTramGioDmt.ToString("N1") : "0")% kWh)</dd>
+                            @if (b.CoDmtPhat)
+                            {
+                                <dt class="col-6 fw-normal text-secondary">ĐMT phát</dt><dd class="col-6 text-end mb-1">@(d.KwhDmtPhat?.ToString("N1") ?? "chưa nhập")</dd>
+                            }
+                            @if (b.CoCongSuat)
+                            {
+                                <dt class="col-6 fw-normal text-secondary">Lấp đầy điện</dt><dd class="col-6 text-end mb-1">@(d.LapDayDienPhanTram?.ToString("N1"))%</dd>
+                            }
+                        </dl>
+                        <a class="btn btn-outline-secondary btn-sm w-100 mt-2" asp-controller="PhienSac" asp-action="Index"
+                           asp-route-TuNgay="@d.TuNgay.ToString("yyyy-MM-dd")"
+                           asp-route-DenNgay="@d.DenNgay.ToString("yyyy-MM-dd")"
+                           asp-route-TramId="@stationId">Xem các phiên sạc</a>
+                    </details>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <div class="card-footer bg-white small text-secondary">
+        Ngày = ngày kết thúc phiên (như V-Green). <b>Lãi gộp</b> = doanh thu thực nhận − tiền điện − chi phí theo kWh, <b>chưa trừ</b> chi phí cố định (lãi ròng xem ở Sổ thu chi / Báo cáo chuỗi).
+        * kWh giờ ĐMT là <b>ước tính</b>: Excel chỉ có tổng kWh của phiên nên chia đều theo thời gian sạc.
+        Trung bình chia cho mọi ngày trong kỳ, kể cả ngày không có lượt.
+        @if (b.CoCongSuat)
+        {
+            <span>Lấp đầy theo điện = kWh ÷ (công suất × 24 giờ)@(b.CongSuatUocTinh ? " — *công suất ước tính từ số cổng × công suất tối đa" : "").</span>
+        }
+        @if (!b.TheoThang)
+        {
+            <span>Đánh dấu bất thường: kWh dưới 50% hoặc trên 150% trung bình ngày.</span>
+        }
+        else
+        {
+            <span>Kỳ dài hơn @ChargingDailyTables.GopThangKhiQuaNgay ngày nên gộp theo tháng; chọn kỳ ngắn hơn để xem từng ngày.</span>
+        }
+    </div>
+</div>

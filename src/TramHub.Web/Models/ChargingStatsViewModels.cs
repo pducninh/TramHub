@@ -12,6 +12,8 @@ public sealed class ChargingStatsViewModel
     public int? StationId { get; set; }
     public List<Station> Stations { get; set; } = new();
     public ChargingStatsReport Report { get; set; } = null!;
+    /// <summary>Bảng "Chi tiết từng ngày" (tab Tổng quan) — cùng bảng với trang "Xu hướng ngày" của tệp Excel.</summary>
+    public ChargingDailyTable? ChiTietNgay { get; set; }
     public ChargingProfitSettingFormViewModel CauHinhForm { get; set; } = new();
     public List<ChargingProfitSetting> LichSuCauHinh { get; set; } = new();
     public int SoKhungGioDiemDangBat { get; set; }

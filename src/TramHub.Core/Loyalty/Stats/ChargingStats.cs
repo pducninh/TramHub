@@ -58,7 +58,8 @@ public sealed record ChargingDayTrendStat(
     decimal ChiPhiDien,
     decimal ChiPhiKhac,
     decimal LoiNhuanGop,
-    decimal KwhTrungBinhTruot7Ngay);
+    decimal KwhTrungBinhTruot7Ngay,
+    int SoPhienThieuKwh = 0);
 
 public sealed record ChargingWeekTrendStat(
     DateTime TuanBatDau,
@@ -401,7 +402,7 @@ public static partial class ChargingStats
 
         // 1. Xu hướng theo ngày + đường trung bình trượt 7 ngày
         var byDay = computed.GroupBy(x => x.Row.NgayGhiNhan).ToDictionary(g => g.Key, g => g.ToList());
-        var rawDays = new List<(DateTime Ngay, int SoPhien, decimal Kwh, decimal DtKhach, decimal DtThuc, decimal Dien, decimal Khac, decimal Lai)>(totalDays);
+        var rawDays = new List<(DateTime Ngay, int SoPhien, decimal Kwh, decimal DtKhach, decimal DtThuc, decimal Dien, decimal Khac, decimal Lai, int ThieuKwh)>(totalDays);
         for (var i = 0; i < totalDays; i++)
         {
             var d = from.AddDays(i);
@@ -412,11 +413,11 @@ public static partial class ChargingStats
                 var dtThuc = dayList.Sum(x => x.DoanhThuThucNhan);
                 var dien = dayList.Sum(x => x.ChiPhiDien);
                 var khac = dayList.Sum(x => x.ChiPhiKhac);
-                rawDays.Add((d, dayList.Count, kwh, dtKhach, dtThuc, dien, khac, dtThuc - dien - khac));
+                rawDays.Add((d, dayList.Count, kwh, dtKhach, dtThuc, dien, khac, dtThuc - dien - khac, dayList.Count(x => x.Row.ThieuKwh)));
             }
             else
             {
-                rawDays.Add((d, 0, 0m, 0m, 0m, 0m, 0m, 0m));
+                rawDays.Add((d, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0));
             }
         }
 
@@ -427,7 +428,7 @@ public static partial class ChargingStats
             var winCount = i - winStart + 1;
             var ma7 = Math.Round(rawDays.Skip(winStart).Take(winCount).Sum(x => x.Kwh) / winCount, 1);
             var d = rawDays[i];
-            theoNgay.Add(new ChargingDayTrendStat(d.Ngay, d.SoPhien, d.Kwh, d.DtKhach, d.DtThuc, d.Dien, d.Khac, d.Lai, ma7));
+            theoNgay.Add(new ChargingDayTrendStat(d.Ngay, d.SoPhien, d.Kwh, d.DtKhach, d.DtThuc, d.Dien, d.Khac, d.Lai, ma7, d.ThieuKwh));
         }
 
         // 2. Xu hướng theo tuần (Thứ 2 → Chủ nhật)
@@ -1469,7 +1470,9 @@ public static partial class ChargingStats
     public static byte[] ExportExcel(
         ChargingStatsReport report,
         string? tenTram = null,
-        IReadOnlyList<ChargingSolarProduction>? solarProductions = null)
+        IReadOnlyList<ChargingSolarProduction>? solarProductions = null,
+        double? congSuatKw = null,
+        bool congSuatUocTinh = false)
     {
         using var wb = new XLWorkbook();
         var isVin = report.CauHinh.CheDoTinh == ChargingProfitMode.NhuongQuyenVin;
@@ -1593,23 +1596,12 @@ public static partial class ChargingStats
         ws1.Columns().AdjustToContents();
 
         // Sheet 2: Xu hướng ngày
+        // Cùng bảng "Chi tiết từng ngày" trên trang (ChargingDailyTables) để số gửi đi = số đang xem.
         var ws2 = wb.Worksheets.Add("Xu hướng ngày");
-        StyleHeader(ws2, 1, ["Ngày", "Thứ", "Số phiên", "kWh", "TB trượt 7 ngày (kWh)", "Tiền khách trả (VNĐ)", "Thu nhập thực nhận (VNĐ)", isVin ? "Giá vốn ĐMT (VNĐ)" : "Chi phí điện (VNĐ)", "Lợi nhuận gộp (VNĐ)"]);
-        for (var i = 0; i < report.TheoNgay.Count; i++)
-        {
-            var d = report.TheoNgay[i];
-            var r = i + 2;
-            ws2.Cell(r, 1).Value = d.Ngay.ToString("dd/MM/yyyy");
-            ws2.Cell(r, 2).Value = WeekdayLabel(d.Ngay.DayOfWeek);
-            ws2.Cell(r, 3).Value = d.SoPhien;
-            ws2.Cell(r, 4).Value = d.Kwh; ws2.Cell(r, 4).Style.NumberFormat.Format = "#,##0.##";
-            ws2.Cell(r, 5).Value = d.KwhTrungBinhTruot7Ngay; ws2.Cell(r, 5).Style.NumberFormat.Format = "#,##0.#";
-            ws2.Cell(r, 6).Value = d.DoanhThuKhachTra; ws2.Cell(r, 6).Style.NumberFormat.Format = "#,##0";
-            ws2.Cell(r, 7).Value = d.DoanhThuThucNhan; ws2.Cell(r, 7).Style.NumberFormat.Format = "#,##0";
-            ws2.Cell(r, 8).Value = d.ChiPhiDien; ws2.Cell(r, 8).Style.NumberFormat.Format = "#,##0";
-            ws2.Cell(r, 9).Value = d.LoiNhuanGop; ws2.Cell(r, 9).Style.NumberFormat.Format = "#,##0";
-        }
-        ws2.Columns().AdjustToContents();
+        var bang = ChargingDailyTables.Build(report,
+            (solarProductions ?? Array.Empty<ChargingSolarProduction>()).Select(x => (x.Ngay, x.KwhPhat)),
+            congSuatKw, congSuatUocTinh);
+        WriteDailyTable(ws2, bang, report);
 
         // Sheet 3: Khung giờ 24h
         var ws3 = wb.Worksheets.Add("Khung giờ 24h");
@@ -1765,6 +1757,75 @@ public static partial class ChargingStats
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();
+    }
+
+    private static void WriteDailyTable(IXLWorksheet ws, ChargingDailyTable bang, ChargingStatsReport report)
+    {
+        ws.Cell(1, 1).Value = bang.TheoThang ? "CHI TIẾT THEO THÁNG" : "CHI TIẾT TỪNG NGÀY";
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(2, 1).Value = $"Kỳ {report.TuNgay:dd/MM/yyyy} – {report.DenNgay:dd/MM/yyyy} ({bang.SoNgayTrongKy} ngày). Ngày = ngày KẾT THÚC phiên. "
+            + "Lãi gộp = doanh thu thực nhận − tiền điện − chi phí theo kWh (chưa trừ chi phí cố định). "
+            + "kWh trong giờ điện mặt trời là ƯỚC TÍNH (chia đều theo thời gian sạc)."
+            + (bang.CoCongSuat ? $" Lấp đầy theo điện = kWh ÷ (công suất × 24 giờ){(bang.CongSuatUocTinh ? " — công suất ước tính" : "")}." : "");
+
+        var headers = new List<string> { bang.TheoThang ? "Tháng" : "Ngày", "Số ngày", "Lượt sạc", "kWh", "kWh/lượt", "Doanh thu thực nhận (VNĐ)",
+            "Chi phí trực tiếp (VNĐ)", "Lãi gộp (VNĐ)", "Lãi/kWh (đ)", "Lượt giờ ĐMT", "kWh giờ ĐMT (ước tính)", "% kWh giờ ĐMT" };
+        if (bang.CoDmtPhat) headers.Add("ĐMT phát (kWh)");
+        if (bang.CoCongSuat) headers.Add("Lấp đầy điện (%)");
+        headers.Add("Ghi chú");
+        StyleHeader(ws, 4, headers.ToArray());
+
+        void Num(int r, int c, decimal? v, string fmt)
+        {
+            if (v is not decimal x) return;
+            ws.Cell(r, c).Value = x;
+            ws.Cell(r, c).Style.NumberFormat.Format = fmt;
+        }
+        void Row(int r, string nhan, int soNgay, decimal phien, decimal kwh, decimal? kwhLuot, decimal dt, decimal cp, decimal lai, decimal? laiKwh,
+            decimal phienDmt, decimal kwhDmt, double? ptDmt, decimal? phat, double? lapDay, string ghiChu)
+        {
+            var c = 1;
+            ws.Cell(r, c++).Value = nhan;
+            ws.Cell(r, c++).Value = soNgay;
+            Num(r, c++, phien, "#,##0.#");
+            Num(r, c++, kwh, "#,##0.##");
+            Num(r, c++, kwhLuot, "#,##0.#");
+            Num(r, c++, dt, "#,##0");
+            Num(r, c++, cp, "#,##0");
+            Num(r, c++, lai, "#,##0");
+            Num(r, c++, laiKwh, "#,##0");
+            Num(r, c++, phienDmt, "#,##0.#");
+            Num(r, c++, kwhDmt, "#,##0.##");
+            Num(r, c++, ptDmt is double p ? (decimal)p : null, "0.0");
+            if (bang.CoDmtPhat) Num(r, c++, phat, "#,##0.##");
+            if (bang.CoCongSuat) Num(r, c++, lapDay is double l ? (decimal)l : null, "0.0");
+            ws.Cell(r, c).Value = ghiChu;
+        }
+
+        var row = 5;
+        foreach (var d in bang.Dong)
+        {
+            Row(row, bang.TheoThang ? d.Nhan : $"{WeekdayShortLabel(d.TuNgay.DayOfWeek)} {d.TuNgay:dd/MM/yyyy}", d.SoNgay,
+                d.SoPhien, d.Kwh, d.KwhMoiLuot, d.DoanhThuThucNhan, d.ChiPhiTrucTiep, d.LaiGop, d.LaiMoiKwh,
+                d.PhienGioDmt, d.KwhGioDmt, d.PhanTramGioDmt, d.KwhDmtPhat, d.LapDayDienPhanTram, ChargingDailyTables.FlagLabel(d.DanhDau));
+            if (d.LaCuoiTuan) ws.Range(row, 1, row, headers.Count).Style.Fill.BackgroundColor = XLColor.FromHtml("#F4F7F5");
+            row++;
+        }
+
+        var t = bang.Tong;
+        Row(row, "Tổng", t.SoNgay, t.SoPhien, t.Kwh, t.KwhMoiLuot, t.DoanhThuThucNhan, t.ChiPhiTrucTiep, t.LaiGop, t.LaiMoiKwh,
+            t.PhienGioDmt, t.KwhGioDmt, t.PhanTramGioDmt, t.KwhDmtPhat, t.LapDayDienPhanTram, "");
+        ws.Range(row, 1, row, headers.Count).Style.Font.Bold = true;
+        ws.Range(row, 1, row, headers.Count).Style.Border.TopBorder = XLBorderStyleValues.Thin;
+        row++;
+        var a = bang.TrungBinhNgay;
+        Row(row, "Trung bình / ngày", 1, a.SoPhien, a.Kwh, t.KwhMoiLuot, a.DoanhThuThucNhan, a.ChiPhiTrucTiep, a.LaiGop, t.LaiMoiKwh,
+            a.PhienGioDmt, a.KwhGioDmt, t.PhanTramGioDmt, a.KwhDmtPhat, t.LapDayDienPhanTram, "Chia cho mọi ngày trong kỳ, kể cả ngày không có lượt");
+        ws.Range(row, 1, row, headers.Count).Style.Font.Italic = true;
+
+        ws.SheetView.FreezeRows(4);
+        ws.Columns(1, headers.Count).AdjustToContents();
+        ws.Column(1).Width = Math.Max(ws.Column(1).Width, 16);
     }
 
     private static void StyleHeader(IXLWorksheet ws, int row, string[] headers)

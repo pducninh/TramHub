@@ -29,6 +29,19 @@ html { font-size: 15px; position: relative; min-height: 100%; overflow-x: hidden
 .heatmap-cell:hover { outline: 2px solid var(--th-green); transform: scale(1.06); position: relative; z-index: 2; }
 .chart-box { position: relative; height: 290px; width: 100%; }
 .chart-box-sm { position: relative; height: 240px; width: 100%; }
+/* Bảng "Chi tiết từng ngày" (Thống kê sạc): cuối tuần nền nhạt, ngày trống chữ mờ, dòng Tổng/TB dính đáy */
+.daily-table-wrap { max-height: 520px; overflow-y: auto; }
+.daily-table { font-size: .875rem; }
+.daily-table thead th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.daily-table tr.is-weekend { --bs-table-bg: var(--th-paper); }
+.daily-table tr.is-empty td { color: var(--th-muted); }
+.daily-table tfoot td { --bs-table-bg: var(--th-green-soft); white-space: nowrap; }
+.daily-table tfoot tr.daily-total td { font-weight: 600; border-top: 2px solid var(--th-line); }
+.daily-table tfoot tr.daily-avg td { font-style: italic; }
+.daily-sum { background: var(--th-green-soft); border-bottom: 1px solid var(--th-line); }
+.daily-list .list-group-item.is-weekend { background: var(--th-paper); }
+.daily-list summary { list-style: none; cursor: pointer; min-height: var(--th-tap); }
+.daily-list summary::-webkit-details-marker { display: none; }
 
 /* Trang khách hàng (điện thoại) */
 .khach-wrap { max-width: 560px; margin: 0 auto; }

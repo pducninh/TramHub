@@ -49,6 +49,7 @@ public class KhachHangController : Controller
             c.TaoTaiTenantId == _tenant.TenantId
             || _db.PointClaims.Any(p => p.CustomerId == c.Id)
             || _db.PointLedgers.Any(l => l.CustomerId == c.Id)
+            || _db.MoneyLedgers.Any(l => l.CustomerId == c.Id)
             || _db.CarWashSessions.Any(w => w.CustomerId == c.Id));
 
     public async Task<IActionResult> Index(string? tim, int trang = 1)

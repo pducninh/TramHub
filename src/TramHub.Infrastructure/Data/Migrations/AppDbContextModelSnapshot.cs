@@ -613,6 +613,9 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.Property<int>("MayYeuCau")
                         .HasColumnType("int");
 
+                    b.Property<long?>("MoneyHoldId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("NguoiKichHoat")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -700,6 +703,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.HasIndex("MaLuot")
                         .IsUnique();
+
+                    b.HasIndex("MoneyHoldId")
+                        .HasFilter("[MoneyHoldId] IS NOT NULL");
 
                     b.HasIndex("PackageId");
 
@@ -4010,6 +4016,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("ChoNapTien")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("DaGiaHanDungThu")
                         .HasColumnType("bit");
 
@@ -4136,6 +4145,166 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasFilter("[Slug] IS NOT NULL");
 
                     b.ToTable("Tenants");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyHold", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("HetHanLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReferenceId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ReferenceId")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId", "TenantId", "TrangThai");
+
+                    b.ToTable("MoneyHolds");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyLedger", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("ChotCaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GhiChu")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("HinhThuc")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NguoiThuId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("NguoiThucHien")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ReferenceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "TenantId");
+
+                    b.HasIndex("TenantId", "ThoiGian");
+
+                    b.HasIndex("TenantId", "NguoiThuId", "ChotCaId");
+
+                    b.HasIndex("TenantId", "ReferenceId", "Loai")
+                        .IsUnique();
+
+                    b.ToTable("MoneyLedgers");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyTopUp", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ma")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("NganHangBaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("SoTien")
+                        .HasPrecision(14)
+                        .HasColumnType("decimal(14,0)");
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("XuLyLuc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("Ma")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "TrangThai", "TaoLuc");
+
+                    b.ToTable("MoneyTopUps");
                 });
 
             modelBuilder.Entity("TramHub.Core.Shared.Wallet.PointHold", b =>
@@ -4846,6 +5015,39 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyHold", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyLedger", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("TramHub.Core.Shared.Wallet.MoneyTopUp", b =>
+                {
+                    b.HasOne("TramHub.Core.Shared.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("TramHub.Core.Shared.Wallet.PointHold", b =>

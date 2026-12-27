@@ -65,6 +65,9 @@ public class Tenant
     /// <summary>Thưởng chào mừng khi khách mới liên kết Zalo OA với ví (null/0 = tắt).</summary>
     public int? ThuongLienKetZaloDiem { get; set; }
 
+    /// <summary>Nhận tiền khách nạp trước vào ví (mặc định tắt). Kiểm CHỈ qua <see cref="Wallet.MoneyWalletRules.ChoNap"/>.</summary>
+    public bool ChoNapTien { get; set; }
+
     /// <summary>Đại lý mang chủ đầu tư về (hưởng hoa hồng theo <see cref="Billing.Agent.SoThangHuong"/> tính từ <see cref="DaiLyGanLuc"/>).</summary>
     public int? DaiLyId { get; set; }
     public DateTime? DaiLyGanLuc { get; set; }

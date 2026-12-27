@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TramHub.Core.CarWash;
 using TramHub.Core.Pos;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Shared;
 
 namespace TramHub.Infrastructure.Data.Reports;
@@ -33,6 +34,15 @@ public static class CashShifts
             && (s.HinhThucThanhToan == CarWashPaymentMethod.TienMat || s.HinhThucThanhToan == CarWashPaymentMethod.HonHopTienMat)
             && s.SoTien > 0 && s.BatDauLuc != null && s.NhanTienLuc == null);
 
+    // Tiền mặt khách nạp vào ví (bỏ lần nạp đã hủy vì ghi nhầm).
+    private static IQueryable<MoneyLedger> TopUps(AppDbContext db, string? userId) =>
+        db.MoneyLedgers.Where(l => l.Loai == MoneyEntryType.Nap && l.HinhThuc == MoneyMethod.TienMat && l.NguoiThuId != null && l.ChotCaId == null
+            && (userId == null || l.NguoiThuId == userId)
+            && !db.MoneyLedgers.Any(x => x.TenantId == l.TenantId && x.ReferenceId == l.ReferenceId && x.Loai == MoneyEntryType.HuyNap));
+
+    private static CashItem Item(MoneyLedger l) =>
+        new(l.NguoiThuId!, l.NguoiThucHien, "Nạp ví", l.ReferenceId, "Khách nạp tiền vào ví", l.ThoiGian, l.SoTien, false, null);
+
     private static CashItem Item(PosOrder o) =>
         new(o.NguoiThuId!, o.NguoiThu, "Bán hàng", o.SoHoaDon, "Hóa đơn bán hàng", o.ThanhToanLuc ?? o.TaoLuc, o.TienMat, false, o.GhiChu);
 
@@ -44,7 +54,8 @@ public static class CashShifts
     public static async Task<List<CashHolder>> HoldersAsync(AppDbContext db, string? userId = null, CancellationToken ct = default)
     {
         var items = (await Orders(db, userId).AsNoTracking().ToListAsync(ct)).Select(Item)
-            .Concat((await Washes(db, userId).AsNoTracking().ToListAsync(ct)).Select(Item));
+            .Concat((await Washes(db, userId).AsNoTracking().ToListAsync(ct)).Select(Item))
+            .Concat((await TopUps(db, userId).AsNoTracking().ToListAsync(ct)).Select(Item));
         return items.GroupBy(i => i.UserId)
             .Select(g =>
             {
@@ -69,7 +80,8 @@ public static class CashShifts
                 : null;
             var orders = await Orders(db, userId).ToListAsync(ct);
             var washes = await Washes(db, userId).ToListAsync(ct);
-            var items = orders.Select(Item).Concat(washes.Select(Item)).ToList();
+            var naps = await TopUps(db, userId).ToListAsync(ct);
+            var items = orders.Select(Item).Concat(washes.Select(Item)).Concat(naps.Select(Item)).ToList();
             if (items.Count == 0) return ServiceResult<CashHandover>.Fail("Không có khoản tiền mặt nào cần nộp.");
             var phaiNop = items.Where(i => !i.DungGiuaChung).Sum(i => i.SoTien);
             if (phaiNop != tienDaXem) return ServiceResult<CashHandover>.Fail("Số tiền vừa thay đổi (có khoản thu mới). Vui lòng xem lại rồi bấm lại.");
@@ -92,6 +104,7 @@ public static class CashShifts
             await db.SaveChangesAsync(ct);
             foreach (var o in orders) o.ChotCaId = h.Id;
             foreach (var s in washes) s.ChotCaId = h.Id;
+            foreach (var l in naps) l.ChotCaId = h.Id;
             await db.SaveChangesAsync(ct);
             if (tx != null) await tx.CommitAsync(ct);
             return ServiceResult<CashHandover>.Success(h);

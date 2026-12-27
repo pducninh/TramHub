@@ -15,6 +15,8 @@ public enum CarWashPaymentResult
     LuotKhongCho = 5,
     /// <summary>Khác tài khoản nhận tiền đã khai (gồm cả tin "Gửi thử" của SePay).</summary>
     KhacTaiKhoan = 6,
+    /// <summary>Khách chuyển khoản nạp tiền vào ví (mã NAPxxxxxxxx).</summary>
+    NapVi = 7,
 }
 
 /// <summary>Khoản tiền vào mà SePay báo về cho chủ trạm (mỗi giao dịch một dòng, chặn nhận lặp theo mã giao dịch).</summary>
@@ -84,12 +86,13 @@ public static partial class CarWashPaymentRules
         CarWashPaymentResult.ThieuTien => "Chuyển thiếu tiền",
         CarWashPaymentResult.LuotKhongCho => "Lượt đã đóng hoặc đã trả",
         CarWashPaymentResult.KhacTaiKhoan => "Khác tài khoản / gửi thử",
+        CarWashPaymentResult.NapVi => "Nạp ví khách",
         _ => r.ToString(),
     };
 
     public static string Badge(CarWashPaymentResult r) => r switch
     {
-        CarWashPaymentResult.DaKhop => "text-bg-success",
+        CarWashPaymentResult.DaKhop or CarWashPaymentResult.NapVi => "text-bg-success",
         CarWashPaymentResult.KhongCoMa or CarWashPaymentResult.KhacTaiKhoan => "text-bg-secondary",
         _ => "text-bg-warning",
     };

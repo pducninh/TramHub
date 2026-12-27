@@ -1,0 +1,93 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model ViTienViewModel
+@{
+    ViewData["Title"] = "Ví tiền khách nạp trước";
+    string M(decimal v) => MoneyWalletRules.Money(v);
+}
+
+<div class="mx-auto" style="max-width: 720px">
+    <h1 class="h4 mb-1">Ví tiền khách nạp trước</h1>
+    <p class="small text-secondary">Khách nạp tiền để rửa xe. Tiền này tách riêng điểm thưởng và không hết hạn.</p>
+
+    @if (Model.DangBat)
+    {
+        <form asp-action="Khach" method="get" class="card shadow-sm mb-4">
+            <div class="card-body">
+                <label class="form-label fw-semibold" for="sdt">Số điện thoại khách</label>
+                <input class="form-control form-control-lg mb-2" id="sdt" name="sdt" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" required />
+                <button class="btn btn-primary btn-lg w-100">Tiếp tục nạp tiền</button>
+            </div>
+        </form>
+    }
+    else if (!Model.LaChuTram)
+    {
+        <div class="alert alert-light border">Chủ trạm chưa bật nạp tiền vào ví.</div>
+    }
+
+    @if (Model.LaChuTram)
+    {
+        @if (!Model.DangBat)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <h2 class="h6 fw-bold">Chưa bật</h2>
+                    <ul class="small ps-3">
+                        <li>Khách nạp tiền mặt tại quầy hoặc chuyển khoản, rồi dùng số dư bật máy rửa xe.</li>
+                        <li>Tiền nạp là tiền bạn giữ hộ khách. Doanh thu chỉ tính khi khách rửa xe, bạn xuất hóa đơn lúc đó.</li>
+                        <li>Khách đòi lại số tiền chưa dùng thì bạn trả lại được ngay trên trang này.</li>
+                    </ul>
+                    <form asp-action="BatTat" method="post" data-loading>
+                        <input type="hidden" name="bat" value="true" />
+                        <button class="btn btn-primary btn-lg w-100" data-confirm="Bật cho khách nạp tiền vào ví?">Bật nạp tiền</button>
+                    </form>
+                </div>
+            </div>
+        }
+        @if (Model.DangBat || Model.TongSoDu != 0)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="small text-secondary">Đang giữ của @Model.SoKhach khách (chưa phải doanh thu)</div>
+                    <div class="fs-3 fw-bold">@M(Model.TongSoDu)</div>
+                    <div class="d-flex justify-content-between border-top pt-2 mt-2"><span>Khách nạp tháng này</span><strong>@M(Model.NapThang)</strong></div>
+                    <div class="d-flex justify-content-between pt-1"><span>Đã dùng tháng này</span><strong>@M(Model.DungThang)</strong></div>
+                    <a class="btn btn-outline-secondary w-100 mt-3" asp-controller="LuotRuaXe" asp-action="Index" asp-route-hinhThuc="@CarWashPaymentMethod.ViTien">Xem các lượt cần xuất hóa đơn</a>
+                </div>
+            </div>
+        }
+        @if (Model.ChoXacNhan.Count > 0)
+        {
+            <h2 class="h6 fw-bold">Khách báo chuyển khoản</h2>
+            <p class="small text-secondary">Chỉ bấm khi đã thấy tiền về ngân hàng đúng nội dung. Đã nối SePay thì hệ thống tự nạp, không cần bấm.</p>
+            <div class="list-group shadow-sm mb-4">
+                @foreach (var t in Model.ChoXacNhan)
+                {
+                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <div><div class="fw-semibold">@M(t.SoTien) · <span class="font-mono">@t.Ma</span></div><div class="small text-secondary">@t.Customer!.SoDienThoai · @t.TaoLuc.ToString("dd/MM HH:mm")</div></div>
+                        <form asp-action="XacNhan" asp-route-id="@t.Id" method="post" data-loading><button class="btn btn-outline-success" style="min-height:44px" data-confirm="Đã thấy @M(t.SoTien) với nội dung @t.Ma về tài khoản?">Đã nhận tiền</button></form>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    <h2 class="h6 fw-bold">@(Model.LaChuTram ? "Gần đây" : "Bạn vừa nhận")</h2>
+    @if (Model.GanDay.Count == 0) { <p class="text-secondary">Chưa có giao dịch nào.</p> }
+    <div class="list-group shadow-sm">
+        @foreach (var l in Model.GanDay)
+        {
+            <a class="list-group-item list-group-item-action d-flex justify-content-between gap-2" asp-action="Khach" asp-route-sdt="@l.Customer?.SoDienThoai">
+                <span><span class="fw-semibold">@l.Customer?.SoDienThoai</span><span class="d-block small text-secondary">@l.ThoiGian.ToString("dd/MM HH:mm") · @MoneyWalletRules.Label(l.Loai)@(l.HinhThuc == null ? "" : ", " + MoneyWalletRules.Label(l.HinhThuc).ToLowerInvariant())@(l.NguoiThucHien == null ? "" : " · " + l.NguoiThucHien)</span></span>
+                <span class="fw-semibold text-nowrap">@(l.SoTien > 0 ? "+" : "")@M(l.SoTien)</span>
+            </a>
+        }
+    </div>
+
+    @if (Model.LaChuTram && Model.DangBat)
+    {
+        <form asp-action="BatTat" method="post" class="mt-4">
+            <input type="hidden" name="bat" value="false" />
+            <button class="btn btn-outline-danger" data-confirm="Tắt nạp tiền mới? Khách vẫn dùng được số tiền còn trong ví.">Tắt nạp tiền mới</button>
+        </form>
+    }
+</div>

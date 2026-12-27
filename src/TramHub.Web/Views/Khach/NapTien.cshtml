@@ -1,0 +1,102 @@
+@model NapTienViewModel
+@{
+    ViewData["Title"] = "Ví tiền";
+    Layout = "_LayoutKhach";
+    string M(decimal v) => MoneyWalletRules.Money(v);
+    var cho = Model.YeuCau is { TrangThai: MoneyTopUpStatus.ChoTien };
+}
+
+<a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Ví của tôi</a>
+<div class="card shadow-sm my-3">
+    <div class="card-body">
+        <div class="text-secondary">@Model.Vi.Ten</div>
+        <div class="fs-2 fw-bold">@M(Model.Vi.SoDu)</div>
+        <div class="small text-secondary">Dùng để rửa xe tại trạm này. Tiền không hết hạn. Muốn lấy lại tiền chưa dùng, bạn liên hệ chủ trạm.</div>
+        @if (Model.Vi.SoDu > 0 && Model.Vi.Slug != null) { <a class="btn btn-outline-success btn-lg w-100 mt-3" href="/s/@Model.Vi.Slug/carwash">Rửa xe</a> }
+    </div>
+</div>
+
+@if (Model.YeuCau is { TrangThai: MoneyTopUpStatus.DaNap } da)
+{
+    <div class="alert alert-success"><strong>Đã nạp tiền vào ví.</strong> Số dư hiện tại: @M(Model.Vi.SoDu).</div>
+}
+
+@if (cho)
+{
+    var y = Model.YeuCau!;
+    <div class="card shadow-sm mb-3" id="cho-tien" data-url="@Url.Action("NapTienTrangThai", new { ma = y.Ma })">
+        <div class="card-body text-center">
+            <div>Chuyển khoản đúng</div>
+            <div class="fs-2 fw-bold">@M(y.SoTien)</div>
+            @if (Model.Qr != null) { <img class="img-fluid my-2" style="max-width:260px" src="@Model.Qr" alt="Mã QR chuyển khoản @M(y.SoTien)" /> }
+            <div class="text-start">
+                <div class="d-flex justify-content-between border-bottom py-2"><span class="text-secondary">Ngân hàng</span><strong>@Model.NganHang</strong></div>
+                <div class="d-flex justify-content-between align-items-center border-bottom py-2"><span class="text-secondary">Số tài khoản</span><span><strong class="font-mono">@Model.SoTaiKhoan</strong> <button type="button" class="btn btn-sm btn-outline-secondary" data-copy="@Model.SoTaiKhoan">Chép</button></span></div>
+                @if (!string.IsNullOrEmpty(Model.ChuTaiKhoan)) { <div class="d-flex justify-content-between border-bottom py-2"><span class="text-secondary">Chủ tài khoản</span><strong class="text-end">@Model.ChuTaiKhoan</strong></div> }
+                <div class="d-flex justify-content-between align-items-center py-2"><span class="text-secondary">Nội dung</span><span><strong class="font-mono">@y.Ma</strong> <button type="button" class="btn btn-sm btn-outline-secondary" data-copy="@y.Ma">Chép</button></span></div>
+            </div>
+            <div class="alert alert-info text-start mb-0 mt-2" role="status">
+                Giữ nguyên nội dung <strong>@y.Ma</strong>. @(Model.TuNhanTien ? "Tiền vào ví sau vài giây đến một phút, trang này tự báo." : "Chủ trạm kiểm tra tiền về rồi mới cộng vào ví, có thể mất một lúc.")
+            </div>
+        </div>
+    </div>
+    <a class="btn btn-link w-100" asp-action="NapTien" asp-route-id="@Model.Vi.TenantId" asp-route-ma="">Nạp số tiền khác</a>
+    <script>
+        (function () {
+            var url = document.getElementById('cho-tien').dataset.url;
+            var lan = 0;
+            var hen = setInterval(async function () {
+                if (++lan > 200) { clearInterval(hen); return; }
+                if (document.hidden) return;
+                try {
+                    var r = await fetch(url, { cache: 'no-store' });
+                    if (r.ok && (await r.json()).daNap) location.reload();
+                } catch (e) { /* mất mạng: thử lại lần sau */ }
+            }, 4000);
+        })();
+    </script>
+}
+else if (Model.Vi.ChoNap)
+{
+    <h1 class="h5">Nạp tiền</h1>
+    @if (Model.CoTaiKhoanNhan)
+    {
+        <form asp-action="NapTien" asp-route-id="@Model.Vi.TenantId" asp-route-ma="" method="post" data-loading="Đang tạo mã...">
+            <div class="row g-2 mb-3">
+                @foreach (var m in MoneyWalletRules.MucNap)
+                {
+                    <div class="col-6">
+                        <button type="button" class="btn btn-outline-success btn-lg w-100" data-muc="@M(m)">@M(m)</button>
+                    </div>
+                }
+            </div>
+            <label class="form-label" for="soTien">Hoặc nhập số tiền</label>
+            <input class="form-control form-control-lg mb-3" id="soTien" name="soTien" inputmode="numeric" autocomplete="off" required placeholder="Từ @M(MoneyWalletRules.NapToiThieu)" />
+            <button class="btn btn-volt btn-lg w-100">Lấy mã chuyển khoản</button>
+        </form>
+        <p class="text-secondary small mt-2">Bạn cũng có thể đưa tiền mặt cho nhân viên tại trạm để nạp.</p>
+        <script>
+            document.querySelectorAll('[data-muc]').forEach(function (b) {
+                b.addEventListener('click', function () { document.getElementById('soTien').value = b.dataset.muc; });
+            });
+        </script>
+    }
+    else
+    {
+        <div class="alert alert-light border">Đưa tiền mặt cho nhân viên tại trạm và đọc số điện thoại của bạn để nạp.</div>
+    }
+}
+
+@if (Model.LichSu.Count > 0)
+{
+    <h2 class="h6 mt-4">Lịch sử</h2>
+    <div class="list-group shadow-sm mb-3">
+        @foreach (var l in Model.LichSu)
+        {
+            <div class="list-group-item d-flex justify-content-between gap-2">
+                <span>@MoneyWalletRules.Label(l.Loai)<span class="d-block small text-secondary">@l.ThoiGian.ToString("dd/MM/yyyy HH:mm")@(l.Loai is MoneyEntryType.ThanhToan or MoneyEntryType.HoanLuot && l.GhiChu != null ? " · " + l.GhiChu : "")</span></span>
+                <strong class="text-nowrap">@(l.SoTien > 0 ? "+" : "")@M(l.SoTien)</strong>
+            </div>
+        }
+    </div>
+}

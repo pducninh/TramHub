@@ -83,6 +83,7 @@ internal sealed class CarWashModel :
         e.Property(x => x.TenKhuyenMai).HasMaxLength(120);
         e.Property(x => x.GhiChu).HasMaxLength(300);
         e.Property(x => x.NguoiThuId).HasMaxLength(450);
+        e.HasIndex(x => x.MoneyHoldId).HasFilter("[MoneyHoldId] IS NOT NULL");
         e.HasIndex(x => new { x.TenantId, x.NguoiThuId, x.ChotCaId });
         e.Property(x => x.SoTienGiam).HasPrecision(18, 0);
         e.HasIndex(x => new { x.BayId, x.TrangThai, x.HetHanLenhLuc });

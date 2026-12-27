@@ -119,13 +119,14 @@
                                 }
                                 if (carWashOn) {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @Group("KhoangRuaXe", "GoiRuaXe", "LuotRuaXe", "ThongKeRuaXe", "KhuyenMaiRuaXe", "TienRuaXe")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-droplet-half"></i> Rửa xe</a>
+                                    <a class="nav-link dropdown-toggle @Group("KhoangRuaXe", "GoiRuaXe", "LuotRuaXe", "ThongKeRuaXe", "KhuyenMaiRuaXe", "TienRuaXe", "ViTien")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-droplet-half"></i> Rửa xe</a>
                                     <ul class="dropdown-menu">
                                         @Item("ThongKeRuaXe", "bi-bar-chart-line", "Thống kê rửa xe")
                                         @Item("LuotRuaXe", "bi-clock-history", "Lịch sử lượt rửa")
                                         <li><hr class="dropdown-divider" /></li>
                                         @Item("KhoangRuaXe", "bi-cpu", "Khoang & thiết bị")
                                         @Item("GoiRuaXe", "bi-tags", "Gói rửa & VietQR")
+                                        @Item("ViTien", "bi-wallet2", "Ví tiền khách nạp trước")
                                         @if (User.IsInRole(Roles.ChuDauTu)) { @Item("TienRuaXe", "bi-lightning-charge", "Tiền chuyển khoản") }
                                         @Item("KhuyenMaiRuaXe", "bi-percent", "Khuyến mãi rửa xe")
                                     </ul>

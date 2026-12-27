@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TramHub.Core.CarWash;
 using TramHub.Core.Channels.Zalo;
+using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.Shared.Wallet;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Shared.Billing;
@@ -110,6 +112,18 @@ public sealed class CarWashPaymentService
 
         if (CarWashPaymentRules.ExtractSessionCode(input.NoiDung) is not { } code)
         {
+            if (MoneyWalletRules.ExtractCode(input.NoiDung) is { } maNap
+                && await db.MoneyTopUps.FirstOrDefaultAsync(t => t.TenantId == setting.TenantId && t.Ma == maNap, ct) is { } nap)
+            {
+                pay.KetQua = CarWashPaymentResult.NapVi;
+                pay.NoiDung = maNap; // không giữ tên người chuyển
+                if (MoneyWallet.AddBankTopUp(db, nap, pay.SoTien, pay.MaGiaoDich, now) == null)
+                    pay.GhiChu = "Chủ trạm đã xác nhận lần nạp này trước khi tiền báo về.";
+                else
+                    ZaloNotify.Customer(db, setting.TenantId, nap.CustomerId, ZaloKinds.ViTien,
+                        ZaloText.MoneyToppedUp(pay.SoTien, await MoneyWallet.BalanceAsync(db, nap.CustomerId, setting.TenantId, ct) + pay.SoTien));
+                return false;
+            }
             pay.KetQua = CarWashPaymentResult.KhongCoMa;
             return false;
         }

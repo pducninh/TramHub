@@ -74,6 +74,10 @@ public sealed class ZaloAppCarWashViewModel
     /// <summary>Màu thương hiệu chủ đầu tư (đã qua BrandColor.Readable) — null = màu nền tảng.</summary>
     public string? MauThuongHieu { get; set; }
     public int? SoDu { get; set; }
+
+    /// <summary>Tiền nạp trước còn dùng được (0 khi chưa đăng nhập).</summary>
+    public decimal SoDuTien { get; set; }
+    public bool ChoNapTien { get; set; }
     public List<Station> TramHoatDong { get; set; } = new();
     public List<CarWashBayView> Khoang { get; set; } = new();
     public List<CarWashPackage> Goi { get; set; } = new();

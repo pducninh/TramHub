@@ -88,6 +88,7 @@ public static class CarWashRules
         CarWashPaymentMethod.HonHopQr => "Điểm + VietQR",
         CarWashPaymentMethod.BatThu => "Bật thử",
         CarWashPaymentMethod.KhuyenMaiMienPhi => "Khuyến mãi miễn phí",
+        CarWashPaymentMethod.ViTien => "Ví tiền nạp trước",
         _ => method.ToString(),
     };
 

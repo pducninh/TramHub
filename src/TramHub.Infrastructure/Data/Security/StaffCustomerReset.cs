@@ -21,6 +21,7 @@ public static class StaffCustomerReset
     public static async Task<bool> UsedByOtherTenantAsync(AppDbContext systemDb, int customerId, int tenantId, CancellationToken ct = default) =>
         await systemDb.Customers.AnyAsync(c => c.Id == customerId && c.TaoTaiTenantId != null && c.TaoTaiTenantId != tenantId, ct)
         || await systemDb.PointLedgers.AnyAsync(l => l.CustomerId == customerId && l.TenantId != tenantId, ct)
+        || await systemDb.MoneyLedgers.AnyAsync(l => l.CustomerId == customerId && l.TenantId != tenantId, ct)
         || await systemDb.PointClaims.AnyAsync(p => p.CustomerId == customerId && p.TenantId != tenantId, ct)
         || await systemDb.CarWashSessions.AnyAsync(w => w.CustomerId == customerId && w.TenantId != tenantId, ct)
         || await systemDb.PosOrders.AnyAsync(o => o.CustomerId == customerId && o.TenantId != tenantId, ct);

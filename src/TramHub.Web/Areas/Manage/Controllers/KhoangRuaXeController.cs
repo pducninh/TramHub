@@ -338,6 +338,7 @@ public class KhoangRuaXeController : Controller
         bool dungDiemHonHop = false,
         string? otp = null,
         string? ghiChu = null,
+        bool truViTien = false,
         [FromServices] OtpService? otpService = null,
         CancellationToken ct = default)
     {
@@ -349,28 +350,30 @@ public class KhoangRuaXeController : Controller
         var tid = _tenant.TenantId ?? bay.TenantId;
         var actor = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Quản trị";
         int? daXacMinh = null;
-        if (dungDiemHonHop)
+        if (dungDiemHonHop || truViTien)
         {
             var phone = TextNormalizer.Phone(customerPhone);
             var v = phone == null ? null : await otpService!.VerifyAsync(phone, otp);
             if (v is not { Ok: true })
             {
-                TempData["Error"] = v?.Error ?? "Nhập số điện thoại của khách để trừ điểm.";
+                TempData["Error"] = v?.Error ?? "Nhập số điện thoại của khách để trừ điểm hoặc trừ ví.";
                 return RedirectToAction(nameof(Index));
             }
             daXacMinh = v.Value!.Id;
         }
-        var res = await _service.StartPaidAtCounterAsync(tid, bayId, packageId, laChuyenKhoan, customerPhone, dungDiemHonHop, actor, ct,
-            daXacMinh, _tenant.UserId, ghiChu);
+        var res = truViTien
+            ? await _service.StartByMoneyWalletAsync(daXacMinh!.Value, tid, bayId, packageId, actor, ghiChu, ct)
+            : await _service.StartPaidAtCounterAsync(tid, bayId, packageId, laChuyenKhoan, customerPhone, dungDiemHonHop, actor, ct,
+                daXacMinh, _tenant.UserId, ghiChu);
         if (!res.Ok)
         {
             TempData["Error"] = res.Error;
             return RedirectToAction(nameof(Index));
         }
 
-        _audit.Add("Thu tiền tại quầy & bật máy rửa xe", $"{bay.TenKhoang} ({bay.MaThietBi}) – mã {res.MaLuot}");
+        _audit.Add(truViTien ? "Trừ ví tiền khách & bật máy rửa xe" : "Thu tiền tại quầy & bật máy rửa xe", $"{bay.TenKhoang} ({bay.MaThietBi}) – mã {res.MaLuot}");
         await _db.SaveChangesAsync(ct);
-        TempData["Success"] = $"Đã thu tiền và gửi lệnh bật {bay.TenKhoang} (mã {res.MaLuot}).";
+        TempData["Success"] = $"{(truViTien ? "Trả bằng ví của khách, KHÔNG thu tiền mặt. Đã" : "Đã thu tiền và")} gửi lệnh bật {bay.TenKhoang} (mã {res.MaLuot}).";
         return RedirectToAction(nameof(Index));
     }
 

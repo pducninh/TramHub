@@ -14,6 +14,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using TramHub.Core.Shared.Payments;
+using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Shared.Wallet;
 
 namespace TramHub.Web.Controllers;
@@ -222,8 +224,82 @@ public class KhachController : Controller
         vm.Xe = await CustomerVehicles.ListAsync(db, Me);
         vm.MaGioiThieu = await TramHub.Infrastructure.Shared.Wallet.Referrals.EnsureCodeAsync(db, Me);
         vm.LinkGioiThieu = _site.Url("/TichDiem?gt=" + vm.MaGioiThieu);
+        vm.ViTien = await MoneyWalletsAsync(db, c, vm.Vi.Select(v => v.TenantId));
         vm.SoBanDaGioiThieu = await db.Customers.CountAsync(x => x.GioiThieuBoiId == Me);
         return View(vm);
+    }
+
+    // ---------------- Ví tiền nạp trước ----------------
+
+    private static async Task<List<ViTienDong>> MoneyWalletsAsync(AppDbContext db, Customer c, IEnumerable<int> noiCoDiem, int? chi = null)
+    {
+        var soDu = await db.MoneyLedgers.Where(l => l.CustomerId == c.Id).GroupBy(l => l.TenantId)
+            .Select(g => new { g.Key, Tien = g.Sum(l => l.SoTien) }).ToDictionaryAsync(x => x.Key, x => x.Tien);
+        var ids = chi is int mot ? [mot] : soDu.Keys.Union(noiCoDiem)
+            .Union(await db.CarWashSessions.Where(s => s.CustomerId == c.Id).Select(s => s.TenantId).Distinct().ToListAsync())
+            .Union(c.TaoTaiTenantId is int noiMo ? [noiMo] : []).ToList();
+        return (await db.Tenants.AsNoTracking().Where(t => ids.Contains(t.Id)).OrderBy(t => t.Ten).ToListAsync())
+            .Select(t => new ViTienDong(t.Id, t.Ten, t.Slug, soDu.GetValueOrDefault(t.Id), MoneyWalletRules.ChoNap(t, DateTime.Now)))
+            .Where(v => v.SoDu > 0 || v.ChoNap).ToList();
+    }
+
+    /// <summary>Nạp tiền và lịch sử ví tiền ở một chủ trạm (<paramref name="id"/>).</summary>
+    [HttpGet]
+    public async Task<IActionResult> NapTien(int id, string? ma, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == Me, ct);
+        var vi = (await MoneyWalletsAsync(db, c, [], id)).FirstOrDefault();
+        if (vi == null)
+        {
+            TempData["Error"] = "Trạm này chưa nhận nạp tiền vào ví.";
+            return RedirectToAction(nameof(Index));
+        }
+        var cauHinh = await db.CarWashSettings.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == id, ct);
+        var vm = new NapTienViewModel
+        {
+            Vi = vi,
+            CoTaiKhoanNhan = cauHinh is { CoVietQr: true },
+            TuNhanTien = cauHinh is { TuNhanTien: true },
+            LichSu = await db.MoneyLedgers.AsNoTracking().Where(l => l.CustomerId == c.Id && l.TenantId == id).OrderByDescending(l => l.Id).Take(30).ToListAsync(ct),
+        };
+        if (ma != null && vm.CoTaiKhoanNhan)
+            vm.YeuCau = await db.MoneyTopUps.AsNoTracking().FirstOrDefaultAsync(t => t.Ma == ma && t.CustomerId == c.Id && t.TenantId == id, ct);
+        if (vm.YeuCau is { TrangThai: MoneyTopUpStatus.ChoTien } y)
+        {
+            vm.NganHang = cauHinh!.BankName ?? VietBanks.FindByBin(cauHinh.BankBin)?.ShortName ?? cauHinh.BankBin;
+            vm.SoTaiKhoan = cauHinh.BankAccountNo;
+            vm.ChuTaiKhoan = cauHinh.BankAccountName;
+            if (VietQrBuilder.BuildPayload(cauHinh.BankBin, cauHinh.BankAccountNo, y.SoTien, y.Ma) is { } qr) vm.Qr = QrImage.DataUri(qr, 7);
+        }
+        return View(vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> NapTien(int id, string? soTien, [FromServices] MoneyWallet wallet, CancellationToken ct)
+    {
+        await using (var db = _dbf.Create())
+        {
+            if (!await db.CarWashSettings.AnyAsync(s => s.TenantId == id && s.BankBin != null && s.BankAccountNo != null, ct))
+            {
+                TempData["Error"] = "Trạm chưa nhận chuyển khoản. Bạn nạp tiền mặt tại quầy.";
+                return RedirectToAction(nameof(NapTien), new { id });
+            }
+        }
+        var tien = TramHub.Core.Pos.PosRules.ParseVnd(soTien);
+        var r = tien == null ? ServiceResult<MoneyTopUp>.Fail("Số tiền chưa đúng.") : await wallet.RequestTopUpAsync(Me, id, tien.Value, ct);
+        if (r.Ok) return RedirectToAction(nameof(NapTien), new { id, ma = r.Value!.Ma });
+        TempData["Error"] = r.Error;
+        return RedirectToAction(nameof(NapTien), new { id });
+    }
+
+    /// <summary>Trang mã QR hỏi định kỳ: tiền đã vào ví chưa.</summary>
+    [HttpGet]
+    public async Task<IActionResult> NapTienTrangThai(string ma, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var me = Me;
+        return Json(new { daNap = await db.MoneyTopUps.AnyAsync(t => t.Ma == ma && t.CustomerId == me && t.TrangThai == MoneyTopUpStatus.DaNap, ct) });
     }
 
     // ---------------- Đánh giá trạm ----------------
@@ -246,6 +322,7 @@ public class KhachController : Controller
         SoDienThoaiChe = Masking.Phone(c.SoDienThoai),
         TongDiem = await db.PointLedgers.Where(l => l.CustomerId == c.Id).SumAsync(l => (int?)l.SoDiem) ?? 0,
         SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung),
+        TienConLai = await CustomerErasure.MoneyLeftAsync(db, c.Id),
     };
 
     [HttpGet]
@@ -273,6 +350,9 @@ public class KhachController : Controller
             vm.Loi = check.Error == "Số điện thoại hoặc mật khẩu không đúng." ? "Mật khẩu không đúng." : check.Error;
             return View(vm);
         }
+
+        await using (var db = _dbf.Create())
+            if (await CustomerErasure.MoneyLeftAsync(db, me, ct) != 0) return RedirectToAction(nameof(XoaTaiKhoan)); // trang nói rõ còn bao nhiêu tiền
 
         List<string> files;
         await using (var db = _dbf.Create())

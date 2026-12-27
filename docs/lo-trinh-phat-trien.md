@@ -228,7 +228,7 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
 - **Xếp hàng sạc qua Zalo**: trạm đông → khách bấm "Xếp hàng" → nhân viên bấm "Trụ trống" → hệ thống nhắn khách kế tiếp. Rất hữu ích cho trạm hay phải chờ.
 - **Ứng dụng nhân viên (PWA)**: cài lên màn hình điện thoại, quét mã quà bằng camera, xem phiếu cần duyệt, nhận thông báo đẩy.
 - **Giao ca & sổ quỹ** — đã làm phần chốt ca tiền mặt (27/12/2026): nhân viên nộp tiền mặt rửa xe + bán hàng, chủ trạm đếm và xác nhận, ghi chênh lệch (`/Manage/ChotCa`). Chưa làm: tiền lẻ đầu ca.
-- **Ví tiền trả trước** (khách nạp tiền dùng rửa xe / cà phê): CHƯA làm. Giữ số dư tiền (đồng) tách khỏi điểm thưởng, không quy đổi tiền nạp thành điểm. Chỉ mở cho khách sau khi hỏi pháp lý về thanh toán trả trước và kế toán về thời điểm xuất hóa đơn.
+- **Ví tiền trả trước** — đã làm cho rửa xe (27/12/2026, `/Manage/ViTien`, mặc định tắt từng chủ trạm). Số dư tiền (đồng) tách khỏi điểm thưởng; chủ dự án chốt: không phải xin phép, xuất hóa đơn khi khách dùng. Chưa làm: trả tiền café bằng ví, khuyến mãi nạp (nạp 500k tặng thêm), gói lượt rửa.
 
 ### 5.3 Giữ khách & tăng doanh thu
 - **Hạng thành viên** (Thường / Bạc / Vàng theo kWh 90 ngày) với hệ số điểm riêng — chỉ là thêm một hệ số vào `PointRules.Calculate`.

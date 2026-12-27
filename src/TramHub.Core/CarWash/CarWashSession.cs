@@ -38,6 +38,8 @@ public enum CarWashPaymentMethod
     BatThu = 5,
     /// <summary>Lượt rửa miễn phí 100% từ chương trình khuyến mãi (VD: rửa 5 lần tặng 1 lần).</summary>
     KhuyenMaiMienPhi = 6,
+    /// <summary>Trừ tiền khách đã nạp trước vào ví; SoTien tính doanh thu khi lượt chạy.</summary>
+    ViTien = 7,
 }
 
 /// <summary>Lượt kích hoạt rửa xe tự động (gắn 1-1 với lệnh IoT, điểm tạm giữ và/hoặc số tiền thu).</summary>
@@ -106,6 +108,9 @@ public class CarWashSession : ITenantOwned, ICarWashMachineTimes
 
     /// <summary>Mã bản ghi tạm giữ điểm trong ví (null nếu không dùng điểm).</summary>
     public long? PointHoldId { get; set; }
+
+    /// <summary>Khoản tiền ví tạm giữ cho lượt này (null nếu không trả bằng ví tiền).</summary>
+    public long? MoneyHoldId { get; set; }
 
     /// <summary>Mã bút toán trừ điểm chính thức sau khi CommitAsync thành công.</summary>
     public long? LedgerId { get; set; }

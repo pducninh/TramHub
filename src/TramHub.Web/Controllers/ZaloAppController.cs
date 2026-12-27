@@ -168,7 +168,9 @@ public class ZaloAppController : Controller
             if (customerId is int cid)
             {
                 vm.SoDu = await WalletLedger.AvailableAsync(db, cid, tenant.Id, ct);
+                vm.SoDuTien = await MoneyWallet.AvailableAsync(db, cid, tenant.Id, DateTime.Now, ct);
             }
+            vm.ChoNapTien = MoneyWalletRules.ChoNap(tenant, DateTime.Now);
 
             var selectedStationId = vm.SelectedBayId != null
                 ? vm.Khoang.FirstOrDefault(k => k.Id == vm.SelectedBayId)?.StationId
@@ -245,6 +247,15 @@ public class ZaloAppController : Controller
                 return Redirect($"/Khach/DangNhap?returnUrl={Uri.EscapeDataString(ret)}");
             }
             res = await _carWash.StartByCustomerAsync(cid, tenant.Id, bayId, packageId, ct);
+        }
+        else if (mode == "vi-tien")
+        {
+            if (customerId is not int cid)
+            {
+                var ret = $"/s/{tenant.Slug}/carwash" + (string.IsNullOrWhiteSpace(khoang) ? "" : $"?khoang={Uri.EscapeDataString(khoang)}");
+                return Redirect($"/Khach/DangNhap?returnUrl={Uri.EscapeDataString(ret)}");
+            }
+            res = await _carWash.StartByMoneyWalletAsync(cid, tenant.Id, bayId, packageId, ct: ct);
         }
         else if (mode is "hon-hop-qr" or "hon-hop-tien-mat")
         {

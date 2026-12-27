@@ -243,6 +243,8 @@ public static class ZaloKinds
     public const string TienRuaXe = "tien-rua-xe";
     /// <summary>Báo chủ trạm nhân viên vừa nộp tiền mặt cuối ca.</summary>
     public const string ChotCa = "chot-ca";
+    /// <summary>Báo khách tiền trong ví thay đổi (nạp, trạm trả lại) — gửi ngay để khách phát hiện ghi sai.</summary>
+    public const string ViTien = "vi-tien";
 
     /// <summary>Loại tin báo khách liên quan điểm — kèm số dư ví khi gửi.</summary>
     public static bool ShowsBalance(string loai) => loai is CongDiem or TuChoi or KhongTimThay;
@@ -250,7 +252,7 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe", ChotCa => "Chốt ca tiền mặt",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe", ChotCa => "Chốt ca tiền mặt", ViTien => "Ví tiền",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
 }
@@ -458,6 +460,17 @@ public static class ZaloText
         sb.Append("Đổi xe: nhắn xe + biển số (VD: xe 51K12345).");
         return sb.ToString();
     }
+
+    private static string Vnd(decimal v) => $"{v:N0} đ".Replace(',', '.');
+
+    public static string MoneyToppedUp(decimal soTien, decimal soDu) =>
+        $"💵 Đã nạp {Vnd(soTien)} vào ví. Số dư: {Vnd(soDu)}.\nTiền này dùng để rửa xe tại trạm. Số tiền không đúng? Báo ngay nhân viên trạm.";
+
+    public static string MoneyReturned(decimal soTien, decimal soDu) =>
+        $"💵 Trạm đã trả lại bạn {Vnd(soTien)} từ ví. Số dư còn {Vnd(soDu)}.\nBạn chưa nhận được tiền? Báo ngay chủ trạm.";
+
+    public static string MoneyBalances(IEnumerable<(string Ten, decimal SoDu)> vi) =>
+        "💵 Tiền trong ví:\n" + string.Join("\n", vi.Select(v => $"• {v.Ten}: {Vnd(v.SoDu)}"));
 
     public static string Wallets(IReadOnlyList<WalletLine> wallets, string? linkVi)
     {

@@ -11,6 +11,7 @@ using TramHub.Infrastructure.Data;
 using TramHub.Core.Channels.Zalo;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Shared;
+using TramHub.Infrastructure.Shared.Wallet;
 
 namespace TramHub.Infrastructure.CarWash;
 
@@ -64,7 +65,8 @@ public sealed record CarWashSessionStatusDto(
     bool TuNhanTien = false,
     bool DaNhanTien = false,
     bool CoTheBatMay = false,
-    IReadOnlyList<CarWashMachineTime>? GioTungMay = null);
+    IReadOnlyList<CarWashMachineTime>? GioTungMay = null,
+    bool TraBangVi = false);
 
 public sealed record CarWashCustomerPromoOverview(
     List<CarWashPromotion> ActivePromotions,
@@ -90,6 +92,7 @@ public sealed class CarWashService
     private readonly ILogger<CarWashService> _log;
     private readonly ICustomerChargingStats? _chargingStats;
     private readonly CarWashPollCache _poll;
+    private readonly MoneyWallet _money;
 
     public CarWashService(
         SystemDbFactory dbf,
@@ -99,8 +102,10 @@ public sealed class CarWashService
         TimeProvider clock,
         ILogger<CarWashService> log,
         ICustomerChargingStats? chargingStats = null,
-        CarWashPollCache? pollCache = null)
+        CarWashPollCache? pollCache = null,
+        MoneyWallet? money = null)
     {
+        _money = money ?? new MoneyWallet(dbf, clock);
         _dbf = dbf;
         _wallet = wallet;
         _dispatcher = dispatcher;
@@ -238,6 +243,41 @@ public sealed class CarWashService
             db, tenantId, bay, pkg, customerId, CarWashPaymentMethod.Diem,
             pointsRequired, soTien: 0m, rateUsed,
             nguoiKichHoat: "Khách hàng", nguoiXacNhanThanhToan: null, now, ct, eval);
+    }
+
+    /// <summary>
+    /// Rửa xe trừ tiền khách đã nạp trước (trọn gói, sau khuyến mãi) → bật máy ngay. Khách tự bấm khi đã đăng nhập, hoặc nhân viên bấm
+    /// sau khi khách đọc đúng mã OTP — CẤM gọi với khách xác định bằng SĐT nhân viên tự gõ.
+    /// </summary>
+    public async Task<CarWashStartResult> StartByMoneyWalletAsync(
+        int customerId, int tenantId, int bayId, int packageId, string nguoiKichHoat = "Khách hàng", string? ghiChuKhach = null, CancellationToken ct = default)
+    {
+        await using var db = _dbf.Create();
+        var now = Now;
+        var (ok, err, bay, pkg) = await ValidateTenantBayPackageAsync(db, tenantId, bayId, packageId, now, ct);
+        if (!ok || bay == null || pkg == null) return CarWashStartResult.Fail(err!);
+
+        var promos = await LoadActivePromotionsAsync(db, tenantId, now, ct);
+        var eval = CarWashPromoRules.EvaluateBest(promos, pkg, bay.StationId, await BuildPromoContextAsync(db, tenantId, customerId, promos, now, ct), now);
+        await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
+        if (await IsBayBusyAsync(db, bay.Id, now, ct))
+            return CarWashStartResult.Fail("Khoang rửa đang có xe sử dụng. Vui lòng chờ lượt hiện tại hoàn tất hoặc chọn khoang khác.");
+
+        if (eval.MienPhiHoanToan && eval.PromotionId != null)
+            return await DispatchWithOptionalHoldAsync(db, tenantId, bay, pkg, customerId, CarWashPaymentMethod.KhuyenMaiMienPhi, 0, 0m, 0,
+                nguoiKichHoat, null, now, ct, eval, ghiChuKhach: ghiChuKhach);
+
+        if ((eval.GiaSauGiam ?? pkg.GiaTien) is not > 0) return CarWashStartResult.Fail("Gói này chưa có giá tiền nên không trả bằng ví tiền được.");
+        return await DispatchWithOptionalHoldAsync(db, tenantId, bay, pkg, customerId, CarWashPaymentMethod.ViTien, 0, (eval.GiaSauGiam ?? pkg.GiaTien)!.Value, 0,
+            nguoiKichHoat, null, now, ct, eval, ghiChuKhach: ghiChuKhach);
+    }
+
+    /// <summary>Trả lại tiền ví của lượt không chạy trọn (gọi lặp an toàn; bỏ sót thì <see cref="CleanupExpiredAsync"/> trả sau).</summary>
+    private async Task GiveMoneyBackAsync(CarWashSession s, CancellationToken ct)
+    {
+        if (s.MoneyHoldId is not long id) return;
+        var r = await _money.GiveBackAsync(id, $"{s.TenGoi}: {s.LyDoLoi ?? CarWashRules.StatusLabel(s.TrangThai)}", ct);
+        if (!r.Ok) _log.LogWarning("Chưa trả lại được tiền ví của lượt {MaLuot}: {Loi}", s.MaLuot, r.Error);
     }
 
     /// <summary>
@@ -695,7 +735,8 @@ public sealed class CarWashService
             await db.SaveChangesAsync(ct);
             if (active.PointHoldId is long holdId)
                 await _wallet.ReleaseAsync(holdId, note, ct);
-            return (true, "Đã hủy lệnh đang chờ và trả lại điểm tạm giữ.");
+            await GiveMoneyBackAsync(active, ct);
+            return (true, "Đã hủy lệnh đang chờ và trả lại điểm, tiền tạm giữ.");
         }
 
         active.YeuCauDung = true;
@@ -882,6 +923,7 @@ public sealed class CarWashService
         if (session.YeuCauDung || session.TrangThai != CarWashSessionStatus.ChoThietBi)
         {
             await db.SaveChangesAsync(ct);
+            if (session.TrangThai != CarWashSessionStatus.HoanThanh) await GiveMoneyBackAsync(session, ct);
             return CarWashAckResult.Stop("Lượt rửa đã hết hạn hoặc đã bị hủy.");
         }
 
@@ -896,13 +938,16 @@ public sealed class CarWashService
 
             if (session.PointHoldId is long holdId)
                 await _wallet.ReleaseAsync(holdId, err, ct);
+            await GiveMoneyBackAsync(session, ct);
 
             return CarWashAckResult.Stop(err);
         }
 
-        if (session.PointHoldId is long commitHoldId)
+        if (session.PointHoldId != null || session.MoneyHoldId != null)
         {
-            var commit = await _wallet.CommitAsync(commitHoldId, ct);
+            var commit = session.PointHoldId is long commitHoldId
+                ? await _wallet.CommitAsync(commitHoldId, ct)
+                : await _money.CommitAsync(session.MoneyHoldId!.Value, ct);
             if (!commit.Ok)
             {
                 session.TrangThai = CarWashSessionStatus.QuaHan;
@@ -910,9 +955,10 @@ public sealed class CarWashService
                 session.LyDoLoi = Cut(commit.Error ?? "Quá hạn giữ điểm, đã yêu cầu máy ngắt điện.", 300);
                 bay.TrangThaiThietBi = CarWashDeviceState.SanSang;
                 await db.SaveChangesAsync(ct);
+                await GiveMoneyBackAsync(session, ct);
                 return CarWashAckResult.Stop(session.LyDoLoi);
             }
-            session.LedgerId = commit.Id;
+            if (session.PointHoldId != null) session.LedgerId = commit.Id; // LedgerId chỉ dùng cho bút toán điểm
         }
         else if (session.HetHanGiuDiemLuc <= now)
         {
@@ -970,6 +1016,7 @@ public sealed class CarWashService
             session.KetThucLuc = now;
             bay.TrangThaiThietBi = ok || session.YeuCauDung ? CarWashDeviceState.SanSang : CarWashDeviceState.Loi;
             await db.SaveChangesAsync(ct);
+            if (session.TrangThai != CarWashSessionStatus.HoanThanh) await GiveMoneyBackAsync(session, ct);
         }
         else if (bay.TrangThaiThietBi == CarWashDeviceState.DangRua)
         {
@@ -1039,6 +1086,16 @@ public sealed class CarWashService
             await db.SaveChangesAsync(ct);
 
         await _wallet.ReleaseExpiredAsync(ct);
+
+        // Lượt trả bằng ví tiền đã đóng mà chưa chạy trọn: thả / trả lại tiền còn sót (máy chủ tắt giữa chừng, khóa chéo…).
+        var canTra = await db.CarWashSessions.AsNoTracking()
+            .Where(s => s.MoneyHoldId != null
+                        && (s.TrangThai == CarWashSessionStatus.ThatBai || s.TrangThai == CarWashSessionStatus.QuaHan || s.TrangThai == CarWashSessionStatus.DaHuy)
+                        && (db.MoneyHolds.Any(h => h.Id == s.MoneyHoldId && h.TrangThai == HoldStatus.DangGiu)
+                            || (db.MoneyHolds.Any(h => h.Id == s.MoneyHoldId && h.TrangThai == HoldStatus.DaChot)
+                                && !db.MoneyLedgers.Any(l => l.TenantId == s.TenantId && l.ReferenceId == s.MaLuot && l.Loai == MoneyEntryType.HoanLuot))))
+            .OrderBy(s => s.Id).Take(50).ToListAsync(ct);
+        foreach (var s in canTra) await GiveMoneyBackAsync(s, ct);
         return changed;
     }
 
@@ -1181,7 +1238,8 @@ public sealed class CarWashService
             coTheBatMay,
             session.TrangThai == CarWashSessionStatus.DangRua || session.TrangThai == CarWashSessionStatus.ChoThietBi
                 ? CarWashUsageRules.Remaining(session, session.TrangThai == CarWashSessionStatus.DangRua ? conLai : session.ThoiLuongGiay)
-                : null);
+                : null,
+            session.MoneyHoldId != null);
     }
 
     // ------------------------------------------------------------------ nội bộ
@@ -1235,6 +1293,16 @@ public sealed class CarWashService
     {
         var maLuot = CarWashRules.NewSessionCode(now);
         long? holdId = null;
+        long? moneyHoldId = null;
+
+        if (method == CarWashPaymentMethod.ViTien)
+        {
+            var giu = customerId == null
+                ? WalletResult.Fail("Thiếu thông tin khách hàng.")
+                : await _money.HoldAsync(customerId.Value, tenantId, soTien, maLuot, _options.HoldTimeout, $"Rửa xe: {pkg.TenGoi} – {bay.TenKhoang}", ct);
+            if (!giu.Ok) return CarWashStartResult.Fail(giu.Error!);
+            moneyHoldId = giu.Id;
+        }
 
         if (soDiem > 0)
         {
@@ -1284,6 +1352,7 @@ public sealed class CarWashService
             GiayBotTuyet = pkg.GiayBotTuyet,
             GiayHutBui = pkg.GiayHutBui,
             PointHoldId = holdId,
+            MoneyHoldId = moneyHoldId,
             TrangThai = CarWashSessionStatus.ChoThietBi,
             TaoLuc = now,
             HetHanLenhLuc = hetHanLenh,
@@ -1305,7 +1374,8 @@ public sealed class CarWashService
             _log.LogWarning(ex, "Xung đột khi tạo lượt rửa trên khoang {BayId}, hoàn tạm giữ {HoldId}.", bay.Id, holdId);
             if (holdId != null)
                 await _wallet.ReleaseAsync(holdId.Value, "Khoang rửa vừa có lượt khác kích hoạt", ct);
-            return CarWashStartResult.Fail("Khoang rửa vừa có xe khác kích hoạt. Điểm của bạn chưa bị trừ, vui lòng chọn khoang khác.");
+            await GiveMoneyBackAsync(session, ct);
+            return CarWashStartResult.Fail("Khoang rửa vừa có xe khác kích hoạt. Điểm và tiền trong ví của bạn chưa bị trừ, vui lòng chọn khoang khác.");
         }
 
         var dispatch = await _dispatcher.DispatchStartAsync(new IotWashStartCommand(bay.MaThietBi, maLuot, pkg.ThoiLuongGiay, hetHanLenh), ct);
@@ -1317,7 +1387,8 @@ public sealed class CarWashService
             await db.SaveChangesAsync(ct);
             if (holdId != null)
                 await _wallet.ReleaseAsync(holdId.Value, session.LyDoLoi, ct);
-            return CarWashStartResult.Fail("Không thể gửi lệnh tới thiết bị rửa xe. Điểm của bạn chưa bị trừ.");
+            await GiveMoneyBackAsync(session, ct);
+            return CarWashStartResult.Fail("Không thể gửi lệnh tới thiết bị rửa xe. Điểm và tiền trong ví của bạn chưa bị trừ.");
         }
 
         return CarWashStartResult.Success(maLuot, session.Id);

@@ -11,6 +11,8 @@
     if (form) {
         const isLoggedIn = form.dataset.loggedIn === 'true';
         const balance = Number(form.dataset.balance || 0);
+        const moneyWallet = form.dataset.moneyWallet === 'true';
+        const moneyBalance = Number(form.dataset.moneyBalance || 0);
         const mixedEnabled = form.dataset.mixedEnabled === 'true';
         const pointVnd = Number(form.dataset.pointVnd || 1000);
         const hasVietQr = form.dataset.hasVietqr === 'true';
@@ -45,6 +47,10 @@
         form.querySelectorAll('[data-cw-back]').forEach(btn => {
             btn.addEventListener('click', () => showStep(Number(btn.dataset.cwBack)));
         });
+
+        const modeWalletCard = document.getElementById('cwModeWalletCard');
+        const modeWalletRadio = document.getElementById('cwModeWallet');
+        const modeWalletDesc = document.getElementById('cwModeWalletDesc');
 
         const modePointsCard = document.getElementById('cwModePointsCard');
         const modePointsRadio = document.getElementById('cwModePoints');
@@ -141,6 +147,19 @@
 
             const mix = calcMixed(pkgMoney);
 
+            // 0. Trả trọn gói bằng tiền đã nạp trước
+            if (modeWalletCard && modeWalletRadio) {
+                const showWallet = moneyWallet && pkgMoney > 0;
+                const enough = showWallet && moneyBalance >= pkgMoney;
+                modeWalletCard.classList.toggle('d-none', !showWallet);
+                modeWalletCard.classList.toggle('opacity-50', !enough);
+                modeWalletRadio.disabled = !enough;
+                if (!enough && modeWalletRadio.checked) modeWalletRadio.checked = false;
+                modeWalletDesc.textContent = enough
+                    ? `Trừ ${fmtMoney(pkgMoney)}, còn ${fmtMoney(moneyBalance - pkgMoney)} · Máy tự chạy ngay`
+                    : `Ví có ${fmtMoney(moneyBalance)}, chưa đủ ${fmtMoney(pkgMoney)}`;
+            }
+
             // 1. Có thể trả 100% bằng điểm?
             const canFullPointsDirect = pkgPoints > 0 && isLoggedIn && balance >= pkgPoints;
             const canFullPointsViaMix = pkgPoints === 0 && pkgMoney > 0 && isLoggedIn && mix.pts > 0 && mix.cash === 0;
@@ -188,7 +207,7 @@
             }
 
             // Tự chọn phương thức khả dụng đầu tiên nếu chưa có lựa chọn hợp lệ
-            const uiRadios = [modePointsRadio, modeMixedRadio, modeQrRadio].filter(Boolean);
+            const uiRadios = [modeWalletRadio, modePointsRadio, modeMixedRadio, modeQrRadio].filter(Boolean);
             let selectedMode = uiRadios.find(r => r.checked && !r.disabled);
             if (!selectedMode) {
                 selectedMode = uiRadios.find(r => !r.disabled);
@@ -217,6 +236,11 @@
                 submitBtn.dataset.confirm =
                     `Bật máy tại "${bay.dataset.bayName}" với gói "${pkg.dataset.pkgName}" (${pkg.dataset.pkgDuration}) — trừ ${ptsText} điểm?`;
                 if (footerNote) footerNote.textContent = 'Điểm chỉ bị trừ khi máy tại khoang xác nhận đã đóng điện.';
+            } else if (modeVal === 'vi-tien') {
+                submitBtn.innerHTML = `<i class="bi bi-play-circle-fill"></i> Bắt đầu rửa (${fmtMoney(pkgMoney)})`;
+                submitBtn.dataset.confirm =
+                    `Bật máy tại "${bay.dataset.bayName}" với gói "${pkg.dataset.pkgName}" (${pkg.dataset.pkgDuration}), trừ ${fmtMoney(pkgMoney)} trong ví?`;
+                if (footerNote) footerNote.textContent = 'Tiền chỉ bị trừ khi máy tại khoang xác nhận đã chạy.';
             } else if (modeVal === 'hon-hop-qr' || modeVal === 'hon-hop-tien-mat') {
                 submitBtn.innerHTML = hasVietQr
                     ? `<i class="bi bi-qr-code"></i> Lấy mã VietQR (${fmtMoney(mix.cash)} + ${mix.pts} điểm)`
@@ -243,7 +267,7 @@
             const r = c.querySelector('[data-pkg-radio]');
             if (r) r.addEventListener('change', syncSelection);
         });
-        [modePointsRadio, modeMixedRadio, modeQrRadio].forEach(r => {
+        [modeWalletRadio, modePointsRadio, modeMixedRadio, modeQrRadio].forEach(r => {
             if (r) r.addEventListener('change', syncSelection);
         });
         syncSelection();
@@ -453,7 +477,7 @@
                 waitNote.classList.add('d-none');
                 failNote.classList.remove('d-none');
                 if (failReason) failReason.textContent = d.lyDoLoi || 'Thiết bị chưa phản hồi.';
-                if (noChargeNote) noChargeNote.classList.toggle('d-none', !(state === 'QuaHan' || state === 'ThatBai'));
+                if (noChargeNote) noChargeNote.classList.toggle('d-none', !(state === 'QuaHan' || state === 'ThatBai' || noChargeNote.dataset.wallet === 'true'));
             }
 
             if (done && backBtn) {

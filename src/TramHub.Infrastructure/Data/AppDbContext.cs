@@ -44,6 +44,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<FleetDriver> FleetDrivers => Set<FleetDriver>();
     public DbSet<PointLedger> PointLedgers => Set<PointLedger>();
     public DbSet<PointHold> PointHolds => Set<PointHold>();
+    public DbSet<MoneyLedger> MoneyLedgers => Set<MoneyLedger>();
+    public DbSet<MoneyHold> MoneyHolds => Set<MoneyHold>();
+    public DbSet<MoneyTopUp> MoneyTopUps => Set<MoneyTopUp>();
     public DbSet<AiKey> AiKeys => Set<AiKey>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ScheduledJobRun> ScheduledJobRuns => Set<ScheduledJobRun>();

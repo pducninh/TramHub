@@ -56,7 +56,7 @@ public class ArchitectureTests
     [Fact]
     public void Only_the_wallet_writes_the_point_ledger_and_holds()
     {
-        var write = new Regex(@"PointLedgers\.Add|new PointLedger\b|PointHolds\.Add|new PointHold\b");
+        var write = new Regex(@"MoneyLedgers\.Add|new MoneyLedger\b|MoneyHolds\.Add|new MoneyHold\b|PointLedgers\.Add|new PointLedger\b|PointHolds\.Add|new PointHold\b");
         var walletDir = Path.Combine("src", "TramHub.Infrastructure", "Shared", "Wallet");
         var violations = Directory.EnumerateFiles(Path.Combine(Root.Value, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](bin|obj|Migrations)[\\/]"))

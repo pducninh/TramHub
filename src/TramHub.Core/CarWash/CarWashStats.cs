@@ -106,6 +106,9 @@ public sealed class CarWashStatsReport
     public decimal TongDoanhThu { get; init; }
     public decimal DoanhThuTienMat { get; init; }
     public decimal DoanhThuVietQr { get; init; }
+
+    /// <summary>Khách trả bằng tiền đã nạp trước (doanh thu tính lúc rửa, không tính lúc nạp).</summary>
+    public decimal DoanhThuViTien { get; init; }
     public int TongDiemDaTru { get; init; }
 
     /// <summary>Tổng số tiền đã giảm qua các chương trình khuyến mãi trên lượt chạy thành công.</summary>
@@ -305,6 +308,7 @@ public static class CarWashStats
             TongThoiLuongGiay = tongGiay,
             TongDoanhThu = tongDoanhThu,
             DoanhThuTienMat = doanhThuTienMat,
+            DoanhThuViTien = okCustomer.Where(r => r.HinhThucThanhToan == CarWashPaymentMethod.ViTien).Sum(r => r.SoTien),
             DoanhThuVietQr = doanhThuQr,
             TongDiemDaTru = tongDiem,
             TongTienGiamKhuyenMai = tongTienGiam,
@@ -351,6 +355,7 @@ public static class CarWashStats
             ("Tổng lượt bật thử", report.TongLuotBatThu, false, "#,##0"),
             ("Tổng doanh thu tiền (VNĐ)", report.TongDoanhThu, true, "#,##0"),
             ("  - Tiền mặt (VNĐ)", report.DoanhThuTienMat, false, "#,##0"),
+            ("  - Ví tiền nạp trước (VNĐ)", report.DoanhThuViTien, false, "#,##0"),
             ("  - Chuyển khoản VietQR (VNĐ)", report.DoanhThuVietQr, false, "#,##0"),
             ("Tổng giảm giá khuyến mãi (VNĐ)", report.TongTienGiamKhuyenMai, false, "#,##0"),
             ("Tổng điện dự kiến tiêu thụ (kWh)", report.TongDienKwh, false, "#,##0.##"),

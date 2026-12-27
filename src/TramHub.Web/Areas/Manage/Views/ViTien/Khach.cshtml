@@ -1,0 +1,93 @@
+@using TramHub.Web.Areas.Manage.Controllers
+@model ViTienKhachViewModel
+@{
+    ViewData["Title"] = "Ví tiền " + Model.SoDienThoai;
+    string M(decimal v) => MoneyWalletRules.Money(v);
+    var sdt = $"{Model.SoDienThoai[..4]} {Model.SoDienThoai[4..7]} {Model.SoDienThoai[7..]}";
+}
+
+<div class="mx-auto" style="max-width: 560px">
+    <a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Ví tiền</a>
+    <div class="card shadow-sm my-3">
+        <div class="card-body">
+            <div class="fs-2 fw-bold font-mono">@sdt</div>
+            <div class="small text-secondary">Đọc lại số này cho khách nghe trước khi nhận tiền.</div>
+            @if (Model.CustomerId == null) { <div class="mt-2">Số mới, tài khoản sẽ được mở khi nạp.</div> }
+            else { <div class="mt-2">Số dư: <strong>@M(Model.SoDu)</strong></div> }
+            @if (Model.Zalo.Count > 0) { <div class="small">Zalo đang liên kết: <strong>@string.Join(", ", Model.Zalo)</strong>. Hỏi khách có đúng Zalo của mình không.</div> }
+        </div>
+    </div>
+
+    @if (Model.ChoNap)
+    {
+        <form asp-action="Nap" method="post" class="card shadow-sm mb-4" data-loading="Đang nạp...">
+            <div class="card-body">
+                <input type="hidden" name="sdt" value="@Model.SoDienThoai" />
+                <input type="hidden" name="ma" value="@Model.Ma" />
+                <label class="form-label fw-semibold" for="soTien">Số tiền khách đưa</label>
+                <input class="form-control form-control-lg mb-2" id="soTien" name="soTien" inputmode="numeric" autocomplete="off" required placeholder="VD: 100.000" />
+                <div class="row g-2 mb-3">
+                    @foreach (var m in MoneyWalletRules.MucNap)
+                    {
+                        <div class="col-6"><button type="button" class="btn btn-outline-secondary btn-lg w-100" data-muc="@M(m)">@M(m)</button></div>
+                    }
+                </div>
+                @if (Model.LaChuTram)
+                {
+                    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="ck" name="laChuyenKhoan" value="true" /><label class="form-check-label" for="ck">Khách đã chuyển khoản (không phải tiền mặt)</label></div>
+                }
+                <button class="btn btn-primary btn-lg w-100" id="napBtn" data-confirm="Đã nhận tiền của khách @sdt?">Đã nhận tiền, nạp vào ví</button>
+            </div>
+        </form>
+    }
+
+    @if (Model.LaChuTram && Model.SoDu > 0)
+    {
+        <details class="card shadow-sm mb-4">
+            <summary class="card-body fw-semibold">Trả lại tiền cho khách</summary>
+            <form asp-action="TraLai" method="post" class="card-body pt-0" data-loading>
+                <input type="hidden" name="sdt" value="@Model.SoDienThoai" />
+                <input type="hidden" name="ma" value="@Model.Ma" />
+                <label class="form-label" for="tra">Số tiền trả lại</label>
+                <input class="form-control form-control-lg mb-2" id="tra" name="soTien" value="@Model.SoDu.ToString("0")" inputmode="numeric" autocomplete="off" required />
+                <label class="form-label" for="lyDo">Lý do</label>
+                <input class="form-control form-control-lg mb-2" id="lyDo" name="lyDo" maxlength="300" autocomplete="off" required />
+                <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="traCk" name="laChuyenKhoan" value="true" /><label class="form-check-label" for="traCk">Trả bằng chuyển khoản</label></div>
+                <button class="btn btn-outline-danger btn-lg w-100" data-confirm="Đã đưa tiền cho khách @sdt? Số dư ví sẽ bị trừ.">Đã trả tiền cho khách</button>
+            </form>
+        </details>
+    }
+
+    @if (Model.LichSu.Count > 0)
+    {
+        <h2 class="h6 fw-bold">Lịch sử</h2>
+        <div class="list-group shadow-sm">
+            @foreach (var l in Model.LichSu)
+            {
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between gap-2">
+                        <span>@MoneyWalletRules.Label(l.Loai)@(l.HinhThuc == null ? "" : ", " + MoneyWalletRules.Label(l.HinhThuc).ToLowerInvariant())</span>
+                        <span class="fw-semibold text-nowrap">@(l.SoTien > 0 ? "+" : "")@M(l.SoTien)</span>
+                    </div>
+                    <div class="small text-secondary text-break">@l.ThoiGian.ToString("dd/MM/yyyy HH:mm")@(l.NguoiThucHien == null ? "" : " · " + l.NguoiThucHien)@(l.GhiChu == null ? "" : " · " + l.GhiChu)</div>
+                    @if (Model.LaChuTram && l.Loai == MoneyEntryType.Nap && l.HinhThuc == MoneyMethod.TienMat && l.ChotCaId == null && !Model.DaHuy.Contains(l.ReferenceId))
+                    {
+                        <form asp-action="HuyNap" asp-route-id="@l.Id" method="post"><button class="btn btn-link btn-sm text-danger px-0" data-confirm="Hủy lần nạp @M(l.SoTien) vì ghi nhầm?">Hủy vì ghi nhầm</button></form>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const so = document.getElementById('soTien'), nut = document.getElementById('napBtn');
+            if (!so) return;
+            const hoi = () => { nut.dataset.confirm = 'Đã nhận ' + (so.value || '…') + ' của khách @sdt?'; };
+            so.addEventListener('input', hoi);
+            document.querySelectorAll('[data-muc]').forEach(b => b.addEventListener('click', () => { so.value = b.dataset.muc; hoi(); }));
+        })();
+    </script>
+}

@@ -315,20 +315,24 @@ else
                             <label class="form-label fw-semibold" for="cpNote">Ghi chú <span class="fw-normal text-secondary small">(không bắt buộc)</span></label>
                             <input class="form-control form-control-lg" name="ghiChu" id="cpNote" maxlength="300" placeholder="VD: biển số xe" autocomplete="off" />
                         </div>
-                        @if (Model.Setting.ChoPhepThanhToanHonHop)
-                        {
-                            <div class="border-top pt-3">
+                        <div class="border-top pt-3">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="cpWallet" name="truViTien" value="true" />
+                                <label class="form-check-label" for="cpWallet">Trả trọn gói bằng tiền trong ví của khách (không thu tiền)</label>
+                            </div>
+                            @if (Model.Setting.ChoPhepThanhToanHonHop)
+                            {
                                 <div class="form-check form-switch mb-2">
                                     <input class="form-check-input" type="checkbox" id="cpMixed" name="dungDiemHonHop" value="true" />
                                     <label class="form-check-label" for="cpMixed">Kết hợp trừ điểm của khách (1 điểm = @Model.Setting.GiaTriMotDiemVnd.ToString("N0") đ)</label>
                                 </div>
+                            }
                                 <div class="d-none" id="cpOtpBox">
                                     <label class="form-label" for="cpOtp">Mã OTP của khách</label>
                                     <input class="form-control form-control-lg" name="otp" id="cpOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
                                     <div class="form-text">Khách nhắn <strong>4</strong> cho Zalo OA của trạm để nhận mã, rồi đọc cho bạn.</div>
                                 </div>
-                            </div>
-                        }
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
@@ -367,14 +371,17 @@ else
 
                 const mixed = document.getElementById('cpMixed');
                 const phone = document.getElementById('cpPhone'), otp = document.getElementById('cpOtp');
-                if (mixed) {
-                    mixed.addEventListener('change', () => {
-                        document.getElementById('cpOtpBox').classList.toggle('d-none', !mixed.checked);
-                        phone.required = otp.required = mixed.checked;
-                        if (!mixed.checked) otp.value = '';
-                        else (phone.value ? otp : phone).focus();
-                    });
-                }
+                const wallet = document.getElementById('cpWallet');
+                [mixed, wallet].filter(Boolean).forEach(box => box.addEventListener('change', () => {
+                    // Trừ điểm kèm tiền, hoặc trả trọn bằng ví: chỉ chọn một
+                    if (box.checked) [mixed, wallet].forEach(x => { if (x && x !== box) x.checked = false; });
+                    const can = wallet.checked || !!(mixed && mixed.checked);
+                    document.getElementById('cpOtpBox').classList.toggle('d-none', !can);
+                    phone.required = otp.required = can;
+                    document.getElementById('cpCash').disabled = document.getElementById('cpQr').disabled = wallet.checked;
+                    if (!can) otp.value = '';
+                    else (phone.value ? otp : phone).focus();
+                }));
             })();
         </script>
     }

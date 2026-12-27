@@ -3,7 +3,7 @@
 @{
     Layout = "_LayoutSite";
     ViewData["Title"] = "Điều khoản sử dụng";
-    const string HieuLuc = "15/12/2026";
+    const string HieuLuc = "27/12/2026";
     var donVi = string.IsNullOrWhiteSpace(Model.TenDonVi) ? $"đơn vị vận hành {Site.Ten}" : Model.TenDonVi;
 }
 <section class="py-4">
@@ -13,7 +13,7 @@
 
         <nav class="small mb-4">
             <strong>Phần A — Chung:</strong> <a href="#a1">Dịch vụ</a> · <a href="#a2">Tài khoản</a> · <a href="#a3">Hành vi bị cấm</a><br />
-            <strong>Phần B — Khách hàng:</strong> <a href="#b1">Tích điểm</a> · <a href="#b2">Điểm và quà</a> · <a href="#b3">Gọi món, rửa xe</a><br />
+            <strong>Phần B — Khách hàng:</strong> <a href="#b1">Tích điểm</a> · <a href="#b2">Điểm và quà</a> · <a href="#b3">Gọi món, rửa xe</a> · <a href="#b4">Ví tiền nạp trước</a><br />
             <strong>Phần C — Chủ trạm:</strong> <a href="#c1">Gói dịch vụ</a> · <a href="#c2">Dữ liệu khách</a> · <a href="#c3">Trách nhiệm</a><br />
             <strong>Phần D:</strong> <a href="#d1">Giới hạn trách nhiệm, tranh chấp, liên hệ</a>
         </nav>
@@ -64,6 +64,15 @@
             <li>Dùng điểm trả tiền tại quầy cần mã OTP của chính bạn (lấy qua Zalo OA). Rửa xe bằng điểm: điểm chỉ bị trừ khi máy xác nhận đã chạy; máy không chạy thì điểm tự hoàn.</li>
         </ul>
 
+        <h3 class="h5 mt-3" id="b4">B4. Ví tiền nạp trước</h3>
+        <ul>
+            <li>Ở trạm có mở dịch vụ này, bạn có thể nạp tiền trước cho <strong>chủ trạm</strong> để trả tiền rửa xe. Chủ trạm nhận và giữ tiền; @Site.Ten chỉ cung cấp phần mềm ghi số dư, không nhận và không giữ tiền của bạn.</li>
+            <li>Tiền nạp ở chủ trạm nào chỉ dùng tại hệ thống trạm của chủ trạm đó, không chuyển cho người khác, không đổi thành điểm và <strong>không hết hạn</strong>.</li>
+            <li>Tiền chỉ bị trừ khi máy rửa đã chạy. Máy hỏng hoặc bị dừng giữa chừng thì tiền của lượt đó tự trả lại vào ví.</li>
+            <li>Bạn được nhận lại số tiền chưa dùng khi yêu cầu chủ trạm. Muốn xóa tài khoản, bạn cần dùng hết hoặc nhận lại tiền trước.</li>
+            <li>Chủ trạm xuất hóa đơn khi bạn sử dụng dịch vụ, không phải khi nạp tiền.</li>
+        </ul>
+
         <h2 class="h4 mt-5">Phần C — Dành cho chủ trạm (chủ đầu tư) và nhân viên</h2>
 
         <h3 class="h5 mt-3" id="c1">C1. Gói dịch vụ, dùng thử và thanh toán</h3>
@@ -89,6 +98,7 @@
         <ul>
             <li>Chịu trách nhiệm về chương trình tích điểm, quà tặng, sản phẩm, giá bán, hóa đơn bán hàng và nghĩa vụ thuế của trạm, quán.</li>
             <li>Tin nhắn chiến dịch qua Zalo phải tuân thủ chính sách của Zalo và quy định về quảng cáo.</li>
+            <li>Tiền khách nạp trước vào ví do chủ trạm nhận và giữ: chủ trạm chịu trách nhiệm phục vụ hoặc trả lại số dư khi khách yêu cầu, kể cả khi ngừng dùng phần mềm, và tự xuất hóa đơn khi khách sử dụng.</li>
             <li>Thiết bị rửa xe tự động lắp tại trạm do chủ trạm chịu trách nhiệm an toàn vận hành.</li>
             <li>Chịu trách nhiệm mọi thao tác của tài khoản nhân viên do mình tạo.</li>
         </ul>

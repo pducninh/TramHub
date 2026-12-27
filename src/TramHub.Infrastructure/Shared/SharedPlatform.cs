@@ -17,6 +17,7 @@ public static class SharedPlatform
         services.AddScoped<SystemDbFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWalletService, WalletService>();
+        services.AddScoped<MoneyWallet>();
         services.AddScoped<CustomerAccountService>();
         services.AddSingleton<StationDirectoryCache>();
         services.AddScoped<IStationDirectory, StationDirectory>();

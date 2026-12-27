@@ -1,3 +1,4 @@
+using TramHub.Core.Shared.Wallet;
 using System.ComponentModel.DataAnnotations;
 using TramHub.Core.Shared;
 using TramHub.Core.Loyalty;
@@ -129,6 +130,24 @@ public class ViKhachViewModel
     /// <summary>"Xe của tôi" — phần tử đầu là xe đang dùng.</summary>
     public List<CustomerVehicle> Xe { get; set; } = new();
     public string? MaLienKetZalo { get; set; }
+
+    /// <summary>Ví tiền nạp trước ở từng chủ trạm (còn tiền, hoặc trạm đang nhận nạp).</summary>
+    public List<ViTienDong> ViTien { get; set; } = new();
+}
+
+public sealed record ViTienDong(int TenantId, string Ten, string? Slug, decimal SoDu, bool ChoNap);
+
+public class NapTienViewModel
+{
+    public ViTienDong Vi { get; set; } = null!;
+    public bool CoTaiKhoanNhan { get; set; }
+    public bool TuNhanTien { get; set; }
+    public MoneyTopUp? YeuCau { get; set; }
+    public string? Qr { get; set; }
+    public string? NganHang { get; set; }
+    public string? SoTaiKhoan { get; set; }
+    public string? ChuTaiKhoan { get; set; }
+    public List<MoneyLedger> LichSu { get; set; } = new();
 }
 
 public class QuaKhachViewModel
@@ -154,5 +173,6 @@ public class XoaTaiKhoanViewModel
     public string SoDienThoaiChe { get; set; } = string.Empty;
     public int TongDiem { get; set; }
     public int SoMaChuaDung { get; set; }
+    public decimal TienConLai { get; set; }
     public string? Loi { get; set; }
 }

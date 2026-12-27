@@ -17,11 +17,19 @@ public static class CustomerErasure
 
     public static bool IsErased(string soDienThoai) => soDienThoai.StartsWith('X');
 
-    /// <summary>Ẩn danh khách trên CSDL hệ thống. Trả đường dẫn ảnh phiếu cần xóa SAU khi lưu thành công. Gọi SaveChanges.</summary>
+    /// <summary>
+    /// Tiền khách nạp trước còn trong ví ở mọi chủ đầu tư. Còn tiền thì KHÔNG xóa tài khoản được: khách phải dùng hết hoặc nhận lại,
+    /// vì sau khi ẩn danh không còn cách nào biết số tiền đó của ai.
+    /// </summary>
+    public static async Task<decimal> MoneyLeftAsync(AppDbContext db, int customerId, CancellationToken ct = default) =>
+        await db.MoneyLedgers.Where(l => l.CustomerId == customerId).SumAsync(l => (decimal?)l.SoTien, ct) ?? 0;
+
+    /// <summary>Ẩn danh khách trên CSDL hệ thống. Còn tiền trong ví thì ném lỗi (bên gọi kiểm <see cref="MoneyLeftAsync"/> trước). Trả đường dẫn ảnh phiếu cần xóa SAU khi lưu thành công. Gọi SaveChanges.</summary>
     public static async Task<List<string>> EraseAsync(AppDbContext db, StorageOptions storage, int customerId, DateTime now, CancellationToken ct = default)
     {
         var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == customerId, ct);
         if (c == null || IsErased(c.SoDienThoai)) return [];
+        if (await MoneyLeftAsync(db, customerId, ct) != 0) throw new InvalidOperationException("Khách còn tiền trong ví, chưa xóa được tài khoản.");
 
         c.SoDienThoai = AnonymousPhone(c.Id);
         c.HoTen = null;
@@ -57,6 +65,10 @@ public static class CustomerErasure
         // Nhân viên có thể ghi biển số / tên khách vào ghi chú lượt rửa.
         foreach (var w in await db.CarWashSessions.Where(w => w.CustomerId == c.Id && w.GhiChu != null).ToListAsync(ct))
             w.GhiChu = null;
+
+        // Lý do trả lại tiền do nhân viên gõ có thể chứa tên khách.
+        foreach (var l in await db.MoneyLedgers.Where(l => l.CustomerId == c.Id && l.GhiChu != null).ToListAsync(ct))
+            l.GhiChu = null;
 
         // Nội dung chuyển khoản rửa xe có thể chứa tên người chuyển — xóa chữ, giữ số tiền để đối soát.
         foreach (var t in await db.CarWashPayments.Where(t => t.Session != null && t.Session.CustomerId == c.Id).ToListAsync(ct))

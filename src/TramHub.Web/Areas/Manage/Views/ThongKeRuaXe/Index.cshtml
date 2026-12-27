@@ -66,7 +66,7 @@
                 <div class="label">Doanh thu tiền thực thu</div>
                 <div class="value text-ev">@r.TongDoanhThu.ToString("N0") <small class="fs-6">đ</small></div>
                 <div class="small text-secondary">
-                    Tiền mặt: @r.DoanhThuTienMat.ToString("N0")đ · VietQR: @r.DoanhThuVietQr.ToString("N0")đ
+                    Tiền mặt: @r.DoanhThuTienMat.ToString("N0")đ · VietQR: @r.DoanhThuVietQr.ToString("N0")đ@(r.DoanhThuViTien > 0 ? $" · Ví nạp trước: {r.DoanhThuViTien:N0}đ" : "")
                 </div>
             </div>
         </div>

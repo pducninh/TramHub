@@ -4,6 +4,15 @@
 }
 
 <h1 class="h4 mb-2"><i class="bi bi-person-x"></i> Xóa tài khoản</h1>
+@if (Model.TienConLai != 0)
+{
+    <div class="alert alert-warning">
+        <strong>Ví của bạn còn @MoneyWalletRules.Money(Model.TienConLai).</strong>
+        Hãy dùng hết hoặc nhờ chủ trạm trả lại tiền trước, rồi quay lại xóa tài khoản. Xóa ngay thì trạm không còn biết số tiền này của ai.
+    </div>
+    <a class="btn btn-outline-secondary btn-lg w-100" asp-action="Index">Quay lại ví</a>
+    return;
+}
 <div class="alert alert-warning">
     <strong>Không hoàn tác được.</strong> Sau khi xóa:
     <ul class="mb-0 mt-1 ps-3">

@@ -731,7 +731,16 @@ public sealed class ZaloConversationService
         var wallets = (await LoyaltyWallets.ListAsync(c.Db, cus.Id, c.Ct))
             .Where(w => c.Oa.TenantId == null || w.TenantId == c.Oa.TenantId)
             .Select(w => new WalletLine(w.TenChuDauTu, w.SoDu, w.DiemCho)).ToList();
-        await ReplyAsync(c, ZaloText.Wallets(wallets, _options.Url("/Khach")));
+        var tien = await c.Db.MoneyLedgers.Where(l => l.CustomerId == cus.Id && (c.Oa.TenantId == null || l.TenantId == c.Oa.TenantId))
+            .GroupBy(l => l.TenantId).Select(g => new { g.Key, SoDu = g.Sum(l => l.SoTien) }).Where(x => x.SoDu > 0).ToListAsync(c.Ct);
+        var text = ZaloText.Wallets(wallets, _options.Url("/Khach"));
+        if (tien.Count > 0)
+        {
+            var ids = tien.Select(x => x.Key).ToList();
+            var ten = await c.Db.Tenants.Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten, c.Ct);
+            text = ZaloText.MoneyBalances(tien.Select(x => (ten[x.Key], x.SoDu))) + "\n\n" + text;
+        }
+        await ReplyAsync(c, text);
     }
 
     private async Task RewardsAsync(Ctx c)

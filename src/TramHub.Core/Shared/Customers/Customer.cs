@@ -25,6 +25,12 @@ public class Customer
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
+    /// <summary>
+    /// Chủ đầu tư nơi mở tài khoản không qua phiếu sạc (nhân viên tạo tại quầy, Zalo OA riêng) — để chủ trạm thấy khách khi khách chưa dùng gì.
+    /// null = tài khoản sinh từ phiếu / hóa đơn hoặc OA chung. Chỉ số nguyên, không khóa ngoại.
+    /// </summary>
+    public int? TaoTaiTenantId { get; set; }
+
     /// <summary>Mã giới thiệu bạn bè của khách (tạo khi khách mở ví lần đầu).</summary>
     public string? MaGioiThieu { get; set; }
 

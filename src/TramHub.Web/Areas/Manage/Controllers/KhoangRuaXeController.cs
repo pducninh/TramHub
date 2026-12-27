@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TramHub.Core.CarWash;
 using TramHub.Core.Shared;
+using TramHub.Core.Shared.Text;
 using TramHub.Core.Shared.Wallet;
+using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.CarWash;
 using TramHub.Infrastructure.Data;
 using TramHub.Web.Infrastructure;
@@ -287,7 +289,7 @@ public class KhoangRuaXeController : Controller
 
         var tid = _tenant.TenantId ?? session.TenantId;
         var actor = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Quản trị";
-        var res = await _service.ApprovePaymentRequestAsync(tid, sessionId, actor, overrideCash, ct);
+        var res = await _service.ApprovePaymentRequestAsync(tid, sessionId, actor, overrideCash, ct, _tenant.UserId);
         if (!res.Ok)
         {
             TempData["Error"] = res.Error;
@@ -323,7 +325,10 @@ public class KhoangRuaXeController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>Nhân viên thu tiền trực tiếp tại quầy (tiền mặt/CK, tùy chọn trừ điểm hỗn hợp theo SĐT) và bật máy ngay.</summary>
+    /// <summary>
+    /// Nhân viên thu tiền trực tiếp tại quầy (tiền mặt / CK) và bật máy ngay; khách không cần tài khoản.
+    /// Trừ điểm bắt buộc khách đọc mã OTP — số điện thoại nhân viên gõ chỉ để ghi lượt rửa cho khách.
+    /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ThuTienBatMay(
         int bayId,
@@ -331,6 +336,9 @@ public class KhoangRuaXeController : Controller
         bool laChuyenKhoan = false,
         string? customerPhone = null,
         bool dungDiemHonHop = false,
+        string? otp = null,
+        string? ghiChu = null,
+        [FromServices] OtpService? otpService = null,
         CancellationToken ct = default)
     {
         var bay = await _db.CarWashBays.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bayId, ct);
@@ -340,7 +348,20 @@ public class KhoangRuaXeController : Controller
 
         var tid = _tenant.TenantId ?? bay.TenantId;
         var actor = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Quản trị";
-        var res = await _service.StartPaidAtCounterAsync(tid, bayId, packageId, laChuyenKhoan, customerPhone, dungDiemHonHop, actor, ct);
+        int? daXacMinh = null;
+        if (dungDiemHonHop)
+        {
+            var phone = TextNormalizer.Phone(customerPhone);
+            var v = phone == null ? null : await otpService!.VerifyAsync(phone, otp);
+            if (v is not { Ok: true })
+            {
+                TempData["Error"] = v?.Error ?? "Nhập số điện thoại của khách để trừ điểm.";
+                return RedirectToAction(nameof(Index));
+            }
+            daXacMinh = v.Value!.Id;
+        }
+        var res = await _service.StartPaidAtCounterAsync(tid, bayId, packageId, laChuyenKhoan, customerPhone, dungDiemHonHop, actor, ct,
+            daXacMinh, _tenant.UserId, ghiChu);
         if (!res.Ok)
         {
             TempData["Error"] = res.Error;
@@ -363,7 +384,8 @@ public class KhoangRuaXeController : Controller
 
         var tid = _tenant.TenantId ?? bay.TenantId;
         var actor = User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Quản trị";
-        var res = await _service.StartManualAsync(tid, bay.Id, giay, $"Bật thử {CarWashRules.FormatDuration(giay)}", actor, ct);
+        var res = await _service.StartManualAsync(tid, bay.Id, giay, $"Bật thử {CarWashRules.FormatDuration(giay)}", actor, ct,
+            gioiHanSoLan: !User.IsInRole(Roles.ChuDauTu));
         if (!res.Ok)
         {
             TempData["Error"] = res.Error;

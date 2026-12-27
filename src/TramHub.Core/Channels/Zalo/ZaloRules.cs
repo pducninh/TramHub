@@ -26,6 +26,9 @@ public enum ZaloCommandKind
     /// <summary>"kich hoat" = tự xác minh chủ ví bằng ảnh phiên sạc cũ.</summary>
     KichHoat,
 
+    /// <summary>"dang ky" = mở tài khoản không cần phiếu sạc (Value = SĐT nếu nhắn kèm).</summary>
+    DangKy,
+
     /// <summary>"xe" = xem xe của tôi; "xe 51K12345" = chọn xe đang sạc (Value = biển số chuẩn hóa, "" = biển số sai).</summary>
     Xe,
 }
@@ -64,6 +67,10 @@ public static class ZaloCommandParser
 
         var phone = TextNormalizer.Phone(raw);
         if (phone != null && raw.Count(char.IsLetter) == 0) return new(ZaloCommandKind.SoDienThoai, phone);
+
+        // "dang ky", "dang ky 0912345678" (có chữ khác phía sau thì không phải lệnh này)
+        if (all is "dangky" or "dangkytaikhoan" or "taotaikhoan" or "motaikhoan" or "movi") return new(ZaloCommandKind.DangKy);
+        if (all.StartsWith("dangky") && TextNormalizer.Phone(all[6..]) is { } dk) return new(ZaloCommandKind.DangKy, dk);
 
         // "xe", "xe cua toi", "xe 51K-123.45", "bien so 51K12345"
         if (all is "xe" or "xecuatoi" or "xetoi" or "bienso") return new(ZaloCommandKind.Xe);
@@ -234,6 +241,8 @@ public static class ZaloKinds
     public const string BaoMat = "bao-mat";
     /// <summary>Báo chủ trạm có tiền rửa xe chuyển khoản không tự xử lý được.</summary>
     public const string TienRuaXe = "tien-rua-xe";
+    /// <summary>Báo chủ trạm nhân viên vừa nộp tiền mặt cuối ca.</summary>
+    public const string ChotCa = "chot-ca";
 
     /// <summary>Loại tin báo khách liên quan điểm — kèm số dư ví khi gửi.</summary>
     public static bool ShowsBalance(string loai) => loai is CongDiem or TuChoi or KhongTimThay;
@@ -241,7 +250,7 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe", ChotCa => "Chốt ca tiền mặt",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
 }
@@ -353,7 +362,8 @@ public static class ZaloText
         if (!daLienKet)
         {
             sb.AppendLine();
-            sb.Append("🔗 Lần đầu dùng: gửi ảnh phiếu sạc rồi nhắn số điện thoại, ví điểm được mở ngay trên Zalo.");
+            sb.AppendLine("🔗 Lần đầu dùng: gửi ảnh phiếu sạc rồi nhắn số điện thoại, ví điểm được mở ngay trên Zalo.");
+            sb.Append("🚿 Không sạc xe, chỉ rửa xe hay mua hàng: nhắn DANG KY để mở tài khoản.");
         }
         return sb.ToString().TrimEnd();
     }
@@ -405,8 +415,25 @@ public static class ZaloText
     public static string NeedLink(string tenOa) =>
         "🔒 Zalo của bạn chưa liên kết với ví điểm.\n" +
         "• Chưa từng tích điểm: gửi ảnh phiếu sạc vào đây, ví được mở và liên kết luôn.\n" +
+        "• Không có xe điện: nhắn DANG KY để mở tài khoản.\n" +
         "• Đã có điểm: nhắn KICH HOAT để tự xác minh bằng ảnh phiên sạc cũ, hoặc nhờ nhân viên tại trạm cấp mã liên kết.\n" +
         $"• Đã có mật khẩu ví: đăng nhập trang tích điểm → \"Liên kết Zalo\" → nhắn mã vào {tenOa}.";
+
+    public const string RegisterAskPhone =
+        "📱 Mở tài khoản: nhắn SỐ ĐIỆN THOẠI của bạn (VD 0912345678). Nhắn 0 để thôi.";
+
+    /// <summary>Hiện ĐỦ số để khách soát lại — gõ nhầm là mở tài khoản cho số của người khác.</summary>
+    public static string RegisterConfirm(string phone, string linkChinhSach) =>
+        $"Mở tài khoản cho số {phone}. Bạn kiểm tra đúng số của mình rồi nhắn 1 để đồng ý, nhắn 0 để thôi.\n" +
+        $"(Nhắn 1 là bạn đồng ý Chính sách quyền riêng tư: {linkChinhSach})";
+
+    public static string RegisterExists(string phone) =>
+        $"Số {Masking.Phone(phone)} đã có tài khoản rồi. Nhắn KICH HOAT để tự xác minh bằng ảnh phiên sạc cũ, hoặc nhờ nhân viên tại trạm cấp mã liên kết Zalo.";
+
+    public static string Registered(string phone) =>
+        $"🎉 Đã mở tài khoản {Masking.Phone(phone)} và liên kết với Zalo này.\n" +
+        "• Rửa xe, mua hàng tại trạm: đọc số điện thoại cho nhân viên để được ghi nhận.\n" +
+        "• Nhắn 1 xem điểm, 2 xem quà, 4 lấy mã đăng nhập trang web.";
 
     public const string ProofAskPhone =
         "🔐 Kích hoạt ví: nhắn SỐ ĐIỆN THOẠI bạn dùng để tích điểm (VD 0912345678). Nhắn 0 để thôi.";
@@ -435,7 +462,7 @@ public static class ZaloText
     public static string Wallets(IReadOnlyList<WalletLine> wallets, string? linkVi)
     {
         if (wallets.Count == 0)
-            return "Bạn chưa có điểm. Gửi ảnh chụp chi tiết phiên sạc vào đây để bắt đầu tích điểm nhé! ⚡";
+            return "Bạn chưa có điểm. Gửi ảnh chụp chi tiết phiên sạc vào đây để bắt đầu tích điểm nhé! ⚡\nKhông sạc xe: đọc số điện thoại khi mua hàng, rửa xe tại trạm.";
         var sb = new StringBuilder("💰 Điểm của bạn:\n");
         foreach (var w in wallets)
         {

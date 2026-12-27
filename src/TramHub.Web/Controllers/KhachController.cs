@@ -53,6 +53,18 @@ public class KhachController : Controller
     [AllowAnonymous, HttpGet]
     public IActionResult DangNhap(string? returnUrl) => View(new KhachDangNhapViewModel { ReturnUrl = returnUrl });
 
+    /// <summary>
+    /// Hướng dẫn mở tài khoản không cần xe điện. Trang KHÔNG tự tạo tài khoản: web không xác minh được chủ số điện thoại,
+    /// nên khách làm trên Zalo OA (liên kết luôn) hoặc nhờ nhân viên.
+    /// </summary>
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> DangKy(string? t, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var oa = await ZaloOaResolver.ForPublicAsync(db, null, t, ct);
+        return View(oa is { NhanPhieu: true } ? oa : null); // OA chưa kết nối thì không trả lời được lệnh DANG KY
+    }
+
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(RateLimits.Login)]
     public async Task<IActionResult> DangNhap(KhachDangNhapViewModel vm)
     {

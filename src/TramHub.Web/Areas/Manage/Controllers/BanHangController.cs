@@ -225,7 +225,7 @@ public class BanHangController : Controller
 
         if (error == null)
         {
-            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct);
+            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct, User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
             if (r.Ok)
             {
                 var o = r.Value!;
@@ -255,6 +255,11 @@ public class BanHangController : Controller
         var order = await LoadAsync(id, ct);
         if (order == null) return NotFound();
         var daThu = order.TrangThai == PosOrderStatus.DaThanhToan;
+        if (order.ChotCaId != null && !User.IsInRole(Roles.ChuDauTu))
+        {
+            TempData["Error"] = "Tiền của hóa đơn này đã nộp khi chốt ca. Chỉ chủ trạm hủy được.";
+            return RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") });
+        }
         var r = await _pos.CancelAsync(_db, id, lyDo, NguoiThu, ct);
         if (r.Ok && daThu)
         {

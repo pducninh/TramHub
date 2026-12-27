@@ -16,10 +16,11 @@ public static class StaffCustomerReset
         "Hướng dẫn khách tự đặt: trang Ví điểm → Đăng nhập → \"Đăng nhập bằng mã Zalo\" — mã gửi về Zalo khách đã liên kết. " +
         "Khách chưa liên kết Zalo: nhờ quản trị nền tảng cấp mã.";
 
-    /// <summary>Khách có phiếu, điểm, lượt rửa xe hoặc hóa đơn bán hàng ở chủ đầu tư khác <paramref name="tenantId"/>.</summary>
+    /// <summary>Khách mở tài khoản ở, hoặc có phiếu, điểm, lượt rửa xe hoặc hóa đơn bán hàng ở chủ đầu tư khác <paramref name="tenantId"/>.</summary>
     /// <param name="systemDb">CSDL hệ thống (<see cref="SystemDbFactory.Create"/>) — thấy mọi chủ đầu tư.</param>
     public static async Task<bool> UsedByOtherTenantAsync(AppDbContext systemDb, int customerId, int tenantId, CancellationToken ct = default) =>
-        await systemDb.PointLedgers.AnyAsync(l => l.CustomerId == customerId && l.TenantId != tenantId, ct)
+        await systemDb.Customers.AnyAsync(c => c.Id == customerId && c.TaoTaiTenantId != null && c.TaoTaiTenantId != tenantId, ct)
+        || await systemDb.PointLedgers.AnyAsync(l => l.CustomerId == customerId && l.TenantId != tenantId, ct)
         || await systemDb.PointClaims.AnyAsync(p => p.CustomerId == customerId && p.TenantId != tenantId, ct)
         || await systemDb.CarWashSessions.AnyAsync(w => w.CustomerId == customerId && w.TenantId != tenantId, ct)
         || await systemDb.PosOrders.AnyAsync(o => o.CustomerId == customerId && o.TenantId != tenantId, ct);

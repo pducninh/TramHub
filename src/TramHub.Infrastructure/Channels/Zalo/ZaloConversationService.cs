@@ -39,6 +39,12 @@ public sealed class ZaloProofDraft
     public List<string> DaKhop { get; set; } = new();
 }
 
+/// <summary>Bước mở tài khoản đang dở: SĐT khách vừa nhắn, chờ đồng ý.</summary>
+public sealed class ZaloRegisterDraft
+{
+    public string? Phone { get; set; }
+}
+
 /// <summary>Bước đổi quà đang dở trên Zalo (lưu ở ZaloFollower.DuLieuTam): danh sách quà đã đánh số, quà đã chọn.</summary>
 public sealed class ZaloRewardPick
 {
@@ -157,6 +163,13 @@ public sealed class ZaloConversationService
             await c.Db.SaveChangesAsync(c.Ct);
             state = null;
         }
+        if (state == ZaloStates.DangKy)
+        {
+            if (await RegisterStepAsync(c, cmd, text)) return;
+            ClearState(c.F);
+            await c.Db.SaveChangesAsync(c.Ct);
+            state = null;
+        }
         // Đang chọn trạm trùng tên: số là số thứ tự trạm, không phải mục menu.
         if (state == ZaloStates.ChonTram && ZaloCommandParser.Number(text) is int soTram and > 0)
         {
@@ -191,6 +204,9 @@ public sealed class ZaloConversationService
                 return;
             case ZaloCommandKind.KichHoat:
                 await StartProofAsync(c);
+                return;
+            case ZaloCommandKind.DangKy:
+                await StartRegisterAsync(c, cmd.Value);
                 return;
             case ZaloCommandKind.Diem:
                 await WalletsAsync(c);
@@ -551,6 +567,11 @@ public sealed class ZaloConversationService
         if (ActiveState(c.F) == ZaloStates.KichHoat)
         {
             await ProofPhoneAsync(c, phone);
+            return;
+        }
+        if (ActiveState(c.F) == ZaloStates.DangKy)
+        {
+            await RegisterPhoneAsync(c, phone);
             return;
         }
         if (LoadDraft(c.F) != null)
@@ -943,6 +964,94 @@ public sealed class ZaloConversationService
         }
     }
 
+    // ---------------------------------------------------------------- mở tài khoản không cần phiếu sạc
+
+    /// <summary>
+    /// "dang ky": khách không có xe điện mở tài khoản. CHỈ tạo được số CHƯA có tài khoản (ví trống, chưa có gì của ai) rồi liên kết
+    /// luôn Zalo này — cùng nguyên tắc với phiếu đầu tiên tạo khách mới. Số đã có tài khoản thì phải xác minh như thường.
+    /// </summary>
+    private async Task StartRegisterAsync(Ctx c, string? phone)
+    {
+        if (c.F.CustomerId != null)
+        {
+            await ReplyAsync(c, "✅ Zalo này đã liên kết tài khoản rồi. Nhắn 1 để xem điểm, 4 để lấy mã đăng nhập trang web.");
+            return;
+        }
+        DiscardDraft(c.F);
+        SetRegister(c.F, new ZaloRegisterDraft());
+        await c.Db.SaveChangesAsync(c.Ct);
+        if (phone != null) await RegisterPhoneAsync(c, phone);
+        else await ReplyAsync(c, ZaloText.RegisterAskPhone);
+    }
+
+    /// <summary>Tin nhắn khi đang mở tài khoản; false = khách chuyển sang việc khác.</summary>
+    private async Task<bool> RegisterStepAsync(Ctx c, ZaloCommand cmd, string? text)
+    {
+        switch (cmd.Kind)
+        {
+            case ZaloCommandKind.SoDienThoai:
+                await RegisterPhoneAsync(c, cmd.Value!);
+                return true;
+            case ZaloCommandKind.XacNhan when LoadRegister(c.F)?.Phone is { } phone:
+                await RegisterConfirmedAsync(c, phone);
+                return true;
+            case ZaloCommandKind.Huy:
+                ClearState(c.F);
+                await c.Db.SaveChangesAsync(c.Ct);
+                await ReplyAsync(c, "Đã thôi mở tài khoản. Khi nào cần, nhắn DANG KY.");
+                return true;
+            case ZaloCommandKind.Khac when ZaloMenu.Choice(text, laChuTram: true) == null:
+                await ReplyAsync(c, LoadRegister(c.F)?.Phone is { } cho
+                    ? ZaloText.RegisterConfirm(cho, _options.Url("/quyen-rieng-tu"))
+                    : ZaloText.RegisterAskPhone);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private async Task RegisterPhoneAsync(Ctx c, string phone)
+    {
+        if (await ProofBlockedAsync(c, "dk-so")) return; // chống dò số nào đã có tài khoản
+        var daCo = await c.Db.Customers.AnyAsync(x => x.SoDienThoai == phone, c.Ct);
+        if (daCo) ClearState(c.F);
+        else SetRegister(c.F, new ZaloRegisterDraft { Phone = phone });
+        await c.Db.SaveChangesAsync(c.Ct);
+        await _sender.ReplyAsync(c.Db, c.Oa, c.F,
+            daCo ? ZaloText.RegisterExists(phone) : ZaloText.RegisterConfirm(phone, _options.Url("/quyen-rieng-tu")), "dk-so", c.Ct);
+    }
+
+    private async Task RegisterConfirmedAsync(Ctx c, string phone)
+    {
+        ClearState(c.F);
+        await c.Db.SaveChangesAsync(c.Ct);
+        var r = await CustomerSignup.CreateAsync(c.Db, phone, c.F.TenHienThi, c.Oa.TenantId, c.Ct);
+        if (r.Customer == null || r.DaCo)
+        {
+            // Vừa có nơi khác mở số này trong lúc chờ → không được liên kết vào tài khoản có sẵn.
+            await ReplyAsync(c, r.Loi ?? ZaloText.RegisterExists(phone));
+            return;
+        }
+        await ZaloLinkService.LinkCustomerAsync(c.Db, c.F, r.Customer.Id, c.Ct);
+        await c.Db.SaveChangesAsync(c.Ct);
+        _log.LogInformation("Khách {CustomerId} tự mở tài khoản qua Zalo OA {OaId}", r.Customer.Id, c.Oa.Id);
+        await ReplyAsync(c, ZaloText.Registered(phone));
+    }
+
+    private static void SetRegister(ZaloFollower f, ZaloRegisterDraft draft)
+    {
+        f.TrangThai = ZaloStates.DangKy;
+        f.DuLieuTam = JsonSerializer.Serialize(draft);
+        f.TrangThaiHetHan = DateTime.Now.Add(DraftLifetime);
+    }
+
+    private static ZaloRegisterDraft? LoadRegister(ZaloFollower f)
+    {
+        if (ActiveState(f) != ZaloStates.DangKy || string.IsNullOrEmpty(f.DuLieuTam)) return null;
+        try { return JsonSerializer.Deserialize<ZaloRegisterDraft>(f.DuLieuTam); }
+        catch (JsonException) { return null; }
+    }
+
     private async Task ProofPhoneAsync(Ctx c, string phone)
     {
         if (await ProofBlockedAsync(c, "kh-so")) return;
@@ -1041,7 +1150,7 @@ public sealed class ZaloConversationService
         if (n < MaxProofPerDay) return false;
         ClearState(c.F);
         await c.Db.SaveChangesAsync(c.Ct);
-        await ReplyAsync(c, "Bạn đã thử kích hoạt quá nhiều lần. Vui lòng thử lại vào ngày mai hoặc nhờ nhân viên tại trạm.");
+        await ReplyAsync(c, "Bạn đã thử quá nhiều lần. Vui lòng thử lại vào ngày mai hoặc nhờ nhân viên tại trạm.");
         return true;
     }
 

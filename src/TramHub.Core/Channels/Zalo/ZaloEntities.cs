@@ -100,6 +100,9 @@ public static class ZaloStates
     /// <summary>Khách tự kích hoạt: chờ SĐT rồi chờ ảnh các phiên sạc cũ.</summary>
     public const string KichHoat = "kich-hoat";
 
+    /// <summary>Mở tài khoản không cần phiếu sạc: chờ SĐT rồi chờ khách nhắn 1 để đồng ý tạo.</summary>
+    public const string DangKy = "dang-ky";
+
     /// <summary>Trạng thái gửi phiếu (DuLieuTam là bản nháp phiếu có ảnh tạm).</summary>
     public static bool IsClaim(string? state) => state is ChoSoDienThoai or ChoXacNhanPhieu or ChonTram;
 

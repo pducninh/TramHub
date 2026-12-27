@@ -132,10 +132,11 @@
                                 </li>
                                 }
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @Group("Tram", "SuCo", "SoThuChi", "BaoCaoChuoi")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-geo-alt"></i> @(isOwner ? "Trạm & tài chính" : "Trạm")</a>
+                                    <a class="nav-link dropdown-toggle @Group("Tram", "SuCo", "SoThuChi", "BaoCaoChuoi", "ChotCa")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-geo-alt"></i> @(isOwner ? "Trạm & tài chính" : "Trạm")</a>
                                     <ul class="dropdown-menu">
                                         @Item("Tram", "bi-geo-alt", "Trạm sạc")
                                         @Item("SuCo", "bi-wrench-adjustable", "Sự cố & bảo trì")
+                                        @if (posOn || carWashOn) { @Item("ChotCa", "bi-cash-stack", isOwner ? "Tiền mặt nhân viên giữ" : "Chốt ca tiền mặt") }
                                         @if (isOwner)
                                         {
                                             <li><hr class="dropdown-divider" /></li>

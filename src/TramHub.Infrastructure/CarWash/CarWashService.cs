@@ -8,6 +8,9 @@ using TramHub.Core.Shared.Iot;
 using TramHub.Core.Shared.Text;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
+using TramHub.Core.Channels.Zalo;
+using TramHub.Infrastructure.Channels.Zalo;
+using TramHub.Infrastructure.Shared;
 
 namespace TramHub.Infrastructure.CarWash;
 
@@ -361,7 +364,8 @@ public sealed class CarWashService
         long sessionId,
         string nguoiXacNhan,
         CarWashPaymentMethod? overrideCashType = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? nguoiThuId = null)
     {
         await using var db = _dbf.Create();
         var now = Now;
@@ -419,6 +423,7 @@ public sealed class CarWashService
         session.HetHanLenhLuc = hetHanLenh;
         session.HetHanGiuDiemLuc = hetHanGiu;
         session.NguoiXacNhanThanhToan = Cut(nguoiXacNhan, 100);
+        session.NguoiThuId = nguoiThuId;
         session.XacNhanThanhToanLuc = now;
         session.KetThucLuc = null;
         session.LyDoLoi = null;
@@ -487,7 +492,11 @@ public sealed class CarWashService
         return (true, $"Đã hủy yêu cầu {session.MaLuot}.");
     }
 
-    /// <summary>Nhân viên / Chủ trạm thu tiền trực tiếp tại quầy (tiền mặt, VietQR hoặc kết hợp SĐT trừ điểm) và bật máy ngay.</summary>
+    /// <summary>
+    /// Nhân viên / Chủ trạm thu tiền trực tiếp tại quầy (tiền mặt / chuyển khoản, khách không cần tài khoản) và bật máy ngay.
+    /// <paramref name="customerPhone"/> (nhân viên gõ) CHỈ để ghi lượt rửa cho khách. Trừ điểm bắt buộc có
+    /// <paramref name="khachDaXacMinhId"/> = khách vừa đọc đúng mã OTP — giống bán hàng tại quầy.
+    /// </summary>
     public async Task<CarWashStartResult> StartPaidAtCounterAsync(
         int tenantId,
         int bayId,
@@ -496,7 +505,10 @@ public sealed class CarWashService
         string? customerPhone,
         bool dungDiemHonHop,
         string nguoiThu,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? khachDaXacMinhId = null,
+        string? nguoiThuId = null,
+        string? ghiChuKhach = null)
     {
         await using var db = _dbf.Create();
         var now = Now;
@@ -523,12 +535,14 @@ public sealed class CarWashService
             if (normPhone == null)
                 return CarWashStartResult.Fail("Số điện thoại khách hàng không đúng định dạng 10 số.");
             var cust = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.SoDienThoai == normPhone, ct);
-            if (cust == null)
-                return CarWashStartResult.Fail($"Không tìm thấy tài khoản khách hàng với SĐT {normPhone}.");
-            customerId = cust.Id;
+            if (cust is { DangHoatDong: false })
+                return CarWashStartResult.Fail("Tài khoản khách đang bị khóa.");
+            customerId = cust?.Id;
 
             if (dungDiemHonHop)
             {
+                if (cust == null || khachDaXacMinhId != cust.Id)
+                    return CarWashStartResult.Fail("Muốn trừ điểm, khách cần đọc mã OTP nhận qua Zalo.");
                 var setting = await GetSettingOnContextAsync(db, tenantId, ct);
                 if (!setting.ChoPhepThanhToanHonHop || setting.GiaTriMotDiemVnd <= 0)
                     return CarWashStartResult.Fail("Trạm chưa bật cấu hình thanh toán hỗn hợp.");
@@ -543,6 +557,9 @@ public sealed class CarWashService
         {
             return CarWashStartResult.Fail("Vui lòng nhập SĐT khách hàng để trừ điểm hỗn hợp.");
         }
+        // Số chưa có tài khoản: mở luôn để khách (không cần xe điện) có lịch sử rửa và khuyến mãi tích lượt.
+        if (customerId == null && !string.IsNullOrWhiteSpace(customerPhone))
+            customerId = (await CustomerSignup.CreateAsync(db, customerPhone, null, tenantId, ct)).Customer?.Id;
 
         var method = pointsUsed > 0
             ? (cashCollected == 0
@@ -553,7 +570,7 @@ public sealed class CarWashService
         return await DispatchWithOptionalHoldAsync(
             db, tenantId, bay, pkg, customerId, method,
             pointsUsed, cashCollected, rateUsed,
-            nguoiKichHoat: nguoiThu, nguoiXacNhanThanhToan: nguoiThu, now, ct);
+            nguoiKichHoat: nguoiThu, nguoiXacNhanThanhToan: nguoiThu, now, ct, nguoiThuId: nguoiThuId, ghiChuKhach: ghiChuKhach);
     }
 
     /// <summary>Chủ trạm / nhân viên bật thử không thu tiền và không trừ điểm khách (SoDiem = 0, SoTien = 0).</summary>
@@ -563,10 +580,11 @@ public sealed class CarWashService
         int durationSec,
         string tenGoi,
         string nguoiKichHoat,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool gioiHanSoLan = false)
     {
-        if (durationSec is < 5 or > 3600)
-            return CarWashStartResult.Fail("Thời lượng bật thử phải từ 5 giây đến 60 phút.");
+        if (durationSec is < CarWashTestRules.GiayToiThieu or > CarWashTestRules.GiayToiDa)
+            return CarWashStartResult.Fail($"Mỗi lần bật thử chỉ từ {CarWashTestRules.GiayToiThieu} đến {CarWashTestRules.GiayToiDa} giây.");
 
         await using var db = _dbf.Create();
         var now = Now;
@@ -588,6 +606,20 @@ public sealed class CarWashService
         await ExpireBayPendingSessionsAsync(db, bay.Id, now, ct);
         if (await IsBayBusyAsync(db, bay.Id, now, ct))
             return CarWashStartResult.Fail("Khoang rửa đang bận.");
+
+        if (gioiHanSoLan)
+        {
+            var homNay = now.Date;
+            // Chỉ đếm lần máy đã chạy thật; lần mất mạng / không phản hồi không tính.
+            var daThu = await db.CarWashSessions.CountAsync(s => s.BayId == bay.Id && s.HinhThucThanhToan == CarWashPaymentMethod.BatThu
+                                                                 && s.BatDauLuc != null && s.TaoLuc >= homNay, ct);
+            if (daThu >= CarWashTestRules.SoLanMoiNgay)
+                return CarWashStartResult.Fail($"Khoang này đã bật thử {daThu} lần hôm nay. Nhờ chủ trạm bật thử tiếp, hoặc bấm \"Thu tiền & Bật\" nếu rửa xe cho khách.");
+            // Báo một lần khi dùng tới lượt cuối trong ngày để chủ trạm biết khoang bị thử nhiều bất thường.
+            if (daThu == CarWashTestRules.SoLanMoiNgay - 1)
+                ZaloNotify.Owners(db, tenantId, ZaloKinds.TienRuaXe,
+                    $"⚠️ {bay.TenKhoang} ({bay.Station.TenTram}) đã bật thử {CarWashTestRules.SoLanMoiNgay} lần hôm nay, lần cuối bởi {nguoiKichHoat}. Bật thử không thu tiền — xem ở Rửa xe → Lịch sử lượt rửa.");
+        }
 
         var maLuot = CarWashRules.NewSessionCode(now);
         var hetHanLenh = now.Add(_options.CommandTtl);
@@ -1197,7 +1229,9 @@ public sealed class CarWashService
         string? nguoiXacNhanThanhToan,
         DateTime now,
         CancellationToken ct,
-        CarWashPromoEvaluation? promo = null)
+        CarWashPromoEvaluation? promo = null,
+        string? nguoiThuId = null,
+        string? ghiChuKhach = null)
     {
         var maLuot = CarWashRules.NewSessionCode(now);
         long? holdId = null;
@@ -1257,6 +1291,8 @@ public sealed class CarWashService
             NguoiKichHoat = Cut(nguoiKichHoat, 100),
             NguoiXacNhanThanhToan = nguoiXacNhanThanhToan != null ? Cut(nguoiXacNhanThanhToan, 100) : null,
             XacNhanThanhToanLuc = nguoiXacNhanThanhToan != null ? now : null,
+            NguoiThuId = nguoiThuId,
+            GhiChu = string.IsNullOrWhiteSpace(ghiChuKhach) ? null : Cut(ghiChuKhach.Trim(), 300),
         };
 
         try

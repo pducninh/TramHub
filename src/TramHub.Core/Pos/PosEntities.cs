@@ -93,6 +93,12 @@ public class PosOrder : ITenantOwned
     public DateTime? ThanhToanLuc { get; set; }
     public string? NguoiThu { get; set; }
 
+    /// <summary>Tài khoản đã thu tiền — để tính tiền mặt mỗi nhân viên đang giữ (chốt ca).</summary>
+    public string? NguoiThuId { get; set; }
+
+    /// <summary>Lần chốt ca đã nộp khoản tiền mặt này (<c>CashHandover.Id</c>, không khóa ngoại); null = nhân viên còn giữ.</summary>
+    public long? ChotCaId { get; set; }
+
     /// <summary>Đã tự in phiếu bếp (đơn khách gọi tại xe) — tránh in lặp khi màn hình bán hàng tải lại.</summary>
     public DateTime? DaInBepLuc { get; set; }
     public string? LyDoHuy { get; set; }

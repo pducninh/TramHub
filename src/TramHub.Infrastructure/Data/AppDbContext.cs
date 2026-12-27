@@ -62,6 +62,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Core.Shared.Integrations.WebhookDelivery> WebhookDeliveries => Set<Core.Shared.Integrations.WebhookDelivery>();
     public DbSet<AgentCommission> AgentCommissions => Set<AgentCommission>();
     public DbSet<CashEntry> CashEntries => Set<CashEntry>();
+    public DbSet<CashHandover> CashHandovers => Set<CashHandover>();
     public DbSet<StationReview> StationReviews => Set<StationReview>();
     public DbSet<ZaloCampaign> ZaloCampaigns => Set<ZaloCampaign>();
     public DbSet<PosProduct> PosProducts => Set<PosProduct>();

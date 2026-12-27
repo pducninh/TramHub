@@ -245,7 +245,7 @@ public sealed class WalletService : IWalletService
             }
             return result;
         }
-        catch (Exception ex) when (ex is DbUpdateException || ex.GetType().Name == "SqlException")
+        catch (Exception ex) when (DbConflicts.IsConflict(ex))
         {
             // Deadlock / trùng chỉ mục khi hai yêu cầu cùng lúc — không ghi gì, bên gọi thử lại.
             return WalletResult.Fail("Hệ thống đang xử lý một yêu cầu khác. Vui lòng thử lại sau vài giây.");

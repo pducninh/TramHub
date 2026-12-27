@@ -1,0 +1,42 @@
+@model TramHub.Infrastructure.Channels.Zalo.ZaloOaPublic?
+@{
+    ViewData["Title"] = "Tạo tài khoản";
+    Layout = "_LayoutKhach";
+}
+
+<h1 class="h4 mb-1">Tạo tài khoản</h1>
+<p class="text-secondary">Miễn phí. Không cần có xe điện: chỉ rửa xe, mua cà phê hay đồ ăn tại trạm cũng tạo được.</p>
+
+@if (Model != null)
+{
+    var qr = QrImage.DataUri(Model.Link, 10);
+    <section class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h6 fw-bold">Tự tạo trên Zalo (khoảng 1 phút)</h2>
+            <ol class="ps-3">
+                <li>Mở Zalo <strong>@Model.Ten</strong>.</li>
+                <li>Nhắn <strong>DANG KY</strong>.</li>
+                <li>Nhắn số điện thoại của bạn, rồi nhắn <strong>1</strong> để đồng ý.</li>
+            </ol>
+            <a class="btn btn-volt btn-lg w-100" href="@Model.Link" target="_blank" rel="noopener"><i class="bi bi-chat-dots-fill"></i> Mở Zalo</a>
+            <div class="text-center mt-3 d-none d-md-block">
+                <img src="@qr" width="160" height="160" alt="Mã QR Zalo @Model.Ten" />
+                <div class="small text-secondary">Đang dùng máy tính: quét mã bằng Zalo trên điện thoại.</div>
+            </div>
+        </div>
+    </section>
+}
+
+<section class="card shadow-sm mb-3">
+    <div class="card-body">
+        <h2 class="h6 fw-bold">Nhờ nhân viên tại trạm</h2>
+        <ol class="ps-3 mb-0">
+            <li>Đọc số điện thoại cho nhân viên để mở tài khoản.</li>
+            <li>Quét mã trên máy nhân viên bằng camera điện thoại.</li>
+            <li>Tự đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+        </ol>
+    </div>
+</section>
+
+<p class="small text-secondary">Có xe điện? <a href="/TichDiem">Gửi ảnh phiên sạc</a> là tài khoản được tạo luôn. Không muốn tạo tài khoản, bạn vẫn rửa xe và mua hàng bình thường.</p>
+<p class="small"><a asp-action="DangNhap">Đã có tài khoản? Đăng nhập</a> · <a href="/quyen-rieng-tu">Chính sách quyền riêng tư</a></p>

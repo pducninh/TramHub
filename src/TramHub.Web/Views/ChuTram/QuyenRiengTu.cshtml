@@ -3,7 +3,7 @@
 @{
     Layout = "_LayoutSite";
     ViewData["Title"] = "Chính sách quyền riêng tư";
-    const string HieuLuc = "16/12/2026";
+    const string HieuLuc = "27/12/2026";
     var donVi = string.IsNullOrWhiteSpace(Model.TenDonVi) ? $"đơn vị vận hành {Site.Ten}" : Model.TenDonVi;
 }
 <section class="py-4">
@@ -52,7 +52,7 @@
             <li>Mật khẩu ví (chỉ lưu dạng băm, không ai đọc được, kể cả chúng tôi).</li>
             <li>Vị trí của bạn <strong>chỉ</strong> khi bạn bấm "Gần tôi" để tìm trạm — dùng ngay để sắp xếp kết quả, không lưu lại.</li>
         </ul>
-        <p class="mb-1"><strong>Chủ đầu tư, nhân viên trạm, nhân viên quán:</strong> họ tên, số điện thoại, email, thông tin xuất hóa đơn, lịch sử thanh toán gói dịch vụ, ảnh chụp màn hình chuyển khoản khi tự gửi để mở tạm gói (lưu riêng tư, chỉ chủ đầu tư đó và quản trị nền tảng xem được), nhật ký thao tác quản trị.</p>
+        <p class="mb-1"><strong>Chủ đầu tư, nhân viên trạm, nhân viên quán:</strong> họ tên, số điện thoại, email, thông tin xuất hóa đơn, lịch sử thanh toán gói dịch vụ, ảnh chụp màn hình chuyển khoản khi tự gửi để mở tạm gói (lưu riêng tư, chỉ chủ đầu tư đó và quản trị nền tảng xem được), các khoản tiền mặt đã thu và nộp lại cho chủ trạm, nhật ký thao tác quản trị.</p>
         <p class="mb-1"><strong>Tài xế đội xe doanh nghiệp:</strong> số điện thoại và biển số do chủ trạm nhập để tính ưu đãi cho doanh nghiệp.</p>
         <p><strong>Dữ liệu kỹ thuật:</strong> địa chỉ IP, loại trình duyệt và thời điểm truy cập — dùng để chống lạm dụng và xử lý lỗi.</p>
         <p>Chúng tôi <strong>không</strong> thu thập dữ liệu cá nhân nhạy cảm (sức khỏe, tôn giáo, sinh trắc học, tài khoản ngân hàng của khách…).</p>

@@ -35,6 +35,8 @@ internal sealed class PosModel :
         e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false);
         e.Property(x => x.GhiChu).HasMaxLength(300);
         e.Property(x => x.NguoiThu).HasMaxLength(150);
+        e.Property(x => x.NguoiThuId).HasMaxLength(450);
+        e.HasIndex(x => new { x.TenantId, x.NguoiThuId, x.ChotCaId });
         e.Property(x => x.LyDoHuy).HasMaxLength(300);
         foreach (var p in new[] { nameof(PosOrder.TongTien), nameof(PosOrder.TienTruBangDiem), nameof(PosOrder.TienMat), nameof(PosOrder.ChuyenKhoan) })
             e.Property(p).HasPrecision(14, 0);

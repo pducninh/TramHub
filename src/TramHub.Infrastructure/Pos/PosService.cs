@@ -93,7 +93,7 @@ public sealed class PosService
     /// <paramref name="phone"/> (nhân viên nhập) chỉ để CỘNG điểm khi mua.
     /// </summary>
     public async Task<ServiceResult<PosOrder>> PayAsync(AppDbContext db, long orderId, int soDiem, int? verifiedCustomerId,
-        string? phone, PosMoneyMethod method, string nguoiThu, CancellationToken ct = default)
+        string? phone, PosMoneyMethod method, string nguoiThu, CancellationToken ct = default, string? nguoiThuId = null)
     {
         var order = await db.PosOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == orderId, ct);
         if (order == null) return ServiceResult<PosOrder>.Fail("Không tìm thấy hóa đơn.");
@@ -138,6 +138,7 @@ public sealed class PosService
         order.TrangThai = PosOrderStatus.DaThanhToan;
         order.ThanhToanLuc = DateTime.Now;
         order.NguoiThu = Cut(nguoiThu, 150);
+        order.NguoiThuId = nguoiThuId;
         await db.SaveChangesAsync(ct);
 
         var earn = PosRules.EarnPoints(pay.TienConLai, earnRate);

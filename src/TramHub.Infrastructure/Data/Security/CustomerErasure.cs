@@ -54,6 +54,10 @@ public static class CustomerErasure
         foreach (var o in await db.PosOrders.Where(o => o.CustomerId == c.Id).ToListAsync(ct))
             o.SoDienThoai = null;
 
+        // Nhân viên có thể ghi biển số / tên khách vào ghi chú lượt rửa.
+        foreach (var w in await db.CarWashSessions.Where(w => w.CustomerId == c.Id && w.GhiChu != null).ToListAsync(ct))
+            w.GhiChu = null;
+
         // Nội dung chuyển khoản rửa xe có thể chứa tên người chuyển — xóa chữ, giữ số tiền để đối soát.
         foreach (var t in await db.CarWashPayments.Where(t => t.Session != null && t.Session.CustomerId == c.Id).ToListAsync(ct))
             t.NoiDung = null;

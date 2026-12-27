@@ -141,6 +141,10 @@ else
                             {
                                 <div class="text-secondary">Duyệt: @s.NguoiXacNhanThanhToan</div>
                             }
+                            @if (!string.IsNullOrEmpty(s.GhiChu))
+                            {
+                                <div class="text-break"><i class="bi bi-sticky"></i> @s.GhiChu</div>
+                            }
                         </td>
                         <td class="small">
                             <div>@s.TenGoi · @CarWashRules.FormatDuration(s.ThoiLuongGiay)</div>
@@ -213,6 +217,10 @@ else
                     @if (s.Customer != null)
                     {
                         <span> · @s.Customer.SoDienThoai</span>
+                    }
+                    @if (!string.IsNullOrEmpty(s.GhiChu))
+                    {
+                        <div class="text-break"><i class="bi bi-sticky"></i> @s.GhiChu</div>
                     }
                 </div>
                 @if (!string.IsNullOrEmpty(s.LyDoLoi))

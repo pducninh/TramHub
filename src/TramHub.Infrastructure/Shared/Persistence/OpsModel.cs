@@ -5,8 +5,23 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace TramHub.Infrastructure.Shared;
 
 /// <summary>Sổ thu – chi và sự cố / bảo trì trụ (vận hành trạm).</summary>
-internal sealed class OpsModel : IEntityTypeConfiguration<CashEntry>, IEntityTypeConfiguration<Incident>
+internal sealed class OpsModel : IEntityTypeConfiguration<CashEntry>, IEntityTypeConfiguration<Incident>, IEntityTypeConfiguration<CashHandover>
 {
+    public void Configure(EntityTypeBuilder<CashHandover> e)
+    {
+        e.Property(x => x.UserId).HasMaxLength(450).IsRequired();
+        e.Property(x => x.HoTen).HasMaxLength(150).IsRequired();
+        e.Property(x => x.TienHeThong).HasPrecision(14, 0);
+        e.Property(x => x.TienDungGiuaChung).HasPrecision(14, 0);
+        e.Property(x => x.TienNop).HasPrecision(14, 0);
+        e.Property(x => x.TienNhan).HasPrecision(14, 0);
+        e.Property(x => x.GhiChu).HasMaxLength(300);
+        e.Property(x => x.GhiChuNhan).HasMaxLength(300);
+        e.Property(x => x.NguoiNhan).HasMaxLength(150);
+        e.Ignore(x => x.ChenhLech);
+        e.HasIndex(x => new { x.TenantId, x.TrangThai, x.TaoLuc });
+    }
+
     public void Configure(EntityTypeBuilder<CashEntry> e)
     {
         e.Property(x => x.Ngay).HasColumnType("date");

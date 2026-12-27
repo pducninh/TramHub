@@ -43,10 +43,11 @@ public class KhachHangController : Controller
         return await StaffCustomerReset.UsedByOtherTenantAsync(sys, customerId, _tenant.TenantId!.Value);
     }
 
-    /// <summary>Khách có liên hệ với chủ đầu tư (phiếu sạc, sổ cái điểm hoặc lượt rửa xe).</summary>
+    /// <summary>Khách có liên hệ với chủ đầu tư (phiếu sạc, sổ cái điểm, lượt rửa xe) hoặc mở tài khoản tại đây.</summary>
     private IQueryable<Customer> MyCustomers() =>
         _db.Customers.Where(c =>
-            _db.PointClaims.Any(p => p.CustomerId == c.Id)
+            c.TaoTaiTenantId == _tenant.TenantId
+            || _db.PointClaims.Any(p => p.CustomerId == c.Id)
             || _db.PointLedgers.Any(l => l.CustomerId == c.Id)
             || _db.CarWashSessions.Any(w => w.CustomerId == c.Id));
 
@@ -66,6 +67,7 @@ public class KhachHangController : Controller
         vm.Trang = Math.Clamp(trang, 1, vm.SoTrang);
         var page = await q.OrderByDescending(c => _db.PointClaims.Where(p => p.CustomerId == c.Id).Max(p => (DateTime?)p.NgayGui))
             .ThenByDescending(c => _db.CarWashSessions.Where(w => w.CustomerId == c.Id).Max(w => (DateTime?)w.TaoLuc))
+            .ThenByDescending(c => c.Id)
             .Skip((vm.Trang - 1) * CustomerListViewModel.PageSize).Take(CustomerListViewModel.PageSize)
             .Select(c => new CustomerListItem
             {
@@ -153,6 +155,33 @@ public class KhachHangController : Controller
         }
 
         return View(vm);
+    }
+
+    /// <summary>Nhân viên mở tài khoản tại quầy cho khách không có phiếu sạc (chỉ rửa xe, mua hàng).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Them(string? soDienThoai, string? hoTen, CancellationToken ct)
+    {
+        var r = await CustomerSignup.CreateAsync(_db, soDienThoai, hoTen, _tenant.TenantId, ct);
+        if (r.Customer == null)
+        {
+            TempData["Error"] = r.Loi;
+            return RedirectToAction(nameof(Index));
+        }
+        if (r.DaCo)
+        {
+            if (await MyCustomers().AnyAsync(x => x.Id == r.Customer.Id, ct))
+            {
+                TempData["Success"] = "Số này đã có tài khoản.";
+                return RedirectToAction(nameof(ChiTiet), new { id = r.Customer.Id });
+            }
+            // Khách của nơi khác: không hiện thông tin, khách cứ dùng số này khi rửa xe / mua hàng.
+            TempData["Error"] = "Số này đã có tài khoản mở ở nơi khác trên hệ thống. Khách dùng luôn số đó khi rửa xe, mua hàng tại đây, không cần mở lại.";
+            return RedirectToAction(nameof(Index));
+        }
+        _audit.Add("Mở tài khoản khách tại quầy", r.Customer.SoDienThoai);
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = "Đã mở tài khoản. Bấm \"Kích hoạt tài khoản\" để khách quét mã đặt mật khẩu, hoặc cấp mã liên kết Zalo.";
+        return RedirectToAction(nameof(ChiTiet), new { id = r.Customer.Id });
     }
 
     public async Task<IActionResult> ChiTiet(int id) =>

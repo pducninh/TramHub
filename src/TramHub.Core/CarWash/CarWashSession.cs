@@ -136,6 +136,15 @@ public class CarWashSession : ITenantOwned, ICarWashMachineTimes
 
     public DateTime? XacNhanThanhToanLuc { get; set; }
 
+    /// <summary>Tài khoản đã thu tiền — để tính tiền mặt mỗi nhân viên đang giữ (chốt ca).</summary>
+    public string? NguoiThuId { get; set; }
+
+    /// <summary>Lần chốt ca đã nộp khoản tiền mặt này (<c>CashHandover.Id</c>, không khóa ngoại); null = nhân viên còn giữ.</summary>
+    public long? ChotCaId { get; set; }
+
+    /// <summary>Nhân viên ghi khi thu tiền tại quầy cho khách vãng lai (biển số, lý do…).</summary>
+    public string? GhiChu { get; set; }
+
     /// <summary>Lúc tiền chuyển khoản tự khớp qua SePay (null = chưa có, hoặc nhân viên xác nhận tay).</summary>
     public DateTime? NhanTienLuc { get; set; }
 

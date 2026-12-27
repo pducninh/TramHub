@@ -11,6 +11,24 @@
     </div>
 </div>
 
+<details class="card shadow-sm mb-3">
+    <summary class="card-header bg-white fw-semibold py-3"><i class="bi bi-person-plus text-ev"></i> Mở tài khoản cho khách không sạc xe</summary>
+    <form asp-action="Them" method="post" class="card-body" data-loading="Đang mở tài khoản...">
+        <p class="small text-secondary">Dùng cho khách chỉ rửa xe hoặc mua hàng. Hỏi khách trước khi nhập, và đọc lại số để khách xác nhận.</p>
+        <div class="row g-2">
+            <div class="col-md-4">
+                <label class="form-label" for="moSdt">Số điện thoại</label>
+                <input class="form-control form-control-lg" id="moSdt" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" required />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="moTen">Họ tên <span class="text-secondary small">(không bắt buộc)</span></label>
+                <input class="form-control form-control-lg" id="moTen" name="hoTen" maxlength="150" autocomplete="off" />
+            </div>
+            <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary btn-lg w-100">Mở tài khoản</button></div>
+        </div>
+    </form>
+</details>
+
 <partial name="_HuongDanKichHoat" />
 
 @if (Model.Top10Thang.Count > 0)

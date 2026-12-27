@@ -3,6 +3,7 @@ using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Shared;
 using TramHub.Infrastructure.Shared.Wallet;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ public sealed class RedemptionService
         {
             return await RedeemCoreAsync(customerId, rewardId, quaZaloDaXacMinh, ct);
         }
-        catch (Exception ex) when (ex is DbUpdateException || ex.GetType().Name == "SqlException")
+        catch (Exception ex) when (DbConflicts.IsConflict(ex))
         {
             // Hai lần đổi cùng lúc: SQL Server hủy một giao dịch (deadlock) — không trừ điểm, khách thử lại.
             return ServiceResult<Redemption>.Fail("Hệ thống đang xử lý một yêu cầu khác của bạn. Vui lòng thử lại sau vài giây.");

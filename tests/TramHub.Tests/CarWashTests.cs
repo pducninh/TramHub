@@ -512,7 +512,7 @@ public class CarWashTests
         // 2. Nhân viên thu tiền tại quầy kết hợp 10 điểm (-5.000đ) + 20.000đ tiền mặt
         await BringBayAOnlineAsync();
         var counter = await _service.StartPaidAtCounterAsync(TenantA, BayA, packageId: 4,
-            laChuyenKhoan: false, customerPhone: "0901234567", dungDiemHonHop: true, nguoiThu: "Thu ngân");
+            laChuyenKhoan: false, customerPhone: "0901234567", dungDiemHonHop: true, nguoiThu: "Thu ngân", khachDaXacMinhId: CustomerId);
         Assert.True(counter.Ok, counter.Error);
 
         var ack = await _service.HandleAckAsync(BayA, counter.MaLuot, ok: true, reason: null);

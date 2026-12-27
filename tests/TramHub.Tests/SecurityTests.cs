@@ -100,6 +100,7 @@ public class SecurityTests
             c.MatKhauHash = "hash";
             c.KichHoatLuc = DateTime.Now;
             db.CustomerVehicles.Add(new CustomerVehicle { CustomerId = Khach, BienSo = "51K12345" });
+            db.CarWashSessions.Add(new TramHub.Core.CarWash.CarWashSession { TenantId = ChuA, StationId = 1, BayId = 1, CustomerId = Khach, MaLuot = "RX1", GhiChu = "51K-123.45" });
             db.StationReviews.Add(new StationReview { TenantId = ChuA, StationId = 1, CustomerId = Khach, SoSao = 5, NhanXet = "Tốt" });
             db.ZaloOas.Add(new ZaloOa { Id = 10, TenantId = null, Ten = "OA chung", OaId = "10", AppId = "1", DangBat = true });
             db.ZaloFollowers.Add(new ZaloFollower { ZaloOaId = 10, ZaloUserId = "u1", CustomerId = Khach, SoDienThoaiTam = "0911111111", LienKetLuc = DateTime.Now });
@@ -120,6 +121,7 @@ public class SecurityTests
             Assert.False(c.DaKichHoat);
             Assert.False(c.DangHoatDong);
             Assert.Empty(db.CustomerVehicles.Where(v => v.CustomerId == Khach));
+            Assert.All(await db.CarWashSessions.ToListAsync(), s => Assert.Null(s.GhiChu));
             Assert.Empty(db.StationReviews.Where(r => r.CustomerId == Khach));
             var f = await db.ZaloFollowers.SingleAsync();
             Assert.Null(f.CustomerId);

@@ -227,7 +227,8 @@ Sắp theo **giá trị cho chủ trạm / công sức làm**.
 - **Sự cố & bảo trì trụ**: dán QR trên từng trụ → khách bấm "Báo trụ lỗi" (chọn lỗi có sẵn + ảnh) → báo Zalo chủ trạm; nhật ký sửa chữa, lịch bảo trì định kỳ, thống kê thời gian trụ hỏng.
 - **Xếp hàng sạc qua Zalo**: trạm đông → khách bấm "Xếp hàng" → nhân viên bấm "Trụ trống" → hệ thống nhắn khách kế tiếp. Rất hữu ích cho trạm hay phải chờ.
 - **Ứng dụng nhân viên (PWA)**: cài lên màn hình điện thoại, quét mã quà bằng camera, xem phiếu cần duyệt, nhận thông báo đẩy.
-- **Giao ca & sổ quỹ** (đi cùng POS): tiền mặt đầu ca / cuối ca, chênh lệch.
+- **Giao ca & sổ quỹ** — đã làm phần chốt ca tiền mặt (27/12/2026): nhân viên nộp tiền mặt rửa xe + bán hàng, chủ trạm đếm và xác nhận, ghi chênh lệch (`/Manage/ChotCa`). Chưa làm: tiền lẻ đầu ca.
+- **Ví tiền trả trước** (khách nạp tiền dùng rửa xe / cà phê): CHƯA làm. Giữ số dư tiền (đồng) tách khỏi điểm thưởng, không quy đổi tiền nạp thành điểm. Chỉ mở cho khách sau khi hỏi pháp lý về thanh toán trả trước và kế toán về thời điểm xuất hóa đơn.
 
 ### 5.3 Giữ khách & tăng doanh thu
 - **Hạng thành viên** (Thường / Bạc / Vàng theo kWh 90 ngày) với hệ số điểm riêng — chỉ là thêm một hệ số vào `PointRules.Calculate`.

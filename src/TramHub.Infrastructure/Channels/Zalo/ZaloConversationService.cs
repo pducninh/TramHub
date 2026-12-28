@@ -418,9 +418,15 @@ public sealed class ZaloConversationService
     {
         var bytes = await _sender.Api.DownloadAsync(url, ImageKinds.MaxBytes, c.Ct);
         var kind = bytes == null ? null : ImageKinds.Detect(bytes);
-        if (bytes == null || kind == null)
+        if (bytes == null)
         {
-            await ReplyAsync(c, "Không tải được ảnh. Vui lòng gửi lại ảnh chụp màn hình (JPG/PNG, dưới 8 MB).");
+            await ReplyAsync(c, "Không tải được ảnh từ Zalo. Vui lòng gửi lại TỪNG ảnh một (ảnh chụp màn hình, dưới 8 MB).");
+            return;
+        }
+        if (kind == null)
+        {
+            _log.LogWarning("Ảnh Zalo có định dạng chưa hỗ trợ: {Size} byte, mở đầu {Header}", bytes.Length, Convert.ToHexString(bytes.AsSpan(0, Math.Min(12, bytes.Length))));
+            await ReplyAsync(c, "Ảnh này có định dạng chưa đọc được. Vui lòng chụp màn hình phiên sạc rồi gửi ảnh chụp đó (JPG/PNG).");
             return;
         }
         if (ActiveState(c.F) == ZaloStates.KichHoat)
@@ -612,7 +618,7 @@ public sealed class ZaloConversationService
             draft.TramChon = null;
             SetState(c.F, ZaloStates.ChonTram, draft);
             await c.Db.SaveChangesAsync(c.Ct);
-            await ReplyAsync(c, ZaloText.StationChoices(ds, ds.Count < tram.CanChon.Count ? await ClaimFormUrlAsync(c) : null));
+            await ReplyAsync(c, ZaloText.StationChoices(ds, ds.Count < tram.CanChon.Count ? await ClaimFormUrlAsync(c) : null, tram.KhongNhanRaTram));
             return;
         }
         var temp = Path.Combine(_storage.TempDir, Path.GetFileName(draft.TempFile));

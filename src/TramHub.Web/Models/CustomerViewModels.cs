@@ -45,10 +45,11 @@ public class XacNhanPhieuViewModel
 
     /// <summary>Trạm khách chọn khi nhiều trạm trùng tên trên ảnh.</summary>
     public int? TramId { get; set; }
-    /// <summary>Các trạm trùng tên để khách chọn (trống = đã rõ trạm, không hỏi).</summary>
+    /// <summary>Các trạm để khách chọn khi trùng tên hoặc chưa nhận ra trạm (trống = đã rõ trạm, không hỏi).</summary>
     public IReadOnlyList<StationCandidate> TramCanChon { get; set; } = [];
 
     public bool CoTheUocTinhDiem { get; set; }
+    public bool KhongNhanRaTram { get; set; }
     public int DiemUocTinh { get; set; }
     /// <summary>Hệ số điểm doanh nghiệp (lớn hơn 1 khi SĐT là tài xế doanh nghiệp đăng ký với chủ trạm).</summary>
     public decimal HeSoDiem { get; set; } = 1m;

@@ -76,7 +76,7 @@ else if (!Model.AiDocDuocMaPhien)
         <fieldset class="card shadow-sm mb-3">
             <div class="card-body pb-2">
                 <legend class="h6 mb-1"><i class="bi bi-geo-alt text-success"></i> Bạn vừa sạc ở trạm nào?</legend>
-                <div class="text-secondary small">Có nhiều trạm trùng tên, chọn đúng trạm để được cộng điểm.</div>
+                <div class="text-secondary small">@(Model.KhongNhanRaTram ? "Hệ thống chưa nhận ra trạm trên ảnh. Chọn đúng trạm, nhân viên sẽ kiểm tra rồi cộng điểm." : "Có nhiều trạm trùng tên, chọn đúng trạm để được cộng điểm.")</div>
             </div>
             <div class="list-group list-group-flush">
                 @foreach (var t in Model.TramCanChon)

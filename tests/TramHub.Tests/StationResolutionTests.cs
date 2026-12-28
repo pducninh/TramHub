@@ -161,6 +161,104 @@ public class StationResolutionTests : IDisposable
         Assert.Null(c.DiemCong);
     }
 
+    // ------------------------------------------------------------ không nhận ra trạm
+
+    [Theory]
+    [InlineData("HỘ KINH DOANH CHƯA KHAI TÊN, Thôn 5", "không khớp tên trạm nào")]
+    [InlineData(null, "Không đọc được địa chỉ")]
+    public async Task Unrecognized_station_lets_customer_pick_and_goes_to_review(string? diaChi, string lyDo)
+    {
+        var found = await Claims().ResolveStationAsync(Receipt(diaChi), null, 1, null);
+        Assert.True(found.KhongNhanRaTram);
+        Assert.Equal([10, 11, 12], found.CanChon.Select(x => x.Id).Order());
+
+        Assert.True((await SubmitAsync(diaChi, scope: 1)).Decision.BiTuChoi);
+        Assert.True((await SubmitAsync(diaChi, chon: 20, scope: 1)).Decision.BiTuChoi);   // trạm chủ khác
+
+        var ok = await SubmitAsync(diaChi, chon: 12, scope: 1);
+        Assert.Equal(ClaimStatus.CanXemLai, ok.Decision.Status);
+        Assert.Equal(12, ok.Claim!.StationId);
+        Assert.Contains(lyDo, ok.Claim.GhiChu);
+
+        await ImportAsync("C.A3");                      // Excel về cũng không tự cộng, chờ nhân viên
+        Assert.Equal(ClaimStatus.CanXemLai, (await ClaimAsync()).TrangThai);
+    }
+
+    [Fact]
+    public async Task Unrecognized_address_with_qr_is_reviewed_but_other_station_is_refused()
+    {
+        Assert.True((await SubmitAsync("Trạm sạc Lê Duẩn", link: 10)).Decision.BiTuChoi);
+        var ok = await SubmitAsync("HỘ KINH DOANH CHƯA KHAI TÊN", link: 10);
+        Assert.Equal(ClaimStatus.CanXemLai, ok.Decision.Status);
+        Assert.Equal(10, ok.Claim!.StationId);
+    }
+
+    [Fact]
+    public async Task Address_of_another_tenants_station_is_refused_not_offered()
+    {
+        var found = await Claims().ResolveStationAsync(Receipt("Trạm sạc Nguyễn Văn Linh"), null, 1, 10);
+        Assert.Null(found.Station);
+        Assert.Empty(found.CanChon);
+        Assert.True((await SubmitAsync("Trạm sạc Nguyễn Văn Linh", link: 10, scope: 1)).Decision.BiTuChoi);
+    }
+
+    [Fact]
+    public async Task Shared_channel_lists_only_public_stations_and_only_when_short()
+    {
+        await using (var db = _dbf.Create())
+        {
+            (await db.Stations.SingleAsync(x => x.Id == 12)).HienThiCongKhai = false;
+            await db.SaveChangesAsync();
+        }
+        var found = await Claims().ResolveStationAsync(Receipt(null), null, null, null);
+        Assert.Equal([10, 11, 20], found.CanChon.Select(x => x.Id).Order());
+
+        await using (var db = _dbf.Create())
+        {
+            for (var i = 0; i < StationResolution.SoTramToiDaKenhChung; i++)
+                db.Stations.Add(new Station { Id = 100 + i, TenantId = 2, MaTram = "C.X" + i, TenTram = "Trạm số " + i });
+            await db.SaveChangesAsync();
+        }
+        found = await Claims().ResolveStationAsync(Receipt(null), null, null, 10);
+        Assert.Empty(found.CanChon);
+        Assert.Null(found.Station);
+        Assert.Contains("quét mã QR", found.Problem);
+    }
+
+    // ------------------------------------------------------------ tải ảnh Zalo
+
+    private sealed class StubHandler(params Func<HttpResponseMessage>[] replies) : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(replies[Math.Min(Calls++, replies.Length - 1)]());
+    }
+
+    private static HttpResponseMessage Reply(int code, int size = 4) =>
+        new((System.Net.HttpStatusCode)code) { Content = new ByteArrayContent(new byte[size]) };
+
+    private static ZaloApiClient Api(StubHandler h) =>
+        new(new HttpClient(h), NullLogger<ZaloApiClient>.Instance) { DownloadRetryDelays = [TimeSpan.Zero, TimeSpan.Zero] };
+
+    [Fact]
+    public async Task Download_retries_transient_errors()
+    {
+        var h = new StubHandler(() => Reply(503), () => throw new HttpRequestException("đứt mạng"), () => Reply(200));
+        Assert.Equal(4, (await Api(h).DownloadAsync("https://f1.zdn.vn/a.jpg", 100, default))!.Length);
+        Assert.Equal(3, h.Calls);
+    }
+
+    [Fact]
+    public async Task Download_gives_up_after_retries_and_never_retries_too_large()
+    {
+        var loi = new StubHandler(() => Reply(404));
+        Assert.Null(await Api(loi).DownloadAsync("https://f1.zdn.vn/a.jpg", 100, default));
+        Assert.Equal(3, loi.Calls);
+        var to = new StubHandler(() => Reply(200, 101));
+        Assert.Null(await Api(to).DownloadAsync("https://f1.zdn.vn/a.jpg", 100, default));
+        Assert.Equal(1, to.Calls);
+    }
+
     // ------------------------------------------------------------ Zalo
 
     private async Task SendAsync(object ev)
@@ -180,9 +278,27 @@ public class StationResolutionTests : IDisposable
         event_name = "user_send_text", sender = new { id = "u1" }, recipient = new { id = "111" }, message = new { text, msg_id = Guid.NewGuid().ToString() },
     });
 
+    [Fact]
+    public async Task Zalo_unrecognized_station_asks_then_sends_to_review()
+    {
+        await SendReceiptAsync("HỘ KINH DOANH CHƯA KHAI TÊN");
+        Assert.Contains("chưa nhận ra trạm", _api.LastText);
+        await TextAsync("1");
+        var c = await ClaimAsync();
+        Assert.Equal(ClaimStatus.CanXemLai, c.TrangThai);
+        Assert.Contains("Khách tự chọn trạm", c.GhiChu);
+    }
+
     private async Task ReachStationChoiceAsync()
     {
-        _reader.Result = new AiReadResult { Success = true, Provider = "Test", Model = "m", Data = Receipt(TenChung) };
+        await SendReceiptAsync(TenChung);
+        Assert.Contains("1. Trạm Kiến Đức 1 — Thôn 5", _api.LastText);
+        Assert.Contains("2. Trạm Kiến Đức 2", _api.LastText);
+    }
+
+    private async Task SendReceiptAsync(string diaChi)
+    {
+        _reader.Result = new AiReadResult { Success = true, Provider = "Test", Model = "m", Data = Receipt(diaChi) };
         _api.Image = [0xFF, 0xD8, 0xFF, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
         await SendAsync(new
         {
@@ -191,8 +307,6 @@ public class StationResolutionTests : IDisposable
         });
         await TextAsync("0912345678");
         await TextAsync("1");
-        Assert.Contains("1. Trạm Kiến Đức 1 — Thôn 5", _api.LastText);
-        Assert.Contains("2. Trạm Kiến Đức 2", _api.LastText);
     }
 
     [Fact]

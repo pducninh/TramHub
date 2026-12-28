@@ -15,7 +15,7 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <label asp-for="MaTram" class="form-label"></label>
-                    <input asp-for="MaTram" class="form-control font-mono" placeholder="C.LDO12762" />
+                    <input asp-for="MaTram" class="form-control font-mono" placeholder="VD: C.LDO12762" />
                     <span asp-validation-for="MaTram" class="text-danger small"></span>
                 </div>
                 <div class="col-md-6">
@@ -25,16 +25,22 @@
                 </div>
                 <div class="col-12">
                     <label asp-for="DiaChi" class="form-label"></label>
-                    <input asp-for="DiaChi" class="form-control" placeholder="Thôn 5, Xã Kiến Đức, Tỉnh Lâm Đồng" />
+                    <input asp-for="DiaChi" class="form-control" placeholder="VD: Thôn 5, Xã Kiến Đức, Tỉnh Lâm Đồng" />
                 </div>
                 <div class="col-md-8">
                     <label asp-for="TenNhanDien" class="form-label"></label>
-                    <textarea asp-for="TenNhanDien" class="form-control" rows="3" placeholder="HỘ KINH DOANH VŨ THỊ HỒNG THANH"></textarea>
+                    <textarea asp-for="TenNhanDien" class="form-control" rows="3" placeholder="VD: HỘ KINH DOANH NGUYỄN VĂN A"></textarea>
+                    @if (!isNew && string.IsNullOrWhiteSpace(Model.TenNhanDien))
+                    {
+                        <div class="alert alert-warning py-2 px-3 small mt-2 mb-1">
+                            <i class="bi bi-exclamation-triangle"></i> <b>Ô này đang trống.</b> Nếu tên trên ứng dụng VinFast khác "@Model.TenTram", hệ thống không nhận ra trạm khi khách gửi ảnh phiếu sạc.
+                        </div>
+                    }
                     <div class="form-text">Dòng "Địa chỉ" trên màn hình Lịch sử sạc của khách. Dùng để nhận ra đúng trạm khi khách gửi ảnh. Nhiều trạm trùng tên thì khách được hỏi để chọn trạm.</div>
                 </div>
                 <div class="col-md-4">
                     <label asp-for="DonGiaKwh" class="form-label"></label>
-                    <input asp-for="DonGiaKwh" class="form-control" type="number" step="1" min="0" placeholder="3858" />
+                    <input asp-for="DonGiaKwh" class="form-control" type="number" step="1" min="0" placeholder="VD: 3858" />
                     <div class="form-text">Dùng kiểm tra chéo số tiền trên ảnh.</div>
                     <span asp-validation-for="DonGiaKwh" class="text-danger small"></span>
                 </div>
@@ -75,13 +81,13 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="GioMoCua" class="form-label"></label>
-                    <input asp-for="GioMoCua" class="form-control" placeholder="6:00 – 22:00 hằng ngày" />
+                    <input asp-for="GioMoCua" class="form-control" placeholder="VD: 6:00 – 22:00 hằng ngày" />
                     <div class="form-text">Mở cả ngày đêm thì tích "Mở 24/7" ở mục tiện ích.</div>
                 </div>
                 <div class="col-12">
                     <label asp-for="ViTri" class="form-label"></label>
                     <div class="input-group">
-                        <input asp-for="ViTri" class="form-control font-mono" placeholder="11.9404, 107.6386 hoặc dán link Google Maps" />
+                        <input asp-for="ViTri" class="form-control font-mono" placeholder="VD: 11.9404, 107.6386 hoặc dán link Google Maps" />
                         <button type="button" class="btn btn-outline-secondary" id="btnMyPos"><i class="bi bi-crosshair"></i> <span class="d-none d-sm-inline">Vị trí hiện tại</span></button>
                     </div>
                     <span asp-validation-for="ViTri" class="text-danger small"></span>
@@ -99,7 +105,7 @@
                 </div>
                 <div class="col-6 col-md-4">
                     <label asp-for="CongSuatToiDaKw" class="form-label"></label>
-                    <input asp-for="CongSuatToiDaKw" class="form-control" type="number" min="1" placeholder="60" />
+                    <input asp-for="CongSuatToiDaKw" class="form-control" type="number" min="1" placeholder="VD: 60" />
                     <span asp-validation-for="CongSuatToiDaKw" class="text-danger small"></span>
                 </div>
                 <div class="col-12 col-md-4">
@@ -167,7 +173,7 @@
                 </div>
                 <div class="col-12">
                     <label asp-for="MoTa" class="form-label"></label>
-                    <textarea asp-for="MoTa" class="form-control" rows="3" placeholder="Trạm nằm trong khuôn viên quán cà phê, có chỗ nghỉ máy lạnh…"></textarea>
+                    <textarea asp-for="MoTa" class="form-control" rows="3" placeholder="VD: Trạm nằm trong khuôn viên quán cà phê, có chỗ nghỉ máy lạnh…"></textarea>
                 </div>
             </div>
             <div class="mt-4 d-flex gap-2">

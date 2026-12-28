@@ -295,6 +295,7 @@ public class TichDiemController : Controller
         vm.TramCanChon = tram.CanChon;
         var st = tram.Station ?? tram.CanChon.FirstOrDefault(x => x.Id == vm.TramId);
         if (st == null && draft.StationId is int sid) st = await _claims.GetStationAsync(sid);
+        vm.KhongNhanRaTram = tram.KhongNhanRaTram;
         if (st != null) vm.TenTram = st.TenTram;
         vm.CoTheUocTinhDiem = st != null;
         if (st != null)

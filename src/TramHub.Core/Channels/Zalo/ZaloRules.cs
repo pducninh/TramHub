@@ -626,10 +626,12 @@ public static class ZaloText
     /// <summary>Số trạm tối đa trong danh sách chọn trạm (tin ngắn, chọn bằng số).</summary>
     public const int MaxStationChoices = 15;
 
-    /// <summary>Phiếu trùng tên nhiều trạm → khách nhắn số thứ tự trạm đã sạc.</summary>
-    public static string StationChoices(IReadOnlyList<StationCandidate> stations, string? linkWeb)
+    /// <summary>Phiếu trùng tên nhiều trạm, hoặc chưa nhận ra trạm → khách nhắn số thứ tự trạm đã sạc.</summary>
+    public static string StationChoices(IReadOnlyList<StationCandidate> stations, string? linkWeb, bool khongNhanRa = false)
     {
-        var sb = new StringBuilder("📍 Có nhiều trạm trùng tên. Bạn vừa sạc ở trạm nào?\n");
+        var sb = new StringBuilder(khongNhanRa
+            ? "📍 Mình chưa nhận ra trạm trên ảnh. Bạn đã sạc ở trạm nào?\n"
+            : "📍 Có nhiều trạm trùng tên. Bạn vừa sạc ở trạm nào?\n");
         for (var i = 0; i < stations.Count; i++)
         {
             var diaChi = stations[i].DiaChi?.Trim();

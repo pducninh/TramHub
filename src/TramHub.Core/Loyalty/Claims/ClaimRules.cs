@@ -150,11 +150,22 @@ public static class ClaimRules
 /// <summary>Kết quả tìm trạm của phiếu: đã rõ trạm, có vấn đề, hoặc cần khách chọn trong <see cref="CanChon"/>.</summary>
 public sealed class StationResolution
 {
+    /// <summary>Kênh chung toàn nền tảng: quá số trạm này thì không liệt kê cho khách chọn, mời quét QR tại trạm.</summary>
+    public const int SoTramToiDaKenhChung = 15;
+
     public StationCandidate? Station { get; init; }
     public string? Problem { get; init; }
 
-    /// <summary>Nhiều trạm cùng tên trên ảnh → khách chọn một trạm trong danh sách này.</summary>
+    /// <summary>Nhiều trạm cùng tên trên ảnh, hoặc không nhận ra trạm → khách chọn một trạm trong danh sách này.</summary>
     public IReadOnlyList<StationCandidate> CanChon { get; init; } = [];
+
+    /// <summary>Danh sách <see cref="CanChon"/> là do không nhận ra trạm (không phải trùng tên) — chọn xong phiếu phải được nhân viên xem lại.</summary>
+    public bool KhongNhanRaTram { get; init; }
+
+    /// <summary>Câu giải thích vì sao không nhận ra trạm: ảnh không đọc được địa chỉ, hoặc địa chỉ không khớp trạm nào.</summary>
+    public static string LyDoKhongNhanRa(string? diaChi) => string.IsNullOrWhiteSpace(diaChi)
+        ? "Không đọc được địa chỉ trạm trên ảnh."
+        : $"Địa chỉ trên ảnh (\"{(diaChi.Trim().Length > 120 ? diaChi.Trim()[..119] + "…" : diaChi.Trim())}\") không khớp tên trạm nào đã khai báo.";
 
     /// <summary>Điểm nhân viên cần xem lại (phiếu vẫn được nhận).</summary>
     public string? CanXemLai { get; init; }

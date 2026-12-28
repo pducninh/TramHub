@@ -171,30 +171,69 @@ public sealed class ZaloApiClient : IZaloApi
             : ZaloApiResult.Fail(p.Error, p.Message);
     }
 
+    /// <summary>Thời gian nghỉ trước mỗi lần tải lại (số phần tử = số lần thử lại).</summary>
+    public IReadOnlyList<TimeSpan> DownloadRetryDelays { get; init; } = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Máy chủ ảnh Zalo đôi khi lỗi thoáng qua (nhất là khi khách gửi nhiều ảnh liền nhau) → tự tải lại; ghi rõ lý do vào nhật ký.</summary>
     public async Task<byte[]?> DownloadAsync(string url, long maxBytes, CancellationToken ct)
     {
-        if (!ZaloMediaUrl.IsAllowed(url)) return null;
-        try
+        // Nhật ký chỉ ghi tên máy chủ: đường dẫn đầy đủ mở được ảnh của khách.
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : "(không hợp lệ)";
+        if (!ZaloMediaUrl.IsAllowed(url))
         {
-            using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!resp.IsSuccessStatusCode) return null;
-            if (resp.Content.Headers.ContentLength > maxBytes) return null;
-            await using var s = await resp.Content.ReadAsStreamAsync(ct);
-            using var ms = new MemoryStream();
-            var buf = new byte[81920];
-            int n;
-            while ((n = await s.ReadAsync(buf, ct)) > 0)
-            {
-                ms.Write(buf, 0, n);
-                if (ms.Length > maxBytes) return null;
-            }
-            return ms.ToArray();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _log.LogWarning(ex, "Không tải được ảnh từ Zalo");
+            _log.LogWarning("Không tải tệp Zalo: máy chủ {Host} không nằm trong danh sách cho phép", host);
             return null;
         }
+        for (var lan = 0; ; lan++)
+        {
+            string lyDo;
+            using (var gioiHan = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                gioiHan.CancelAfter(DownloadTimeout);
+                try
+                {
+                    using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, gioiHan.Token);
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        var bytes = resp.Content.Headers.ContentLength > maxBytes ? null : await ReadLimitedAsync(resp, maxBytes, gioiHan.Token);
+                        if (bytes == null)
+                        {
+                            _log.LogWarning("Không tải tệp Zalo từ {Host}: lớn hơn {Max} byte", host, maxBytes);
+                            return null; // tải lại cũng vậy
+                        }
+                        if (bytes.Length > 0) return bytes;
+                        lyDo = "tệp rỗng";
+                    }
+                    else lyDo = $"HTTP {(int)resp.StatusCode}";
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    lyDo = ex is OperationCanceledException ? "quá thời gian chờ" : ex.Message;
+                }
+            }
+            if (lan >= DownloadRetryDelays.Count)
+            {
+                _log.LogWarning("Không tải được tệp Zalo từ {Host} sau {Count} lần: {Reason}", host, lan + 1, lyDo);
+                return null;
+            }
+            _log.LogInformation("Tải tệp Zalo từ {Host} lỗi lần {Attempt}: {Reason} — thử lại", host, lan + 1, lyDo);
+            await Task.Delay(DownloadRetryDelays[lan], ct);
+        }
+    }
+
+    private static async Task<byte[]?> ReadLimitedAsync(HttpResponseMessage resp, long maxBytes, CancellationToken ct)
+    {
+        await using var s = await resp.Content.ReadAsStreamAsync(ct);
+        using var ms = new MemoryStream();
+        var buf = new byte[81920];
+        int n;
+        while ((n = await s.ReadAsync(buf, ct)) > 0)
+        {
+            ms.Write(buf, 0, n);
+            if (ms.Length > maxBytes) return null;
+        }
+        return ms.ToArray();
     }
 
     private async Task<ZaloApiResult> PostMessageAsync(string accessToken, object payload, CancellationToken ct)

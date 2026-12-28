@@ -108,7 +108,8 @@ public sealed class ClaimService
 
     /// <summary>
     /// Thứ tự: (1) mã phiên đã có trong Excel → trạm theo Excel; (2) QR tại trạm, đối chiếu tên trên ảnh;
-    /// (3) tên trên ảnh; trùng nhiều trạm → khách chọn. Trạm khách chọn chỉ có giá trị khi nằm trong danh sách trùng tên.
+    /// (3) tên trên ảnh; trùng nhiều trạm → khách chọn; (4) không nhận ra trạm nào → khách chọn, phiếu chuyển nhân viên xem lại.
+    /// Trạm khách chọn chỉ có giá trị khi nằm trong danh sách đã đưa ra.
     /// </summary>
     private static async Task<StationResolution> ResolveStationAsync(AppDbContext db, ReceiptData r, int? linkId, int? tenantScope,
         int? tramKhachChon, CancellationToken ct)
@@ -142,15 +143,52 @@ public sealed class ClaimService
             if (linked == null) return new StationResolution { Problem = "Trạm không còn tham gia chương trình tích điểm." };
             if (string.IsNullOrWhiteSpace(r.DiaChi))
                 return new StationResolution { Station = linked, CanXemLai = "Không đọc được địa chỉ trạm trên ảnh." };
-            return StationMatcher.Matches(r.DiaChi, linked)
-                ? new StationResolution { Station = linked }
-                : new StationResolution { Problem = $"Địa chỉ trên ảnh không phải trạm {linked.TenTram}." };
+            if (StationMatcher.Matches(r.DiaChi, linked)) return new StationResolution { Station = linked };
+            // Ảnh ghi rõ trạm khác → từ chối; không khớp trạm nào (có thể chủ trạm chưa khai đúng tên) → nhận, nhân viên xem lại.
+            return StationMatcher.Match(r.DiaChi, all).Count > 0 || await OutsideScopeAsync(db, r, tenantScope, ct)
+                ? new StationResolution { Problem = $"Địa chỉ trên ảnh không phải trạm {linked.TenTram}." }
+                : new StationResolution { Station = linked, CanXemLai = StationResolution.LyDoKhongNhanRa(r.DiaChi) };
         }
 
         var matches = StationMatcher.Match(r.DiaChi, all);
-        if (matches.Count <= 1) return new StationResolution { Station = matches.FirstOrDefault() };
+        if (matches.Count == 1) return new StationResolution { Station = matches[0] };
+        if (matches.Count == 0) return await UnrecognizedAsync(db, r, all, tenantScope, tramKhachChon, ct);
         if (matches.FirstOrDefault(x => x.Id == tramKhachChon) is { } chon) return new StationResolution { Station = chon };
         return new StationResolution { CanChon = matches, Problem = "Có nhiều trạm trùng tên. Vui lòng chọn đúng trạm bạn đã sạc." };
+    }
+
+    /// <summary>
+    /// Không nhận ra trạm từ ảnh: KHÔNG từ chối ngay (thường do chủ trạm chưa khai đúng tên hoặc AI đọc sót) mà để khách chọn.
+    /// Kênh chung nhiều chủ đầu tư chỉ liệt kê trạm công khai và khi danh sách đủ ngắn.
+    /// </summary>
+    private static async Task<StationResolution> UnrecognizedAsync(AppDbContext db, ReceiptData r, List<StationCandidate> all,
+        int? tenantScope, int? tramKhachChon, CancellationToken ct)
+    {
+        if (await OutsideScopeAsync(db, r, tenantScope, ct))
+            return new StationResolution { Problem = "Trạm trên ảnh không thuộc chương trình tích điểm này." };
+        var lyDo = StationResolution.LyDoKhongNhanRa(r.DiaChi);
+        var ds = all;
+        if (tenantScope == null)
+        {
+            var congKhai = await ActiveStations(db).Where(x => x.HienThiCongKhai).Select(x => x.Id).ToListAsync(ct);
+            ds = all.Where(x => congKhai.Contains(x.Id)).ToList();
+            if (ds.Count > StationResolution.SoTramToiDaKenhChung) ds = [];
+        }
+        if (ds.Count == 0)
+            return new StationResolution { Problem = lyDo + " Vui lòng quét mã QR tích điểm dán tại trạm để gửi lại, hoặc nhờ nhân viên trạm hỗ trợ." };
+        if (ds.FirstOrDefault(x => x.Id == tramKhachChon) is { } chon)
+            return new StationResolution { Station = chon, CanXemLai = $"{lyDo} Khách tự chọn trạm {chon.TenTram}." };
+        return new StationResolution { CanChon = ds, KhongNhanRaTram = true, Problem = "Chưa nhận ra trạm trên ảnh. Vui lòng chọn trạm bạn đã sạc." };
+    }
+
+    /// <summary>Ảnh ghi rõ trạm của chủ đầu tư khác (ngoài phạm vi kênh đang gửi) → không phải "không nhận ra trạm".</summary>
+    private static async Task<bool> OutsideScopeAsync(AppDbContext db, ReceiptData r, int? tenantScope, CancellationToken ct)
+    {
+        if (tenantScope == null || string.IsNullOrWhiteSpace(r.DiaChi)) return false;
+        var khac = await ActiveStations(db).Where(x => x.TenantId != tenantScope)
+            .Select(x => new StationCandidate(x.Id, x.TenantId, x.TenTram, x.DiaChi, x.TenNhanDien, x.DonGiaKwh))
+            .ToListAsync(ct);
+        return StationMatcher.Match(r.DiaChi, khac).Count > 0;
     }
 
     public async Task<ClaimResult> SubmitAsync(ClaimSubmission s, CancellationToken ct = default)

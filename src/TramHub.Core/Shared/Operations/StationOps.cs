@@ -17,6 +17,8 @@ public enum CashCategory
     BaoTri = 4,
     InternetPhanMem = 5,
     KhuyenMaiQua = 6,
+    /// <summary>Nhập hàng bán (tự ghi từ phiếu nhập kho hoặc ghi tay).</summary>
+    NhapHang = 7,
     ChiKhac = 9,
     // Thu (ngoài doanh thu sạc đã có từ Excel)
     ThuDichVu = 11,
@@ -48,7 +50,7 @@ public class CashEntry : ITenantOwned
 public static class CashCategories
 {
     public static readonly IReadOnlyList<CashCategory> Chi =
-        [CashCategory.TienDien, CashCategory.MatBang, CashCategory.NhanCong, CashCategory.BaoTri, CashCategory.InternetPhanMem, CashCategory.KhuyenMaiQua, CashCategory.ChiKhac];
+        [CashCategory.TienDien, CashCategory.MatBang, CashCategory.NhanCong, CashCategory.BaoTri, CashCategory.InternetPhanMem, CashCategory.KhuyenMaiQua, CashCategory.NhapHang, CashCategory.ChiKhac];
 
     public static readonly IReadOnlyList<CashCategory> Thu = [CashCategory.ThuDichVu, CashCategory.ThuKhac];
 
@@ -62,6 +64,7 @@ public static class CashCategories
         CashCategory.BaoTri => "Bảo trì, sửa chữa",
         CashCategory.InternetPhanMem => "Internet, phần mềm",
         CashCategory.KhuyenMaiQua => "Quà tặng, khuyến mãi",
+        CashCategory.NhapHang => "Nhập hàng bán",
         CashCategory.ChiKhac => "Chi khác",
         CashCategory.ThuDichVu => "Thu dịch vụ (café, rửa xe…)",
         CashCategory.ThuKhac => "Thu khác",
@@ -76,6 +79,7 @@ public static class CashCategories
         CashCategory.BaoTri => "bi-tools",
         CashCategory.InternetPhanMem => "bi-wifi",
         CashCategory.KhuyenMaiQua => "bi-gift",
+        CashCategory.NhapHang => "bi-box-seam",
         CashCategory.ThuDichVu => "bi-cup-hot",
         _ => "bi-three-dots",
     };

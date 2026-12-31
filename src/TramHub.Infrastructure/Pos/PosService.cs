@@ -43,7 +43,14 @@ public sealed class PosService
         var now = DateTime.Now;
         var het = (await db.PosSoldOuts.AsNoTracking().Where(x => x.TenantId == tenantId && x.StationId == stationId && x.Den > now)
             .Select(x => x.ProductId).ToListAsync(ct)).ToHashSet();
-        foreach (var p in menu) p.HetMon = het.Contains(p.Id);
+        var theoDoi = menu.Where(p => p.TheoDoiKho).Select(p => p.Id).ToList();
+        var ton = theoDoi.Count == 0 ? [] : await db.PosStocks.AsNoTracking().Where(s => s.StationId == stationId && theoDoi.Contains(s.ProductId))
+            .ToDictionaryAsync(s => s.ProductId, s => s.Ton, ct);
+        foreach (var p in menu)
+        {
+            p.HetMon = het.Contains(p.Id);
+            p.TonKho = p.TheoDoiKho ? ton.GetValueOrDefault(p.Id) : null;
+        }
         return menu;
     }
 
@@ -147,11 +154,12 @@ public sealed class PosService
             var (loi, them, ten) = PosOptionRules.Resolve(p, i.Options);
             if (loi != null) return loi;
             var gia = p.Gia + them;
-            var l = o.Lines.FirstOrDefault(x => x.ProductId == p.Id && x.DonGia == gia && x.TuyChon == ten && x.GhiChu == i.GhiChu && x.NguoiGoi == nguoiGoi);
+            var von = PosStockRules.CostOf(p, i.Options?.ToList());
+            var l = o.Lines.FirstOrDefault(x => x.ProductId == p.Id && x.DonGia == gia && x.TuyChon == ten && x.GhiChu == i.GhiChu && x.NguoiGoi == nguoiGoi && x.GiaVon == von);
             if (l == null)
                 o.Lines.Add(new PosOrderLine
                 {
-                    TenantId = o.TenantId, ProductId = p.Id, TenMon = p.Ten, TuyChon = ten, GhiChu = i.GhiChu, DonGia = gia, SoLuong = i.Qty, NguoiGoi = nguoiGoi,
+                    TenantId = o.TenantId, ProductId = p.Id, TenMon = p.Ten, TuyChon = ten, GhiChu = i.GhiChu, DonGia = gia, SoLuong = i.Qty, NguoiGoi = nguoiGoi, GiaVon = von,
                 });
             else if (l.SoLuong + i.Qty > PosRules.MaxQuantity) return $"Mỗi món tối đa {PosRules.MaxQuantity} phần một hóa đơn.";
             else l.SoLuong += i.Qty;
@@ -344,6 +352,9 @@ public sealed class PosService
             mon = order.Lines.Select(l => new { ten = l.TenMon, tuyChon = l.TuyChon, ghiChu = l.GhiChu, donGia = l.DonGia, soLuong = l.SoLuong }),
         });
         await db.SaveChangesAsync(ct);
+        // Tiền đã thu xong: trừ kho lỗi thì không báo lỗi thu tiền, trang kho sẽ trừ bù (CatchUpAsync).
+        try { await PosInventory.SellAsync(db, order.Id, ct); }
+        catch (Exception ex) { _log.LogError(ex, "Chưa trừ được kho cho hóa đơn {So}", order.SoHoaDon); }
         return ServiceResult<PosOrder>.Success(order);
     }
 
@@ -518,7 +529,11 @@ public sealed class PosService
         Log(db, order, PosVoidKind.HuyDonDaThu, PosEditRules.Summary(order.Lines), order.TongTien, lyDo, actor);
         order.TrangThai = PosOrderStatus.DaHuy;
         order.LyDoHuy = Cut(lyDo, 300);
-        return await SaveAsync(db, order, ct);
+        var kq = await SaveAsync(db, order, ct);
+        if (kq.Ok)
+            try { await PosInventory.ReturnAsync(db, order.Id, nguoi, ct); }
+            catch (Exception ex) { _log.LogError(ex, "Chưa trả lại kho được cho hóa đơn hủy {So}", order.SoHoaDon); }
+        return kq;
     }
 
     private static async Task<string> NewNumberAsync(AppDbContext db, DateTime now, CancellationToken ct)

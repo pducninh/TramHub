@@ -1,0 +1,33 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.KhoViewModel
+@{ ViewData["Title"] = "Kiểm kho"; var se = Model.Seller; }
+<div class="mx-auto" style="max-width: 640px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-arrow-left"></i> Kho hàng</a>
+    <h1 class="h4 mb-1">Kiểm kho</h1>
+    <p class="text-secondary">@se.Ten · @se.TenTram. Đếm hàng thật rồi nhập số đếm được. Món để trống thì giữ nguyên. Vẫn bán hàng được trong lúc đếm.</p>
+    @if (Model.Mon.Count == 0) { <div class="alert alert-info">Chưa có món nào theo dõi kho.</div> return; }
+    <form asp-action="KiemKho" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" method="post" data-loading="Đang lưu...">
+        <div class="list-group mb-3">
+            @foreach (var p in Model.Mon)
+            {
+                <div class="list-group-item d-flex align-items-center gap-2">
+                    <label class="flex-grow-1 min-w-0" for="dem-@p.Id"><span class="d-block fw-semibold">@p.Ten</span><span class="small text-secondary">Máy ghi còn @p.TonKho</span> <span class="small fw-semibold" data-lech></span></label>
+                    <input type="hidden" name="daXem[@p.Id]" value="@p.TonKho" />
+                    <input class="form-control form-control-lg text-center" style="width:6.5rem" id="dem-@p.Id" name="dem[@p.Id]" data-may="@p.TonKho" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Đếm" />
+                </div>
+            }
+        </div>
+        <div class="mb-3"><label class="form-label" for="gc">Ghi chú</label><input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="@PosStockRules.MaxGhiChu" autocomplete="off" placeholder="VD: Kiểm cuối tháng" /></div>
+        <button type="submit" class="btn btn-primary btn-lg w-100 mb-4">Lưu số đếm</button>
+    </form>
+</div>
+@section Scripts {
+<script>
+document.querySelectorAll('[data-may]').forEach(i => i.addEventListener('input', () => {
+    const o = i.parentElement.querySelector('[data-lech]'), v = i.value.trim();
+    const d = /^[\d.]+$/.test(v) ? parseInt(v.replace(/\./g, ''), 10) - parseInt(i.dataset.may, 10) : null;
+    o.textContent = d === null ? '' : d === 0 ? '· khớp' : d < 0 ? '· thiếu ' + -d : '· thừa ' + d;
+    o.className = 'small fw-semibold ' + (d ? 'text-danger' : 'text-success');
+}));
+</script>
+}

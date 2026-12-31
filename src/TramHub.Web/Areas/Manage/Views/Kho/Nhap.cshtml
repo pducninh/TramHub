@@ -1,0 +1,80 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@inject PosAccess Access
+@model NhapHangViewModel
+@{
+    ViewData["Title"] = "Nhập hàng";
+    var se = Model.Seller;
+    var dong = Model.Dong.Count > 0 ? Model.Dong : [new NhapHangDong()];
+}
+<div class="mx-auto" style="max-width: 640px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-arrow-left"></i> Kho hàng</a>
+    <h1 class="h4 mb-1">Nhập hàng</h1>
+    <p class="text-secondary">@se.Ten · @se.TenTram. Ghi số lượng theo đơn vị bán, VD thùng 24 lon thì ghi 24.</p>
+    @if (Model.Mon.Count == 0)
+    {
+        <div class="alert alert-info">Thực đơn chưa có món nào. <a asp-controller="MonBan" asp-action="Index">Thêm món</a> trước rồi quay lại đây.</div>
+        return;
+    }
+    <form asp-action="Nhap" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" method="post" data-loading="Đang lưu...">
+        <div id="dong">
+            @for (var i = 0; i < dong.Count; i++)
+            {
+                var d = dong[i];
+                <div class="card shadow-sm mb-2" data-dong><div class="card-body p-3">
+                    <select class="form-select form-select-lg mb-2" name="Dong[@i].Mon" aria-label="Món">
+                        <option value="">Chọn món</option>
+                        @foreach (var g in PosPhotoRules.Groups(Model.Mon))
+                        {
+                            <optgroup label="@g.Key">@foreach (var p in g) { <option value="@p.Id" selected="@(d.Mon == p.Id)">@p.Ten@(p.TonKho is int t ? $" (còn {t})" : "")</option> }</optgroup>
+                        }
+                    </select>
+                    <div class="row g-2">
+                        <div class="col-5"><input class="form-control form-control-lg" name="Dong[@i].SoLuong" value="@d.SoLuong" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Số lượng" aria-label="Số lượng" data-sl /></div>
+                        <div class="col-7"><input class="form-control form-control-lg" name="Dong[@i].Tien" value="@d.Tien" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="Tổng tiền (đ)" aria-label="Tổng tiền" data-tien /></div>
+                    </div>
+                    <div class="small text-secondary mt-1" data-gia></div>
+                </div></div>
+            }
+        </div>
+        <button type="button" class="btn btn-outline-primary w-100 pos-tap mb-3" id="them-dong"><i class="bi bi-plus-lg"></i> Thêm món khác</button>
+        <div class="mb-3">
+            <label class="form-label" for="ncc">Mua của ai <span class="text-secondary small">(không bắt buộc)</span></label>
+            <input class="form-control form-control-lg" id="ncc" name="NhaCungCap" value="@Model.NhaCungCap" maxlength="@PosStockRules.MaxGhiChu" autocomplete="off" placeholder="VD: Đại lý nước Minh Anh" />
+        </div>
+        @if (se.CuaChuTram && Access.LaChuTram)
+        {
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="sochi" name="GhiSoChi" value="true" checked="@Model.GhiSoChi" />
+                <input type="hidden" name="GhiSoChi" value="false" />
+                <label class="form-check-label" for="sochi">Ghi luôn vào sổ thu chi (khoản "Nhập hàng bán")</label>
+            </div>
+        }
+        <div class="d-flex justify-content-between align-items-baseline mb-2"><span>Tổng tiền hàng</span><b class="fs-4" id="tong">0 đ</b></div>
+        <button type="submit" class="btn btn-primary btn-lg w-100 mb-4">Lưu phiếu nhập</button>
+    </form>
+</div>
+@section Scripts {
+<script>
+(function () {
+    const box = document.getElementById('dong'), so = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0, vnd = n => n.toLocaleString('vi-VN') + ' đ';
+    const tinh = () => {
+        let tong = 0;
+        box.querySelectorAll('[data-dong]').forEach(d => {
+            const sl = so(d.querySelector('[data-sl]').value), t = so(d.querySelector('[data-tien]').value);
+            tong += t; d.querySelector('[data-gia]').textContent = sl && t ? 'Vốn ' + vnd(Math.round(t / sl)) + ' một phần' : '';
+        });
+        document.getElementById('tong').textContent = vnd(tong);
+    };
+    box.addEventListener('input', tinh); tinh();
+    document.getElementById('them-dong').addEventListener('click', () => {
+        const n = box.children.length;
+        if (n >= @PosStockRules.MaxDongNhap) return;
+        const d = box.lastElementChild.cloneNode(true);
+        d.querySelectorAll('input,select').forEach(i => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); i.value = ''; });
+        d.querySelector('[data-gia]').textContent = '';
+        box.append(d); d.querySelector('select').focus();
+    });
+})();
+</script>
+}

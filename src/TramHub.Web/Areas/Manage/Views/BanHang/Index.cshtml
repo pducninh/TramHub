@@ -142,6 +142,7 @@
                             <div class="pos-tile-body">
                                 <div class="pos-tile-name">@p.Ten</div>
                                 <div class="pos-tile-price">@(PosOptionRules.Groups(p).Any(x => PosOptionRules.Open(x).Any(o => o.GiaThem > 0)) ? "Từ " : "")@PosRules.Money(p.Gia)</div>
+                                @if (p.TonKho is int ton) { <div class="small @(ton <= 0 ? "text-danger fw-semibold" : PosStockRules.SapHet(p, ton) ? "text-warning-emphasis fw-semibold" : "text-secondary")">Còn @ton</div> }
                             </div>
                         </button>
                         @if (p.NoiBat) { <span class="pos-star"><i class="bi bi-star-fill"></i> Nổi bật</span> }

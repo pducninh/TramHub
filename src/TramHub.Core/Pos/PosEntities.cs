@@ -39,6 +39,15 @@ public class PosProduct : ITenantOwned
     /// <summary>Đang báo hết ở trạm đang xem (<see cref="PosSoldOut"/>). Không lưu trên bảng này — <c>PosService.MenuAsync</c> điền.</summary>
     public bool HetMon { get; set; }
 
+    /// <summary>Giá vốn một phần (chưa gồm phần thêm của size / topping); null = chưa nhập. Nhập hàng thì tự tính bình quân.</summary>
+    public decimal? GiaVon { get; set; }
+    /// <summary>Hàng đếm được (chai, lon, bánh): bán ra tự trừ kho (<see cref="PosStock"/>).</summary>
+    public bool TheoDoiKho { get; set; }
+    /// <summary>Còn từ số này trở xuống thì báo sắp hết.</summary>
+    public int MucSapHet { get; set; } = 5;
+    /// <summary>Số còn ở trạm đang xem; null = không theo dõi. Không lưu — <c>PosService.MenuAsync</c> điền.</summary>
+    public int? TonKho { get; set; }
+
     /// <summary>Nhóm size / topping của món — đọc qua <see cref="PosOptionRules.Groups"/>.</summary>
     public List<PosProductOption> TuyChon { get; set; } = [];
 
@@ -128,6 +137,8 @@ public class PosOrder : ITenantOwned
     /// <summary>Đã in phiếu tạm tính đưa khách lần đầu lúc nào — bớt món / hủy sau đó được đánh dấu trong nhật ký.</summary>
     public DateTime? InTamTinhLuc { get; set; }
     public string? LyDoHuy { get; set; }
+    /// <summary>Đã trừ kho cho hóa đơn này (<c>PosInventory.SellAsync</c>).</summary>
+    public DateTime? TruKhoLuc { get; set; }
 
     /// <summary>Quán bán hóa đơn này; null = quầy của chủ trạm.</summary>
     public int? ShopId { get; set; }
@@ -166,6 +177,8 @@ public class PosOrderLine : ITenantOwned
     /// <summary>Ghi chú riêng của món (VD "ít đá").</summary>
     public string? GhiChu { get; set; }
     public int SoLuong { get; set; }
+    /// <summary>Giá vốn một phần lúc bán (gồm size, topping); null = lúc đó chưa nhập giá vốn.</summary>
+    public decimal? GiaVon { get; set; }
 
     /// <summary>Người gọi món này (đơn tại bàn) — giữ lại khi gộp hóa đơn cả bàn.</summary>
     public string? NguoiGoi { get; set; }

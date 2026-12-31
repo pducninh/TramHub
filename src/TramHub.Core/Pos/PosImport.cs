@@ -4,7 +4,7 @@ using TramHub.Core.Shared.Text;
 namespace TramHub.Core.Pos;
 
 /// <summary>Một dòng món đọc từ Excel. Ô để trống ở cột không bắt buộc = giữ nguyên (khi cập nhật) / mặc định (khi thêm).</summary>
-public record PosImportRow(int Dong, string Ten, string? Nhom, decimal Gia, string? MoTa, bool? NoiBat, int? ThuTu, bool? DangBan, string? Loi = null)
+public record PosImportRow(int Dong, string Ten, string? Nhom, decimal Gia, string? MoTa, bool? NoiBat, int? ThuTu, bool? DangBan, string? Loi = null, decimal? GiaVon = null)
 {
     public bool HopLe => Loi == null;
 }
@@ -31,7 +31,7 @@ public static class PosImport
     public const long MaxFileBytes = 5 * 1024 * 1024;
     public const decimal MinGia = 1000, MaxGia = 10_000_000;
 
-    private enum Col { Ten, Nhom, Gia, MoTa, NoiBat, ThuTu, DangBan }
+    private enum Col { Ten, Nhom, Gia, MoTa, NoiBat, ThuTu, DangBan, GiaVon }
 
     private static readonly (Col Col, string Header, string Note)[] Columns =
     {
@@ -42,6 +42,7 @@ public static class PosImport
         (Col.NoiBat, "Nổi bật", "Có / Không"),
         (Col.ThuTu, "Thứ tự", "Số nhỏ đứng trước"),
         (Col.DangBan, "Đang bán", "Có / Không (trống = Có)"),
+        (Col.GiaVon, "Giá vốn", "Tiền vốn một phần, để tính lãi. Khách không thấy"),
     };
 
     private static Col? Match(string header)
@@ -50,6 +51,7 @@ public static class PosImport
         if (k.Length == 0) return null;
         if (k is "tenmon" or "ten" or "tenhang" or "tenmathang" or "tensanpham" or "mathang") return Col.Ten;
         if (k is "nhom" or "nhommon" or "nhomhang" or "loai" or "danhmuc") return Col.Nhom;
+        if (k is "giavon" or "von" or "gianhap" or "tienvon") return Col.GiaVon;   // trước "gia…" để không nhầm với giá bán
         if (k.StartsWith("gia") || k == "dongia") return Col.Gia;
         if (k.StartsWith("mota") || k == "ghichu") return Col.MoTa;
         if (k.StartsWith("noibat") || k == "banchay") return Col.NoiBat;
@@ -73,13 +75,14 @@ public static class PosImport
         }
         object[][] samples =
         {
-            ["Cà phê sữa đá", "Cà phê", 25000, "Phin truyền thống, sữa đặc", "Có", 1, "Có"],
+            ["Cà phê sữa đá", "Cà phê", 25000, "Phin truyền thống, sữa đặc", "Có", 1, "Có", 9000],
             ["Trà đào cam sả", "Trà", 35000, "", "Không", 2, "Có"],
             ["Bánh mì ốp la", "Đồ ăn", 30000, "2 trứng, pa tê", "", "", ""],
         };
         for (var r = 0; r < samples.Length; r++)
             for (var c = 0; c < samples[r].Length; c++)
                 ws.Cell(r + 2, c + 1).Value = samples[r][c] switch { int n => n, var o => o.ToString() };
+        ws.Column(8).Style.NumberFormat.Format = "#,##0";
         ws.Column(3).Style.NumberFormat.Format = "#,##0";
         ws.SheetView.FreezeRows(1);
         ws.Columns().AdjustToContents(8, 45);
@@ -185,9 +188,17 @@ public static class PosImport
                 else loi.Add($"thứ tự \"{tt}\" phải là số");
             }
 
+            decimal? von = null;
+            var vonText = Text(Col.GiaVon);
+            if (vonText.Length > 0)
+            {
+                von = Cell(Col.GiaVon)! is { DataType: XLDataType.Number } vc ? Math.Round((decimal)vc.GetDouble(), 0) : PosRules.ParseVnd(vonText);
+                if (von is null or < 0 or > MaxGia) loi.Add($"giá vốn \"{vonText}\" không hợp lệ");
+            }
+
             result.Rows.Add(new PosImportRow(r, ten, nhom.Length == 0 ? null : nhom, gia,
                 moTa.Length == 0 ? null : PosPhotoRules.CleanMoTa(moTa), noiBat, thuTu, dangBan,
-                loi.Count == 0 ? null : Capitalize(string.Join("; ", loi)) + "."));
+                loi.Count == 0 ? null : Capitalize(string.Join("; ", loi)) + ".", von));
         }
         if (result.Rows.Count == 0) result.FatalError = "File chưa có món nào dưới dòng tiêu đề.";
     }
@@ -246,6 +257,7 @@ public static class PosImport
         if (row.NoiBat is bool nb) p.NoiBat = nb;
         if (row.ThuTu is int tt) p.ThuTu = tt;
         if (row.DangBan is bool db) p.DangBan = db;
+        if (row.GiaVon is decimal gv) p.GiaVon = gv;
     }
 
     private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];

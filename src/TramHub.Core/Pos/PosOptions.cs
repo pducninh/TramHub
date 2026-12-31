@@ -27,6 +27,8 @@ public class PosOption : ITenantOwned
     public int GroupId { get; set; }
     public string Ten { get; set; } = string.Empty;
     public decimal GiaThem { get; set; }
+    /// <summary>Giá vốn cộng thêm khi chọn (VD trân châu tốn 1.500 đ).</summary>
+    public decimal GiaVon { get; set; }
     public int ThuTu { get; set; }
     /// <summary>false = tạm hết / ngưng (VD hết trân châu).</summary>
     public bool DangBan { get; set; } = true;

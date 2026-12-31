@@ -80,6 +80,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PosOption> PosOptions => Set<PosOption>();
     public DbSet<PosProductOption> PosProductOptions => Set<PosProductOption>();
     public DbSet<PosPromotion> PosPromotions => Set<PosPromotion>();
+    public DbSet<PosStock> PosStocks => Set<PosStock>();
+    public DbSet<PosStockMove> PosStockMoves => Set<PosStockMove>();
+    public DbSet<PosPurchase> PosPurchases => Set<PosPurchase>();
     public DbSet<PosVoid> PosVoids => Set<PosVoid>();
     public DbSet<PosSoldOut> PosSoldOuts => Set<PosSoldOut>();
     public DbSet<Incident> Incidents => Set<Incident>();

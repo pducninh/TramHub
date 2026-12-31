@@ -102,7 +102,7 @@ public static class PosEditRules
             moi.Lines.Add(new PosOrderLine
             {
                 TenantId = l.TenantId, ProductId = l.ProductId, TenMon = l.TenMon, DonGia = l.DonGia, SoLuong = sl, NguoiGoi = l.NguoiGoi,
-                TuyChon = l.TuyChon, GhiChu = l.GhiChu,
+                TuyChon = l.TuyChon, GhiChu = l.GhiChu, GiaVon = l.GiaVon,
             });
             if (sl == l.SoLuong) cu.Lines.Remove(l); else l.SoLuong -= sl;
         }

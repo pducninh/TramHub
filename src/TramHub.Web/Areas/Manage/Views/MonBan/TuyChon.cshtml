@@ -66,20 +66,21 @@
                 <input class="form-check-input" type="checkbox" role="switch" id="batbuoc" name="BatBuoc" value="true" checked="@f.BatBuoc" />
                 <label class="form-check-label" for="batbuoc">Bắt buộc chọn (dòng đầu được chọn sẵn)</label>
             </div>
-            <div class="row g-2 small text-secondary"><div class="col-7">Lựa chọn</div><div class="col-5">Thêm tiền (đ)</div></div>
+            <div class="row g-2 small text-secondary"><div class="col-5">Lựa chọn</div><div class="col-4">Thêm tiền (đ)</div><div class="col-3">Vốn (đ)</div></div>
             <div id="dong">
                 @for (var i = 0; i < Math.Min(PosOptionRules.MaxLuaChon, Math.Max(3, f.LuaChon.Count + (f.Id == null && f.LuaChon.Count > 0 ? 0 : 1))); i++)
                 {
                     var x = i < f.LuaChon.Count ? f.LuaChon[i] : new PosOptionInput();
                     <div class="row g-2 mb-2" data-dong>
                         <input type="hidden" name="LuaChon[@i].Id" value="@x.Id" />
-                        <div class="col-7"><input class="form-control form-control-lg" name="LuaChon[@i].Ten" value="@x.Ten" maxlength="@PosOptionRules.MaxTen" aria-label="Tên lựa chọn @(i + 1)" autocomplete="off" /></div>
-                        <div class="col-5"><input class="form-control form-control-lg" name="LuaChon[@i].Gia" value="@x.Gia" inputmode="numeric" maxlength="12" placeholder="0" aria-label="Tiền thêm @(i + 1)" autocomplete="off" /></div>
+                        <div class="col-5"><input class="form-control form-control-lg" name="LuaChon[@i].Ten" value="@x.Ten" maxlength="@PosOptionRules.MaxTen" aria-label="Tên lựa chọn @(i + 1)" autocomplete="off" /></div>
+                        <div class="col-4"><input class="form-control form-control-lg" name="LuaChon[@i].Gia" value="@x.Gia" inputmode="numeric" maxlength="12" placeholder="0" aria-label="Tiền thêm @(i + 1)" autocomplete="off" /></div>
+                        <div class="col-3"><input class="form-control form-control-lg px-2" name="LuaChon[@i].Von" value="@x.Von" inputmode="numeric" maxlength="12" placeholder="0" aria-label="Vốn thêm @(i + 1)" autocomplete="off" /></div>
                     </div>
                 }
             </div>
             <button type="button" class="btn btn-link px-0 pos-tap" id="them-dong"><i class="bi bi-plus-lg"></i>&nbsp;Thêm dòng</button>
-            <div class="form-text mt-0 mb-3">Xóa trắng tên để bỏ một lựa chọn.</div>
+            <div class="form-text mt-0 mb-3">Xóa trắng tên để bỏ một lựa chọn. Vốn là tiền bạn tốn thêm khi khách chọn, chỉ để tính lãi.</div>
 
             <div class="fw-semibold mb-2">Món dùng nhóm này</div>
             @if (Model.Mon.Count == 0) { <div class="text-secondary mb-3">Chưa có món nào. <a asp-action="Index">Thêm món</a> trước, rồi quay lại đây.</div> }

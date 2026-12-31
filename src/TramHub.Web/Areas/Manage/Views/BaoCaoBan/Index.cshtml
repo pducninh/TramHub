@@ -1,0 +1,124 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.BaoCaoBanViewModel
+@{
+    ViewData["Title"] = "Báo cáo bán hàng";
+    var r = Model.R; var ky = r.Ky; var t = r.Tong;
+    var tuChon = ky.Ky == "tu-chon";
+    var loc = new Dictionary<string, string?> { ["chon"] = Model.Chon, [tuChon ? "tu" : "ky"] = tuChon ? ky.Tu.ToString("yyyy-MM-dd") : ky.Ky };
+    if (tuChon) loc["den"] = ky.Den.ToString("yyyy-MM-dd");
+    var doi = PosShopStats.Change(t.DoanhThu, r.KyTruoc.DoanhThu);
+    var bot = Model.SuaDon.Where(v => v.Viec != PosVoidKind.GiamGia).ToList();
+}
+@functions {
+    async Task Cot(string tieuDe, string icon, List<PosReportSlot> xs, bool lai)
+    {
+        var max = Math.Max(1m, xs.Max(x => x.DoanhThu));
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi @icon"></i> @tieuDe</div>
+            <div class="card-body">
+                @foreach (var x in xs)
+                {
+                    <div class="hbar">
+                        <div class="d-flex justify-content-between small"><span>@x.Nhan</span><span><b>@PosRules.Money(x.DoanhThu)</b> <span class="text-secondary">· @x.SoDon đơn@(lai && x.LaiGop != 0 ? " · lãi " + PosRules.Money(x.LaiGop) : "")</span></span></div>
+                        <div class="hbar-track"><div class="hbar-fill" style="width:@((int)Math.Round(x.DoanhThu * 100 / max))%;background:var(--th-green)"></div></div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    void Dong(PosReportItem x)
+    {
+        <li class="list-group-item d-flex gap-2">
+            <span class="flex-grow-1 min-w-0"><span class="d-block fw-semibold">@x.Ten</span><span class="small text-secondary">@x.SoLuong phần</span></span>
+            <span class="text-end"><b>@PosRules.Money(x.DoanhThu)</b>
+                <span class="d-block small @(!x.CoVon ? "text-secondary" : x.LaiGop < 0 ? "text-danger" : "text-success")">@(!x.CoVon ? "chưa có giá vốn" : (x.LaiGop < 0 ? "lỗ " : "lãi ") + PosRules.Money(Math.Abs(x.LaiGop)) + (x.TyLeLai is int p ? $" ({Math.Abs(p)}%)" : ""))</span></span>
+        </li>
+    }
+}
+<div class="mx-auto" style="max-width: 980px">
+    <h1 class="h4 mb-2">Báo cáo bán hàng</h1>
+    @if (Model.NoiBan.Count > 1)
+    {
+        <select class="form-select form-select-lg mb-2" onchange="location.href=this.value" aria-label="Quầy / quán">
+            @foreach (var (ma, ten) in Model.NoiBan) { <option value="@Url.Action("Index", new { chon = ma, ky = tuChon ? null : ky.Ky, tu = tuChon ? ky.Tu.ToString("yyyy-MM-dd") : null, den = tuChon ? ky.Den.ToString("yyyy-MM-dd") : null })" selected="@(ma == Model.Chon)">@ten</option> }
+        </select>
+    }
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        @foreach (var (ma, ten) in PosSalesReports.Kys) { <a class="btn pos-tap @(ma == ky.Ky ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-ky="@ma" asp-route-chon="@Model.Chon">@ten</a> }
+    </div>
+    <details class="mb-3" open="@tuChon">
+        <summary class="pos-tap d-inline-flex align-items-center text-primary">Chọn ngày khác</summary>
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <input type="hidden" name="chon" value="@Model.Chon" />
+            <div class="col-6 col-md-4"><label class="form-label" for="tu">Từ ngày</label><input type="date" class="form-control form-control-lg" id="tu" name="tu" value="@ky.Tu.ToString("yyyy-MM-dd")" required /></div>
+            <div class="col-6 col-md-4"><label class="form-label" for="den">Đến ngày</label><input type="date" class="form-control form-control-lg" id="den" name="den" value="@ky.Den.ToString("yyyy-MM-dd")" required /></div>
+            <div class="col-12 col-md-4"><button type="submit" class="btn btn-outline-primary btn-lg w-100">Xem</button></div>
+        </form>
+    </details>
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <span class="text-secondary small">@ky.Nhan, chỉ tính đơn đã thu tiền</span>
+        <a class="btn btn-outline-success pos-tap text-nowrap flex-shrink-0" asp-action="Excel" asp-all-route-data="loc"><i class="bi bi-file-earmark-excel"></i> Tải Excel</a>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3"><div class="shop-kpi"><div class="lbl">Doanh thu</div><div class="val text-success">@PosRules.Money(t.DoanhThu)</div><div class="sub">@(doi == null ? "Kỳ trước chưa có đơn" : doi + " so với kỳ trước")</div></div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi"><div class="lbl">Lãi gộp</div><div class="val">@(r.ToanBo.CoVon ? PosRules.Money(r.ToanBo.LaiGop) : "Chưa có")</div><div class="sub">@(r.ToanBo.CoVon ? $"tính trên {r.PhuVon}% doanh thu" : "chưa nhập giá vốn")</div></div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi"><div class="lbl">Số đơn</div><div class="val">@t.SoDon</div><div class="sub">TB @PosRules.Money(t.TrungBinhDon) / đơn</div></div></div>
+        <div class="col-6 col-md-3"><div class="shop-kpi"><div class="lbl">Đã giảm giá</div><div class="val">@PosRules.Money(r.GiamGia)</div><div class="sub">@(r.PhuThu > 0 ? "phụ thu " + PosRules.Money(r.PhuThu) : "không có phụ thu")</div></div></div>
+    </div>
+    @if (t.DoanhThu > 0 && r.PhuVon < 100)
+    {
+        <div class="alert alert-info small">Lãi gộp = tiền bán trừ tiền vốn của món, chưa trừ lương, điện, mặt bằng. Món chưa nhập giá vốn thì không tính lãi. <a asp-controller="MonBan" asp-action="Index">Nhập giá vốn</a>, từ đó đơn mới sẽ có lãi; đơn cũ giữ nguyên.</div>
+    }
+
+    @if (t.SoDon == 0)
+    {
+        <div class="alert alert-secondary">Chưa có đơn đã thu trong kỳ này.</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-cup-straw"></i> Theo món</div>
+                    <ul class="list-group list-group-flush">@foreach (var x in r.TheoMon.Take(15)) { Dong(x); }</ul>
+                    @if (r.TheoMon.Count > 15)
+                    {
+                        <details><summary class="card-footer bg-white text-primary pos-tap">Xem thêm @(r.TheoMon.Count - 15) món</summary><ul class="list-group list-group-flush">@foreach (var x in r.TheoMon.Skip(15)) { Dong(x); }</ul></details>
+                    }
+                </div>
+                @if (r.TheoNhom.Count > 1)
+                {
+                    <div class="card shadow-sm mb-3"><div class="card-header bg-white fw-semibold"><i class="bi bi-collection"></i> Theo nhóm món</div><ul class="list-group list-group-flush">@foreach (var x in r.TheoNhom) { Dong(x); }</ul></div>
+                }
+            </div>
+            <div class="col-12 col-lg-6">
+                @if (ky.SoNgay > 1) { await Cot(ky.SoNgay > PosSalesReports.NgayGopThang ? "Theo tháng" : "Theo ngày", "bi-bar-chart", r.TheoNgay, true); }
+                @{ await Cot("Giờ nào đông", "bi-clock", r.TheoGio, false); }
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-wallet2"></i> Khách trả bằng</div>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between"><span>Tiền mặt</span><b>@PosRules.Money(t.TienMat)</b></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>Chuyển khoản</span><b>@PosRules.Money(t.ChuyenKhoan)</b></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>Điểm</span><b>@PosRules.Money(t.TienDiem)</b></li>
+                    </ul>
+                </div>
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-person"></i> Theo người thu tiền</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var x in r.TheoNguoiThu)
+                        {
+                            <li class="list-group-item d-flex justify-content-between gap-2"><span class="min-w-0"><span class="d-block">@x.Ten</span><span class="small text-secondary">@x.SoDon đơn · tiền mặt @PosRules.Money(x.TienMat)@(x.GiamGia > 0 ? " · giảm " + PosRules.Money(x.GiamGia) : "")</span></span><b class="text-nowrap">@PosRules.Money(x.DoanhThu)</b></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.SuaDon.Count > 0)
+    {
+        <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" asp-controller="BanHang" asp-action="NhatKy" asp-route-thang="@ky.Den.ToString("yyyy-MM")">
+            <i class="bi bi-shield-check fs-5"></i><span class="flex-grow-1">Trong kỳ có @bot.Count lần bớt món hoặc hủy đơn (@PosRules.Money(bot.Sum(v => v.SoTien)))@(Model.SuaDon.Count > bot.Count ? $", {Model.SuaDon.Count - bot.Count} lần giảm giá tay hoặc nhập mã" : "")</span><i class="bi bi-chevron-right"></i>
+        </a>
+    }
+</div>

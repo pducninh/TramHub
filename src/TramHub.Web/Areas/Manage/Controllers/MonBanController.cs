@@ -31,6 +31,11 @@ public class PosProductForm
     [StringLength(PosPhotoRules.MaxMoTa)] public string? MoTa { get; set; }
     public bool NoiBat { get; set; }
 
+    /// <summary>Giá vốn như người dùng gõ; trống = chưa có.</summary>
+    [StringLength(30)] public string? GiaVon { get; set; }
+    public bool TheoDoiKho { get; set; }
+    [Range(0, PosStockRules.MaxSoLuong)] public int MucSapHet { get; set; } = 5;
+
     /// <summary>Bỏ ảnh hiện có (khi không chọn ảnh mới).</summary>
     public bool XoaAnh { get; set; }
 
@@ -45,6 +50,8 @@ public class PosOptionInput
     public int? Id { get; set; }
     public string? Ten { get; set; }
     public string? Gia { get; set; }
+    /// <summary>Tiền vốn thêm.</summary>
+    public string? Von { get; set; }
 }
 
 public class PosOptionGroupForm
@@ -138,6 +145,7 @@ public class MonBanController : Controller
             {
                 Id = p.Id, Ten = p.Ten, Nhom = p.Nhom, Gia = p.Gia, Ban = PosProductForm.BanOf(p), ThuTu = p.ThuTu,
                 MoTa = p.MoTa, NoiBat = p.NoiBat, AnhUrl = PosPhotoRules.UrlOf(p),
+                GiaVon = Vnd(p.GiaVon), TheoDoiKho = p.TheoDoiKho, MucSapHet = p.MucSapHet,
             };
         else vm.Form.Ban = ban ?? (vm.LaChuTram ? "" : vm.Shops.Select(s => "q" + s.Id).FirstOrDefault());
         return View(vm);
@@ -153,6 +161,10 @@ public class MonBanController : Controller
         form.Gia = PosRules.ParseVnd(form.GiaNhap) ?? 0;
         if (form.Gia < 1000 || form.Gia > 10_000_000)
             ModelState.AddModelError("Form.GiaNhap", "Giá phải từ 1.000 đ đến 10.000.000 đ — VD: 25000 hoặc 25.000.");
+
+        var giaVon = PosRules.ParseVnd(form.GiaVon);
+        if (!string.IsNullOrWhiteSpace(form.GiaVon) && giaVon is null or < 0 or > 10_000_000)
+            ModelState.AddModelError("Form.GiaVon", "Giá vốn chưa đúng — VD: 12000 hoặc 12.000. Chưa biết thì để trống.");
 
         // Nơi bán: quán (kiểm quyền quản lý) hoặc quầy chủ trạm (chỉ chủ đầu tư).
         int? shopId = null, stationId = null;
@@ -193,6 +205,7 @@ public class MonBanController : Controller
         p.ThuTu = form.ThuTu;
         p.MoTa = PosPhotoRules.CleanMoTa(form.MoTa);
         p.NoiBat = form.NoiBat;
+        (p.GiaVon, p.TheoDoiKho, p.MucSapHet) = (giaVon, form.TheoDoiKho, form.MucSapHet);
 
         var hasPhoto = anh is { Length: > 0 };
         _audit.Add(isNew ? "Thêm món bán" : "Sửa món bán", $"{p.Ten} – {PosRules.Money(p.Gia)}" + (shopId != null ? $" (quán #{shopId})" : "")
@@ -286,7 +299,7 @@ public class MonBanController : Controller
         return await OptionScreenAsync(quan, noi, g == null ? new() : new PosOptionGroupForm
         {
             Id = g.Id == 0 ? null : g.Id, Ten = g.Ten, ChonNhieu = g.ChonNhieu, BatBuoc = g.BatBuoc, ThuTu = g.ThuTu, MonIds = g.Products.Select(x => x.ProductId).ToList(),
-            LuaChon = g.Options.OrderBy(o => o.ThuTu).Select(o => new PosOptionInput { Id = o.Id == 0 ? null : o.Id, Ten = o.Ten, Gia = o.GiaThem > 0 ? ((long)o.GiaThem).ToString("N0").Replace(",", ".") : null }).ToList(),
+            LuaChon = g.Options.OrderBy(o => o.ThuTu).Select(o => new PosOptionInput { Id = o.Id == 0 ? null : o.Id, Ten = o.Ten, Gia = o.GiaThem > 0 ? Vnd(o.GiaThem) : null, Von = o.GiaVon > 0 ? Vnd(o.GiaVon) : null }).ToList(),
         }, ct);
     }
 
@@ -308,10 +321,12 @@ public class MonBanController : Controller
         if (g == null) return NotFound();
 
         string? loi = PosTableRules.Clean(f.Ten, PosOptionRules.MaxTen) == null ? "Nhập tên nhóm." : null;
-        var dong = f.LuaChon.Select(x => (x.Id, Ten: PosTableRules.Clean(x.Ten, PosOptionRules.MaxTen), Gia: string.IsNullOrWhiteSpace(x.Gia) ? 0 : PosRules.ParseVnd(x.Gia) ?? -1))
+        var dong = f.LuaChon.Select(x => (x.Id, Ten: PosTableRules.Clean(x.Ten, PosOptionRules.MaxTen), Gia: string.IsNullOrWhiteSpace(x.Gia) ? 0 : PosRules.ParseVnd(x.Gia) ?? -1,
+                Von: string.IsNullOrWhiteSpace(x.Von) ? 0 : PosRules.ParseVnd(x.Von) ?? -1))
             .Where(x => x.Ten != null).Take(PosOptionRules.MaxLuaChon).ToList();
         if (dong.Count == 0) loi ??= "Nhập ít nhất một lựa chọn.";
         if (dong.FirstOrDefault(x => x.Gia is < 0 or > PosOptionRules.MaxGiaThem) is { Ten: not null } sai) loi ??= $"Tiền thêm của {sai.Ten} chưa đúng, VD: 5.000.";
+        if (dong.FirstOrDefault(x => x.Von is < 0 or > PosOptionRules.MaxGiaThem) is { Ten: not null } saiVon) loi ??= $"Tiền vốn thêm của {saiVon.Ten} chưa đúng, VD: 2.000.";
         if (dong.GroupBy(x => x.Ten!.ToLowerInvariant()).FirstOrDefault(x => x.Count() > 1) is { } trung) loi ??= $"Có hai dòng cùng tên {trung.First().Ten}.";
         if (loi != null)
         {
@@ -326,7 +341,7 @@ public class MonBanController : Controller
         {
             var o = dong[i].Id is int oid ? g.Options.FirstOrDefault(x => x.Id == oid) : null;
             if (o == null) g.Options.Add(o = new PosOption());
-            (o.Ten, o.GiaThem, o.ThuTu) = (dong[i].Ten!, dong[i].Gia, i);
+            (o.Ten, o.GiaThem, o.GiaVon, o.ThuTu) = (dong[i].Ten!, dong[i].Gia, dong[i].Von, i);
         }
         var mon = await _db.PosProducts.Where(p => p.ShopId == f.Quan && f.MonIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
         // Món đang ngưng bán không hiện ở form nên giữ nguyên liên kết của chúng.
@@ -467,6 +482,8 @@ public class MonBanController : Controller
 
     private ITimeLimitedDataProtector Protector() =>
         _protection.CreateProtector("TramHub.Pos.NhapThucDon").ToTimeLimitedDataProtector();
+
+    private static string? Vnd(decimal? v) => v is decimal x ? ((long)x).ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", ".") : null;
 
     private static bool CanEdit(PosProduct p, HashSet<int>? managed) =>
         managed == null || (p.ShopId is int q && managed.Contains(q));

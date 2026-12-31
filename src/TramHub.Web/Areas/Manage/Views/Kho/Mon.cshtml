@@ -1,0 +1,40 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.KhoMonViewModel
+@{ var p = Model.Mon; var se = Model.Seller; var ton = p.TonKho ?? 0; ViewData["Title"] = "Kho – " + p.Ten; }
+<div class="mx-auto" style="max-width: 640px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-arrow-left"></i> Kho hàng</a>
+    <div class="d-flex align-items-center gap-3 mb-3">
+        @PosMenuHtml.Thumb(p, "thumb-64")
+        <div class="min-w-0"><h1 class="h4 mb-0">@p.Ten</h1><div class="text-secondary small">@se.Ten · @se.TenTram</div></div>
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-4"><div class="shop-kpi"><div class="lbl">Còn</div><div class="val @(ton <= 0 ? "text-danger" : "")">@ton</div><div class="sub">báo khi còn @p.MucSapHet</div></div></div>
+        <div class="col-4"><div class="shop-kpi"><div class="lbl">Giá vốn</div><div class="val">@(p.GiaVon is decimal g ? PosRules.Money(g) : "–")</div></div></div>
+        <div class="col-4"><div class="shop-kpi"><div class="lbl">Giá bán</div><div class="val">@PosRules.Money(p.Gia)</div></div></div>
+    </div>
+    <div class="shop-actions mb-3">
+        <a class="btn btn-primary" asp-action="Nhap" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" asp-route-mon="@p.Id"><i class="bi bi-box-arrow-in-down"></i> Nhập thêm</a>
+        <a class="btn btn-outline-secondary" asp-controller="MonBan" asp-action="Index" asp-route-sua="@p.Id"><i class="bi bi-pencil"></i> Sửa món, mức báo hết</a>
+    </div>
+    <details class="card shadow-sm mb-3">
+        <summary class="card-header bg-white fw-semibold pos-tap d-flex align-items-center gap-2"><i class="bi bi-trash3"></i> Ghi hàng hỏng, hết hạn, dùng nội bộ</summary>
+        <form asp-action="HaoHut" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" asp-route-id="@p.Id" method="post" class="card-body" data-loading="Đang lưu...">
+            <div class="row g-2 mb-3">
+                <div class="col-4"><label class="form-label" for="sl">Số lượng</label><input class="form-control form-control-lg" id="sl" name="soLuong" inputmode="numeric" maxlength="7" required autocomplete="off" /></div>
+                <div class="col-8"><label class="form-label" for="ld">Lý do</label><input class="form-control form-control-lg" id="ld" name="lyDo" maxlength="@PosStockRules.MaxGhiChu" required autocomplete="off" placeholder="VD: Hết hạn" /></div>
+            </div>
+            <button type="submit" class="btn btn-outline-danger btn-lg w-100">Trừ khỏi kho</button>
+        </form>
+    </details>
+    <h2 class="h6">Hàng vào, hàng ra</h2>
+    <ul class="list-group mb-4">
+        @if (Model.SoKho.Count == 0) { <li class="list-group-item text-secondary">Chưa có.</li> }
+        @foreach (var m in Model.SoKho)
+        {
+            <li class="list-group-item d-flex gap-2">
+                <span class="flex-grow-1 min-w-0"><span class="d-block">@PosStockRules.Label(m.Loai)</span><span class="d-block small text-secondary">@m.Luc.ToString("dd/MM/yyyy HH:mm")@(m.NguoiLam != null ? " · " + m.NguoiLam : "")@(m.GhiChu != null ? " · " + m.GhiChu : "")</span></span>
+                <span class="text-end text-nowrap"><b class="@(m.SoLuong < 0 ? "text-danger" : "text-success")">@(m.SoLuong > 0 ? "+" : "")@m.SoLuong</b><span class="d-block small text-secondary">còn @m.TonSau</span></span>
+            </li>
+        }
+    </ul>
+</div>

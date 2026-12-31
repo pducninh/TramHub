@@ -86,6 +86,21 @@
                     <input type="hidden" name="Form.NoiBat" value="false" />
                     <label class="form-check-label" for="noibat"><i class="bi bi-star-fill text-warning"></i> Món nổi bật — đứng đầu thực đơn của khách</label>
                 </div>
+                <div class="mb-3">
+                    <label class="form-label" for="giavon">Giá vốn một phần (đ) <span class="text-secondary small">(để tính lãi, khách không thấy)</span></label>
+                    <input class="form-control form-control-lg" id="giavon" name="Form.GiaVon" value="@f.GiaVon" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Chưa biết thì để trống" />
+                    <span class="text-danger small" asp-validation-for="Form.GiaVon"></span>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="theodoi" name="Form.TheoDoiKho" value="true" checked="@f.TheoDoiKho" data-bs-toggle="collapse" data-bs-target="#mucbao" />
+                    <input type="hidden" name="Form.TheoDoiKho" value="false" />
+                    <label class="form-check-label" for="theodoi">Theo dõi kho (hàng đếm được: chai, lon, bánh)</label>
+                </div>
+                <div class="collapse @(f.TheoDoiKho ? "show" : "") mb-3" id="mucbao">
+                    <label class="form-label" for="muc">Báo sắp hết khi còn</label>
+                    <input class="form-control form-control-lg" id="muc" name="Form.MucSapHet" value="@f.MucSapHet" type="number" min="0" max="@PosStockRules.MaxSoLuong" inputmode="numeric" />
+                    <div class="form-text">Ghi số hàng đang có ở trang <a asp-controller="Kho" asp-action="Index">Kho hàng</a>.</div>
+                </div>
                 <button class="btn btn-primary btn-lg w-100" type="submit">Lưu món</button>
                 @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="Index">Thêm món mới</a> }
             </div>
@@ -178,7 +193,7 @@
                                             @if (p.NoiBat) { <i class="bi bi-star-fill text-warning" title="Món nổi bật"></i> }
                                             @p.Ten
                                         </div>
-                                        <div class="small"><span class="fw-semibold text-primary">@PosRules.Money(p.Gia)</span> <span class="text-secondary">· @(p.Shop != null ? p.Shop.Ten : TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram + " – " + (p.Station?.TenTram ?? "mọi trạm")) @(p.DangBan ? "" : "· Ngưng bán")</span></div>
+                                        <div class="small"><span class="fw-semibold text-primary">@PosRules.Money(p.Gia)</span> <span class="text-secondary">@(p.GiaVon is decimal von ? $"· vốn {PosRules.Money(von)} " : "")· @(p.Shop != null ? p.Shop.Ten : TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram + " – " + (p.Station?.TenTram ?? "mọi trạm")) @(p.DangBan ? "" : "· Ngưng bán")</span></div>
                                         @if (p.MoTa != null) { <div class="small text-secondary text-truncate">@p.MoTa</div> }
                                     </div>
                                     <a class="btn btn-sm btn-outline-secondary btn-icon" asp-action="Index" asp-route-sua="@p.Id" aria-label="Sửa @p.Ten"><i class="bi bi-pencil"></i></a>

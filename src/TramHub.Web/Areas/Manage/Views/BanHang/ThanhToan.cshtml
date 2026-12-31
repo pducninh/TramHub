@@ -10,21 +10,32 @@
 }
 
 <div class="mx-auto" style="max-width: 520px">
-    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@o.StationId" asp-route-quan="@o.ShopId"><i class="bi bi-arrow-left"></i> Màn hình bán hàng</a>
+    @if (o.TableId is int banId)
+    {
+        <a class="btn btn-link px-0 mb-2" asp-controller="Ban" asp-action="ChiTiet" asp-route-id="@banId"><i class="bi bi-arrow-left"></i> @o.ViTri</a>
+    }
+    else
+    {
+        <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@o.StationId" asp-route-quan="@o.ShopId"><i class="bi bi-arrow-left"></i> Màn hình bán hàng</a>
+    }
 
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white d-flex justify-content-between">
             <span class="fw-semibold">@o.SoHoaDon</span>
-            <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o.TrangThai)</span>
+            <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o)</span>
         </div>
         <ul class="list-group list-group-flush">
             @foreach (var l in o.Lines)
             {
-                <li class="list-group-item d-flex justify-content-between"><span>@l.SoLuong× @l.TenMon</span><span>@PosRules.Money(l.ThanhTien)</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>@l.SoLuong× @l.TenMon @if (l.NguoiGoi != null) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span><span>@PosRules.Money(l.ThanhTien)</span></li>
             }
             <li class="list-group-item d-flex justify-content-between fs-5 fw-bold"><span>Tổng</span><span id="tong" data-v="@((long)o.TongTien)">@PosRules.Money(o.TongTien)</span></li>
         </ul>
-        @if (o.Nguon == PosOrderSource.TaiXe)
+        @if (o.TableId != null)
+        {
+            <div class="card-body py-2 small"><i class="bi bi-grid-3x3-gap"></i> <strong>@o.ViTri</strong> · @PosTableRules.NguoiGoi(o) @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
+        }
+        else if (o.Nguon != PosOrderSource.TaiQuay)
         {
             <div class="card-body py-2 small"><i class="bi bi-phone"></i> Khách tự gọi món: <strong>@PosRules.NoiGiao(o)</strong> · số <strong>#@PosRules.SoGoi(o)</strong> @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
         }
@@ -34,6 +45,7 @@
     {
         <form asp-action="ThanhToan" asp-route-id="@o.Id" method="post" class="card shadow-sm mb-3" data-loading="Đang thu tiền...">
             <div class="card-body">
+                <input type="hidden" name="Tong" value="@((long)o.TongTien)" />
                 <div class="mb-3">
                     <label class="form-label" for="sdt">SĐT khách <span class="text-secondary small">(để cộng điểm — không bắt buộc)</span></label>
                     <input class="form-control form-control-lg" id="sdt" name="SoDienThoai" value="@Model.Form.SoDienThoai" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" />
@@ -84,6 +96,14 @@
                 </div>
 
                 <div class="d-flex justify-content-between fs-5 mb-3"><span>Khách trả</span><strong id="con-lai">@PosRules.Money(o.TongTien)</strong></div>
+                @if (o.TableId != null && o.PhucVuXongLuc == null)
+                {
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="mang-ra" name="DaMangRa" value="true" checked="@Model.Form.DaMangRa" />
+                        <input type="hidden" name="DaMangRa" value="false" />
+                        <label class="form-check-label" for="mang-ra">Đã mang đủ món ra bàn <span class="text-secondary small">(để trống nếu còn món chưa ra)</span></label>
+                    </div>
+                }
                 <button type="submit" class="btn btn-success btn-lg w-100">Đã nhận tiền</button>
             </div>
         </form>
@@ -92,7 +112,7 @@
     <a class="btn btn-outline-primary btn-lg w-100 mb-3" asp-action="In" asp-route-id="@o.Id" asp-route-auto="true">
         <i class="bi bi-printer"></i> @(o.TrangThai == PosOrderStatus.DaThanhToan ? "In hóa đơn" : "In phiếu tạm tính (có QR)")
     </a>
-    @if (o.TrangThai == PosOrderStatus.ChoThanhToan && o.Nguon == PosOrderSource.TaiXe)
+    @if (o.TrangThai == PosOrderStatus.ChoThanhToan && PosRules.CoNoiGiao(o))
     {
         <a class="btn btn-outline-secondary w-100 mb-3" asp-action="In" asp-route-id="@o.Id" asp-route-bep="true" asp-route-auto="true"><i class="bi bi-receipt"></i> In phiếu bếp</a>
     }

@@ -75,6 +75,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PosShop> PosShops => Set<PosShop>();
     public DbSet<PosShopStaff> PosShopStaffs => Set<PosShopStaff>();
     public DbSet<PosShopPayout> PosShopPayouts => Set<PosShopPayout>();
+    public DbSet<PosTable> PosTables => Set<PosTable>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<TramHub.Core.Shared.Notifications.EmailMessage> EmailMessages => Set<TramHub.Core.Shared.Notifications.EmailMessage>();

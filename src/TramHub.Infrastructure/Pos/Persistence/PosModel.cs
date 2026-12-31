@@ -12,7 +12,8 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosSetting>,
     IEntityTypeConfiguration<PosShop>,
     IEntityTypeConfiguration<PosShopStaff>,
-    IEntityTypeConfiguration<PosShopPayout>
+    IEntityTypeConfiguration<PosShopPayout>,
+    IEntityTypeConfiguration<PosTable>
 {
     public void Configure(EntityTypeBuilder<PosProduct> e)
     {
@@ -44,6 +45,11 @@ internal sealed class PosModel :
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
         e.HasIndex(x => new { x.TenantId, x.ShopId, x.TrangThai, x.ThanhToanLuc });
+        e.Property(x => x.TenKhach).HasMaxLength(PosOrder.MaxTenKhachGop);
+        e.HasOne(x => x.Table).WithMany().HasForeignKey(x => x.TableId).OnDelete(DeleteBehavior.Restrict);
+        // Hai máy cùng thu / gộp / hủy / thêm món một hóa đơn: máy sau bị từ chối thay vì ghi đè số tiền.
+        e.Property(x => x.TrangThai).IsConcurrencyToken();
+        e.Property(x => x.TongTien).IsConcurrencyToken();
         e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
     }
 
@@ -51,7 +57,19 @@ internal sealed class PosModel :
     {
         e.Property(x => x.TenMon).HasMaxLength(120).IsRequired();
         e.Property(x => x.DonGia).HasPrecision(14, 0);
+        e.Property(x => x.NguoiGoi).HasMaxLength(PosTableRules.MaxTenKhach);
         e.Ignore(x => x.ThanhTien);
+    }
+
+    public void Configure(EntityTypeBuilder<PosTable> e)
+    {
+        e.Property(x => x.Ten).HasMaxLength(PosTableRules.MaxTen).IsRequired();
+        e.Property(x => x.KhuVuc).HasMaxLength(PosTableRules.MaxKhuVuc);
+        e.Property(x => x.Ma).HasMaxLength(16).IsUnicode(false).IsRequired();
+        e.HasIndex(x => x.Ma).IsUnique();
+        e.HasIndex(x => new { x.TenantId, x.StationId, x.ShopId, x.DangDung });
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
     }
 
     public void Configure(EntityTypeBuilder<PosSetting> e)

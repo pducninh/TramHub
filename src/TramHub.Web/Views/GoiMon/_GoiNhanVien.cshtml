@@ -1,0 +1,15 @@
+@using TramHub.Core.Pos
+@model (string Ma, string? Don)
+@* Khách tại bàn gọi nhân viên / xin tính tiền → màn hình "Đơn theo bàn" của quán kêu chuông.
+   Mỗi nút một form: data-loading khóa nút trước khi gửi nên giá trị đặt trên nút sẽ bị mất. *@
+<div class="d-flex gap-2 mb-3">
+    @foreach (var (viec, icon, nhan) in new[] { (PosTableCall.NhanVien, "bi-bell", "Gọi nhân viên"), (PosTableCall.TinhTien, "bi-cash-coin", "Tính tiền") })
+    {
+        <form method="post" action="/goi-mon/ban/@Model.Ma/goi" class="flex-fill" data-loading="Đang gọi...">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="don" value="@Model.Don" />
+            <input type="hidden" name="viec" value="@((int)viec)" />
+            <button type="submit" class="btn btn-outline-primary w-100" style="min-height:44px"><i class="bi @icon"></i> @nhan</button>
+        </form>
+    }
+</div>

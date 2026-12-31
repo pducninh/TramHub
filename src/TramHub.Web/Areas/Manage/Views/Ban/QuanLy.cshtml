@@ -1,0 +1,52 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.TableSetupViewModel
+@{
+    ViewData["Title"] = "Bàn & mã QR";
+    var se = Model.Seller;
+    var tiep = Model.Ban.Count + 1;
+}
+<div class="mx-auto" style="max-width: 760px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-arrow-left"></i> Đơn theo bàn</a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 mb-0">Bàn &amp; mã QR <span class="h6 text-secondary fw-normal">@se.Ten · @se.TenTram</span></h1>
+        @if (Model.Ban.Count > 0)
+        {
+            <a class="btn btn-primary btn-lg" asp-action="InQr" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" target="_blank"><i class="bi bi-printer"></i> In mã QR</a>
+        }
+    </div>
+
+    <form asp-action="TaoNhieu" method="post" class="card mb-3" data-loading="Đang tạo bàn...">
+        <div class="card-header bg-white fw-semibold">Thêm bàn</div>
+        <div class="card-body">
+            <input type="hidden" name="tram" value="@se.StationId" /><input type="hidden" name="quan" value="@se.ShopId" />
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4"><label class="form-label" for="tt">Tên gọi</label><input class="form-control form-control-lg" id="tt" name="tienTo" value="Bàn" maxlength="25" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label" for="tu">Từ số</label><input class="form-control form-control-lg" id="tu" name="tu" type="number" min="1" max="9999" inputmode="numeric" value="@tiep" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label" for="den">Đến số</label><input class="form-control form-control-lg" id="den" name="den" type="number" min="1" max="9999" inputmode="numeric" value="@(tiep + 9)" required /></div>
+                <div class="col-12 col-md-4"><label class="form-label" for="kv">Khu vực <span class="small text-secondary">(không bắt buộc)</span></label><input class="form-control form-control-lg" id="kv" name="khuVuc" maxlength="@PosTableRules.MaxKhuVuc" placeholder="VD: Sân vườn" /></div>
+            </div>
+            <button type="submit" class="btn @(Model.Ban.Count == 0 ? "btn-primary" : "btn-outline-primary") btn-lg w-100">Tạo bàn</button>
+        </div>
+    </form>
+
+    @foreach (var t in Model.Ban)
+    {
+        <details class="card mb-2 overflow-hidden">
+            <summary class="card-header bg-white py-3"><strong>@t.Ten</strong>@if (t.KhuVuc != null) { <span class="small text-secondary"> · @t.KhuVuc</span> }</summary>
+            <div class="card-body">
+                <form asp-action="Luu" method="post" class="row g-2 mb-3" data-loading="Đang lưu...">
+                    <input type="hidden" name="Id" value="@t.Id" />
+                    <div class="col-12 col-md-5"><label class="form-label" for="ten-@t.Id">Tên bàn</label><input class="form-control form-control-lg" id="ten-@t.Id" name="Ten" value="@t.Ten" maxlength="@PosTableRules.MaxTen" required /></div>
+                    <div class="col-12 col-md-5"><label class="form-label" for="kv-@t.Id">Khu vực</label><input class="form-control form-control-lg" id="kv-@t.Id" name="KhuVuc" value="@t.KhuVuc" maxlength="@PosTableRules.MaxKhuVuc" /></div>
+                    <div class="col-12 col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary btn-lg w-100">Lưu</button></div>
+                </form>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-secondary" asp-action="InQr" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" asp-route-ban="@t.Id" target="_blank"><i class="bi bi-qr-code"></i> In mã QR bàn này</a>
+                    <a class="btn btn-outline-secondary" href="/goi-mon/ban/@t.Ma" target="_blank"><i class="bi bi-phone"></i> Xem như khách</a>
+                    <form asp-action="DoiMa" asp-route-id="@t.Id" method="post"><button type="submit" class="btn btn-outline-secondary" data-confirm="Đổi mã QR của @t.Ten? Mã đang dán trên bàn sẽ không dùng được, phải in lại."><i class="bi bi-arrow-repeat"></i> Đổi mã QR</button></form>
+                    <form asp-action="Xoa" asp-route-id="@t.Id" method="post"><button type="submit" class="btn btn-outline-danger" data-confirm="Xóa @t.Ten?"><i class="bi bi-trash"></i> Xóa bàn</button></form>
+                </div>
+            </div>
+        </details>
+    }
+</div>

@@ -189,6 +189,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimits.GoiMon, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(5) }));
+    o.AddPolicy(RateLimits.XemDon, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(ApiKeyAuthHandler.RateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
         TramHub.Core.Shared.Integrations.IntegrationRules.PrefixOf(ApiKeyAuthHandler.RawKey(ctx.Request)) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));

@@ -1,7 +1,8 @@
 @using TramHub.Core.Pos
 @model TramHub.Web.Controllers.GoiMonViewModel
 @{
-    ViewData["Title"] = "Gọi món – " + Model.Tram.TenTram;
+    var ban = Model.Ban; // khách quét QR của bàn
+    ViewData["Title"] = "Gọi món – " + (ban != null ? ban.Ten : Model.Tram.TenTram);
     Layout = "_LayoutKhach";
     var truQs = Model.ViTri != null ? "tru=" + Uri.EscapeDataString(Model.ViTri) : null;
 }
@@ -25,17 +26,44 @@
     }
     else
     {
-        <h1><i class="bi bi-cup-hot-fill"></i> Gọi món ra xe</h1>
+        <h1><i class="bi bi-cup-hot-fill"></i> @(ban != null ? "Gọi món tại bàn" : "Gọi món ra xe")</h1>
         <p>@Model.Tram.TenTram</p>
     }
+    @if (ban != null)
+    {
+        <div class="gm-ban"><i class="bi bi-geo-alt-fill"></i> <strong>@ban.Ten</strong>@(ban.KhuVuc != null ? " · " + ban.KhuVuc : "")</div>
+    }
+    else
+    {
     <div class="gm-hero-tags">
         <span><i class="bi bi-car-front"></i> Mang ra tận xe</span>
         <span><i class="bi bi-shop"></i> Hoặc tự lấy tại quầy</span>
         <span><i class="bi bi-cash-coin"></i> Trả tiền khi nhận</span>
     </div>
+    }
 </div>
 
 @if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+
+@if (ban != null)
+{
+    <partial name="_GoiNhanVien" model="@((ban.Ma, (string?)null))" />
+    @if (Model.DaGoi.Count > 0)
+    {
+        <details class="card mb-3 overflow-hidden">
+            <summary class="card-header bg-white fw-semibold py-3">Bàn đã gọi @Model.DaGoi.Sum(o => o.Lines.Sum(l => l.SoLuong)) món · @PosRules.Money(Model.DaGoi.Sum(o => o.TongTien))</summary>
+            <ul class="list-group list-group-flush">
+                @foreach (var o in Model.DaGoi)
+                {
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between gap-2"><strong>@PosTableRules.NguoiGoi(o)</strong><span class="small text-secondary text-nowrap">@PosTableRules.ServeLabel(PosTableRules.ServeState(o))</span></div>
+                        <div class="small">@string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))</div>
+                    </li>
+                }
+            </ul>
+        </details>
+    }
+}
 
 @if (Model.Sellers.Count == 0)
 {
@@ -94,8 +122,8 @@
     </div>
 </nav>
 
-<form method="post" action="/goi-mon/@Model.Tram.MaTram" id="gm-form" data-loading="Đang gửi đơn..."
-      data-cart-key="gm-cart:@Model.Tram.MaTram:@TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller)">
+<form method="post" action="@(ban != null ? "/goi-mon/ban/" + ban.Ma : "/goi-mon/" + Model.Tram.MaTram)" id="gm-form" data-loading="Đang gửi đơn..."
+      data-cart-key="gm-cart:@(ban != null ? "ban:" + ban.Ma : Model.Tram.MaTram + ":" + TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller))">
     @Html.AntiForgeryToken()
     <input type="hidden" name="quan" value="@TramHub.Web.Controllers.GoiMonViewModel.Key(Model.Seller)" />
 
@@ -156,6 +184,16 @@
     <section class="gm-checkout" id="gm-checkout">
         <h2 class="h6 fw-bold mb-2"><i class="bi bi-bag-check"></i> Đơn của bạn</h2>
         <div id="gm-sum" class="mb-2"><div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div></div>
+        @if (ban != null)
+        {
+        <div class="mb-2">
+            <label class="form-label" for="ten">Tên của bạn</label>
+            <input class="form-control form-control-lg" id="ten" name="tenKhach" maxlength="@PosTableRules.MaxTenKhach" autocomplete="given-name" required placeholder="VD: Lan" />
+            <div class="form-text">Để quán mang đúng món cho từng người ở @ban.Ten.</div>
+        </div>
+        }
+        else
+        {
         <div class="mb-2">
             <div class="form-label">Nhận món</div>
             <div class="btn-group w-100" role="group">
@@ -169,17 +207,18 @@
             <label class="form-label" for="vitri">Số trụ / vị trí xe</label>
             <input class="form-control form-control-lg" id="vitri" name="viTri" value="@Model.ViTri" maxlength="50" placeholder="VD: Trụ 3, xe trắng 51K…" />
         </div>
+        }
         <div class="mb-2">
             <label class="form-label" for="sdt">Số điện thoại <span class="text-secondary small">(để tích điểm, không bắt buộc)</span></label>
             <input class="form-control form-control-lg" id="sdt" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" />
         </div>
         <div class="mb-3">
             <label class="form-label" for="gc">Ghi chú</label>
-            <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="VD: ít đá, không đường · tên để gọi" />
+            <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="@(ban != null ? "VD: ít đá, không đường" : "VD: ít đá, không đường · tên để gọi")" />
         </div>
         <div id="gm-inputs"></div>
         <button type="submit" class="btn btn-volt btn-lg w-100" id="gm-submit" disabled>Gửi đơn <span id="gm-total"></span></button>
-        <div class="small text-secondary text-center mt-2">Bạn trả tiền (hoặc dùng điểm) khi nhận món.</div>
+        <div class="small text-secondary text-center mt-2">@(ban != null ? "Bạn trả tiền (hoặc dùng điểm) với nhân viên khi dùng xong." : "Bạn trả tiền (hoặc dùng điểm) khi nhận món.")</div>
     </section>
 </form>
 
@@ -335,6 +374,7 @@
     // Tự lấy tại quầy: ẩn ô vị trí và không gửi; mang ra xe: bắt buộc ghi vị trí.
     const viTri = document.getElementById('vitri'), viTriBox = document.getElementById('vitri-box');
     function cachNhan() {
+        if (!viTri) return; // gọi tại bàn: không hỏi vị trí
         const xe = document.getElementById('nhan-xe').checked;
         viTriBox.classList.toggle('d-none', !xe);
         viTri.required = xe; viTri.disabled = !xe;
@@ -342,6 +382,11 @@
     document.querySelectorAll('input[name=cachNhan]').forEach(r => r.addEventListener('change', cachNhan)); cachNhan();
     const sdt = document.getElementById('sdt');
     try { sdt.value = sdt.value || localStorage.getItem('th_sdt') || ''; } catch { }
+    const ten = document.getElementById('ten');
+    if (ten) {
+        try { ten.value = ten.value || localStorage.getItem('th_ten') || ''; } catch { }
+        form.addEventListener('submit', () => { try { if (ten.value.trim()) localStorage.setItem('th_ten', ten.value.trim()); } catch { } });
+    }
     form.addEventListener('submit', () => { try { if (sdt.value) localStorage.setItem('th_sdt', sdt.value); } catch { } });
 
     render();

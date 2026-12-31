@@ -40,14 +40,15 @@
     {
         <a class="list-group-item list-group-item-action" asp-action="ThanhToan" asp-route-id="@o.Id">
             <div class="d-flex justify-content-between">
-                <span><span class="fw-semibold">@o.SoHoaDon</span> <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o.TrangThai)</span></span>
+                <span><span class="fw-semibold">@o.SoHoaDon</span> <span class="badge @PosRules.StatusBadge(o.TrangThai)">@PosRules.StatusLabel(o)</span></span>
                 <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
             </div>
             <div class="small text-secondary">
                 @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
-                @if (o.Nguon == PosOrderSource.TaiXe) { <span>· khách gọi: @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span> }
+                @if (o.TableId != null) { <span>· @o.ViTri@(o.TenKhach != null ? " – " + o.TenKhach : "")</span> }
+                else if (o.Nguon != PosOrderSource.TaiQuay) { <span>· khách gọi: @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span> }
                 @if (o.SoDiemCong > 0) { <span>· +@o.SoDiemCong điểm</span> }
-                @if (o.LyDoHuy != null) { <span>· Hủy: @o.LyDoHuy</span> }
+                @if (o.LyDoHuy != null) { <span>· @(o.GopVaoId != null ? "" : "Hủy: ")@o.LyDoHuy</span> }
             </div>
         </a>
     }

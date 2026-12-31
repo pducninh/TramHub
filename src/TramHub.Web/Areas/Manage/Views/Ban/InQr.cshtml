@@ -1,0 +1,46 @@
+@model TramHub.Web.Areas.Manage.Controllers.TableQrViewModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mã QR bàn – @Model.Seller.Ten</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <partial name="_BrandStyle" model="Model.MauThuongHieu" />
+    <style>
+        @@page { size: A4 portrait; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); color: var(--th-ink); background: var(--th-paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .tools { max-width: 190mm; margin: 0 auto; padding: 16px; }
+        .tools button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 20px; border: 0; border-radius: var(--th-radius-sm); background: var(--th-green); color: var(--th-surface); cursor: pointer; }
+        .tools p { color: var(--th-muted); margin: 8px 0 0; }
+        .sheet { max-width: 190mm; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 5mm; padding: 8px; }
+        .qr { background: var(--th-surface); border: 1px dashed var(--th-muted); border-radius: var(--th-radius); padding: 6mm 4mm; text-align: center; break-inside: avoid; }
+        .qr .shop { font-size: 14px; font-weight: 600; color: var(--th-muted); overflow-wrap: anywhere; }
+        .qr h2 { margin: 1mm 0 2mm; font-size: 30px; line-height: 1.15; font-weight: 800; color: var(--th-green-deep); overflow-wrap: anywhere; }
+        .qr img { width: 48mm; max-width: 100%; height: auto; image-rendering: pixelated; background: #fff; }
+        .qr .do { margin: 2mm 0 0; font-size: 16px; font-weight: 700; }
+        .qr .sub { font-size: 13px; color: var(--th-muted); text-wrap: balance; }
+        @@media print { .tools { display: none; } body { background: none; } .sheet { padding: 0; max-width: none; } .qr { height: 88mm; padding: 4mm; } }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <button type="button" onclick="window.print()">In @Model.Qrs.Count mã QR</button>
+        <p>Giấy A4, mỗi trang 6 mã. Cắt theo nét đứt, ép nhựa rồi dán lên đúng bàn.</p>
+    </div>
+    <div class="sheet">
+        @foreach (var q in Model.Qrs)
+        {
+            <div class="qr">
+                <div class="shop">@(Model.Seller.ShopId != null ? Model.Seller.Ten : Model.Seller.TenTram)</div>
+                <h2>@q.Ban.Ten</h2>
+                <img src="@q.Qr" alt="QR gọi món @q.Ban.Ten" />
+                <p class="do">Quét mã để gọi món</p>
+                <div class="sub">Mở Camera hoặc Zalo, quét, nhập tên và chọn món</div>
+            </div>
+        }
+    </div>
+</body>
+</html>

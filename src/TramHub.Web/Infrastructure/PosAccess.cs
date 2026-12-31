@@ -60,6 +60,13 @@ public sealed class PosAccess
         return (await _db.PosShopStaffs.AsNoTracking().Where(x => x.UserId == uid && x.LaQuanLy).Select(x => x.ShopId).ToListAsync(ct)).ToHashSet();
     }
 
+    /// <summary>Cài đặt quầy của trạm (thu tiền, in, bàn & QR): chỉ chủ đầu tư. Quán: chủ đầu tư hoặc quản lý quán đó.</summary>
+    public async Task<bool> CanConfigureAsync(int? shopId, CancellationToken ct = default)
+    {
+        var managed = await ManagedShopIdsAsync(ct);
+        return managed == null || (shopId is int q && managed.Contains(q));
+    }
+
     /// <summary>Được quản lý thực đơn / đối soát không (chủ đầu tư hoặc quản lý ít nhất một quán).</summary>
     public async Task<bool> CanManageAsync(CancellationToken ct = default) =>
         await ManagedShopIdsAsync(ct) is not { Count: 0 };

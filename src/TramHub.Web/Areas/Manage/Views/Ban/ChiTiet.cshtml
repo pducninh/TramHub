@@ -1,0 +1,10 @@
+@model TramHub.Web.Areas.Manage.Controllers.TableDetailViewModel
+@{ ViewData["Title"] = Model.Ban.Ban.Ten; }
+<div class="mx-auto" style="max-width: 640px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-tram="@Model.Seller.StationId" asp-route-quan="@Model.Seller.ShopId"><i class="bi bi-arrow-left"></i> Đơn theo bàn</a>
+    @Html.AntiForgeryToken()
+    <div data-board data-url="@Url.Action("ChiTietDuLieu", new { id = Model.Ban.Ban.Id })" data-title="@Model.Ban.Ban.Ten">
+        <partial name="_ChiTiet" model="Model" />
+    </div>
+</div>
+@section Scripts { <script src="~/js/pos-board.js" asp-append-version="true"></script> }

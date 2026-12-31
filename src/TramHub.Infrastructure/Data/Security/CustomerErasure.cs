@@ -71,8 +71,14 @@ public static class CustomerErasure
         foreach (var r in await db.Redemptions.Where(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung).ToListAsync(ct))
             r.TrangThai = RedemptionStatus.Huy;
 
-        foreach (var o in await db.PosOrders.Where(o => o.CustomerId == c.Id).ToListAsync(ct))
+        // Đơn gọi món: SĐT + tên khách tự nhập khi gọi tại bàn (hóa đơn gộp mang tên cả bàn → xóa hết trên hóa đơn này).
+        foreach (var o in await db.PosOrders.Include(o => o.Lines).Where(o => o.CustomerId == c.Id).ToListAsync(ct))
+        {
             o.SoDienThoai = null;
+            o.TenKhach = null;
+            o.GhiChu = null;
+            foreach (var l in o.Lines) l.NguoiGoi = null;
+        }
 
         // Nhân viên có thể ghi biển số / tên khách vào ghi chú lượt rửa.
         foreach (var w in await db.CarWashSessions.Where(w => w.CustomerId == c.Id && w.GhiChu != null).ToListAsync(ct))

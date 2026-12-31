@@ -56,7 +56,12 @@
         <div class="c b">@tieuDe</div>
         <div class="c muted">@o.SoHoaDon · @((o.ThanhToanLuc ?? o.TaoLuc).ToString("dd/MM/yyyy HH:mm"))</div>
         @if (Model.InThu) { <div class="c b">— IN THỬ —</div> }
-        @if (o.Nguon == PosOrderSource.TaiXe)
+        @if (o.TableId != null)
+        {
+            <div class="c @(Model.Bep ? "b huge" : "b")">@o.ViTri</div>
+            @if (o.TenKhach != null) { <div class="c @(Model.Bep ? "b big" : "muted")">@o.TenKhach</div> }
+        }
+        else if (o.Nguon != PosOrderSource.TaiQuay)
         {
             <div class="c @(Model.Bep ? "b huge" : "b")">@(o.ViTri == null ? "LẤY TẠI QUẦY" : "Mang ra: " + o.ViTri) · #@PosRules.SoGoi(o)</div>
         }
@@ -67,19 +72,19 @@
             <table>
                 @foreach (var l in o.Lines)
                 {
-                    <tr><td class="b big">@l.SoLuong ×</td><td class="b big">@l.TenMon</td></tr>
+                    <tr><td class="b big">@l.SoLuong ×</td><td class="b big">@l.TenMon@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")</td></tr>
                 }
             </table>
             @if (!string.IsNullOrWhiteSpace(o.GhiChu)) { <hr /><div class="b">Ghi chú: @o.GhiChu</div> }
             <hr />
-            <div class="c muted">Đơn lúc @o.TaoLuc.ToString("HH:mm") · thu tiền khi giao</div>
+            <div class="c muted">Đơn lúc @o.TaoLuc.ToString("HH:mm")@(o.TrangThai == PosOrderStatus.DaThanhToan ? " · ĐÃ TRẢ TIỀN" : o.TableId == null ? " · thu tiền khi giao" : "")</div>
         }
         else
         {
             <table>
                 @foreach (var l in o.Lines)
                 {
-                    <tr><td colspan="2">@l.TenMon</td></tr>
+                    <tr><td colspan="2">@l.TenMon@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")</td></tr>
                     <tr><td class="muted">&nbsp;&nbsp;@l.SoLuong × @l.DonGia.ToString("N0")</td><td class="n">@l.ThanhTien.ToString("N0")</td></tr>
                 }
             </table>

@@ -196,7 +196,7 @@
         @if (Model.LaChuTram)
         {
         <h2 class="h6 mt-4"><i class="bi bi-qr-code"></i> Mã QR gọi món tại xe</h2>
-        <p class="small text-secondary">In và dán ở từng trụ sạc. Khách quét, chọn món, nhập số trụ — đơn hiện ngay trên màn hình bán hàng.</p>
+        <p class="small text-secondary">In và dán ở từng trụ sạc. Khách quét, chọn món, nhập số trụ — đơn hiện ngay trên màn hình bán hàng. Khách ngồi bàn thì dùng <a asp-controller="Ban" asp-action="Index">mã QR riêng từng bàn</a>.</p>
         <div class="row g-2">
             @foreach (var q in Model.Qrs)
             {

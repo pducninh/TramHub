@@ -56,6 +56,8 @@ public static class RateLimits
     public const string TienVe = "tien-ve";
     /// <summary>Khách đặt món tại xe (mức riêng, rộng hơn đăng nhập vì khách 4G hay chung IP).</summary>
     public const string GoiMon = "goi-mon";
+    /// <summary>Mở thực đơn theo bàn / tự cập nhật trạng thái đơn — cả quán chung Wi-Fi là chung một IP nên mức rộng.</summary>
+    public const string XemDon = "xem-don";
 }
 
 /// <summary>Bản nháp phiếu giữa bước "gửi ảnh" và bước "xác nhận" — mã hóa, hạn 30 phút, không lưu CSDL.</summary>

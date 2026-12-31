@@ -3,11 +3,25 @@
 @{
     ViewData["Title"] = "Đơn " + Model.SoHoaDon;
     Layout = "_LayoutKhach";
+    var ban = Model.Table;
+    var buoc = (int)PosTableRules.ServeState(Model);
+    var goiThem = ban != null ? (ban.DangDung ? "/goi-mon/ban/" + ban.Ma : null) : $"/goi-mon/{Model.Station?.MaTram}?quan={Model.ShopId ?? 0}";
     var mon = ViewData["Mon"] as Dictionary<int, PosProduct> ?? new();
 }
 
 <div class="text-center mb-3">
-    @if (Model.TrangThai == PosOrderStatus.ChoThanhToan)
+    @if (ban != null && Model.TrangThai != PosOrderStatus.DaHuy)
+    {
+        <div class="display-6 text-success"><i class="bi @(buoc == 2 ? "bi-cup-hot-fill" : buoc == 1 ? "bi-fire" : "bi-check-circle")"></i></div>
+        <h1 class="h5">@(buoc == 2 ? "Món đã mang ra. Chúc ngon miệng!" : buoc == 1 ? "Quán đang làm món" : "Đã gửi đơn!")</h1>
+        <p class="text-secondary mb-2"><strong>@Model.ViTri</strong> · @PosTableRules.NguoiGoi(Model)</p>
+        <ol class="gm-steps" aria-label="Tiến độ đơn">
+            @{ var ten = new[] { "Đã gửi", "Đang làm", "Mang ra" }; }
+            @for (var i = 0; i < ten.Length; i++) { <li class="@(i <= buoc ? "on" : "")">@ten[i]</li> }
+        </ol>
+        @if (Model.TrangThai == PosOrderStatus.DaThanhToan) { <span class="badge text-bg-success">Đã thanh toán</span> }
+    }
+    else if (Model.TrangThai == PosOrderStatus.ChoThanhToan)
     {
         <div class="display-6 text-success"><i class="bi bi-check-circle"></i></div>
         <h1 class="h5">Đã gửi đơn!</h1>
@@ -33,7 +47,7 @@
     {
         <li class="list-group-item d-flex align-items-center gap-2">
             @if (l.ProductId is int pid && mon.TryGetValue(pid, out var p)) { @PosMenuHtml.Thumb(p, "thumb-48") }
-            <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon</span><span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
+            <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != Model.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span><span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
         </li>
     }
     <li class="list-group-item d-flex justify-content-between fw-bold"><span>Tổng</span><span>@PosRules.Money(Model.TongTien)</span></li>
@@ -42,11 +56,27 @@
 {
     <div class="alert alert-success">Bạn được cộng <strong>@Model.SoDiemCong điểm</strong>.</div>
 }
-<a class="btn btn-outline-primary btn-lg w-100" href="/goi-mon/@Model.Station?.MaTram?quan=@(Model.ShopId ?? 0)">Gọi thêm món</a>
+@if (goiThem != null) { <a class="btn btn-volt btn-lg w-100 mb-3" href="@goiThem">Gọi thêm món</a> }
+@if (ban is { DangDung: true } && Model.TrangThai == PosOrderStatus.ChoThanhToan)
+{
+    <partial name="_GoiNhanVien" model="@((ban.Ma, (string?)Model.SoHoaDon))" />
+}
 
 @section Scripts {
 <script>
     // Đặt xong: xóa giỏ đã lưu tạm của trang gọi món (lần sau mở lại bắt đầu giỏ trống).
     try { Object.keys(sessionStorage).filter(k => k.startsWith('gm-cart:')).forEach(k => sessionStorage.removeItem(k)); } catch { }
+    // Đơn đổi trạng thái (quán nhận, mang ra, thu tiền…) thì tự tải lại; tắt màn hình thì không hỏi.
+    (function () {
+        const cu = '@TramHub.Web.Controllers.GoiMonController.DonState(Model)', xong = @(Model.TrangThai == PosOrderStatus.DaHuy || (Model.TrangThai == PosOrderStatus.DaThanhToan && Model.PhucVuXongLuc != null) ? "true" : "false");
+        if (xong) return;
+        setInterval(async () => {
+            if (document.hidden) return;
+            try {
+                const r = await fetch('/goi-mon/don/@Model.SoHoaDon/trang-thai');
+                if (r.ok && (await r.json()).s !== cu) location.reload();
+            } catch { }
+        }, 10000);
+    })();
 </script>
 }

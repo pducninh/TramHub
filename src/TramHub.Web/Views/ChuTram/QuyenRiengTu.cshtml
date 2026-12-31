@@ -3,7 +3,7 @@
 @{
     Layout = "_LayoutSite";
     ViewData["Title"] = "Chính sách quyền riêng tư";
-    const string HieuLuc = "27/12/2026";
+    const string HieuLuc = "31/12/2026";
     var donVi = string.IsNullOrWhiteSpace(Model.TenDonVi) ? $"đơn vị vận hành {Site.Ten}" : Model.TenDonVi;
 }
 <section class="py-4">
@@ -46,6 +46,7 @@
         <p class="mb-1"><strong>Khách hàng (người sạc xe, mua hàng, rửa xe):</strong></p>
         <ul>
             <li>Số điện thoại (bắt buộc — dùng làm tài khoản ví điểm); họ tên, biển số xe nếu bạn cung cấp.</li>
+            <li>Tên bạn nhập khi quét mã QR gọi món tại bàn, để quán mang đúng món; người khác quét mã của cùng bàn thấy tên này và món đã gọi cho đến khi bàn thanh toán.</li>
             <li>Ảnh chụp màn hình chi tiết phiên sạc bạn gửi, và các thông tin đọc được trên ảnh: mã phiên, thời gian, số kWh, số tiền, tên trạm.</li>
             <li>Tài xế xe dịch vụ không có ứng dụng VinFast: họ tên, số điện thoại, biển số do chủ trạm nhập theo thỏa thuận với doanh nghiệp; ảnh màn hình trụ sạc bạn gửi, số kWh, thời gian sạc và thời điểm gửi.</li>
             <li>Lịch sử phiên sạc (từ dữ liệu của trạm), điểm, quà đã đổi, mã khuyến mãi, đơn gọi món, lượt rửa xe, lịch sử nạp và dùng tiền trong ví, đánh giá trạm, mã giới thiệu bạn bè.</li>
@@ -90,7 +91,7 @@
             <li><strong>Đăng nhập quản trị</strong> — tối đa 7 ngày; "nhớ máy này" khi xác thực 2 lớp.</li>
             <li><strong>Chống giả mạo biểu mẫu</strong> và <strong>thông báo tạm</strong> — trong phiên truy cập.</li>
             <li><strong>Mã giới thiệu</strong> — 30 ngày, để ghi nhận người giới thiệu bạn.</li>
-            <li><strong>Bộ nhớ trình duyệt</strong>: số điện thoại bạn đã nhập (để không phải gõ lại trên trang tích điểm Zalo) và giỏ hàng gọi món — chỉ nằm trên máy của bạn.</li>
+            <li><strong>Bộ nhớ trình duyệt</strong>: số điện thoại và tên gọi món bạn đã nhập (để không phải gõ lại) và giỏ hàng gọi món — chỉ nằm trên máy của bạn.</li>
         </ul>
 
         <h2 class="h5 mt-4" id="luu-tru">7. Thời gian lưu trữ</h2>

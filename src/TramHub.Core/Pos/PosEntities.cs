@@ -45,6 +45,8 @@ public enum PosOrderSource
     TaiQuay = 0,
     /// <summary>Khách quét QR tại trụ, gọi món mang ra xe.</summary>
     TaiXe = 1,
+    /// <summary>Khách ngồi tại bàn quét QR của bàn (<see cref="PosTable"/>).</summary>
+    TaiBan = 2,
 }
 
 public enum PosOrderStatus
@@ -106,8 +108,24 @@ public class PosOrder : ITenantOwned
     /// <summary>Quán bán hóa đơn này; null = quầy của chủ trạm.</summary>
     public int? ShopId { get; set; }
 
+    /// <summary>Bàn gọi đơn này (khách quét QR bàn hoặc nhân viên ghi hộ); <see cref="ViTri"/> lưu tên bàn lúc đó.</summary>
+    public int? TableId { get; set; }
+
+    /// <summary>Tên người gọi món tại bàn (khách tự nhập); hóa đơn gộp cả bàn thì là các tên nối nhau.</summary>
+    public string? TenKhach { get; set; }
+    public const int MaxTenKhachGop = 200;
+
+    /// <summary>Quán bấm "Nhận đơn" (bắt đầu làm món).</summary>
+    public DateTime? NhanDonLuc { get; set; }
+    /// <summary>Đã mang đủ món ra cho khách.</summary>
+    public DateTime? PhucVuXongLuc { get; set; }
+
+    /// <summary>Đơn đã gộp vào hóa đơn này khi thu tiền cả bàn (trạng thái Đã hủy nhưng KHÔNG phải đơn hủy). Không khóa ngoại.</summary>
+    public long? GopVaoId { get; set; }
+
     public Station? Station { get; set; }
     public PosShop? Shop { get; set; }
+    public PosTable? Table { get; set; }
     public List<PosOrderLine> Lines { get; set; } = [];
 }
 
@@ -120,6 +138,9 @@ public class PosOrderLine : ITenantOwned
     public string TenMon { get; set; } = string.Empty;
     public decimal DonGia { get; set; }
     public int SoLuong { get; set; }
+
+    /// <summary>Người gọi món này (đơn tại bàn) — giữ lại khi gộp hóa đơn cả bàn.</summary>
+    public string? NguoiGoi { get; set; }
 
     public decimal ThanhTien => DonGia * SoLuong;
 }
@@ -209,6 +230,14 @@ public static class PosRules
         PosOrderStatus.DaHuy => "Đã hủy",
         _ => s.ToString(),
     };
+
+    public static string StatusLabel(PosOrder o) => o.GopVaoId != null ? "Đã gộp" : StatusLabel(o.TrangThai);
+
+    /// <summary>Đơn có nơi giao món (khách tự gọi, hoặc nhân viên ghi cho một bàn) — hiện vị trí và in phiếu bếp.</summary>
+    public static bool CoNoiGiao(PosOrder o) => o.Nguon != PosOrderSource.TaiQuay || o.TableId != null;
+
+    /// <summary>Biểu tượng nơi giao: bàn / ra xe / tự lấy tại quầy.</summary>
+    public static string NoiGiaoIcon(PosOrder o) => o.TableId != null ? "bi-grid-3x3-gap" : o.ViTri == null ? "bi-shop" : "bi-car-front";
 
     public static string StatusBadge(PosOrderStatus s) => s switch
     {

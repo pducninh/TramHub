@@ -20,6 +20,10 @@
                 }
             </select>
         }
+        @if (se != null && (Model.SoBan > 0 || Model.CoQuyenCaiDat))
+        {
+            <a class="btn btn-outline-primary" asp-controller="Ban" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-grid-3x3-gap"></i> Đơn theo bàn</a>
+        }
         <a class="btn btn-outline-secondary" asp-action="DonHang" asp-route-chon="@(se == null ? null : BanHangController.SellerKey(se))"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
         @if (se != null && Model.CoQuyenCaiDat)
         {
@@ -34,13 +38,21 @@
     return;
 }
 
-<div class="row g-2 mb-3">
+@if (Model.Ban != null)
+{
+    <div class="alert alert-info d-flex align-items-center gap-2">
+        <i class="bi bi-grid-3x3-gap fs-5"></i>
+        <span class="flex-grow-1">Đang ghi món cho <strong>@Model.Ban.Ten</strong></span>
+        <a class="btn btn-sm btn-outline-secondary" asp-controller="Ban" asp-action="ChiTiet" asp-route-id="@Model.Ban.Id">Thôi</a>
+    </div>
+}
+<div class="row g-2 mb-3 @(Model.Ban != null ? "d-none" : "")">
     <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đơn đã thu hôm nay</div><div class="fw-bold">@Model.SoDonHomNay</div></div></div></div>
     <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Doanh thu hôm nay</div><div class="fw-bold text-success">@PosRules.Money(Model.DoanhThuHomNay)</div></div></div></div>
 </div>
 
 <div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = se.StationId, quan = se.ShopId })" data-n="@Model.ChoThanhToan.Count">
-    @if (Model.ChoThanhToan.Count > 0)
+    @if (Model.ChoThanhToan.Count > 0 && Model.Ban == null)
     {
         <h2 class="h6 text-secondary">Đơn chờ thu tiền (@Model.ChoThanhToan.Count)</h2>
         <div class="list-group mb-3">
@@ -49,9 +61,9 @@
                 <a class="list-group-item list-group-item-action" asp-action="ThanhToan" asp-route-id="@o.Id">
                     <div class="d-flex justify-content-between">
                         <span class="fw-semibold">
-                            @if (o.Nguon == PosOrderSource.TaiXe)
+                            @if (PosRules.CoNoiGiao(o))
                             {
-                                <span class="badge text-bg-info"><i class="bi @(o.ViTri == null ? "bi-shop" : "bi-car-front")"></i> @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span>
+                                <span class="badge text-bg-info"><i class="bi @PosRules.NoiGiaoIcon(o)"></i> @PosRules.NoiGiao(o) @(o.TableId != null ? "– " + PosTableRules.NguoiGoi(o) : "#" + PosRules.SoGoi(o))</span>
                             }
                             @o.SoHoaDon
                         </span>
@@ -122,11 +134,12 @@
 <form asp-action="Tao" method="post" id="pos-cart" class="fixed-bottom bg-white border-top shadow p-2 d-none" data-loading="Đang tạo đơn...">
     <input type="hidden" name="tram" value="@se.StationId" />
     <input type="hidden" name="quan" value="@se.ShopId" />
+    @if (Model.Ban != null) { <input type="hidden" name="ban" value="@Model.Ban.Id" /> }
     <div id="pos-inputs"></div>
     <div class="container d-flex align-items-center gap-2">
         <button type="button" class="btn btn-outline-secondary btn-lg" id="pos-clear" aria-label="Xóa giỏ"><i class="bi bi-x-lg"></i></button>
         <div class="flex-grow-1 small text-truncate" id="pos-summary"></div>
-        <button type="submit" class="btn btn-success btn-lg text-nowrap">Thu <span id="pos-total"></span></button>
+        <button type="submit" class="btn btn-success btn-lg text-nowrap">@(Model.Ban != null ? "Ghi vào " + Model.Ban.Ten : "Thu") <span id="pos-total"></span></button>
     </div>
 </form>
 
@@ -179,7 +192,7 @@
     });
 
     // Bật "tự in phiếu bếp": đơn gọi tại xe chưa in → mở bản in phiếu bếp (in xong tự quay lại đây).
-    const inBep = @(Model.InBepId is long ib ? Html.Raw("'" + Url.Action("In", new { id = ib, bep = true, auto = true }) + "'") : Html.Raw("null"));
+    const inBep = @(Model.InBepId is long ib ? Html.Raw("'" + Url.Action("In", new { id = ib, bep = true, auto = true, ve = "quay" }) + "'") : Html.Raw("null"));
     if (inBep) { location.replace(inBep); return; }
 
     // Có đơn mới khách gọi tại xe → tải lại trang (khi giỏ đang trống).

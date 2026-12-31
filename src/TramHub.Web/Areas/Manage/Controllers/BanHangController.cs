@@ -33,6 +33,9 @@ public class PosScreenViewModel
     public bool CoQuyenCaiDat { get; set; }
     /// <summary>Đơn gọi tại xe chưa in phiếu bếp (khi bật tự in phiếu bếp) — trang tự mở bản in.</summary>
     public long? InBepId { get; set; }
+    /// <summary>Đang ghi món cho bàn này (nhân viên gọi hộ khách) — đơn vào bàn, chưa thu tiền.</summary>
+    public PosTable? Ban { get; set; }
+    public int SoBan { get; set; }
 }
 
 public class PosPayForm
@@ -41,6 +44,10 @@ public class PosPayForm
     public string? SoDienThoai { get; set; }
     public string? Otp { get; set; }
     public PosMoneyMethod HinhThuc { get; set; } = PosMoneyMethod.TienMat;
+    /// <summary>Tổng tiền đang hiện lúc bấm thu — hóa đơn vừa đổi ở máy khác thì không thu nhầm số.</summary>
+    public decimal? Tong { get; set; }
+    /// <summary>Đơn tại bàn: món đã mang ra đủ (bỏ chọn khi khách trả tiền trước).</summary>
+    public bool DaMangRa { get; set; } = true;
 }
 
 public class PosPayViewModel
@@ -138,7 +145,7 @@ public class BanHangController : Controller
 
     private string NguoiThu => User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Nhân viên";
 
-    public async Task<IActionResult> Index(int? tram, int? quan, CancellationToken ct)
+    public async Task<IActionResult> Index(int? tram, int? quan, int? ban, CancellationToken ct)
     {
         var sellers = await _access.SellersAsync(ct);
         var se = (tram != null ? PosSellers.Find(sellers, tram.Value, quan) : null) ?? sellers.FirstOrDefault();
@@ -153,10 +160,13 @@ public class BanHangController : Controller
             var homNay = _db.PosOrders.Where(o => o.StationId == se.StationId && o.ShopId == se.ShopId && o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= DateTime.Today);
             vm.SoDonHomNay = await homNay.CountAsync(ct);
             vm.DoanhThuHomNay = await homNay.SumAsync(o => (decimal?)o.TongTien, ct) ?? 0;
-            vm.CoQuyenCaiDat = await CanConfigureAsync(se.ShopId, ct);
+            vm.CoQuyenCaiDat = await _access.CanConfigureAsync(se.ShopId, ct);
+            var tables = await PosTableBoard.TablesAsync(_db, se.StationId, se.ShopId, ct);
+            vm.SoBan = tables.Count;
+            vm.Ban = ban == null ? null : tables.FirstOrDefault(t => t.Id == ban);
             var checkout = await PosCheckouts.ForAsync(_db, tid, se.StationId, se.ShopId, ct);
             if (checkout.InPhieuBep)
-                vm.InBepId = vm.ChoThanhToan.FirstOrDefault(o => o.Nguon == PosOrderSource.TaiXe && o.DaInBepLuc == null && o.TaoLuc >= DateTime.Today)?.Id;
+                vm.InBepId = vm.ChoThanhToan.FirstOrDefault(o => PosRules.CoNoiGiao(o) && o.DaInBepLuc == null && o.TaoLuc >= DateTime.Today)?.Id;
         }
         return View(vm);
     }
@@ -172,17 +182,24 @@ public class BanHangController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Tao(int tram, int? quan, List<CartItemInput>? items, string? ghiChu, CancellationToken ct)
+    public async Task<IActionResult> Tao(int tram, int? quan, List<CartItemInput>? items, string? ghiChu, int? ban, CancellationToken ct)
     {
         if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
         var st = await _db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.Id == tram, ct);
         if (st == null) return Forbid();
+        var table = ban == null ? null : await _db.PosTables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ban, ct);
+        if (ban != null && table == null) return NotFound();
         var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
-        var r = await _pos.CreateAsync(_db, st, quan, cart, PosOrderSource.TaiQuay, null, null, ghiChu, ct);
+        var r = await _pos.CreateAsync(_db, st, quan, cart, PosOrderSource.TaiQuay, null, null, ghiChu, ct, table);
         if (!r.Ok)
         {
             TempData["Error"] = r.Error;
-            return RedirectToAction(nameof(Index), new { tram, quan });
+            return RedirectToAction(nameof(Index), new { tram, quan, ban });
+        }
+        if (table != null)
+        {
+            TempData["Success"] = $"Đã ghi món cho {table.Ten}.";
+            return RedirectToAction("ChiTiet", "Ban", new { id = table.Id });
         }
         return RedirectToAction(nameof(ThanhToan), new { id = r.Value!.Id });
     }
@@ -197,7 +214,12 @@ public class BanHangController : Controller
             Order = order,
             Setting = await PosService.SettingAsync(_db, order.TenantId, ct),
             Checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct),
-            Form = new PosPayForm { SoDienThoai = order.SoDienThoai },
+            // Vừa gọi mà đã trả tiền thường là trả trước → mặc định món CHƯA mang ra (đơn còn ở màn hình "Đơn theo bàn").
+            Form = new PosPayForm
+            {
+                SoDienThoai = order.SoDienThoai,
+                DaMangRa = order.TableId == null || order.PhucVuXongLuc != null || order.TaoLuc <= DateTime.Now.AddMinutes(-15),
+            },
         });
     }
 
@@ -225,7 +247,8 @@ public class BanHangController : Controller
 
         if (error == null)
         {
-            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct, User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct, User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                form.Tong, order.TableId == null || form.DaMangRa);
             if (r.Ok)
             {
                 var o = r.Value!;
@@ -234,9 +257,11 @@ public class BanHangController : Controller
                     + (o.SoDiemCong > 0 ? $". Khách được cộng {o.SoDiemCong:N0} điểm." : ".");
                 if ((await PosCheckouts.ForAsync(_db, o.TenantId, o.StationId, o.ShopId, ct)).TuInHoaDon)
                     return RedirectToAction(nameof(In), new { id = o.Id, auto = true });
-                return RedirectToAction(nameof(Index), new { tram = o.StationId, quan = o.ShopId });
+                return Redirect(VeUrl(o));
             }
             error = r.Error;
+            order = await LoadAsync(id, ct) ?? order;   // hóa đơn vừa đổi ở máy khác: hiện số mới
+            ModelState.Remove(nameof(PosPayForm.Tong));
         }
 
         TempData["Error"] = error;
@@ -268,7 +293,7 @@ public class BanHangController : Controller
         }
         TempData[r.Ok ? "Success" : "Error"] = r.Ok ? $"Đã hủy hóa đơn {order.SoHoaDon}." : r.Error;
         return daThu ? RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") })
-                     : RedirectToAction(nameof(Index), new { tram = order.StationId, quan = order.ShopId });
+                     : Redirect(VeUrl(order));
     }
 
     [HttpGet]
@@ -307,7 +332,7 @@ public class BanHangController : Controller
     /// in xong quay lại màn hình bán hàng. Phiếu bếp tự in được đánh dấu để không in lặp.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> In(long id, bool bep = false, bool auto = false, CancellationToken ct = default)
+    public async Task<IActionResult> In(long id, bool bep = false, bool auto = false, string? ve = null, CancellationToken ct = default)
     {
         var order = await LoadAsync(id, ct);
         if (order == null) return NotFound();
@@ -320,9 +345,16 @@ public class BanHangController : Controller
             Order = order, Checkout = checkout, Bep = bep, Auto = auto,
             TenTram = order.Station?.TenTram ?? "",
             QrDataUri = qr == null ? null : QrImage.DataUri(qr, 4),
-            VeUrl = Url.Action(nameof(Index), new { tram = order.StationId, quan = order.ShopId }) ?? "/",
+            VeUrl = ve == "ban" ? BoardUrl(order) : ve == "quay" ? SalesUrl(order) : VeUrl(order),
         });
     }
+
+    private string BoardUrl(PosOrder o) => Url.Action("Index", "Ban", new { tram = o.StationId, quan = o.ShopId }) ?? "/";
+
+    /// <summary>Xử lý xong đơn thì về đâu: đơn của bàn → màn hình "Đơn theo bàn"; còn lại → màn hình bán hàng.</summary>
+    private string VeUrl(PosOrder o) => o.TableId != null ? BoardUrl(o) : SalesUrl(o);
+
+    private string SalesUrl(PosOrder o) => Url.Action(nameof(Index), new { tram = o.StationId, quan = o.ShopId }) ?? "/";
 
     /// <summary>In thử để chỉnh máy in (hóa đơn mẫu, không lưu).</summary>
     [HttpGet]
@@ -352,7 +384,7 @@ public class BanHangController : Controller
     public async Task<IActionResult> CaiDat(int tram, int? quan, CancellationToken ct)
     {
         var se = await _access.FindAsync(tram, quan, ct);
-        if (se == null || !await CanConfigureAsync(quan, ct)) return Forbid();
+        if (se == null || !await _access.CanConfigureAsync(quan, ct)) return Forbid();
         var tid = _db.CurrentTenantId ?? 0;
         IPosCheckoutConfig cfg = quan is int q ? await _db.PosShops.AsNoTracking().FirstAsync(s => s.Id == q, ct) : await PosService.SettingAsync(_db, tid, ct);
         return View(new PosCheckoutViewModel
@@ -373,7 +405,7 @@ public class BanHangController : Controller
     public async Task<IActionResult> CaiDat([Microsoft.AspNetCore.Mvc.Bind(Prefix = "Form")] PosCheckoutForm f, CancellationToken ct)
     {
         var se = await _access.FindAsync(f.Tram, f.Quan, ct);
-        if (se == null || !await CanConfigureAsync(f.Quan, ct)) return Forbid();
+        if (se == null || !await _access.CanConfigureAsync(f.Quan, ct)) return Forbid();
         var acc = f.BankAccountNo?.Trim().Replace(" ", "");
         var bin = string.IsNullOrWhiteSpace(f.BankBin) ? null : f.BankBin.Trim();
         string? err = null;
@@ -415,7 +447,7 @@ public class BanHangController : Controller
     public async Task<IActionResult> Logo(int tram, int? quan, IFormFile? logo, bool xoa, CancellationToken ct)
     {
         var se = await _access.FindAsync(tram, quan, ct);
-        if (se == null || !await CanConfigureAsync(quan, ct)) return Forbid();
+        if (se == null || !await _access.CanConfigureAsync(quan, ct)) return Forbid();
         var back = RedirectToAction(nameof(CaiDat), new { tram, quan });
         if (logo is not { Length: > 0 } && !xoa)
         {
@@ -435,13 +467,6 @@ public class BanHangController : Controller
         }
         TempData[r.Ok ? "Success" : "Error"] = r.Ok ? (stream == null ? "Đã bỏ logo." : "Đã cập nhật logo.") : r.Error;
         return back;
-    }
-
-    /// <summary>Quầy của trạm: chỉ chủ đầu tư. Quán: chủ đầu tư hoặc quản lý quán đó.</summary>
-    private async Task<bool> CanConfigureAsync(int? shopId, CancellationToken ct)
-    {
-        var managed = await _access.ManagedShopIdsAsync(ct);
-        return managed == null || (shopId is int q && managed.Contains(q));
     }
 
     /// <summary>Nhân viên quán (và chủ đầu tư) xác nhận mã quà đổi điểm khách nhận TẠI QUÁN (quà gắn <c>Reward.QuanId</c>).</summary>

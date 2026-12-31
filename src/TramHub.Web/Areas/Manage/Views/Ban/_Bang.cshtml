@@ -1,0 +1,85 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.BoardViewModel
+@{
+    var now = DateTime.Now;
+    var b = Model.Board;
+    var moi = b.CanLam.Where(o => PosTableRules.ServeState(o) == PosServeState.MoiGoi).ToList();
+    var goi = b.Ban.Where(t => t.Ban.GoiLuc != null).OrderBy(t => t.Ban.GoiLuc).ToList();
+    var dauHieu = Math.Max(goi.Count == 0 ? 0 : goi.Max(t => t.Ban.GoiLuc!.Value.Ticks / 10_000_000), 0);
+}
+<div data-board-state data-moi="@moi.Count" data-moi-id="@(moi.Count == 0 ? 0 : moi.Max(o => o.Id))" data-goi="@goi.Count" data-goi-luc="@dauHieu"
+     data-in-bep="@(Model.InBepId is long ib ? Url.Action("In", "BanHang", new { id = ib, bep = true, auto = true, ve = "ban" }) : null)"></div>
+
+@foreach (var t in goi)
+{
+    <form data-post action="@Url.Action("DaToi", new { id = t.Ban.Id })" class="alert alert-danger d-flex align-items-center gap-2 py-2">
+        <i class="bi bi-bell-fill fs-5"></i>
+        <span class="flex-grow-1"><strong>@t.Ban.Ten</strong> @(t.Ban.GoiViec == PosTableCall.TinhTien ? "xin tính tiền" : "gọi nhân viên") <span class="small">· @PosTableRules.WaitLabel(t.Ban.GoiLuc!.Value, now)</span></span>
+        <a class="btn btn-outline-danger" asp-action="ChiTiet" asp-route-id="@t.Ban.Id">Mở bàn</a>
+        <button type="submit" class="btn btn-danger">Đã tới</button>
+    </form>
+}
+
+<div class="board">
+    <section aria-label="Món cần làm">
+        <h2 class="h6 fw-bold">Món cần làm (@b.CanLam.Count)</h2>
+        @if (b.CanLam.Count == 0) { <div class="board-empty">Chưa có đơn nào. Trang tự cập nhật khi khách gọi món.</div> }
+        <div class="board-orders">
+            @foreach (var o in b.CanLam)
+            {
+                var laMoi = PosTableRules.ServeState(o) == PosServeState.MoiGoi;
+                <article class="order-card @(laMoi ? "is-new" : "")">
+                    <header>
+                        <span class="where"><i class="bi @PosRules.NoiGiaoIcon(o)"></i> @PosRules.NoiGiao(o)</span>
+                        <span class="small text-nowrap">@PosTableRules.WaitLabel(o.TaoLuc, now)</span>
+                    </header>
+                    <div class="who">@(o.TableId != null ? PosTableRules.NguoiGoi(o) : "#" + PosRules.SoGoi(o)) @if (o.TrangThai == PosOrderStatus.DaThanhToan) { <span class="badge text-bg-success">Đã trả tiền</span> }</div>
+                    <ul>
+                        @foreach (var l in o.Lines) { <li><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</li> }
+                    </ul>
+                    @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="note"><i class="bi bi-chat-left-text"></i> @o.GhiChu</div> }
+                    <footer>
+                        @if (laMoi)
+                        {
+                            <form data-post action="@Url.Action("NhanDon", new { id = o.Id })"><button type="submit" class="btn btn-primary">Nhận đơn</button></form>
+                        }
+                        else if (o.TableId != null)
+                        {
+                            <form data-post action="@Url.Action("MangRa", new { id = o.Id })"><button type="submit" class="btn btn-outline-primary">Đã mang ra</button></form>
+                        }
+                        else
+                        {
+                            <a class="btn btn-outline-primary flex-fill" asp-controller="BanHang" asp-action="ThanhToan" asp-route-id="@o.Id">Thu @PosRules.Money(o.TongTien)</a>
+                        }
+                        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="In" asp-route-id="@o.Id" asp-route-bep="true" asp-route-auto="true" asp-route-ve="ban" aria-label="In phiếu bếp" title="In phiếu bếp"><i class="bi bi-printer"></i></a>
+                    </footer>
+                </article>
+            }
+        </div>
+    </section>
+
+    @if (b.Ban.Count > 0)
+    {
+        <section aria-label="Sơ đồ bàn">
+            <h2 class="h6 fw-bold">Bàn (@b.Ban.Count(t => t.Don.Count > 0)/@b.Ban.Count có khách)</h2>
+            @foreach (var khu in b.Ban.GroupBy(t => t.Ban.KhuVuc))
+            {
+                if (khu.Key != null) { <h3 class="small text-secondary fw-semibold mt-2 mb-1">@khu.Key</h3> }
+                <div class="table-grid mb-2">
+                    @foreach (var t in khu)
+                    {
+                        <a class="table-tile s@((int)t.TrangThai) @(t.Ban.GoiLuc != null ? "is-calling" : "")" asp-action="ChiTiet" asp-route-id="@t.Ban.Id">
+                            <span class="name">@t.Ban.Ten @if (t.Ban.GoiLuc != null) { <i class="bi bi-bell-fill"></i> }</span>
+                            <span class="state">@PosTableRules.StateLabel(t.TrangThai)</span>
+                            @if (t.Don.Count > 0)
+                            {
+                                <span class="people">@string.Join(", ", t.Don.Select(PosTableRules.NguoiGoi).Distinct())</span>
+                                <span class="money">@(t.ConPhaiThu > 0 ? PosRules.Money(t.ConPhaiThu) : "Đã trả tiền")</span>
+                            }
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>

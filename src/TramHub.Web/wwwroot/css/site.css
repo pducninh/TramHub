@@ -435,3 +435,37 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .busy-grid .s { font-size: .8rem; color: var(--th-muted); }
 @media (min-width: 768px) { .station-detail .busy-grid { grid-template-columns: repeat(4, 1fr); } }
 .busy-grid > .busy-wide { grid-column: 1 / -1; }
+
+/* ================= Gọi món tại bàn: màn hình "Đơn theo bàn" của quán + trang khách ================= */
+.board { display: grid; gap: 1.25rem; }
+@media (min-width: 992px) { .board { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.board-orders { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-items: start; }
+.board-empty { background: var(--th-surface); border: 1px dashed var(--th-line); border-radius: var(--th-radius); padding: 1.5rem 1rem; text-align: center; color: var(--th-muted); }
+.order-card { background: var(--th-surface); border: 1px solid var(--th-line); border-radius: var(--th-radius); overflow: hidden; }
+.order-card header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem .75rem; background: var(--th-green-soft); }
+.order-card .where { font-size: 1.15rem; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.order-card.is-new { border-color: var(--th-green); box-shadow: 0 0 0 2px var(--th-green); }
+.order-card.is-new header { background: var(--th-green); color: var(--th-surface); }
+.order-card .who { padding: .6rem .75rem 0; font-weight: 700; overflow-wrap: anywhere; }
+.order-card ul { list-style: none; margin: 0; padding: .25rem .75rem .6rem; font-size: 1.05rem; }
+.order-card .note { margin: 0 .75rem .6rem; padding: .4rem .6rem; background: var(--th-paper); border-radius: var(--th-radius-sm); font-size: .9rem; overflow-wrap: anywhere; }
+.order-card footer { display: flex; gap: .5rem; padding: .5rem .75rem .75rem; }
+.order-card footer form { flex: 1; }
+.order-card footer form .btn { width: 100%; }
+.order-card footer .btn, .board-x { min-height: var(--th-tap); min-width: var(--th-tap); }
+.order-card footer a.btn { display: inline-flex; align-items: center; justify-content: center; }
+.table-grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.table-tile { display: flex; flex-direction: column; min-height: 92px; padding: .6rem .7rem; border: 1px solid var(--th-line); border-radius: var(--th-radius); background: var(--th-surface); color: var(--th-ink); text-decoration: none; }
+.table-tile:hover { border-color: var(--th-green); }
+.table-tile .name { font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
+.table-tile .state { font-size: .8rem; color: var(--th-muted); }
+.table-tile .people { font-size: .85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.table-tile .money { margin-top: auto; font-weight: 700; }
+.table-tile.s2, .table-tile.s3 { background: var(--th-green-soft); border-color: var(--th-green); }
+.table-tile.s1 { background: var(--th-green); border-color: var(--th-green); color: var(--th-surface); }
+.table-tile.s1 .state { color: inherit; }
+.table-tile.is-calling { box-shadow: 0 0 0 3px var(--th-danger); }
+.gm-ban { display: inline-block; margin-top: .55rem; padding: .3rem .8rem; border-radius: 999px; background: var(--th-surface); color: var(--th-green-deep); font-size: 1.05rem; }
+.gm-steps { display: flex; gap: .4rem; list-style: none; padding: 0; margin: 0 0 .75rem; }
+.gm-steps li { flex: 1; padding-top: .4rem; border-top: 4px solid var(--th-line); font-size: .85rem; color: var(--th-muted); }
+.gm-steps li.on { border-color: var(--th-green); color: var(--th-ink); font-weight: 700; }

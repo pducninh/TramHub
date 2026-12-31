@@ -1,0 +1,90 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.TableDetailViewModel
+@{
+    var now = DateTime.Now;
+    var ban = Model.Ban.Ban;
+    var don = Model.Ban.Don;
+    var chuaThu = don.Where(o => o.TrangThai == PosOrderStatus.ChoThanhToan).ToList();
+}
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0">@ban.Ten</h1>
+        <div class="small text-secondary">@Model.Seller.Ten@(ban.KhuVuc != null ? " · " + ban.KhuVuc : "") · @PosTableRules.StateLabel(Model.Ban.TrangThai)</div>
+    </div>
+    <a class="btn btn-outline-primary btn-lg" asp-controller="BanHang" asp-action="Index" asp-route-tram="@ban.StationId" asp-route-quan="@ban.ShopId" asp-route-ban="@ban.Id"><i class="bi bi-plus-lg"></i> Ghi thêm món</a>
+</div>
+
+@if (ban.GoiLuc != null)
+{
+    <form data-post action="@Url.Action("DaToi", new { id = ban.Id })" class="alert alert-danger d-flex align-items-center gap-2">
+        <i class="bi bi-bell-fill"></i><span class="flex-grow-1"><strong>@PosTableRules.CallLabel(ban.GoiViec)</strong> · @PosTableRules.WaitLabel(ban.GoiLuc.Value, now)</span>
+        <button type="submit" class="btn btn-danger">Đã tới</button>
+    </form>
+}
+@if (don.Count == 0) { <div class="board-empty mb-3">Bàn đang trống.</div> }
+
+@foreach (var o in don)
+{
+    var buoc = PosTableRules.ServeState(o);
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <span class="min-w-0"><strong>@PosTableRules.NguoiGoi(o)</strong> <span class="small text-secondary">@o.TaoLuc.ToString("HH:mm") · @PosTableRules.ServeLabel(buoc)</span></span>
+            <span class="fw-bold text-nowrap">@PosRules.Money(o.TongTien)</span>
+        </div>
+        <ul class="list-group list-group-flush">
+            @foreach (var l in o.Lines)
+            {
+                <li class="list-group-item d-flex align-items-center gap-2 py-1">
+                    <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span>
+                    <span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
+                    @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
+                    {
+                        <form data-post action="@Url.Action("BoMon", new { id = o.Id, mon = l.Id })">
+                            <button type="submit" class="btn btn-link text-danger board-x" data-confirm="Bỏ @l.SoLuong× @l.TenMon khỏi đơn của @PosTableRules.NguoiGoi(o)?" aria-label="Bỏ @l.TenMon"><i class="bi bi-x-lg"></i></button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="px-3 py-2 small border-top"><i class="bi bi-chat-left-text"></i> @o.GhiChu</div> }
+        <div class="card-footer bg-white d-flex flex-wrap gap-2">
+            @if (buoc == PosServeState.MoiGoi)
+            {
+                <form data-post action="@Url.Action("NhanDon", new { id = o.Id })" class="flex-fill"><button type="submit" class="btn btn-primary w-100">Nhận đơn</button></form>
+            }
+            else if (buoc == PosServeState.DangLam)
+            {
+                <form data-post action="@Url.Action("MangRa", new { id = o.Id })" class="flex-fill"><button type="submit" class="btn btn-outline-primary w-100">Đã mang ra</button></form>
+            }
+            @if (o.TrangThai == PosOrderStatus.DaThanhToan) { <span class="badge text-bg-success align-self-center">Đã trả tiền</span> }
+            else if (chuaThu.Count > 1)
+            {
+                <a class="btn btn-outline-secondary flex-fill" asp-controller="BanHang" asp-action="ThanhToan" asp-route-id="@o.Id">Thu riêng đơn này</a>
+            }
+        </div>
+    </div>
+}
+
+@if (chuaThu.Count > 0)
+{
+    <form data-post action="@Url.Action("ThuCaBan", new { id = ban.Id })" class="mb-4">
+        @if (chuaThu.Count > 1)
+        {
+            <button type="submit" class="btn btn-success btn-lg w-100" data-confirm="Gộp @chuaThu.Count đơn của @ban.Ten thành một hóa đơn @PosRules.Money(Model.Ban.ConPhaiThu)? Gộp rồi không tách ra được.">Thu cả bàn @PosRules.Money(Model.Ban.ConPhaiThu)</button>
+        }
+        else
+        {
+            <button type="submit" class="btn btn-success btn-lg w-100">Thu tiền @PosRules.Money(Model.Ban.ConPhaiThu)</button>
+        }
+    </form>
+}
+@if (don.Count > 0 && Model.BanKhac.Count > 0)
+{
+    <form data-post action="@Url.Action("ChuyenBan", new { id = ban.Id })" class="d-flex gap-2 mb-4">
+        <select class="form-select form-select-lg" name="toi" required aria-label="Chuyển sang bàn">
+            <option value="">Chuyển khách sang bàn…</option>
+            @foreach (var t in Model.BanKhac) { <option value="@t.Id">@t.Ten@(t.KhuVuc != null ? " · " + t.KhuVuc : "")</option> }
+        </select>
+        <button type="submit" class="btn btn-outline-secondary btn-lg text-nowrap">Chuyển</button>
+    </form>
+}

@@ -56,9 +56,9 @@ public class PosTests
     {
         Assert.Equal(3, PosRules.EarnPoints(35000, 10000));
         Assert.Equal(0, PosRules.EarnPoints(35000, 0));
-        Assert.Null(PosRules.NormalizeCart([]));
-        Assert.Null(PosRules.NormalizeCart([(1, 0), (-1, 3)]));
-        var c = PosRules.NormalizeCart([(1, 2), (1, 200), (2, 1)])!;
+        Assert.Null(PosCart.From([]));
+        Assert.Null(PosCart.From([new(1, 0), new(-1, 3)]));
+        var c = PosCart.From([new(1, 2), new(1, 200), new(2, 1)])!;
         Assert.Equal(99, c[1]);
         Assert.Equal(1, c[2]);
         Assert.Matches("^POS\\d{6}[A-Z2-9]{6}$", PosRules.NewInvoiceNo(DateTime.Now));

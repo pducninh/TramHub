@@ -77,7 +77,7 @@ public static class CustomerErasure
             o.SoDienThoai = null;
             o.TenKhach = null;
             o.GhiChu = null;
-            foreach (var l in o.Lines) l.NguoiGoi = null;
+            foreach (var l in o.Lines) (l.NguoiGoi, l.GhiChu) = (null, null);
         }
 
         // Nhân viên có thể ghi biển số / tên khách vào ghi chú lượt rửa.

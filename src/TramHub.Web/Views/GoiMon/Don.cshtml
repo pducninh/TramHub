@@ -47,9 +47,10 @@
     {
         <li class="list-group-item d-flex align-items-center gap-2">
             @if (l.ProductId is int pid && mon.TryGetValue(pid, out var p)) { @PosMenuHtml.Thumb(p, "thumb-48") }
-            <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != Model.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span><span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
+            <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != Model.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> } @if (l.TuyChon != null || l.GhiChu != null) { <span class="d-block small text-secondary">@l.TuyChon@(l.TuyChon != null && l.GhiChu != null ? " · " : "")@(l.GhiChu != null ? "“" + l.GhiChu + "”" : "")</span> }</span><span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
         </li>
     }
+    @foreach (var r in PosMenuHtml.PriceRows(Model)) { <li class="list-group-item d-flex justify-content-between gap-2 py-1 @r.Lop"><span>@r.Ten</span><span class="text-nowrap">@r.Tien</span></li> }
     <li class="list-group-item d-flex justify-content-between fw-bold"><span>Tổng</span><span>@PosRules.Money(Model.TongTien)</span></li>
 </ul>
 @if (Model.SoDiemCong > 0)

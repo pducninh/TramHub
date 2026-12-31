@@ -112,6 +112,15 @@
             </div>
         </div>
 
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="h6 fw-bold"><i class="bi bi-tag"></i> Nhân viên giảm giá</h2>
+                <label class="form-label" for="giam-max">Được tự giảm tối đa (% hóa đơn)</label>
+                <input class="form-control form-control-lg" id="giam-max" name="Form.GiamGiaToiDa" value="@f.GiamGiaToiDa" type="number" min="0" max="100" inputmode="numeric" />
+                <div class="form-text">Để 0 thì chỉ @(f.Quan == null ? "chủ trạm" : "chủ trạm và quản lý quán") giảm được. Mỗi lần giảm đều ghi lý do và tên người giảm.</div>
+            </div>
+        </div>
+
         <button class="btn btn-success btn-lg w-100 mb-2">Lưu cài đặt</button>
     </form>
     <a class="btn btn-outline-primary btn-lg w-100 mb-3" asp-action="InThu" asp-route-tram="@f.Tram" asp-route-quan="@f.Quan" target="_blank"><i class="bi bi-printer"></i> In thử (lưu trước khi in thử)</a>

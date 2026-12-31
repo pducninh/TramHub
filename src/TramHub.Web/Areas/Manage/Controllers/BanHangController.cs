@@ -17,6 +17,11 @@ public class CartItemInput
 {
     public int ProductId { get; set; }
     public int Qty { get; set; }
+    /// <summary>Mã các lựa chọn (size, topping).</summary>
+    public List<int>? Options { get; set; }
+    public string? GhiChu { get; set; }
+
+    public PosCartItem ToCart() => new(ProductId, Qty, Options, GhiChu);
 }
 
 public class PosScreenViewModel
@@ -38,6 +43,8 @@ public class PosScreenViewModel
     /// <summary>Đang thêm món vào hóa đơn tại quầy chưa thu này.</summary>
     public PosOrder? Don { get; set; }
     public int SoBan { get; set; }
+    /// <summary>Chương trình tự áp dụng đang trong giờ (để tính trước số tiền).</summary>
+    public List<PosPromotion> KhuyenMai { get; set; } = new();
 }
 
 public class PosPayForm
@@ -62,6 +69,10 @@ public class PosPayViewModel
     public PosSetting Setting { get; set; } = null!;
     public PosCheckout Checkout { get; set; } = null!;
     public PosPayForm Form { get; set; } = new();
+    /// <summary>Người này được giảm tay tối đa bao nhiêu phần trăm; null = không giới hạn, 0 = không được.</summary>
+    public int? GiamToiDa { get; set; }
+    /// <summary>Đang giảm tay hoặc theo mã (chương trình tự áp dụng thì không bỏ được).</summary>
+    public bool BoGiamDuoc { get; set; }
 }
 
 public class PosReceiptViewModel
@@ -92,6 +103,7 @@ public class PosCheckoutForm
     public bool TuInHoaDon { get; set; }
     public bool InPhieuBep { get; set; }
     [System.ComponentModel.DataAnnotations.StringLength(200)] public string? ChanHoaDon { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 100)] public int GiamGiaToiDa { get; set; }
 }
 
 public class PosCheckoutViewModel
@@ -130,6 +142,7 @@ public class PosSoldOutViewModel
 {
     public PosSeller Seller { get; set; } = null!;
     public List<PosProduct> Menu { get; set; } = new();
+    public List<PosOptionGroup> Nhom { get; set; } = new();
 }
 
 public class PosVoidsViewModel
@@ -182,6 +195,8 @@ public class BanHangController : Controller
         {
             var tid = _db.CurrentTenantId ?? 0;
             vm.Menu = await PosService.MenuAsync(_db, tid, se.StationId, se.ShopId, ct);
+            // Thêm vào hóa đơn cũ: chương trình xét theo giờ gọi của hóa đơn đó.
+            vm.KhuyenMai = (await PosService.PromotionsAsync(_db, tid, se.StationId, se.ShopId, ct)).Where(p => p.Ma == null && PosPriceRules.IsActive(p, DateTime.Now)).ToList();
             vm.ChoThanhToan = await _db.PosOrders.AsNoTracking().Include(o => o.Lines)
                 .Where(o => o.StationId == se.StationId && o.ShopId == se.ShopId && o.TrangThai == PosOrderStatus.ChoThanhToan && o.TaoLuc >= DateTime.Today.AddDays(-1))
                 .OrderBy(o => o.TaoLuc).ToListAsync(ct);
@@ -217,7 +232,7 @@ public class BanHangController : Controller
         if (st == null) return Forbid();
         var table = ban == null ? null : await _db.PosTables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ban, ct);
         if (ban != null && table == null) return NotFound();
-        var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
+        var cart = PosCart.From((items ?? []).Select(i => i.ToCart()));
         if (don is long donId)
         {
             var cu = await LoadAsync(donId, ct);
@@ -248,6 +263,8 @@ public class BanHangController : Controller
         return View(new PosPayViewModel
         {
             Order = order,
+            GiamToiDa = await DiscountLimitAsync(order, ct),
+            BoGiamDuoc = await CanClearDiscountAsync(order, ct),
             Setting = await PosService.SettingAsync(_db, order.TenantId, ct),
             Checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct),
             // Vừa gọi mà đã trả tiền thường là trả trước → mặc định món CHƯA mang ra (đơn còn ở màn hình "Đơn theo bàn").
@@ -308,7 +325,7 @@ public class BanHangController : Controller
         form.Otp = null;
         return View(new PosPayViewModel
         {
-            Order = order, Form = form,
+            Order = order, Form = form, GiamToiDa = await DiscountLimitAsync(order, ct), BoGiamDuoc = await CanClearDiscountAsync(order, ct),
             Setting = await PosService.SettingAsync(_db, order.TenantId, ct),
             Checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct),
         });
@@ -357,6 +374,33 @@ public class BanHangController : Controller
         return View(new PosOrdersViewModel { Ngay = d, Chon = chon, Sellers = sellers, Orders = orders, XemNhatKy = await _access.CanManageAsync(ct) });
     }
 
+    // ---------- Giảm giá ----------
+
+    /// <summary>Hạn mức giảm tay: chủ trạm / quản lý quán không giới hạn; nhân viên theo cài đặt của quầy / quán.</summary>
+    private async Task<int?> DiscountLimitAsync(PosOrder o, CancellationToken ct) =>
+        await _access.CanConfigureAsync(o.ShopId, ct) ? null : o.Shop?.GiamGiaToiDa ?? (await PosService.SettingAsync(_db, o.TenantId, ct)).GiamGiaToiDa;
+
+    private async Task<bool> CanClearDiscountAsync(PosOrder o, CancellationToken ct) => o.GiamPhanTram != null || o.GiamSoTien != null
+        || (o.KhuyenMaiId is int km && await _db.PosPromotions.AnyAsync(p => p.Id == km && p.Ma != null, ct));
+
+    /// <summary>Giảm tay (theo % hoặc số tiền), nhập mã, hoặc bỏ giảm giá — hóa đơn chưa thu.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> GiamGia(long id, string? kieu, string? muc, string? ma, string? lyDo, string? khac, CancellationToken ct)
+    {
+        var order = await LoadAsync(id, ct);
+        if (order == null) return NotFound();
+        var so = PosRules.ParseVnd(muc?.Replace("%", ""));
+        var r = kieu switch
+        {
+            "ma" => await PosService.ApplyCodeAsync(_db, id, ma, Actor, ct),
+            "bo" => await PosService.ClearDiscountAsync(_db, id, ct),
+            "tien" => await PosService.DiscountAsync(_db, id, null, so, PosEditRules.LyDo(lyDo, khac), Actor, await DiscountLimitAsync(order, ct), ct),
+            _ => await PosService.DiscountAsync(_db, id, so is >= 1 and <= 100 ? (int)so : 0, null, PosEditRules.LyDo(lyDo, khac), Actor, await DiscountLimitAsync(order, ct), ct),
+        };
+        TempData[r.Ok ? "Success" : "Error"] = !r.Ok ? r.Error : kieu == "bo" ? "Đã bỏ giảm giá." : $"Đã giảm {PosRules.Money(r.Value!.GiamGia)}. Khách trả {PosRules.Money(r.Value.TongTien)}.";
+        return RedirectToAction(nameof(ThanhToan), new { id });
+    }
+
     // ---------- Sửa đơn chưa thu ----------
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -400,7 +444,25 @@ public class BanHangController : Controller
     public async Task<IActionResult> HetMon(int tram, int? quan, CancellationToken ct)
     {
         var se = await _access.FindAsync(tram, quan, ct);
-        return se == null ? Forbid() : View(new PosSoldOutViewModel { Seller = se, Menu = await PosService.MenuAsync(_db, _db.CurrentTenantId ?? 0, tram, quan, ct) });
+        return se == null ? Forbid() : View(new PosSoldOutViewModel
+        {
+            Seller = se, Menu = await PosService.MenuAsync(_db, _db.CurrentTenantId ?? 0, tram, quan, ct),
+            Nhom = await _db.PosOptionGroups.AsNoTracking().Include(g => g.Options).Where(g => g.ShopId == quan).OrderBy(g => g.ThuTu).ThenBy(g => g.Id).ToListAsync(ct),
+        });
+    }
+
+    /// <summary>Báo hết / bán lại một lựa chọn (VD hết trân châu). Không tự bán lại vào hôm sau.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> HetLuaChon(int tram, int? quan, int chon, bool het, CancellationToken ct)
+    {
+        if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
+        var o = await _db.PosOptions.FirstOrDefaultAsync(x => x.Id == chon && _db.PosOptionGroups.Any(g => g.Id == x.GroupId && g.ShopId == quan), ct);
+        if (o == null) return NotFound();
+        o.DangBan = !het;
+        _audit.Add(het ? "Báo hết lựa chọn món" : "Bán lại lựa chọn món", o.Ten);
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = het ? $"Đã báo hết {o.Ten}. Có lại thì bấm \"Bán lại\"." : $"Đã bán lại {o.Ten}.";
+        return RedirectToAction(nameof(HetMon), new { tram, quan });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -497,9 +559,9 @@ public class BanHangController : Controller
         var o = new PosOrder
         {
             SoHoaDon = "POS-IN-THU", TaoLuc = DateTime.Now, ThanhToanLuc = DateTime.Now, TrangThai = PosOrderStatus.DaThanhToan,
-            TongTien = 70000, TienTruBangDiem = 20000, SoDiemTru = 20000 / Math.Max(1, (await PosService.SettingAsync(_db, tid, ct)).GiaTriMotDiemVnd),
+            TongTien = 70000, GiamGia = 10000, LyDoGiam = "Giờ vàng", TienTruBangDiem = 20000, SoDiemTru = 20000 / Math.Max(1, (await PosService.SettingAsync(_db, tid, ct)).GiaTriMotDiemVnd),
             TienMat = 50000, TienKhachDua = 100000, SoDiemCong = 2, SoDienThoai = "0912345678", NguoiThu = NguoiThu,
-            Lines = [new PosOrderLine { TenMon = "Cà phê sữa đá", DonGia = 25000, SoLuong = 2 }, new PosOrderLine { TenMon = "Bánh mì thịt", DonGia = 20000, SoLuong = 1 }],
+            Lines = [new PosOrderLine { TenMon = "Cà phê sữa đá", TuyChon = "Size L", GhiChu = "ít đá", DonGia = 30000, SoLuong = 2 }, new PosOrderLine { TenMon = "Bánh mì thịt", DonGia = 20000, SoLuong = 1 }],
         };
         return View(nameof(In), new PosReceiptViewModel
         {
@@ -527,6 +589,7 @@ public class BanHangController : Controller
             {
                 Tram = tram, Quan = quan, BankBin = cfg.BankBin, BankAccountNo = cfg.BankAccountNo, BankAccountName = cfg.BankAccountName,
                 KhoGiayMm = cfg.KhoGiayMm == 58 ? 58 : 80, TuInHoaDon = cfg.TuInHoaDon, InPhieuBep = cfg.InPhieuBep, ChanHoaDon = cfg.ChanHoaDon,
+                GiamGiaToiDa = cfg.GiamGiaToiDa,
             },
         });
     }
@@ -564,8 +627,9 @@ public class BanHangController : Controller
         cfg.KhoGiayMm = f.KhoGiayMm == 58 ? 58 : 80;
         cfg.TuInHoaDon = f.TuInHoaDon;
         cfg.InPhieuBep = f.InPhieuBep;
+        cfg.GiamGiaToiDa = f.GiamGiaToiDa;
         cfg.ChanHoaDon = string.IsNullOrWhiteSpace(f.ChanHoaDon) ? null : f.ChanHoaDon.Trim();
-        _audit.Add("Cài đặt thu tiền & in", $"{se.Ten} – {(bin == null ? "không có tài khoản" : $"{bin} {acc}")} – {cfg.KhoGiayMm} mm");
+        _audit.Add("Cài đặt thu tiền & in", $"{se.Ten} – {(bin == null ? "không có tài khoản" : $"{bin} {acc}")} – {cfg.KhoGiayMm} mm – nhân viên giảm tối đa {cfg.GiamGiaToiDa}%");
         await _db.SaveChangesAsync(ct);
         TempData["Success"] = "Đã lưu cài đặt thu tiền & in.";
         return RedirectToAction(nameof(CaiDat), new { tram = f.Tram, quan = f.Quan });

@@ -50,6 +50,7 @@ public class PosShop : ITenantOwned, IPosCheckoutConfig
     public bool InPhieuBep { get; set; }
     public string? ChanHoaDon { get; set; }
     public string? LogoTep { get; set; }
+    public int GiamGiaToiDa { get; set; }
 
     /// <summary>Giới thiệu ngắn hiện cho khách (VD "Cà phê rang xay, bánh mì nóng").</summary>
     public string? MoTa { get; set; }
@@ -94,6 +95,8 @@ public interface IPosCheckoutConfig
     string? ChanHoaDon { get; set; }
     /// <summary>Logo (32 hex, tệp ở pos-photos của chủ đầu tư) — in đầu hóa đơn, hiện ở màn hình bán hàng / gọi món. Đổi CHỈ qua <c>PosPhotos.SaveLogoAsync</c>.</summary>
     string? LogoTep { get; set; }
+    /// <summary>Nhân viên được tự giảm tối đa bao nhiêu % một hóa đơn (0 = không được); chủ trạm / quản lý quán không giới hạn.</summary>
+    int GiamGiaToiDa { get; set; }
 }
 
 public sealed record PosBankAccount(string Bin, string AccountNo, string? AccountName);

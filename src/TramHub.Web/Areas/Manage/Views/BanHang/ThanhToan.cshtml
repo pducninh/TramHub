@@ -29,11 +29,12 @@
             @foreach (var l in o.Lines)
             {
                 <li class="list-group-item d-flex align-items-center gap-2 @(sua ? "py-1" : "")">
-                    <span class="flex-grow-1">@l.SoLuong× @l.TenMon @if (l.NguoiGoi != null) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span>
+                    <span class="flex-grow-1">@l.SoLuong× @l.TenMon @if (l.NguoiGoi != null) { <span class="small text-secondary">– @l.NguoiGoi</span> } @if (l.TuyChon != null || l.GhiChu != null) { <span class="d-block small text-secondary">@l.TuyChon@(l.TuyChon != null && l.GhiChu != null ? " · " : "")@(l.GhiChu != null ? "“" + l.GhiChu + "”" : "")</span> }</span>
                     <span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
                     @if (sua) { <button type="button" class="btn btn-link text-danger board-x" data-bot-mon="@Url.Action("BotMon", new { id = o.Id, mon = l.Id })" data-ten="@l.TenMon" data-sl="@l.SoLuong" aria-label="Bớt @l.TenMon"><i class="bi bi-dash-circle"></i></button> }
                 </li>
             }
+            @foreach (var r in PosMenuHtml.PriceRows(o)) { <li class="list-group-item d-flex justify-content-between gap-2 py-1 @r.Lop"><span>@r.Ten</span><span class="text-nowrap">@r.Tien</span></li> }
             <li class="list-group-item d-flex justify-content-between fs-5 fw-bold"><span>Tổng</span><span id="tong" data-v="@((long)o.TongTien)">@PosRules.Money(o.TongTien)</span></li>
         </ul>
         @if (o.TableId != null)
@@ -52,6 +53,53 @@
             </div>
         }
     </div>
+
+    @if (sua)
+    {
+        var duocGiam = Model.GiamToiDa != 0;
+        <details class="card shadow-sm mb-3" id="giam-gia">
+            <summary class="card-header bg-white fw-semibold py-3"><i class="bi bi-tag"></i> Giảm giá, nhập mã</summary>
+            <div class="card-body">
+                @if (o.GiamGia > 0)
+                {
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="flex-grow-1">Đang giảm <strong>@PosRules.Money(o.GiamGia)</strong><span class="d-block small text-secondary">@o.LyDoGiam</span></span>
+                        @if (Model.BoGiamDuoc)
+                        {
+                            <form asp-action="GiamGia" asp-route-id="@o.Id" method="post" class="m-0" data-loading="Đang bỏ...">
+                                <button type="submit" class="btn btn-outline-danger pos-tap">Bỏ</button>
+                                <input type="hidden" name="kieu" value="bo" />
+                            </form>
+                        }
+                    </div>
+                }
+                <form asp-action="GiamGia" asp-route-id="@o.Id" method="post" class="mb-3" data-loading="Đang áp mã...">
+                    <input type="hidden" name="kieu" value="ma" />
+                    <label class="form-label" for="ma-giam">Mã giảm giá của khách</label>
+                    <div class="d-flex gap-2">
+                        <input class="form-control form-control-lg text-uppercase" id="ma-giam" name="ma" maxlength="@PosPriceRules.MaxMa" autocomplete="off" autocapitalize="characters" required placeholder="VD: TET10" />
+                        <button type="submit" class="btn btn-outline-primary btn-lg text-nowrap">Áp mã</button>
+                    </div>
+                </form>
+                @if (duocGiam)
+                {
+                    <form asp-action="GiamGia" asp-route-id="@o.Id" method="post" class="border-top pt-3" data-loading="Đang giảm...">
+                        <label class="form-label" for="muc-giam">Giảm cho hóa đơn này@(Model.GiamToiDa is int max ? $" (tối đa {max}%)" : "")</label>
+                        <div class="d-flex gap-2 mb-3">
+                            <input class="form-control form-control-lg" id="muc-giam" name="muc" inputmode="numeric" autocomplete="off" required maxlength="12" placeholder="VD: 10" />
+                            <div class="btn-group" role="group" aria-label="Giảm theo">
+                                <input type="radio" class="btn-check" name="kieu" id="giam-pt" value="pt" checked /><label class="btn btn-outline-primary btn-lg" for="giam-pt">%</label>
+                                <input type="radio" class="btn-check" name="kieu" id="giam-tien" value="tien" /><label class="btn btn-outline-primary btn-lg" for="giam-tien">đ</label>
+                            </div>
+                        </div>
+                        <partial name="_LyDo" model="@("giam")" view-data='@(new ViewDataDictionary(ViewData) { ["LyDoNhanh"] = PosPriceRules.LyDoNhanh })' />
+                        <button type="submit" class="btn btn-outline-primary btn-lg w-100">Giảm giá</button>
+                    </form>
+                }
+                else { <div class="small text-secondary">Muốn giảm giá không có mã, nhờ chủ quán giảm giúp.</div> }
+            </div>
+        </details>
+    }
 
     @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
     {
@@ -74,7 +122,7 @@
                     <input class="form-control form-control-lg" id="diem" name="SoDiem" value="@Model.Form.SoDiem" type="number" min="0" max="@diemToiDa" inputmode="numeric" data-gia="@s.GiaTriMotDiemVnd" />
                 </div>
                 }
-                else
+                else if (o.TongTien >= s.GiaTriMotDiemVnd)
                 {
                     <div class="small text-secondary mb-3"><i class="bi bi-info-circle"></i> Quán này không nhận trả bằng điểm.</div>
                 }

@@ -15,6 +15,8 @@ public class GoiMonViewModel
 {
     public Station Tram { get; set; } = null!;
     public List<PosProduct> Menu { get; set; } = new();
+    /// <summary>Chương trình giảm giá / phụ thu tự áp dụng lúc này — khách phải thấy TRƯỚC khi gửi đơn.</summary>
+    public List<PosPromotion> KhuyenMai { get; set; } = new();
     public string? ViTri { get; set; }
     /// <summary>Các quầy / quán nhận gọi món tại trạm (≥ 2 thì cho khách chọn).</summary>
     public List<PosSeller> Sellers { get; set; } = new();
@@ -58,6 +60,7 @@ public class GoiMonController : Controller
             Sellers = sellers,
             Seller = seller,
             Menu = seller == null ? [] : await PosService.MenuAsync(db, st.TenantId, st.Id, seller.ShopId, ct),
+            KhuyenMai = seller == null ? [] : await KhuyenMaiAsync(db, st, seller.ShopId, ct),
             ViTri = tru,
         });
     }
@@ -78,7 +81,7 @@ public class GoiMonController : Controller
             TempData["Error"] = "Quán này đang tạm nghỉ nhận gọi món. Bạn chọn quán khác nhé.";
             return Redirect($"/goi-mon/{Uri.EscapeDataString(st.MaTram)}" + (viTri == null ? "" : $"?tru={Uri.EscapeDataString(viTri)}"));
         }
-        var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
+        var cart = PosCart.From((items ?? []).Select(i => i.ToCart()));
         var r = await _pos.CreateAsync(db, st, seller.ShopId, cart, PosOrderSource.TaiXe, viTri, soDienThoai, ghiChu, ct);
         if (!r.Ok)
         {
@@ -87,6 +90,9 @@ public class GoiMonController : Controller
         }
         return Redirect($"/goi-mon/don/{r.Value!.SoHoaDon}");
     }
+
+    private static async Task<List<PosPromotion>> KhuyenMaiAsync(AppDbContext db, Station st, int? shopId, CancellationToken ct) =>
+        (await PosService.PromotionsAsync(db, st.TenantId, st.Id, shopId, ct)).Where(p => p.Ma == null && PosPriceRules.IsActive(p, DateTime.Now)).ToList();
 
     // ---------- Gọi món tại bàn ----------
 
@@ -104,6 +110,7 @@ public class GoiMonController : Controller
             Sellers = [b.NguoiBan],
             Seller = b.NguoiBan,
             Menu = await PosService.MenuAsync(db, b.Tram.TenantId, b.Tram.Id, b.Ban.ShopId, ct),
+            KhuyenMai = await KhuyenMaiAsync(db, b.Tram, b.Ban.ShopId, ct),
             DaGoi = (await PosTableBoard.TableAsync(db, b.Ban, DateTime.Today, ct)).Don,
         });
     }
@@ -114,7 +121,7 @@ public class GoiMonController : Controller
         await using var db = _dbf.Create();
         var b = await PosTableBoard.FindAsync(db, ma, DateTime.Now, ct);
         if (b == null) return View("TamDung", true);
-        var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
+        var cart = PosCart.From((items ?? []).Select(i => i.ToCart()));
         var r = await _pos.CreateAsync(db, b.Tram, b.Ban.ShopId, cart, PosOrderSource.TaiBan, null, soDienThoai, ghiChu, ct, b.Ban, tenKhach);
         if (!r.Ok)
         {

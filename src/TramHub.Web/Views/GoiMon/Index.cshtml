@@ -57,7 +57,7 @@
                 {
                     <li class="list-group-item">
                         <div class="d-flex justify-content-between gap-2"><strong>@PosTableRules.NguoiGoi(o)</strong><span class="small text-secondary text-nowrap">@PosTableRules.ServeLabel(PosTableRules.ServeState(o))</span></div>
-                        <div class="small">@string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))</div>
+                        <div class="small">@PosEditRules.Summary(o.Lines)</div>
                     </li>
                 }
             </ul>
@@ -109,7 +109,15 @@
     var groups = PosPhotoRules.Groups(Model.Menu);
     var noiBat = Model.Menu.Where(p => p.NoiBat && !p.HetMon).ToList();
     var eagerLeft = 4; // ảnh đầu trang tải ngay, còn lại tải lười (đỡ tốn 4G)
-    string Data(PosProduct p) => p.HetMon ? "" : $"data-id=\"{p.Id}\" data-price=\"{(long)p.Gia}\"";
+    string Data(PosProduct p) => p.HetMon ? "" : $"data-id=\"{p.Id}\"";
+}
+
+@foreach (var km in Model.KhuyenMai.OrderBy(p => p.LaPhuThu))
+{
+    <div class="alert @(km.LaPhuThu ? "alert-warning" : "alert-success") d-flex gap-2 py-2 mb-2">
+        <i class="bi @(km.LaPhuThu ? "bi-info-circle" : "bi-tag-fill")"></i>
+        <span><strong>@km.Ten</strong>: @PosPriceRules.Level(km).ToLowerInvariant()<span class="d-block small">@PosPriceRules.When(km). Đã tính sẵn vào đơn của bạn.</span></span>
+    </div>
 }
 
 <nav class="gm-nav" aria-label="Nhóm món">
@@ -158,7 +166,7 @@
             @foreach (var p in groups[i])
             {
                 <div class="gm-item gm-prod @(p.HetMon ? "is-out" : "")" @Html.Raw(Data(p))
-                     data-name="@p.Ten" data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)"
+                     data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)"
                      data-tone="@PosPhotoRules.Tile(p.Nhom).Tone" data-icon="@PosPhotoRules.Tile(p.Nhom).Icon">
                     <button type="button" class="gm-open" aria-label="Xem @p.Ten" disabled="@p.HetMon">@PosMenuHtml.Thumb(p, "thumb-96", eager: eagerLeft-- > 0)</button>
                     <div class="gm-info">
@@ -187,7 +195,9 @@
 
     <section class="gm-checkout" id="gm-checkout">
         <h2 class="h6 fw-bold mb-2"><i class="bi bi-bag-check"></i> Đơn của bạn</h2>
-        <div id="gm-sum" class="mb-2"><div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div></div>
+        <div id="gm-sum"></div>
+        <div id="gm-tong" class="border-top pt-2 mt-1 mb-3 d-none"></div>
+        <div id="gm-trong" class="mb-2"><div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div></div>
         @if (ban != null)
         {
         <div class="mb-2">
@@ -217,8 +227,8 @@
             <input class="form-control form-control-lg" id="sdt" name="soDienThoai" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" />
         </div>
         <div class="mb-3">
-            <label class="form-label" for="gc">Ghi chú</label>
-            <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="@(ban != null ? "VD: ít đá, không đường" : "VD: ít đá, không đường · tên để gọi")" />
+            <label class="form-label" for="gc">Ghi chú cho cả đơn</label>
+            <input class="form-control form-control-lg" id="gc" name="ghiChu" maxlength="300" placeholder="@(ban != null ? "VD: mang ra cùng lúc" : "VD: tên để gọi")" />
         </div>
         <div id="gm-inputs"></div>
         <button type="submit" class="btn btn-volt btn-lg w-100" id="gm-submit" disabled>Gửi đơn <span id="gm-total"></span></button>
@@ -235,125 +245,52 @@
     </button>
 </div>
 
-<div class="modal fade" id="gm-detail" tabindex="-1" aria-labelledby="gm-d-name" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered gm-sheet">
-        <div class="modal-content">
-            <div class="gm-sheet-img">
-                <span class="pos-thumb" id="gm-d-img"></span>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="p-3">
-                <h2 class="h5 fw-bold mb-1" id="gm-d-name"></h2>
-                <div class="text-secondary mb-2" id="gm-d-desc"></div>
-                <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-                    <span class="gm-price fs-5" id="gm-d-price"></span>
-                    <div class="gm-step has">
-                        <button type="button" class="gm-minus" id="gm-d-minus" aria-label="Bớt">−</button>
-                        <span class="gm-qty fs-5" id="gm-d-qty">1</span>
-                        <button type="button" class="gm-plus" id="gm-d-plus" aria-label="Thêm">+</button>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-volt btn-lg w-100" id="gm-d-ok">Thêm vào đơn</button>
-            </div>
-        </div>
-    </div>
-</div>
+<partial name="_MonHop" model="true" />
+@PosMenuHtml.CartData(Model.Menu, Model.KhuyenMai)
 
 @section Scripts {
+<script src="~/js/pos-cart.js" asp-append-version="true"></script>
 <script>
 (function () {
-    const fmt = n => n.toLocaleString('vi-VN') + ' đ';
-    const form = document.getElementById('gm-form');
-    const key = form.dataset.cartKey;
-    const q = new Map();      // mã món → số lượng
-    const info = new Map();   // mã món → { name, price, img, tone, icon, desc }
-    document.querySelectorAll('.gm-prod[data-id]').forEach(r => info.set(r.dataset.id, {
-        name: r.dataset.name, price: +r.dataset.price, desc: r.dataset.desc || '',
-        img: r.dataset.img || '', tone: r.dataset.tone, icon: r.dataset.icon,
-        thumb: r.querySelector('.pos-thumb img')?.getAttribute('src') || ''
-    }));
-
-    // Giữ giỏ khi tải lại trang (VD gửi lỗi quay lại) — xóa khi đặt xong.
-    try {
-        const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
-        Object.keys(saved).forEach(id => { if (info.has(id) && saved[id] > 0) q.set(id, Math.min(99, saved[id] | 0)); });
-    } catch { }
-
+    const form = document.getElementById('gm-form'), el = id => document.getElementById(id);
     let count_ = 0, checkoutVisible = false;
-    const cartbar = document.getElementById('gm-cartbar'), checkout = document.getElementById('gm-checkout');
+    const cartbar = el('gm-cartbar'), checkout = el('gm-checkout');
     function bar() { cartbar.classList.toggle('show', count_ > 0 && !checkoutVisible); }
 
-    const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    function thumb(p, cls) {
-        return p.thumb ? `<span class="pos-thumb ${cls}"><img src="${esc(p.thumb)}" alt=""></span>`
-                       : `<span class="pos-thumb tone-${p.tone} ${cls}"><i class="bi ${p.icon}"></i></span>`;
-    }
-
-    function render() {
-        let total = 0, count = 0, html = '', sum = '', i = 0;
-        q.forEach((n, id) => {
-            const p = info.get(id);
-            total += n * p.price; count += n;
-            html += `<input type="hidden" name="items[${i}].ProductId" value="${id}"><input type="hidden" name="items[${i}].Qty" value="${n}">`; i++;
-            sum += `<div class="gm-sum-line">${thumb(p, 'thumb-40')}<span class="flex-grow-1 min-w-0 text-truncate"><b>${n}×</b> ${esc(p.name)}</span><span class="text-nowrap">${fmt(n * p.price)}</span></div>`;
-        });
-        document.querySelectorAll('[data-id]').forEach(el => {
-            const n = q.get(el.dataset.id) || 0, step = el.querySelector('.gm-step');
-            if (!step) return;
-            step.classList.toggle('has', n > 0);
-            step.querySelector('.gm-qty').textContent = n;
-        });
-        document.getElementById('gm-inputs').innerHTML = html;
-        document.getElementById('gm-sum').innerHTML = count
-            ? sum + `<div class="gm-sum-line fw-bold border-top mt-1 pt-2"><span class="flex-grow-1">Tổng ${count} món</span><span class="gm-price">${fmt(total)}</span></div>`
-            : '<div class="text-secondary small">Chưa chọn món nào — bấm <strong>+</strong> để thêm món.</div>';
-        document.getElementById('gm-total').textContent = total ? '· ' + fmt(total) : '';
-        document.getElementById('gm-submit').disabled = total === 0;
-        document.getElementById('gm-count').textContent = count;
-        document.getElementById('gm-bar-total').textContent = fmt(total);
-        count_ = count; bar();
-        try { sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(q))); } catch { }
-    }
-    function change(id, d) {
-        const n = Math.max(0, Math.min(99, (q.get(id) || 0) + d));
-        if (n === 0) q.delete(id); else q.set(id, n);
-        render();
-    }
-    document.querySelectorAll('[data-id]').forEach(el => {
-        el.querySelector('.gm-plus')?.addEventListener('click', () => change(el.dataset.id, 1));
-        el.querySelector('.gm-minus')?.addEventListener('click', () => change(el.dataset.id, -1));
-        el.querySelectorAll('.gm-open').forEach(b => b.addEventListener('click', () => openDetail(el.dataset.id)));
+    const cart = PosCart({
+        key: form.dataset.cartKey,
+        inputs: el('gm-inputs'),
+        onChange: c => {
+            document.querySelectorAll('[data-id] .gm-step').forEach(s => {
+                const n = c.qty(s.closest('[data-id]').dataset.id);
+                s.classList.toggle('has', n > 0);
+                s.querySelector('.gm-qty').textContent = n;
+            });
+            count_ = c.count();
+            const tong = c.fmt(c.tinh().tong);
+            c.ve(el('gm-sum')); c.veTong(el('gm-tong'));
+            el('gm-tong').classList.toggle('d-none', !count_);
+            el('gm-trong').classList.toggle('d-none', count_ > 0);
+            el('gm-total').textContent = count_ ? '· ' + tong : '';
+            el('gm-submit').disabled = !count_;
+            el('gm-count').textContent = count_;
+            el('gm-bar-total').textContent = tong;
+            bar();
+        },
+        // Ảnh lớn + mô tả của món trong hộp chọn.
+        onOpen: (id, hop) => {
+            const r = document.querySelector('.gm-prod[data-id="' + id + '"]'), anh = hop.querySelector('[data-m=anh]');
+            hop.querySelector('[data-m=mota]').textContent = r.dataset.desc || '';
+            anh.className = 'pos-thumb' + (r.dataset.img ? '' : ' tone-' + r.dataset.tone);
+            const x = document.createElement(r.dataset.img ? 'img' : 'i');
+            if (r.dataset.img) { x.src = r.dataset.img; x.alt = ''; } else { x.className = 'bi ' + r.dataset.icon; x.style.fontSize = '3.5rem'; }
+            anh.replaceChildren(x);
+        },
     });
-
-    // Xem chi tiết món: ảnh lớn + mô tả + chọn số lượng.
-    const modalEl = document.getElementById('gm-detail');
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    let cur = null, curN = 1;
-    function detailQty() {
-        document.getElementById('gm-d-qty').textContent = curN;
-        const ok = document.getElementById('gm-d-ok');
-        ok.textContent = curN === 0 ? 'Bỏ món khỏi đơn'
-            : (q.get(cur) ? 'Cập nhật đơn · ' : 'Thêm vào đơn · ') + fmt(curN * info.get(cur).price);
-        ok.classList.toggle('btn-success', curN > 0);
-        ok.classList.toggle('btn-outline-danger', curN === 0);
-    }
-    function openDetail(id) {
-        const p = info.get(id); if (!p) return;
-        cur = id; curN = Math.max(1, q.get(id) || 1);
-        const box = document.getElementById('gm-d-img');
-        box.className = 'pos-thumb' + (p.img ? '' : ' tone-' + p.tone);
-        box.innerHTML = p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}">` : `<i class="bi ${p.icon}" style="font-size:4rem"></i>`;
-        document.getElementById('gm-d-name').textContent = p.name;
-        document.getElementById('gm-d-desc').textContent = p.desc;
-        document.getElementById('gm-d-price').textContent = fmt(p.price);
-        detailQty();
-        modal.show();
-    }
-    document.getElementById('gm-d-minus').addEventListener('click', () => { curN = Math.max(q.get(cur) ? 0 : 1, curN - 1); detailQty(); });
-    document.getElementById('gm-d-plus').addEventListener('click', () => { curN = Math.min(99, curN + 1); detailQty(); });
-    document.getElementById('gm-d-ok').addEventListener('click', () => {
-        if (curN === 0) q.delete(cur); else q.set(cur, curN);
-        render(); modal.hide();
+    document.querySelectorAll('[data-id]').forEach(r => {
+        r.querySelector('.gm-plus')?.addEventListener('click', () => cart.add(r.dataset.id));
+        r.querySelector('.gm-minus')?.addEventListener('click', () => cart.minus(r.dataset.id));
+        r.querySelectorAll('.gm-open').forEach(b => b.addEventListener('click', () => cart.mo(r.dataset.id)));
     });
 
     // Thanh giỏ hàng ở đáy: hiện khi đã chọn món và khung "Đơn của bạn" chưa hiện trên màn hình.
@@ -393,7 +330,7 @@
     }
     form.addEventListener('submit', () => { try { if (sdt.value) localStorage.setItem('th_sdt', sdt.value); } catch { } });
 
-    render();
+    cart.start();
 })();
 </script>
 }

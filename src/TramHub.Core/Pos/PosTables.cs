@@ -139,7 +139,10 @@ public static class PosTableRules
         var list = orders.OrderBy(o => o.Id).ToList();
         var dich = list[0];
         if (list.Count == 1) return dich;
-        var tong = list.Sum(o => o.TongTien);
+        decimal tong = list.Sum(o => o.TongTien), giam = list.Sum(o => o.GiamGia), phu = list.Sum(o => o.PhuThu);
+        var lyDoGiam = string.Join(", ", list.Where(o => o.GiamGia > 0).Select(o => o.LyDoGiam).Where(t => t != null).Distinct());
+        dich.KhuyenMaiId = list.Select(o => o.KhuyenMaiId).FirstOrDefault(x => x != null);
+        dich.TenPhuThu = list.Select(o => o.TenPhuThu).FirstOrDefault(x => x != null);
         var ghiChu = string.Join(" · ", list.Where(o => !string.IsNullOrWhiteSpace(o.GhiChu)).Select(o => o.TenKhach == null ? o.GhiChu : $"{o.TenKhach}: {o.GhiChu}"));
         var ten = string.Join(", ", list.Select(o => o.TenKhach).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.CurrentCultureIgnoreCase));
         var chuaInBep = list.Any(o => o.DaInBepLuc == null);
@@ -159,6 +162,10 @@ public static class PosTableRules
                 l.OrderId = dich.Id;
                 dich.Lines.Add(l);
             }
+            PosPriceRules.Freeze(o, 0, null);
+            o.PhuThu = 0;
+            o.TenPhuThu = null;
+            o.KhuyenMaiId = null;
             o.TongTien = 0;
             o.TrangThai = PosOrderStatus.DaHuy;
             o.GopVaoId = dich.Id;
@@ -167,6 +174,8 @@ public static class PosTableRules
             o.TenKhach = null;
             o.GhiChu = null;
         }
+        PosPriceRules.Freeze(dich, giam, Clean(lyDoGiam, PosPriceRules.MaxTen));
+        dich.PhuThu = phu;
         dich.TongTien = tong;
         dich.TenKhach = Clean(ten, PosOrder.MaxTenKhachGop);
         dich.GhiChu = Clean(ghiChu, 300);

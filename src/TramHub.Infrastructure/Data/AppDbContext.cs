@@ -76,6 +76,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PosShopStaff> PosShopStaffs => Set<PosShopStaff>();
     public DbSet<PosShopPayout> PosShopPayouts => Set<PosShopPayout>();
     public DbSet<PosTable> PosTables => Set<PosTable>();
+    public DbSet<PosOptionGroup> PosOptionGroups => Set<PosOptionGroup>();
+    public DbSet<PosOption> PosOptions => Set<PosOption>();
+    public DbSet<PosProductOption> PosProductOptions => Set<PosProductOption>();
+    public DbSet<PosPromotion> PosPromotions => Set<PosPromotion>();
     public DbSet<PosVoid> PosVoids => Set<PosVoid>();
     public DbSet<PosSoldOut> PosSoldOuts => Set<PosSoldOut>();
     public DbSet<Incident> Incidents => Set<Incident>();

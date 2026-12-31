@@ -35,7 +35,7 @@
                     </header>
                     <div class="who">@(o.TableId != null ? PosTableRules.NguoiGoi(o) : "#" + PosRules.SoGoi(o)) @if (o.TrangThai == PosOrderStatus.DaThanhToan) { <span class="badge text-bg-success">Đã trả tiền</span> }</div>
                     <ul>
-                        @foreach (var l in o.Lines) { <li><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</li> }
+                        @foreach (var l in o.Lines) { <li><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> } @if (l.TuyChon != null || l.GhiChu != null) { <span class="d-block fw-semibold">@l.TuyChon@(l.TuyChon != null && l.GhiChu != null ? " · " : "")@(l.GhiChu != null ? "“" + l.GhiChu + "”" : "")</span> }</li> }
                     </ul>
                     @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="note"><i class="bi bi-chat-left-text"></i> @o.GhiChu</div> }
                     <footer>

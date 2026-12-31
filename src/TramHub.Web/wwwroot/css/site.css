@@ -473,3 +473,14 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 /* Bán hàng: nút đủ to để chạm, món đang báo hết */
 .pos-tap { min-height: var(--th-tap); min-width: var(--th-tap); display: inline-flex; align-items: center; justify-content: center; }
 .pos-tile.is-out, .gm-item.is-out .pos-thumb, .gm-item.is-out .gm-name { opacity: .5; }
+
+/* Giỏ hàng theo dòng (size, topping, ghi chú) */
+.cart-line { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--th-line); }
+.cart-line:last-child { border-bottom: 0; }
+.cart-name { flex: 1 1 auto; min-width: 0; min-height: var(--th-tap); padding: 0; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.cart-step { display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto; }
+.cart-step strong { min-width: 1.6rem; text-align: center; }
+#mon-hop .gm-sheet-img .pos-thumb { aspect-ratio: 16 / 9; max-height: 34vh; }
+#mon-hop .modal-content { max-height: 92vh; max-height: 92dvh; }
+#mon-hop .modal-body { overflow-y: auto; }
+.cart-step .btn { font-size: 1.25rem; line-height: 1; }

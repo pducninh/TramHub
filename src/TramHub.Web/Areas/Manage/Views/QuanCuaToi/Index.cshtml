@@ -66,7 +66,8 @@
         <a class="btn btn-success" asp-controller="BanHang" asp-action="Index" asp-route-tram="@s.StationId" asp-route-quan="@s.Id"><i class="bi bi-cup-hot"></i> Bán hàng</a>
         <a class="btn btn-outline-secondary" asp-controller="Ban" asp-action="Index" asp-route-tram="@s.StationId" asp-route-quan="@s.Id"><i class="bi bi-grid-3x3-gap"></i> Đơn theo bàn</a>
         <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="DonHang" asp-route-chon="@BanHangController.SellerKey(s.StationId, s.Id)"><i class="bi bi-list-ul"></i> Đơn hôm nay</a>
-        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="NhatKy"><i class="bi bi-shield-check"></i> Bớt món &amp; hủy đơn</a>
+        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="NhatKy"><i class="bi bi-shield-check"></i> Nhật ký sửa đơn</a>
+        <a class="btn btn-outline-secondary" asp-controller="GiamGia" asp-action="Index" asp-route-quan="@s.Id"><i class="bi bi-tag"></i> Giảm giá, phụ thu</a>
         <a class="btn btn-outline-secondary" asp-controller="MonBan" asp-action="Index" asp-route-ban="q@(s.Id)">
             <i class="bi bi-cup-straw"></i><span>Thực đơn<br /><small class="fw-normal text-secondary">@Model.SoMon món@(Model.SoMonChuaAnh > 0 ? $" · {Model.SoMonChuaAnh} chưa ảnh" : "")</small></span>
         </a>

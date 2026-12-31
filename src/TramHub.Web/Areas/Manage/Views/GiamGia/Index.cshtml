@@ -1,0 +1,119 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosPromotionsViewModel
+@{
+    ViewData["Title"] = "Giảm giá, phụ thu";
+    var f = Model.Form;
+    var now = DateTime.Now;
+}
+<div class="mx-auto" style="max-width: 720px">
+    <h1 class="h4 mb-1">Giảm giá, phụ thu</h1>
+    <p class="text-secondary">Chương trình không có mã thì tự tính vào hóa đơn khi đến giờ. Có mã thì khách đọc mã, nhân viên nhập ở trang thu tiền. Mỗi hóa đơn dùng một chương trình giảm giá.</p>
+    @if (Model.NoiBan.Count > 1)
+    {
+        <select class="form-select form-select-lg mb-3" onchange="location.href=this.value" aria-label="Quầy / quán">
+            @foreach (var n in Model.NoiBan) { <option value="@Url.Action("Index", new { quan = n.Quan })" selected="@(n.Quan == Model.Quan)">@n.Ten</option> }
+        </select>
+    }
+
+    @if (Model.Items.Count == 0) { <div class="alert alert-info">Chưa có chương trình nào. Chọn một mẫu bên dưới để bắt đầu.</div> }
+    <div class="list-group mb-3">
+        @foreach (var p in Model.Items)
+        {
+            var het = p.DenNgay?.Date < now.Date;
+            <div class="list-group-item @(p.Id == f.Id ? "list-group-item-primary" : "")">
+                <div class="d-flex align-items-start gap-2">
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold">@p.Ten @if (p.Ma != null) { <span class="badge text-bg-light border font-mono">@p.Ma</span> }
+                            @if (!p.DangBat) { <span class="badge text-bg-secondary">Đang tắt</span> } else if (het) { <span class="badge text-bg-secondary">Hết hạn</span> } else if (PosPriceRules.IsActive(p, now)) { <span class="badge text-bg-success">@(p.Ma != null ? "Dùng được" : "Đang áp dụng")</span> } else { <span class="badge text-bg-light border">Chờ đến giờ</span> }
+                        </div>
+                        <div>@PosPriceRules.Level(p)</div>
+                        <div class="small text-secondary">@PosPriceRules.When(p)@(p.Station != null ? " · " + p.Station.TenTram : "")@(p.LaPhuThu ? "" : $" · đã dùng {Model.DaDung.GetValueOrDefault(p.Id)}{(p.SoLuot != null ? "/" + p.SoLuot : "")} đơn")</div>
+                    </div>
+                    <a class="btn btn-outline-secondary pos-tap" asp-action="Index" asp-route-quan="@Model.Quan" asp-route-sua="@p.Id" asp-fragment="km-form" aria-label="Sửa @p.Ten"><i class="bi bi-pencil"></i></a>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <form asp-action="BatTat" asp-route-id="@p.Id" method="post" class="m-0" data-loading><button type="submit" class="btn pos-tap @(p.DangBat ? "btn-outline-secondary" : "btn-outline-success")">@(p.DangBat ? "Tắt" : "Bật")</button></form>
+                    <form asp-action="BatTat" asp-route-id="@p.Id" asp-route-xoa="true" method="post" class="m-0" data-loading><button type="submit" class="btn btn-link text-danger pos-tap" data-confirm="Xóa &quot;@p.Ten&quot;? Hóa đơn đã thu vẫn giữ nguyên.">Xóa</button></form>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (f.Id == null)
+    {
+        <p class="fw-semibold mb-2">Tạo từ mẫu</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a class="btn btn-outline-primary pos-tap" asp-action="Index" asp-route-quan="@Model.Quan" asp-route-mau="gio-vang" asp-fragment="km-form">Giờ vàng</a>
+            <a class="btn btn-outline-primary pos-tap" asp-action="Index" asp-route-quan="@Model.Quan" asp-route-mau="ma" asp-fragment="km-form">Mã giảm giá</a>
+            <a class="btn btn-outline-primary pos-tap" asp-action="Index" asp-route-quan="@Model.Quan" asp-route-mau="phu-thu" asp-fragment="km-form">Phụ thu ngày lễ</a>
+        </div>
+    }
+
+    <form asp-action="Luu" method="post" class="card shadow-sm mb-4" id="km-form" data-loading="Đang lưu...">
+        <div class="card-header bg-white fw-semibold">@(f.Id == null ? "Chương trình mới" : "Sửa chương trình")</div>
+        <div class="card-body">
+            <input type="hidden" name="Id" value="@f.Id" />
+            <input type="hidden" name="Quan" value="@Model.Quan" />
+            <div class="btn-group w-100 mb-3" role="group" aria-label="Loại">
+                <input type="radio" class="btn-check" name="LaPhuThu" id="la-giam" value="false" checked="@(!f.LaPhuThu)" /><label class="btn btn-outline-primary btn-lg" for="la-giam">Giảm giá</label>
+                <input type="radio" class="btn-check" name="LaPhuThu" id="la-phu" value="true" checked="@f.LaPhuThu" /><label class="btn btn-outline-primary btn-lg" for="la-phu">Phụ thu</label>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="ten">Tên (khách thấy trên hóa đơn)</label>
+                <input class="form-control form-control-lg" id="ten" name="Ten" value="@f.Ten" maxlength="@PosPriceRules.MaxTen" required placeholder="VD: Giờ vàng" />
+            </div>
+            <label class="form-label" for="muc">Mức</label>
+            <div class="d-flex gap-2 mb-3">
+                <input class="form-control form-control-lg" id="muc" name="Muc" value="@f.Muc" inputmode="numeric" maxlength="12" required autocomplete="off" placeholder="VD: 10" />
+                <div class="btn-group" role="group" aria-label="Tính theo">
+                    <input type="radio" class="btn-check" name="TheoPhanTram" id="pt" value="true" checked="@f.TheoPhanTram" /><label class="btn btn-outline-primary btn-lg" for="pt">%</label>
+                    <input type="radio" class="btn-check" name="TheoPhanTram" id="vnd" value="false" checked="@(!f.TheoPhanTram)" /><label class="btn btn-outline-primary btn-lg" for="vnd">đ</label>
+                </div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6" data-giam><label class="form-label" for="toida">Giảm tối đa (đ)</label><input class="form-control form-control-lg" id="toida" name="ToiDa" value="@f.ToiDa" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Không" /></div>
+                <div class="col-6"><label class="form-label" for="toithieu">Đơn từ (đ)</label><input class="form-control form-control-lg" id="toithieu" name="DonToiThieu" value="@f.DonToiThieu" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="0" /></div>
+            </div>
+            <div class="row g-2 mb-3" data-giam>
+                <div class="col-7"><label class="form-label" for="ma">Mã giảm giá</label><input class="form-control form-control-lg text-uppercase" id="ma" name="Ma" value="@f.Ma" maxlength="@PosPriceRules.MaxMa" autocomplete="off" autocapitalize="characters" placeholder="Trống = tự giảm" /></div>
+                <div class="col-5"><label class="form-label" for="luot">Số lượt</label><input class="form-control form-control-lg" id="luot" name="SoLuot" value="@f.SoLuot" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Không" /></div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6"><label class="form-label" for="tu-gio">Từ giờ</label><input type="time" class="form-control form-control-lg" id="tu-gio" name="TuGio" value="@f.TuGio" /></div>
+                <div class="col-6"><label class="form-label" for="den-gio">Đến giờ</label><input type="time" class="form-control form-control-lg" id="den-gio" name="DenGio" value="@f.DenGio" /></div>
+                <div class="col-6"><label class="form-label" for="tu-ngay">Từ ngày</label><input type="date" class="form-control form-control-lg" id="tu-ngay" name="TuNgay" value="@f.TuNgay" /></div>
+                <div class="col-6"><label class="form-label" for="den-ngay">Hết ngày</label><input type="date" class="form-control form-control-lg" id="den-ngay" name="DenNgay" value="@f.DenNgay" /></div>
+                <div class="col-12 form-text mt-1">Để trống thì áp dụng cả ngày, mọi ngày. Giờ tính theo lúc khách gọi món.</div>
+            </div>
+            <div class="form-label">Các ngày trong tuần <span class="small text-secondary">(không chọn = mọi ngày)</span></div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                @foreach (var (d, ten) in new[] { (1, "T2"), (2, "T3"), (3, "T4"), (4, "T5"), (5, "T6"), (6, "T7"), (0, "CN") })
+                {
+                    <input type="checkbox" class="btn-check" name="Thu" id="thu-@d" value="@d" checked="@f.Thu.Contains(d)" /><label class="btn btn-outline-primary pos-tap" for="thu-@d">@ten</label>
+                }
+            </div>
+            @if (Model.Trams.Count > 1)
+            {
+                <div class="mb-3">
+                    <label class="form-label" for="tram">Áp dụng ở</label>
+                    <select class="form-select form-select-lg" id="tram" name="Tram">
+                        <option value="">Quầy ở mọi trạm</option>
+                        @foreach (var t in Model.Trams) { <option value="@t.Id" selected="@(f.Tram == t.Id)">@t.TenTram</option> }
+                    </select>
+                </div>
+            }
+            <button type="submit" class="btn btn-primary btn-lg w-100">Lưu</button>
+            @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="Index" asp-route-quan="@Model.Quan">Thôi, tạo chương trình khác</a> }
+        </div>
+    </form>
+</div>
+@section Scripts {
+<script>
+(function () {
+    const phu = document.getElementById('la-phu');
+    const upd = () => document.querySelectorAll('[data-giam]').forEach(e => e.classList.toggle('d-none', phu.checked));
+    document.querySelectorAll('input[name=LaPhuThu]').forEach(r => r.addEventListener('change', upd)); upd();
+})();
+</script>
+}

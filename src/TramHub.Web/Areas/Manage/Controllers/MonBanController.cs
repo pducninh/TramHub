@@ -40,6 +40,34 @@ public class PosProductForm
     public static string BanOf(PosProduct p) => p.ShopId is int q ? "q" + q : p.StationId is int t ? "t" + t : "";
 }
 
+public class PosOptionInput
+{
+    public int? Id { get; set; }
+    public string? Ten { get; set; }
+    public string? Gia { get; set; }
+}
+
+public class PosOptionGroupForm
+{
+    public int? Id { get; set; }
+    public int? Quan { get; set; }
+    public string? Ten { get; set; }
+    public bool ChonNhieu { get; set; }
+    public bool BatBuoc { get; set; }
+    public int ThuTu { get; set; }
+    public List<PosOptionInput> LuaChon { get; set; } = new();
+    public List<int> MonIds { get; set; } = new();
+}
+
+public class PosOptionsViewModel
+{
+    public int? Quan { get; set; }
+    public List<PosPlace> NoiBan { get; set; } = new();
+    public List<PosOptionGroup> Nhom { get; set; } = new();
+    public List<PosProduct> Mon { get; set; } = new();
+    public PosOptionGroupForm Form { get; set; } = new();
+}
+
 public class PosSettingForm
 {
     [Range(100, 100_000)] public int GiaTriMotDiemVnd { get; set; } = 1000;
@@ -244,6 +272,85 @@ public class MonBanController : Controller
             ? "Đã lưu cấu hình điểm & gọi món."
             : "Đã lưu cấu hình điểm & gọi món. Thực đơn chưa có món nào — thêm món ở khung \"Thêm món\" rồi bấm \"Lưu món\".";
         return RedirectToAction(nameof(Index));
+    }
+
+    // ───────────────────────── Size, topping ─────────────────────────
+
+    public async Task<IActionResult> TuyChon(int? quan, int? sua, string? mau, CancellationToken ct)
+    {
+        var noi = await _access.PlacesAsync(ct);
+        if (noi.Count == 0) return Forbid();
+        if (noi.All(n => n.Quan != quan)) quan = noi[0].Quan;
+        var g = sua == null ? PosOptionRules.Template(mau)
+            : await _db.PosOptionGroups.AsNoTracking().Include(x => x.Options).Include(x => x.Products).FirstOrDefaultAsync(x => x.Id == sua && x.ShopId == quan, ct);
+        return await OptionScreenAsync(quan, noi, g == null ? new() : new PosOptionGroupForm
+        {
+            Id = g.Id == 0 ? null : g.Id, Ten = g.Ten, ChonNhieu = g.ChonNhieu, BatBuoc = g.BatBuoc, ThuTu = g.ThuTu, MonIds = g.Products.Select(x => x.ProductId).ToList(),
+            LuaChon = g.Options.OrderBy(o => o.ThuTu).Select(o => new PosOptionInput { Id = o.Id == 0 ? null : o.Id, Ten = o.Ten, Gia = o.GiaThem > 0 ? ((long)o.GiaThem).ToString("N0").Replace(",", ".") : null }).ToList(),
+        }, ct);
+    }
+
+    private async Task<IActionResult> OptionScreenAsync(int? quan, List<PosPlace> noi, PosOptionGroupForm form, CancellationToken ct) => View(nameof(TuyChon), new PosOptionsViewModel
+    {
+        Quan = quan, NoiBan = noi, Form = form,
+        Nhom = await _db.PosOptionGroups.AsNoTracking().Include(x => x.Options).Include(x => x.Products).Where(x => x.ShopId == quan).OrderBy(x => x.ThuTu).ThenBy(x => x.Id).ToListAsync(ct),
+        Mon = await _db.PosProducts.AsNoTracking().Where(p => p.ShopId == quan && p.DangBan).OrderBy(p => p.ThuTu).ThenBy(p => p.Ten).ToListAsync(ct),
+    });
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> LuuNhom(PosOptionGroupForm f, CancellationToken ct)
+    {
+        var noi = await _access.PlacesAsync(ct);
+        if (noi.All(n => n.Quan != f.Quan)) return Forbid();
+        var g = f.Id is int id
+            ? await _db.PosOptionGroups.Include(x => x.Options).Include(x => x.Products).FirstOrDefaultAsync(x => x.Id == id && x.ShopId == f.Quan, ct)
+            : new PosOptionGroup { ShopId = f.Quan };
+        if (g == null) return NotFound();
+
+        string? loi = PosTableRules.Clean(f.Ten, PosOptionRules.MaxTen) == null ? "Nhập tên nhóm." : null;
+        var dong = f.LuaChon.Select(x => (x.Id, Ten: PosTableRules.Clean(x.Ten, PosOptionRules.MaxTen), Gia: string.IsNullOrWhiteSpace(x.Gia) ? 0 : PosRules.ParseVnd(x.Gia) ?? -1))
+            .Where(x => x.Ten != null).Take(PosOptionRules.MaxLuaChon).ToList();
+        if (dong.Count == 0) loi ??= "Nhập ít nhất một lựa chọn.";
+        if (dong.FirstOrDefault(x => x.Gia is < 0 or > PosOptionRules.MaxGiaThem) is { Ten: not null } sai) loi ??= $"Tiền thêm của {sai.Ten} chưa đúng, VD: 5.000.";
+        if (dong.GroupBy(x => x.Ten!.ToLowerInvariant()).FirstOrDefault(x => x.Count() > 1) is { } trung) loi ??= $"Có hai dòng cùng tên {trung.First().Ten}.";
+        if (loi != null)
+        {
+            TempData["Error"] = loi;
+            return await OptionScreenAsync(f.Quan, noi, f, ct);
+        }
+
+        g.Ten = PosTableRules.Clean(f.Ten, PosOptionRules.MaxTen)!;
+        (g.ChonNhieu, g.BatBuoc, g.ThuTu) = (f.ChonNhieu, f.BatBuoc, f.ThuTu);
+        g.Options.RemoveAll(o => dong.All(x => x.Id != o.Id));
+        for (var i = 0; i < dong.Count; i++)
+        {
+            var o = dong[i].Id is int oid ? g.Options.FirstOrDefault(x => x.Id == oid) : null;
+            if (o == null) g.Options.Add(o = new PosOption());
+            (o.Ten, o.GiaThem, o.ThuTu) = (dong[i].Ten!, dong[i].Gia, i);
+        }
+        var mon = await _db.PosProducts.Where(p => p.ShopId == f.Quan && f.MonIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
+        // Món đang ngưng bán không hiện ở form nên giữ nguyên liên kết của chúng.
+        var ngung = await _db.PosProducts.Where(p => p.ShopId == f.Quan && !p.DangBan).Select(p => p.Id).ToListAsync(ct);
+        g.Products.RemoveAll(x => !mon.Contains(x.ProductId) && !ngung.Contains(x.ProductId));
+        g.Products.AddRange(mon.Where(m => g.Products.All(x => x.ProductId != m)).Select(m => new PosProductOption { ProductId = m }));
+        if (f.Id == null) _db.PosOptionGroups.Add(g);
+        _audit.Add(f.Id == null ? "Thêm nhóm lựa chọn món" : "Sửa nhóm lựa chọn món", $"{g.Ten}: {string.Join(", ", dong.Select(x => x.Ten))} – {mon.Count} món");
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = $"Đã lưu nhóm {g.Ten}." + (mon.Count == 0 ? " Nhóm chưa hiện với khách vì chưa có món nào dùng." : "");
+        return RedirectToAction(nameof(TuyChon), new { quan = f.Quan });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> XoaNhom(int id, CancellationToken ct)
+    {
+        var g = await _db.PosOptionGroups.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (g == null) return NotFound();
+        if (!await _access.CanConfigureAsync(g.ShopId, ct)) return Forbid();
+        _db.PosOptionGroups.Remove(g);
+        _audit.Add("Xóa nhóm lựa chọn món", g.Ten);
+        await _db.SaveChangesAsync(ct);
+        TempData["Success"] = $"Đã xóa nhóm {g.Ten}.";
+        return RedirectToAction(nameof(TuyChon), new { quan = g.ShopId });
     }
 
     // ───────────────────────── Nhập thực đơn từ Excel ─────────────────────────

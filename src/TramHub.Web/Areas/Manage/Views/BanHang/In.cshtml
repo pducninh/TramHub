@@ -72,7 +72,10 @@
             <table>
                 @foreach (var l in o.Lines)
                 {
-                    <tr><td class="b big">@l.SoLuong ×</td><td class="b big">@l.TenMon@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")</td></tr>
+                    <tr><td class="b big" style="white-space:nowrap;padding-right:2mm">@l.SoLuong ×</td><td class="b big">@l.TenMon@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")
+                        @if (l.TuyChon != null) { <div>+ @l.TuyChon</div> }
+                        @if (l.GhiChu != null) { <div>* @l.GhiChu</div> }
+                    </td></tr>
                 }
             </table>
             @if (!string.IsNullOrWhiteSpace(o.GhiChu)) { <hr /><div class="b">Ghi chú: @o.GhiChu</div> }
@@ -84,12 +87,13 @@
             <table>
                 @foreach (var l in o.Lines)
                 {
-                    <tr><td colspan="2">@l.TenMon@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")</td></tr>
+                    <tr><td colspan="2">@l.TenMon@(l.TuyChon != null ? $" ({l.TuyChon})" : "")@(l.NguoiGoi != null && l.NguoiGoi != o.TenKhach ? " – " + l.NguoiGoi : "")</td></tr>
                     <tr><td class="muted">&nbsp;&nbsp;@l.SoLuong × @l.DonGia.ToString("N0")</td><td class="n">@l.ThanhTien.ToString("N0")</td></tr>
                 }
             </table>
             <hr />
             <table>
+                @foreach (var r in PosMenuHtml.PriceRows(o)) { <tr><td>@r.Ten</td><td class="n">@r.Tien</td></tr> }
                 <tr class="b big"><td>TỔNG</td><td class="n">@PosRules.Money(o.TongTien)</td></tr>
                 @if (o.TrangThai == PosOrderStatus.DaThanhToan)
                 {

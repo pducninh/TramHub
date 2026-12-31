@@ -35,7 +35,7 @@
             @foreach (var l in o.Lines)
             {
                 <li class="list-group-item d-flex align-items-center gap-2 py-1">
-                    <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span>
+                    <span class="flex-grow-1"><b>@l.SoLuong×</b> @l.TenMon @if (l.NguoiGoi != null && l.NguoiGoi != o.TenKhach) { <span class="small text-secondary">– @l.NguoiGoi</span> } @if (l.TuyChon != null || l.GhiChu != null) { <span class="d-block small text-secondary">@l.TuyChon@(l.TuyChon != null && l.GhiChu != null ? " · " : "")@(l.GhiChu != null ? "“" + l.GhiChu + "”" : "")</span> }</span>
                     <span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
                     @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
                     {
@@ -44,6 +44,7 @@
                 </li>
             }
         </ul>
+        @if (o.GiamGia > 0 || o.PhuThu > 0) { <div class="px-3 py-2 small border-top">@string.Join(" · ", PosMenuHtml.PriceRows(o).Skip(1).Select(r => r.Ten + " " + r.Tien))</div> }
         @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="px-3 py-2 small border-top"><i class="bi bi-chat-left-text"></i> @o.GhiChu</div> }
         <div class="card-footer bg-white d-flex flex-wrap gap-2">
             @if (buoc == PosServeState.MoiGoi)

@@ -126,7 +126,7 @@ public class ApiV1Controller : ControllerBase
             {
                 soHoaDon = o.SoHoaDon, tramId = o.StationId, quanId = o.ShopId, tenQuan = o.Shop?.Ten, quanCuaChuTram = o.Shop == null || o.Shop.LaCuaChuTram, thanhToanLuc = o.ThanhToanLuc, tongTien = o.TongTien, tienMat = o.TienMat,
                 chuyenKhoan = o.ChuyenKhoan, soDiemTru = o.SoDiemTru, soDiemCong = o.SoDiemCong, khachId = o.CustomerId, nguon = o.Nguon.ToString(),
-                mon = o.Lines.Select(l => new { ten = l.TenMon, donGia = l.DonGia, soLuong = l.SoLuong }),
+                mon = o.Lines.Select(l => new { ten = l.TenMon, tuyChon = l.TuyChon, ghiChu = l.GhiChu, donGia = l.DonGia, soLuong = l.SoLuong }),
             }),
         });
     }

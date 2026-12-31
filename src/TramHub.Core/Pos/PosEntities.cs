@@ -39,6 +39,9 @@ public class PosProduct : ITenantOwned
     /// <summary>Đang báo hết ở trạm đang xem (<see cref="PosSoldOut"/>). Không lưu trên bảng này — <c>PosService.MenuAsync</c> điền.</summary>
     public bool HetMon { get; set; }
 
+    /// <summary>Nhóm size / topping của món — đọc qua <see cref="PosOptionRules.Groups"/>.</summary>
+    public List<PosProductOption> TuyChon { get; set; } = [];
+
     public Station? Station { get; set; }
     public PosShop? Shop { get; set; }
 }
@@ -85,7 +88,18 @@ public class PosOrder : ITenantOwned
 
     public PosOrderStatus TrangThai { get; set; }
 
+    /// <summary>Số khách phải trả = tiền hàng − <see cref="GiamGia"/> + <see cref="PhuThu"/>. Gán CHỈ qua <see cref="PosPriceRules"/>.</summary>
     public decimal TongTien { get; set; }
+    public decimal TienHang => TongTien + GiamGia - PhuThu;
+    public decimal GiamGia { get; set; }
+    public string? LyDoGiam { get; set; }
+    /// <summary>Giảm tay theo phần trăm / số tiền (hoặc phần giảm đã chốt khi gộp, tách). Cả hai null = theo chương trình.</summary>
+    public int? GiamPhanTram { get; set; }
+    public decimal? GiamSoTien { get; set; }
+    /// <summary>Chương trình đang áp (<see cref="PosPromotion"/>, không khóa ngoại) — cũng để đếm lượt dùng mã.</summary>
+    public int? KhuyenMaiId { get; set; }
+    public decimal PhuThu { get; set; }
+    public string? TenPhuThu { get; set; }
     public int SoDiemTru { get; set; }
     public decimal TienTruBangDiem { get; set; }
     public decimal TienMat { get; set; }
@@ -147,6 +161,10 @@ public class PosOrderLine : ITenantOwned
     public int? ProductId { get; set; }
     public string TenMon { get; set; } = string.Empty;
     public decimal DonGia { get; set; }
+    /// <summary>Lựa chọn lúc gọi (VD "Size L, Trân châu"); <see cref="DonGia"/> đã gồm tiền thêm.</summary>
+    public string? TuyChon { get; set; }
+    /// <summary>Ghi chú riêng của món (VD "ít đá").</summary>
+    public string? GhiChu { get; set; }
     public int SoLuong { get; set; }
 
     /// <summary>Người gọi món này (đơn tại bàn) — giữ lại khi gộp hóa đơn cả bàn.</summary>
@@ -178,6 +196,7 @@ public class PosSetting : ITenantOwned, IPosCheckoutConfig
     public bool InPhieuBep { get; set; }
     public string? ChanHoaDon { get; set; }
     public string? LogoTep { get; set; }
+    public int GiamGiaToiDa { get; set; }
 }
 
 public sealed record PosPayment(int SoDiem, decimal TienTruBangDiem, decimal TienConLai);
@@ -219,18 +238,6 @@ public static class PosRules
     {
         var tail = System.Security.Cryptography.RandomNumberGenerator.GetString(Alphabet, 6);
         return $"POS{now:yyMMdd}{tail}";
-    }
-
-    /// <summary>Gộp giỏ hàng (mã món → số lượng), bỏ dòng sai; null nếu giỏ rỗng / quá dài.</summary>
-    public static Dictionary<int, int>? NormalizeCart(IEnumerable<(int ProductId, int Qty)> items)
-    {
-        var cart = new Dictionary<int, int>();
-        foreach (var (id, qty) in items)
-        {
-            if (id <= 0 || qty <= 0) continue;
-            cart[id] = Math.Min(MaxQuantity, cart.GetValueOrDefault(id) + qty);
-        }
-        return cart.Count is 0 or > MaxLines ? null : cart;
     }
 
     public static string StatusLabel(PosOrderStatus s) => s switch

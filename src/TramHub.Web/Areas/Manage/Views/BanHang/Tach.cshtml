@@ -14,12 +14,12 @@
             @foreach (var n in nguoi) { <button type="button" class="btn btn-outline-primary pos-tap" data-nguoi="@n">Món của @n</button> }
         </div>
     }
-    <form asp-action="Tach" asp-route-id="@Model.Id" method="post" id="tach" data-loading="Đang tách...">
+    <form asp-action="Tach" asp-route-id="@Model.Id" method="post" id="tach" data-giam="@((long)Model.GiamGia)" data-phu="@((long)Model.PhuThu)" data-loading="Đang tách...">
         <ul class="list-group mb-3">
             @foreach (var l in Model.Lines)
             {
                 <li class="list-group-item d-flex align-items-center gap-2" data-dong data-max="@l.SoLuong" data-gia="@((long)l.DonGia)" data-cua="@l.NguoiGoi">
-                    <span class="flex-grow-1 min-w-0">@l.TenMon<span class="d-block small text-secondary">Có @l.SoLuong · @PosRules.Money(l.DonGia)@(l.NguoiGoi != null ? " · " + l.NguoiGoi : "")</span></span>
+                    <span class="flex-grow-1 min-w-0">@l.TenMon @if (l.TuyChon != null || l.GhiChu != null) { <span class="d-block small text-secondary">@l.TuyChon@(l.TuyChon != null && l.GhiChu != null ? " · " : "")@(l.GhiChu != null ? "“" + l.GhiChu + "”" : "")</span> }<span class="d-block small text-secondary">Có @l.SoLuong · @PosRules.Money(l.DonGia)@(l.NguoiGoi != null ? " · " + l.NguoiGoi : "")</span></span>
                     <input type="hidden" name="lay[@l.Id]" value="0" />
                     <button type="button" class="btn btn-outline-secondary pos-tap" data-d="-1" aria-label="Bớt @l.TenMon">−</button>
                     <strong class="text-center" style="min-width:1.5rem">0</strong>
@@ -27,6 +27,7 @@
                 </li>
             }
         </ul>
+        @if (Model.GiamGia > 0 || Model.PhuThu > 0) { <p class="small text-secondary">Giảm giá và phụ thu được chia theo tiền món của mỗi hóa đơn.</p> }
         <div class="d-flex justify-content-between mb-1"><span>Hóa đơn mới</span><strong id="moi">0 đ</strong></div>
         <div class="d-flex justify-content-between mb-3"><span>Hóa đơn cũ còn</span><strong id="cu">@PosRules.Money(Model.TongTien)</strong></div>
         <button type="submit" class="btn btn-success btn-lg w-100" disabled>Tách và thu hóa đơn mới</button>
@@ -45,8 +46,11 @@
     function tinh() {
         const moi = dong.reduce((t, d) => t + lay(d) * d.dataset.gia, 0), tong = dong.reduce((t, d) => t + d.dataset.max * d.dataset.gia, 0);
         const sl = dong.reduce((t, d) => t + lay(d), 0), co = dong.reduce((t, d) => t + +d.dataset.max, 0);
-        document.getElementById('moi').textContent = fmt(moi);
-        document.getElementById('cu').textContent = fmt(tong - moi);
+        // Giảm giá, phụ thu chia theo tiền món mỗi bên, giống PosPriceRules.SplitPrice.
+        const chia = x => { if (!x || !tong) return 0; const c = Math.floor(x * moi / tong), t = Math.floor(c / 500) * 500; return x - t <= tong - moi ? t : c; };
+        const giam = +f.dataset.giam, phu = +f.dataset.phu, moiTra = moi - chia(giam) + chia(phu);
+        document.getElementById('moi').textContent = fmt(moiTra);
+        document.getElementById('cu').textContent = fmt(tong - giam + phu - moiTra);
         nut.disabled = sl === 0 || sl === co;
     }
     dong.forEach(d => d.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { dat(d, lay(d) + +b.dataset.d); tinh(); })));

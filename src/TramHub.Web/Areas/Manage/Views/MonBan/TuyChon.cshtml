@@ -1,0 +1,121 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model PosOptionsViewModel
+@{
+    ViewData["Title"] = "Size, topping";
+    var f = Model.Form;
+}
+<div class="mx-auto" style="max-width: 720px">
+    <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-ban="@(Model.Quan is int q ? "q" + q : "")"><i class="bi bi-arrow-left"></i> Thực đơn</a>
+    <h1 class="h4 mb-1">Size, đường, đá, topping</h1>
+    <p class="text-secondary">Tạo một nhóm lựa chọn rồi đánh dấu món nào dùng. Khách và nhân viên sẽ được hỏi khi chọn món đó.</p>
+    @if (Model.NoiBan.Count > 1)
+    {
+        <select class="form-select form-select-lg mb-3" onchange="location.href=this.value" aria-label="Quầy / quán">
+            @foreach (var n in Model.NoiBan) { <option value="@Url.Action("TuyChon", new { quan = n.Quan })" selected="@(n.Quan == Model.Quan)">@n.Ten</option> }
+        </select>
+    }
+
+    @if (Model.Nhom.Count > 0)
+    {
+        <div class="list-group mb-3">
+            @foreach (var g in Model.Nhom)
+            {
+                <div class="list-group-item d-flex align-items-center gap-2 @(g.Id == f.Id ? "list-group-item-primary" : "")">
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold">@g.Ten <span class="small text-secondary fw-normal">@(g.ChonNhieu ? "chọn nhiều" : "chọn một")@(g.BatBuoc ? ", bắt buộc" : "") · @g.Products.Count món</span></div>
+                        <div class="small text-secondary">@string.Join(", ", g.Options.OrderBy(o => o.ThuTu).Select(o => o.Ten + (o.GiaThem > 0 ? " +" + PosRules.Money(o.GiaThem) : "") + (o.DangBan ? "" : " (hết)")))</div>
+                        @if (g.Products.Count == 0) { <div class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> Chưa có món nào dùng nhóm này.</div> }
+                    </div>
+                    <a class="btn btn-outline-secondary pos-tap" asp-action="TuyChon" asp-route-quan="@Model.Quan" asp-route-sua="@g.Id" asp-fragment="nhom-form" aria-label="Sửa @g.Ten"><i class="bi bi-pencil"></i></a>
+                    <form asp-action="XoaNhom" asp-route-id="@g.Id" method="post" class="m-0" data-loading>
+                        <button type="submit" class="btn btn-outline-danger pos-tap" data-confirm="Xóa nhóm @g.Ten? Hóa đơn cũ vẫn giữ nguyên." aria-label="Xóa @g.Ten"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+
+    @if (f.Id == null)
+    {
+        <p class="fw-semibold mb-2">Tạo từ mẫu có sẵn</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            @foreach (var (ma, ten) in new[] { ("size", "Size"), ("duong", "Đường"), ("da", "Đá"), ("topping", "Topping") })
+            {
+                <a class="btn btn-outline-primary pos-tap" asp-action="TuyChon" asp-route-quan="@Model.Quan" asp-route-mau="@ma" asp-fragment="nhom-form">@ten</a>
+            }
+        </div>
+    }
+
+    <form asp-action="LuuNhom" method="post" class="card shadow-sm mb-4" id="nhom-form" data-loading="Đang lưu...">
+        <div class="card-header bg-white fw-semibold">@(f.Id == null ? "Nhóm mới" : "Sửa nhóm " + f.Ten)</div>
+        <div class="card-body">
+            <input type="hidden" name="Id" value="@f.Id" />
+            <input type="hidden" name="Quan" value="@Model.Quan" />
+            <input type="hidden" name="ThuTu" value="@f.ThuTu" />
+            <div class="mb-3">
+                <label class="form-label" for="ten">Tên nhóm</label>
+                <input class="form-control form-control-lg" id="ten" name="Ten" value="@f.Ten" maxlength="@PosOptionRules.MaxTen" required placeholder="VD: Size" />
+            </div>
+            <div class="form-label">Khách được chọn</div>
+            <div class="btn-group w-100 mb-3" role="group">
+                <input type="radio" class="btn-check" name="ChonNhieu" id="mot" value="false" checked="@(!f.ChonNhieu)" /><label class="btn btn-outline-primary btn-lg" for="mot">Chỉ một</label>
+                <input type="radio" class="btn-check" name="ChonNhieu" id="nhieu" value="true" checked="@f.ChonNhieu" /><label class="btn btn-outline-primary btn-lg" for="nhieu">Nhiều</label>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="batbuoc" name="BatBuoc" value="true" checked="@f.BatBuoc" />
+                <label class="form-check-label" for="batbuoc">Bắt buộc chọn (dòng đầu được chọn sẵn)</label>
+            </div>
+            <div class="row g-2 small text-secondary"><div class="col-7">Lựa chọn</div><div class="col-5">Thêm tiền (đ)</div></div>
+            <div id="dong">
+                @for (var i = 0; i < Math.Min(PosOptionRules.MaxLuaChon, Math.Max(3, f.LuaChon.Count + (f.Id == null && f.LuaChon.Count > 0 ? 0 : 1))); i++)
+                {
+                    var x = i < f.LuaChon.Count ? f.LuaChon[i] : new PosOptionInput();
+                    <div class="row g-2 mb-2" data-dong>
+                        <input type="hidden" name="LuaChon[@i].Id" value="@x.Id" />
+                        <div class="col-7"><input class="form-control form-control-lg" name="LuaChon[@i].Ten" value="@x.Ten" maxlength="@PosOptionRules.MaxTen" aria-label="Tên lựa chọn @(i + 1)" autocomplete="off" /></div>
+                        <div class="col-5"><input class="form-control form-control-lg" name="LuaChon[@i].Gia" value="@x.Gia" inputmode="numeric" maxlength="12" placeholder="0" aria-label="Tiền thêm @(i + 1)" autocomplete="off" /></div>
+                    </div>
+                }
+            </div>
+            <button type="button" class="btn btn-link px-0 pos-tap" id="them-dong"><i class="bi bi-plus-lg"></i>&nbsp;Thêm dòng</button>
+            <div class="form-text mt-0 mb-3">Xóa trắng tên để bỏ một lựa chọn.</div>
+
+            <div class="fw-semibold mb-2">Món dùng nhóm này</div>
+            @if (Model.Mon.Count == 0) { <div class="text-secondary mb-3">Chưa có món nào. <a asp-action="Index">Thêm món</a> trước, rồi quay lại đây.</div> }
+            @foreach (var g in PosPhotoRules.Groups(Model.Mon))
+            {
+                <fieldset class="mb-3" data-loai>
+                    <legend class="fs-6 d-flex align-items-center justify-content-between mb-1">@g.Key <button type="button" class="btn btn-link pos-tap" data-chon-het>Chọn hết</button></legend>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var p in g)
+                        {
+                            <input type="checkbox" class="btn-check" name="MonIds" id="mon-@p.Id" value="@p.Id" checked="@f.MonIds.Contains(p.Id)" />
+                            <label class="btn btn-outline-primary pos-tap" for="mon-@p.Id">@p.Ten</label>
+                        }
+                    </div>
+                </fieldset>
+            }
+            <button type="submit" class="btn btn-primary btn-lg w-100">Lưu nhóm</button>
+            @if (f.Id != null) { <a class="btn btn-link w-100" asp-action="TuyChon" asp-route-quan="@Model.Quan">Thôi, tạo nhóm khác</a> }
+        </div>
+    </form>
+</div>
+@section Scripts {
+<script>
+(function () {
+    const box = document.getElementById('dong'), nut = document.getElementById('them-dong');
+    nut.addEventListener('click', () => {
+        const n = box.children.length;
+        if (n >= @PosOptionRules.MaxLuaChon) return;
+        const d = box.lastElementChild.cloneNode(true);
+        d.querySelectorAll('input').forEach(i => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); i.value = ''; i.removeAttribute('value'); });
+        box.append(d); d.querySelector('input:not([type=hidden])').focus();
+    });
+    document.querySelectorAll('[data-chon-het]').forEach(b => b.addEventListener('click', () => {
+        const xs = [...b.closest('[data-loai]').querySelectorAll('input')], bat = xs.some(x => !x.checked);
+        xs.forEach(x => x.checked = bat); b.textContent = bat ? 'Bỏ hết' : 'Chọn hết';
+    }));
+})();
+</script>
+}

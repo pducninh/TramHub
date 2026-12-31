@@ -6,6 +6,9 @@ using TramHub.Infrastructure.Pos;
 
 namespace TramHub.Web.Infrastructure;
 
+/// <summary>Một thực đơn: quầy chủ trạm (<c>Quan</c> = null) hoặc một quán.</summary>
+public record PosPlace(int? Quan, string Ten);
+
 /// <summary>
 /// Quyền bán hàng của người đăng nhập: chủ đầu tư — mọi quầy / quán; nhân viên trạm — quầy + quán của chủ trạm ở trạm được gán;
 /// nhân viên quán — CHỈ quán được gán (không thấy dữ liệu sạc, phiếu, khách). Mọi trang bán hàng kiểm quyền qua đây.
@@ -65,6 +68,15 @@ public sealed class PosAccess
     {
         var managed = await ManagedShopIdsAsync(ct);
         return managed == null || (shopId is int q && managed.Contains(q));
+    }
+
+    /// <summary>Các thực đơn người này được sửa: quầy chủ trạm (Quan = null, chỉ chủ đầu tư) và từng quán.</summary>
+    public async Task<List<PosPlace>> PlacesAsync(CancellationToken ct = default)
+    {
+        var managed = await ManagedShopIdsAsync(ct);
+        var shops = (await _db.PosShops.AsNoTracking().Include(s => s.Station).Where(s => s.DangHoatDong).OrderBy(s => s.Ten).ToListAsync(ct))
+            .Where(s => managed == null || managed.Contains(s.Id)).Select(s => new PosPlace(s.Id, $"{s.Ten} · {s.Station?.TenTram}"));
+        return managed == null ? [new PosPlace(null, PosSellers.TenQuayChuTram + " · mọi trạm"), .. shops] : shops.ToList();
     }
 
     /// <summary>Được quản lý thực đơn / đối soát không (chủ đầu tư hoặc quản lý ít nhất một quán).</summary>

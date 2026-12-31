@@ -81,7 +81,7 @@
                         </span>
                         <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
                     </div>
-                    <div class="small text-secondary">@string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}")) · @o.TaoLuc.ToString("HH:mm")</div>
+                    <div class="small text-secondary">@PosEditRules.Summary(o.Lines) · @o.TaoLuc.ToString("HH:mm")</div>
                     @if (!string.IsNullOrEmpty(o.GhiChu)) { <div class="small fst-italic">“@o.GhiChu”</div> }
                 </a>
             }
@@ -100,6 +100,10 @@
 }
 
 @{ var nhomMon = PosPhotoRules.Groups(Model.Menu); }
+@if (Model.KhuyenMai.Count > 0 && Model.Don == null)
+{
+    <div class="alert alert-success py-2 small mb-2"><i class="bi bi-tag"></i> Đang áp dụng: @string.Join("; ", Model.KhuyenMai.Select(p => $"{p.Ten} ({PosPriceRules.Level(p).ToLowerInvariant()})"))</div>
+}
 <div class="mb-5 pb-5" data-menu-filter id="pos-menu">
     <div class="pos-toolbar">
         <div class="menu-search mb-2">
@@ -137,7 +141,7 @@
                             @PosMenuHtml.Thumb(p, "thumb-fill")
                             <div class="pos-tile-body">
                                 <div class="pos-tile-name">@p.Ten</div>
-                                <div class="pos-tile-price">@PosRules.Money(p.Gia)</div>
+                                <div class="pos-tile-price">@(PosOptionRules.Groups(p).Any(x => PosOptionRules.Open(x).Any(o => o.GiaThem > 0)) ? "Từ " : "")@PosRules.Money(p.Gia)</div>
                             </div>
                         </button>
                         @if (p.NoiBat) { <span class="pos-star"><i class="bi bi-star-fill"></i> Nổi bật</span> }
@@ -159,46 +163,55 @@
     <div id="pos-inputs"></div>
     <div class="container d-flex align-items-center gap-2">
         <button type="button" class="btn btn-outline-secondary btn-lg" id="pos-clear" aria-label="Xóa giỏ"><i class="bi bi-x-lg"></i></button>
-        <div class="flex-grow-1 small text-truncate" id="pos-summary"></div>
+        <button type="button" class="btn btn-light btn-lg flex-grow-1 min-w-0 d-flex align-items-center gap-2 text-start" data-bs-toggle="modal" data-bs-target="#gio-hop" aria-label="Xem và sửa giỏ"><span class="badge text-bg-primary" id="pos-count"></span><span class="d-sm-none">món</span><span class="small text-truncate d-none d-sm-inline" id="pos-summary"></span><i class="bi bi-chevron-up ms-auto"></i></button>
         <button type="submit" class="btn btn-success btn-lg text-nowrap">@(Model.Ban != null ? "Ghi vào " + Model.Ban.Ten : Model.Don != null ? "Thêm" : "Thu") <span id="pos-total"></span></button>
     </div>
 </form>
 
+<div class="modal fade" id="gio-hop" tabindex="-1" aria-labelledby="gio-hop-ten" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title h5" id="gio-hop-ten">Giỏ hàng</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+            <div class="modal-body"><div id="gio-dong"></div><div id="gio-tong" class="border-top pt-2 mt-2"></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-primary btn-lg w-100" data-bs-dismiss="modal">Xong</button></div>
+        </div>
+    </div>
+</div>
+<partial name="_MonHop" model="false" />
+@PosMenuHtml.CartData(Model.Menu, Model.Don == null ? Model.KhuyenMai : [])
+
 @section Scripts {
+<script src="~/js/pos-cart.js" asp-append-version="true"></script>
 <script src="~/js/pos-menu.js" asp-append-version="true"></script>
 <script>
 (function () {
-    const cart = new Map();
-    const fmt = n => n.toLocaleString('vi-VN') + ' đ';
-    const form = document.getElementById('pos-cart');
-    function render() {
-        let total = 0, parts = [], html = '', i = 0;
-        cart.forEach((v, id) => {
-            total += v.qty * v.price; parts.push(v.qty + '× ' + v.name);
-            html += `<input type="hidden" name="items[${i}].ProductId" value="${id}"><input type="hidden" name="items[${i}].Qty" value="${v.qty}">`; i++;
-        });
-        document.querySelectorAll('.pos-item').forEach(t => {
-            const q = cart.get(t.dataset.id)?.qty || 0, badge = t.querySelector('.pos-qty');
-            badge.textContent = q; badge.classList.toggle('d-none', q === 0);
-            t.querySelector('.pos-tile-minus').classList.toggle('d-none', q === 0);
-            t.classList.toggle('active', q > 0);
-        });
-        document.getElementById('pos-inputs').innerHTML = html;
-        document.getElementById('pos-summary').textContent = parts.join(', ');
-        document.getElementById('pos-total').textContent = fmt(total);
-        form.classList.toggle('d-none', cart.size === 0);
-    }
-    function add(t, d) {
-        const v = cart.get(t.dataset.id) || { name: t.dataset.name, price: +t.dataset.price, qty: 0 };
-        v.qty = Math.max(0, Math.min(99, v.qty + d));
-        if (v.qty === 0) cart.delete(t.dataset.id); else cart.set(t.dataset.id, v);
-        render();
-    }
-    document.querySelectorAll('.pos-item').forEach(t => {
-        t.querySelector('.pos-tile-add').addEventListener('click', () => add(t, 1));
-        t.querySelector('.pos-tile-minus').addEventListener('click', () => add(t, -1));
+    const form = document.getElementById('pos-cart'), gio = document.getElementById('gio-hop');
+    const cart = PosCart({
+        inputs: document.getElementById('pos-inputs'),
+        onChange: c => {
+            document.querySelectorAll('.pos-item').forEach(t => {
+                const q = c.qty(t.dataset.id), badge = t.querySelector('.pos-qty');
+                badge.textContent = q; badge.classList.toggle('d-none', q === 0);
+                t.querySelector('.pos-tile-minus').classList.toggle('d-none', q === 0);
+                t.classList.toggle('active', q > 0);
+            });
+            const n = c.count();
+            document.getElementById('pos-count').textContent = n;
+            document.getElementById('pos-summary').textContent = c.text();
+            document.getElementById('pos-total').textContent = c.fmt(c.tinh().tong);
+            c.ve(document.getElementById('gio-dong')); c.veTong(document.getElementById('gio-tong'));
+            form.classList.toggle('d-none', n === 0);
+            if (n === 0) bootstrap.Modal.getInstance(gio)?.hide();
+        },
     });
-    document.getElementById('pos-clear').addEventListener('click', () => { cart.clear(); render(); });
+    // Sửa một dòng mở hộp chọn đè lên giỏ: đóng giỏ trước cho gọn màn hình.
+    document.getElementById('mon-hop').addEventListener('show.bs.modal', () => bootstrap.Modal.getInstance(gio)?.hide());
+    document.querySelectorAll('.pos-item').forEach(t => {
+        t.querySelector('.pos-tile-add').addEventListener('click', () => cart.add(t.dataset.id));
+        t.querySelector('.pos-tile-minus').addEventListener('click', () => cart.minus(t.dataset.id));
+    });
+    document.getElementById('pos-clear').addEventListener('click', () => cart.clear());
+    cart.start();
 
     // Tìm nhanh kiểu KiotViet: gõ tên rồi Enter → thêm món đầu tiên đang hiện, xóa ô tìm để gõ món tiếp.
     const search = document.getElementById('pos-search');
@@ -207,7 +220,7 @@
         e.preventDefault();
         const first = document.querySelector('.pos-item:not(.d-none)');
         if (!first || !search.value.trim()) return;
-        add(first, 1);
+        cart.add(first.dataset.id);
         search.value = '';
         search.dispatchEvent(new Event('input'));
     });
@@ -219,7 +232,7 @@
     // Có đơn mới khách gọi tại xe → tải lại trang (khi giỏ đang trống).
     const pending = document.getElementById('pos-pending');
     setInterval(async () => {
-        if (cart.size > 0) return;
+        if (cart.count() > 0) return;
         try {
             const r = await fetch(pending.dataset.url, { headers: { 'Accept': 'application/json' } });
             if (r.ok && (await r.json()).n != +pending.dataset.n) location.reload();

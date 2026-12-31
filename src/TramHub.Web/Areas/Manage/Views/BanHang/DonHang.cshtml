@@ -8,7 +8,7 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0"><i class="bi bi-list-ul"></i> Đơn bán hàng</h1>
-    @if (Model.XemNhatKy) { <a class="btn btn-outline-secondary ms-auto" asp-action="NhatKy"><i class="bi bi-shield-check"></i> Bớt món &amp; hủy đơn</a> }
+    @if (Model.XemNhatKy) { <a class="btn btn-outline-secondary ms-auto" asp-action="NhatKy"><i class="bi bi-shield-check"></i> Nhật ký sửa đơn</a> }
     <form method="get" class="d-flex gap-2 m-0">
         <input type="date" name="ngay" class="form-control" value="@Model.Ngay.ToString("yyyy-MM-dd")" onchange="this.form.submit()" aria-label="Ngày" />
         @if (Model.Sellers.Count > 1)
@@ -29,6 +29,7 @@
     <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đơn đã thu</div><div class="fw-bold">@paid.Count</div></div></div></div>
     <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Tiền mặt</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.TienMat))</div></div></div></div>
     <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Chuyển khoản</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.ChuyenKhoan))</div></div></div></div>
+    <div class="col-6 col-md-3 order-last"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Đã giảm giá</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.GiamGia))</div></div></div></div>
     <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Trả bằng điểm</div><div class="fw-bold">@PosRules.Money(paid.Sum(o => o.TienTruBangDiem)) <span class="small text-secondary">(@paid.Sum(o => o.SoDiemTru) điểm)</span></div></div></div></div>
 </div>
 
@@ -45,9 +46,10 @@
                 <span class="fw-bold">@PosRules.Money(o.TongTien)</span>
             </div>
             <div class="small text-secondary">
-                @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @string.Join(", ", o.Lines.Select(l => $"{l.SoLuong}× {l.TenMon}"))
+                @o.TaoLuc.ToString("HH:mm") · @(o.Shop?.Ten ?? TramHub.Infrastructure.Pos.PosSellers.TenQuayChuTram) · @o.Station?.TenTram · @PosEditRules.Summary(o.Lines)
                 @if (o.TableId != null) { <span>· @o.ViTri@(o.TenKhach != null ? " – " + o.TenKhach : "")</span> }
                 else if (o.Nguon != PosOrderSource.TaiQuay) { <span>· khách gọi: @PosRules.NoiGiao(o) #@PosRules.SoGoi(o)</span> }
+                @if (o.GiamGia > 0) { <span>· giảm @PosRules.Money(o.GiamGia)@(o.LyDoGiam != null ? $" ({o.LyDoGiam})" : "")</span> }
                 @if (o.SoDiemCong > 0) { <span>· +@o.SoDiemCong điểm</span> }
                 @if (o.LyDoHuy != null) { <span>· @(o.GopVaoId != null ? "" : "Hủy: ")@o.LyDoHuy</span> }
             </div>

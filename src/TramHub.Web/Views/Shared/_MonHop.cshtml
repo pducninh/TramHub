@@ -1,0 +1,39 @@
+@* Hộp chọn size / topping / ghi chú của một món (wwwroot/js/pos-cart.js). Model: true = trang khách (có ảnh lớn, nút vàng). *@
+@using TramHub.Core.Pos
+@model bool
+<div class="modal fade" id="mon-hop" tabindex="-1" aria-labelledby="mon-hop-ten" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered gm-sheet">
+        <div class="modal-content">
+            <div class="modal-body p-0">
+                @if (Model)
+                {
+                    <div class="gm-sheet-img"><span class="pos-thumb" data-m="anh"></span></div>
+                }
+                <div class="p-3">
+                    <div class="d-flex align-items-start gap-2 mb-2">
+                        <div class="flex-grow-1 min-w-0">
+                            <h2 class="h5 fw-bold mb-0" id="mon-hop-ten" data-m="ten"></h2>
+                            <span class="gm-price" data-m="gia"></span>
+                        </div>
+                        <button type="button" class="btn-close p-3" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    @if (Model) { <div class="text-secondary mb-3" data-m="mota"></div> }
+                    <div data-m="nhom"></div>
+                    <label class="form-label fw-semibold" for="mon-hop-note">Ghi chú món này</label>
+                    <input class="form-control form-control-lg" id="mon-hop-note" data-m="note" maxlength="@PosOptionRules.MaxGhiChu" placeholder="VD: ít đá, không hành" autocomplete="off" enterkeyhint="done" />
+                </div>
+            </div>
+            <div class="modal-footer flex-nowrap gap-2">
+                <div class="cart-step">
+                    <button type="button" class="btn btn-outline-secondary pos-tap" data-buoc="-1" aria-label="Bớt">−</button>
+                    <strong class="fs-5" data-m="sl">1</strong>
+                    <button type="button" class="btn btn-outline-secondary pos-tap" data-buoc="1" aria-label="Thêm">+</button>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="text-danger small" data-m="loi" role="alert"></div>
+                    <button type="button" class="btn @(Model ? "btn-volt" : "btn-success") btn-lg w-100" data-m="ok">Thêm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

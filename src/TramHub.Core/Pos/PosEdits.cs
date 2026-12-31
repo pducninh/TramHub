@@ -8,6 +8,8 @@ public enum PosVoidKind
     BotMon = 0,
     HuyDonChuaThu = 1,
     HuyDonDaThu = 2,
+    /// <summary>Giảm giá tay hoặc nhập mã giảm giá.</summary>
+    GiamGia = 3,
 }
 
 /// <summary>
@@ -100,14 +102,13 @@ public static class PosEditRules
             moi.Lines.Add(new PosOrderLine
             {
                 TenantId = l.TenantId, ProductId = l.ProductId, TenMon = l.TenMon, DonGia = l.DonGia, SoLuong = sl, NguoiGoi = l.NguoiGoi,
+                TuyChon = l.TuyChon, GhiChu = l.GhiChu,
             });
             if (sl == l.SoLuong) cu.Lines.Remove(l); else l.SoLuong -= sl;
         }
         foreach (var o in new[] { cu, moi })
-        {
-            o.TongTien = PosRules.Total(o.Lines);
             if (cu.TenKhach != null || o == moi) o.TenKhach = Names(o) ?? o.TenKhach;
-        }
+        PosPriceRules.SplitPrice(cu, moi);
         return null;
     }
 
@@ -116,7 +117,7 @@ public static class PosEditRules
 
     public static string Summary(IEnumerable<PosOrderLine> lines)
     {
-        var s = string.Join(", ", lines.Select(l => $"{l.SoLuong}× {l.TenMon}"));
+        var s = string.Join(", ", lines.Select(l => $"{l.SoLuong}× {PosOptionRules.FullName(l)}"));
         return s.Length > 300 ? s[..299] + "…" : s;
     }
 
@@ -124,6 +125,7 @@ public static class PosEditRules
     {
         PosVoidKind.BotMon => "Bớt món",
         PosVoidKind.HuyDonChuaThu => "Hủy đơn chưa thu",
+        PosVoidKind.GiamGia => "Giảm giá",
         _ => "Hủy đơn đã thu tiền",
     };
 

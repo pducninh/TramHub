@@ -20,6 +20,24 @@
             </div>
         }
     </div>
+    @foreach (var g in Model.Nhom.Where(g => g.Options.Count > 0))
+    {
+        <h2 class="h6 mt-4 mb-2">@g.Ten</h2>
+        <div class="list-group">
+            @foreach (var x in g.Options.OrderBy(x => x.ThuTu))
+            {
+                <div class="list-group-item d-flex align-items-center gap-2">
+                    <span class="flex-grow-1 min-w-0">@x.Ten @if (!x.DangBan) { <span class="badge text-bg-danger">Hết</span> }</span>
+                    <form asp-action="HetLuaChon" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId" method="post" class="m-0" data-loading="Đang lưu">
+                        <input type="hidden" name="chon" value="@x.Id" />
+                        <input type="hidden" name="het" value="@(x.DangBan ? "true" : "false")" />
+                        <button type="submit" class="btn pos-tap @(x.DangBan ? "btn-outline-danger" : "btn-outline-success")">@(x.DangBan ? "Báo hết" : "Bán lại")</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+    @if (Model.Nhom.Count > 0) { <p class="small text-secondary mt-2">Size, topping báo hết thì ẩn đến khi bạn bấm "Bán lại"@(se.ShopId == null ? ", áp dụng cho quầy ở mọi trạm" : "").</p> }
     <div class="pos-empty-search text-center text-secondary py-4" data-menu-empty>Không thấy món phù hợp.</div>
 </div>
 @section Scripts { <script src="~/js/pos-menu.js" asp-append-version="true"></script> }

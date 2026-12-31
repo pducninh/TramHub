@@ -39,9 +39,7 @@
                     <span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
                     @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
                     {
-                        <form data-post action="@Url.Action("BoMon", new { id = o.Id, mon = l.Id })">
-                            <button type="submit" class="btn btn-link text-danger board-x" data-confirm="Bỏ @l.SoLuong× @l.TenMon khỏi đơn của @PosTableRules.NguoiGoi(o)?" aria-label="Bỏ @l.TenMon"><i class="bi bi-x-lg"></i></button>
-                        </form>
+                        <button type="button" class="btn btn-link text-danger board-x" data-bot-mon="@Url.Action("BoMon", new { id = o.Id, mon = l.Id })" data-ten="@l.TenMon" data-sl="@l.SoLuong" aria-label="Bớt @l.TenMon"><i class="bi bi-dash-circle"></i></button>
                     }
                 </li>
             }
@@ -70,7 +68,7 @@
     <form data-post action="@Url.Action("ThuCaBan", new { id = ban.Id })" class="mb-4">
         @if (chuaThu.Count > 1)
         {
-            <button type="submit" class="btn btn-success btn-lg w-100" data-confirm="Gộp @chuaThu.Count đơn của @ban.Ten thành một hóa đơn @PosRules.Money(Model.Ban.ConPhaiThu)? Gộp rồi không tách ra được.">Thu cả bàn @PosRules.Money(Model.Ban.ConPhaiThu)</button>
+            <button type="submit" class="btn btn-success btn-lg w-100" data-confirm="Gộp @chuaThu.Count đơn của @ban.Ten thành một hóa đơn @PosRules.Money(Model.Ban.ConPhaiThu)? Cần thì vẫn tách lại được ở trang thu tiền.">Thu cả bàn @PosRules.Money(Model.Ban.ConPhaiThu)</button>
         }
         else
         {

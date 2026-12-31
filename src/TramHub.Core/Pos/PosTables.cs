@@ -148,6 +148,7 @@ public static class PosTableRules
         dich.NhanDonLuc = list.Select(o => o.NhanDonLuc).Where(t => t != null).Min();
         dich.PhucVuXongLuc = chuaMangRa ? null : list.Max(o => o.PhucVuXongLuc);
         if (chuaInBep) dich.DaInBepLuc = null;     // thà in lại phiếu bếp còn hơn sót món
+        dich.InTamTinhLuc = list.Select(o => o.InTamTinhLuc).Where(t => t != null).Min();
         dich.SoDienThoai ??= list.Select(o => o.SoDienThoai).FirstOrDefault(p => p != null);
 
         foreach (var o in list.Skip(1))

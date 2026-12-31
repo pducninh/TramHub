@@ -1,0 +1,16 @@
+@using TramHub.Core.Pos
+@* Lý do bắt buộc khi bớt món / hủy đơn: chọn nhanh một chạm, gõ thêm nếu cần. Model = tiền tố id. *@
+@model string
+<fieldset class="mb-3">
+    <legend class="form-label fs-6">Lý do</legend>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        @for (var i = 0; i < PosEditRules.LyDoNhanh.Length; i++)
+        {
+            <input type="radio" class="btn-check" name="lyDo" id="@(Model)-ld-@i" value="@PosEditRules.LyDoNhanh[i]" required />
+            <label class="btn btn-outline-secondary pos-tap" for="@(Model)-ld-@i">@PosEditRules.LyDoNhanh[i]</label>
+        }
+        <input type="radio" class="btn-check" name="lyDo" id="@(Model)-ld-k" value="Khác" required />
+        <label class="btn btn-outline-secondary pos-tap" for="@(Model)-ld-k">Khác</label>
+    </div>
+    <input class="form-control form-control-lg" name="khac" maxlength="150" placeholder="Ghi thêm (không bắt buộc)" aria-label="Ghi thêm lý do" autocomplete="off" />
+</fieldset>

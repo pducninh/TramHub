@@ -108,6 +108,14 @@
             return r.json();
         }).then(function (j) {
             if (!j) return;
+            var hop = f.closest('.modal');
+            if (hop) return new Promise(function (xong) {   // form trong hộp thoại: đóng hộp rồi mới vẽ lại màn hình
+                hop.addEventListener('hidden.bs.modal', xong, { once: true });
+                bootstrap.Modal.getOrCreateInstance(hop).hide();
+            }).then(function () { return j; });
+            return j;
+        }).then(function (j) {
+            if (!j) return;
             if (j.url) { location.href = j.url; return; }
             if (!j.ok) fail(j.error || 'Chưa làm được. Bạn thử lại nhé.');
             last = ''; // luôn vẽ lại để nút đang khóa trở về đúng trạng thái

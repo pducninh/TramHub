@@ -143,8 +143,9 @@ public class BanController : Controller
         await OrderAsync(id, ct) == null ? NotFound() : Ket(await PosService.ServedAsync(_db, id, ct));
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> BoMon(long id, long mon, CancellationToken ct) =>
-        await OrderAsync(id, ct) == null ? NotFound() : Ket(await PosService.RemoveLineAsync(_db, id, mon, ct));
+    public async Task<IActionResult> BoMon(long id, long mon, int bot, string? lyDo, string? khac, CancellationToken ct) =>
+        await OrderAsync(id, ct) == null ? NotFound() : Ket(await PosService.ReduceLineAsync(_db, id, mon, bot, PosEditRules.LyDo(lyDo, khac),
+            new PosActor(User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Nhân viên", User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value), ct));
 
     /// <summary>Gộp mọi đơn chưa thu của bàn rồi mở trang thu tiền.</summary>
     [HttpPost, ValidateAntiForgeryToken]

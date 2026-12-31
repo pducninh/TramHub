@@ -6,6 +6,7 @@
     var o = Model.Order;
     var s = Model.Setting;
     var diemToiDa = PosShopRules.MaxPoints(o.Shop, o.TongTien, s.GiaTriMotDiemVnd);
+    var sua = o.TrangThai == PosOrderStatus.ChoThanhToan;
     var mucCong = PosShopRules.EarnRate(o.Shop, s);
 }
 
@@ -27,7 +28,11 @@
         <ul class="list-group list-group-flush">
             @foreach (var l in o.Lines)
             {
-                <li class="list-group-item d-flex justify-content-between"><span>@l.SoLuong× @l.TenMon @if (l.NguoiGoi != null) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span><span>@PosRules.Money(l.ThanhTien)</span></li>
+                <li class="list-group-item d-flex align-items-center gap-2 @(sua ? "py-1" : "")">
+                    <span class="flex-grow-1">@l.SoLuong× @l.TenMon @if (l.NguoiGoi != null) { <span class="small text-secondary">– @l.NguoiGoi</span> }</span>
+                    <span class="text-nowrap">@PosRules.Money(l.ThanhTien)</span>
+                    @if (sua) { <button type="button" class="btn btn-link text-danger board-x" data-bot-mon="@Url.Action("BotMon", new { id = o.Id, mon = l.Id })" data-ten="@l.TenMon" data-sl="@l.SoLuong" aria-label="Bớt @l.TenMon"><i class="bi bi-dash-circle"></i></button> }
+                </li>
             }
             <li class="list-group-item d-flex justify-content-between fs-5 fw-bold"><span>Tổng</span><span id="tong" data-v="@((long)o.TongTien)">@PosRules.Money(o.TongTien)</span></li>
         </ul>
@@ -38,6 +43,13 @@
         else if (o.Nguon != PosOrderSource.TaiQuay)
         {
             <div class="card-body py-2 small"><i class="bi bi-phone"></i> Khách tự gọi món: <strong>@PosRules.NoiGiao(o)</strong> · số <strong>#@PosRules.SoGoi(o)</strong> @(string.IsNullOrEmpty(o.GhiChu) ? "" : "· “" + o.GhiChu + "”")</div>
+        }
+        @if (sua && (!PosRules.CoNoiGiao(o) || o.Lines.Sum(l => l.SoLuong) > 1))
+        {
+            <div class="card-footer bg-white d-flex gap-2">
+                @if (!PosRules.CoNoiGiao(o)) { <a class="btn btn-outline-secondary flex-fill pos-tap" asp-action="Index" asp-route-don="@o.Id"><i class="bi bi-plus-lg"></i> Thêm món</a> }
+                @if (o.Lines.Sum(l => l.SoLuong) > 1) { <a class="btn btn-outline-secondary flex-fill pos-tap" asp-action="Tach" asp-route-id="@o.Id"><i class="bi bi-scissors"></i> Tách hóa đơn</a> }
+            </div>
         }
     </div>
 
@@ -76,10 +88,25 @@
                     <div class="form-label">Phần còn lại trả bằng</div>
                     <div class="btn-group w-100" role="group">
                         <input type="radio" class="btn-check" name="HinhThuc" id="tm" value="TienMat" checked="@(Model.Form.HinhThuc == PosMoneyMethod.TienMat)" />
-                        <label class="btn btn-outline-primary btn-lg" for="tm"><i class="bi bi-cash"></i> Tiền mặt</label>
+                        <label class="btn btn-outline-primary btn-lg" for="tm"><i class="bi bi-cash d-none d-sm-inline"></i> Tiền mặt</label>
                         <input type="radio" class="btn-check" name="HinhThuc" id="ck" value="ChuyenKhoan" checked="@(Model.Form.HinhThuc == PosMoneyMethod.ChuyenKhoan)" />
-                        <label class="btn btn-outline-primary btn-lg" for="ck"><i class="bi bi-qr-code"></i> Chuyển khoản</label>
+                        <label class="btn btn-outline-primary btn-lg" for="ck"><i class="bi bi-qr-code d-none d-sm-inline"></i> Chuyển khoản</label>
+                        <input type="radio" class="btn-check" name="HinhThuc" id="ch" value="CaHai" checked="@(Model.Form.HinhThuc == PosMoneyMethod.CaHai)" />
+                        <label class="btn btn-outline-primary btn-lg" for="ch">Cả hai</label>
                     </div>
+                </div>
+
+                <div class="mb-3 d-none" id="chia-box">
+                    <label class="form-label" for="tien-mat">Phần trả tiền mặt</label>
+                    <input class="form-control form-control-lg" id="tien-mat" name="TienMat" value="@Model.Form.TienMat" inputmode="numeric" autocomplete="off" placeholder="VD: 50.000" data-vnd />
+                    <div class="form-text">Chuyển khoản phần còn lại: <strong id="phan-ck">—</strong></div>
+                </div>
+
+                <div class="mb-3 d-none" id="dua-box">
+                    <label class="form-label" for="khach-dua">Khách đưa <span class="text-secondary small">(để trống nếu đưa vừa đủ)</span></label>
+                    <input class="form-control form-control-lg" id="khach-dua" name="KhachDua" value="@Model.Form.KhachDua" inputmode="numeric" autocomplete="off" placeholder="VD: 100.000" data-vnd />
+                    <div class="d-flex flex-wrap gap-2 mt-2" id="dua-nhanh"></div>
+                    <div class="d-flex justify-content-between fs-5 mt-2 d-none" id="thoi" role="status"><span></span><strong></strong></div>
                 </div>
 
                 <div class="mb-3 text-center d-none" id="qr-box">
@@ -120,16 +147,21 @@
     @if (o.TrangThai != PosOrderStatus.DaHuy)
     {
         <form asp-action="Huy" asp-route-id="@o.Id" method="post" class="mb-4" data-loading="Đang hủy...">
-            @if (o.TrangThai == PosOrderStatus.DaThanhToan)
-            {
-                <input class="form-control mb-2" name="lyDo" placeholder="Lý do hủy (bắt buộc)" maxlength="300" required />
-            }
-            <button type="submit" class="btn btn-outline-danger w-100" data-confirm="Hủy hóa đơn @o.SoHoaDon?">Hủy đơn</button>
+            <details class="card">
+                <summary class="card-header bg-white text-danger">Hủy đơn này</summary>
+                <div class="card-body">
+                    <partial name="_LyDo" model="@("huy")" />
+                    <button type="submit" class="btn btn-danger btn-lg w-100">Hủy hóa đơn @o.SoHoaDon</button>
+                </div>
+            </details>
         </form>
     }
 </div>
 
+@if (sua) { <partial name="_BotMon" model="false" /> }
+
 @section Scripts {
+<script src="~/js/pos-edit.js" asp-append-version="true"></script>
 <script>
 (function () {
     const out = document.getElementById('con-lai');
@@ -137,24 +169,60 @@
     const diem = document.getElementById('diem');
     const tong = +document.getElementById('tong').dataset.v, gia = diem ? +diem.dataset.gia : 1;
     const otp = document.getElementById('otp-box'), qrBox = document.getElementById('qr-box'), qr = document.getElementById('qr-img');
-    const ck = document.getElementById('ck');
-    let timer = 0, lastSrc = '';
+    const el = id => document.getElementById(id), ck = el('ck'), ch = el('ch');
+    const tienMat = el('tien-mat'), dua = el('khach-dua'), nhanh = el('dua-nhanh'), thoi = el('thoi');
+    const fmt = n => n.toLocaleString('vi-VN') + ' đ', so = i => +i.value.replace(/\D/g, '');
+    let timer = 0, lastSrc = '', goiY = -1;
+    // Vài số tiền khách hay đưa: tròn lên theo tờ 10k, 50k, 100k, 200k, 500k.
+    function chips(can) {
+        if (can === goiY) return;
+        goiY = can;
+        const xs = [...new Set([10, 50, 100, 200, 500].map(m => Math.ceil(can / (m * 1000)) * m * 1000))].filter(x => x > can).sort((x, y) => x - y).slice(0, 4);
+        nhanh.replaceChildren(...xs.map(x => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'btn btn-outline-secondary pos-tap'; b.textContent = fmt(x);
+            b.addEventListener('click', () => { dua.value = x.toLocaleString('vi-VN'); upd(); });
+            return b;
+        }));
+    }
     function upd() {
         const d = diem ? Math.min(+diem.max || Infinity, Math.max(0, +diem.value || 0)) : 0;
         if (otp) otp.classList.toggle('d-none', d === 0);
         const conLai = Math.max(0, tong - d * gia);
-        out.textContent = conLai.toLocaleString('vi-VN') + ' đ' + (d > 0 ? ' + ' + d + ' điểm' : '');
-        // QR chuyển khoản đúng số tiền còn lại (đổi số điểm thì tạo lại QR).
-        const showQr = ck.checked && conLai > 0;
+        out.textContent = fmt(conLai) + (d > 0 ? ' + ' + d + ' điểm' : '');
+
+        const chia = ch.checked, tm = chia ? so(tienMat) : ck.checked ? 0 : conLai, chiaDung = !chia || (tm > 0 && tm < conLai);
+        el('chia-box').classList.toggle('d-none', !chia);
+        tienMat.disabled = !chia; tienMat.required = chia;
+        tienMat.setCustomValidity(chia && !chiaDung ? 'Nhập số lớn hơn 0 và nhỏ hơn ' + fmt(conLai) : '');
+        el('phan-ck').textContent = chia && chiaDung ? fmt(conLai - tm) : '—';
+
+        // Tiền khách đưa → tiền thối (chỉ khi trả hết bằng tiền mặt).
+        const coDua = !chia && !ck.checked && conLai > 0;
+        el('dua-box').classList.toggle('d-none', !coDua);
+        dua.disabled = !coDua;
+        if (coDua) chips(conLai);
+        const x = so(dua), thieu = coDua && x > 0 && x < conLai;
+        dua.setCustomValidity(thieu ? 'Khách đưa còn thiếu ' + fmt(conLai - x) : '');
+        thoi.classList.toggle('d-none', !(coDua && x > 0));
+        thoi.classList.toggle('text-danger', thieu);
+        thoi.firstElementChild.textContent = thieu ? 'Còn thiếu' : 'Thối lại khách';
+        thoi.lastElementChild.textContent = fmt(Math.abs(x - conLai));
+
+        // QR đúng số tiền chuyển khoản (đổi điểm / phần tiền mặt thì tạo lại QR).
+        const showQr = conLai > 0 && (ck.checked || (chia && chiaDung));
         qrBox.classList.toggle('d-none', !showQr);
         if (showQr && qr) {
             clearTimeout(timer);
             timer = setTimeout(() => {
-                const src = qr.dataset.src + '?diem=' + d;
+                const src = qr.dataset.src + '?diem=' + d + (chia ? '&tm=' + tm : '');
                 if (src !== lastSrc) { qr.src = src; lastSrc = src; }
             }, 300);
         }
     }
+    document.querySelectorAll('[data-vnd]').forEach(i => i.addEventListener('input', () => {
+        const n = so(i); i.value = n ? n.toLocaleString('vi-VN') : ''; upd();
+    }));
     if (diem) diem.addEventListener('input', upd);
     document.querySelectorAll('input[name=HinhThuc]').forEach(r => r.addEventListener('change', upd));
     upd();

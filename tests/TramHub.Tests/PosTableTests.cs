@@ -196,7 +196,7 @@ public class PosTableTests
         var a = (await Goi("Lan", CaPhe)).Value!;
         await using var may1 = _dbf.Create();
         await may1.PosOrders.Include(o => o.Lines).FirstAsync(o => o.Id == a.Id);   // máy 1 mở hóa đơn
-        await using (var may2 = _dbf.Create()) Assert.True((await _pos.CancelAsync(may2, a.Id, null, "NV2")).Ok);
+        await using (var may2 = _dbf.Create()) Assert.True((await _pos.CancelAsync(may2, a.Id, "Khách đổi ý", new("NV2"))).Ok);
         var r = await _pos.PayAsync(may1, a.Id, 10, Khach, null, PosMoneyMethod.TienMat, "NV1");
         Assert.False(r.Ok);
         Assert.Equal(30, await _wallet.GetAvailableAsync(Khach, Chu));
@@ -228,9 +228,9 @@ public class PosTableTests
         }
         Assert.NotNull(o.NhanDonLuc);   // nhân viên tự ghi: không cần "nhận đơn"
         await using var db2 = _dbf.Create();
-        var r = await PosService.RemoveLineAsync(db2, o.Id, o.Lines.First(l => l.ProductId == CaPhe).Id);
+        var r = await PosService.ReduceLineAsync(db2, o.Id, o.Lines.First(l => l.ProductId == CaPhe).Id, 1, "Hết món", new("NV"));
         Assert.Equal(20000, r.Value!.TongTien);
-        r = await PosService.RemoveLineAsync(db2, o.Id, o.Lines.First(l => l.ProductId == Tra).Id);
+        r = await PosService.ReduceLineAsync(db2, o.Id, o.Lines.First(l => l.ProductId == Tra).Id, 2, "Hết món", new("NV"));
         Assert.Equal(PosOrderStatus.DaHuy, r.Value!.TrangThai);
     }
 

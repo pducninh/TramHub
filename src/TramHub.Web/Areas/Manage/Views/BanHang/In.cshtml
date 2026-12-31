@@ -95,6 +95,11 @@
                 {
                     @if (o.SoDiemTru > 0) { <tr><td>Trả bằng điểm (@o.SoDiemTru.ToString("N0") điểm)</td><td class="n">@PosRules.Money(o.TienTruBangDiem)</td></tr> }
                     @if (o.TienMat > 0) { <tr><td>Tiền mặt</td><td class="n">@PosRules.Money(o.TienMat)</td></tr> }
+                    @if (o.TienThoi > 0)
+                    {
+                        <tr class="muted"><td>Khách đưa</td><td class="n">@PosRules.Money(o.TienKhachDua!.Value)</td></tr>
+                        <tr class="muted"><td>Tiền thối</td><td class="n">@PosRules.Money(o.TienThoi)</td></tr>
+                    }
                     @if (o.ChuyenKhoan > 0) { <tr><td>Chuyển khoản</td><td class="n">@PosRules.Money(o.ChuyenKhoan)</td></tr> }
                 }
             </table>

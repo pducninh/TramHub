@@ -20,6 +20,7 @@
         }
         <button type="button" class="btn btn-outline-secondary" id="board-sound" aria-pressed="true"><i class="bi bi-bell"></i> <span>Chuông: bật</span></button>
         <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-cup-hot"></i> Bán tại quầy</a>
+        <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="HetMon" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-slash-circle"></i> Hết món</a>
         @if (Model.CoQuyenCaiDat)
         {
             <a class="btn btn-outline-secondary" asp-action="QuanLy" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-qr-code"></i> Bàn &amp; mã QR</a>

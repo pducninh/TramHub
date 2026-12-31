@@ -35,6 +35,8 @@ public class PosScreenViewModel
     public long? InBepId { get; set; }
     /// <summary>Đang ghi món cho bàn này (nhân viên gọi hộ khách) — đơn vào bàn, chưa thu tiền.</summary>
     public PosTable? Ban { get; set; }
+    /// <summary>Đang thêm món vào hóa đơn tại quầy chưa thu này.</summary>
+    public PosOrder? Don { get; set; }
     public int SoBan { get; set; }
 }
 
@@ -44,6 +46,10 @@ public class PosPayForm
     public string? SoDienThoai { get; set; }
     public string? Otp { get; set; }
     public PosMoneyMethod HinhThuc { get; set; } = PosMoneyMethod.TienMat;
+    /// <summary>Phần tiền mặt khi khách trả cả hai cách (chữ người dùng gõ, VD "50.000").</summary>
+    public string? TienMat { get; set; }
+    /// <summary>Tiền mặt khách đưa, để trống = đưa đủ.</summary>
+    public string? KhachDua { get; set; }
     /// <summary>Tổng tiền đang hiện lúc bấm thu — hóa đơn vừa đổi ở máy khác thì không thu nhầm số.</summary>
     public decimal? Tong { get; set; }
     /// <summary>Đơn tại bàn: món đã mang ra đủ (bỏ chọn khi khách trả tiền trước).</summary>
@@ -116,6 +122,23 @@ public class PosOrdersViewModel
     public List<PosSeller> Sellers { get; set; } = new();
     /// <summary>Bộ lọc người bán dạng "trạm-quán" (VD "3-0" quầy trạm 3, "3-7" quán 7); null = tất cả.</summary>
     public string? Chon { get; set; }
+    /// <summary>Được xem nhật ký bớt món / hủy đơn.</summary>
+    public bool XemNhatKy { get; set; }
+}
+
+public class PosSoldOutViewModel
+{
+    public PosSeller Seller { get; set; } = null!;
+    public List<PosProduct> Menu { get; set; } = new();
+}
+
+public class PosVoidsViewModel
+{
+    public DateTime Thang { get; set; }
+    public List<PosVoid> Items { get; set; } = new();
+    /// <summary>Đơn chưa thu từ hôm kia trở về trước — không còn hiện ở màn hình bán hàng.</summary>
+    public List<PosOrder> BoQuen { get; set; } = new();
+    public Dictionary<(int, int?), string> NoiBan { get; set; } = new();
 }
 
 /// <summary>
@@ -143,13 +166,18 @@ public class BanHangController : Controller
         _photos = photos;
     }
 
+    private string? UserId => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    private PosActor Actor => new(NguoiThu, UserId);
     private string NguoiThu => User.FindFirst(AppClaims.HoTen)?.Value ?? User.Identity?.Name ?? "Nhân viên";
 
-    public async Task<IActionResult> Index(int? tram, int? quan, int? ban, CancellationToken ct)
+    public async Task<IActionResult> Index(int? tram, int? quan, int? ban, long? don, CancellationToken ct)
     {
         var sellers = await _access.SellersAsync(ct);
+        var them = don == null ? null : await LoadAsync(don.Value, ct);
+        if (them is { TrangThai: PosOrderStatus.ChoThanhToan } && !PosRules.CoNoiGiao(them)) (tram, quan) = (them.StationId, them.ShopId);
+        else them = null;
         var se = (tram != null ? PosSellers.Find(sellers, tram.Value, quan) : null) ?? sellers.FirstOrDefault();
-        var vm = new PosScreenViewModel { Sellers = sellers, Seller = se, CoQuyenQuanLyMon = await _access.CanManageAsync(ct) };
+        var vm = new PosScreenViewModel { Sellers = sellers, Seller = se, Don = them, CoQuyenQuanLyMon = await _access.CanManageAsync(ct) };
         if (se != null)
         {
             var tid = _db.CurrentTenantId ?? 0;
@@ -182,7 +210,7 @@ public class BanHangController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Tao(int tram, int? quan, List<CartItemInput>? items, string? ghiChu, int? ban, CancellationToken ct)
+    public async Task<IActionResult> Tao(int tram, int? quan, List<CartItemInput>? items, string? ghiChu, int? ban, long? don, CancellationToken ct)
     {
         if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
         var st = await _db.Stations.AsNoTracking().FirstOrDefaultAsync(s => s.Id == tram, ct);
@@ -190,6 +218,14 @@ public class BanHangController : Controller
         var table = ban == null ? null : await _db.PosTables.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ban, ct);
         if (ban != null && table == null) return NotFound();
         var cart = PosRules.NormalizeCart((items ?? []).Select(i => (i.ProductId, i.Qty)));
+        if (don is long donId)
+        {
+            var cu = await LoadAsync(donId, ct);
+            if (cu == null || cu.StationId != tram || cu.ShopId != quan) return NotFound();
+            var a = await PosService.AddItemsAsync(_db, donId, cart, ct);
+            TempData[a.Ok ? "Success" : "Error"] = a.Ok ? "Đã thêm món vào hóa đơn." : a.Error;
+            return a.Ok ? RedirectToAction(nameof(ThanhToan), new { id = donId }) : RedirectToAction(nameof(Index), new { tram, quan, don });
+        }
         var r = await _pos.CreateAsync(_db, st, quan, cart, PosOrderSource.TaiQuay, null, null, ghiChu, ct, table);
         if (!r.Ok)
         {
@@ -244,15 +280,19 @@ public class BanHangController : Controller
         }
         else if (!string.IsNullOrWhiteSpace(form.SoDienThoai) && TextNormalizer.Phone(form.SoDienThoai) == null)
             error = "Số điện thoại chưa đúng (10 chữ số).";
+        var tienMat = PosRules.ParseVnd(form.TienMat);
+        var khachDua = PosRules.ParseVnd(form.KhachDua);
+        if (error == null && form.HinhThuc != PosMoneyMethod.ChuyenKhoan && khachDua == null && !string.IsNullOrWhiteSpace(form.KhachDua))
+            error = "Số tiền khách đưa chưa đúng.";
 
         if (error == null)
         {
-            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct, User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
-                form.Tong, order.TableId == null || form.DaMangRa);
+            var r = await _pos.PayAsync(_db, id, Math.Max(0, form.SoDiem), verified, form.SoDienThoai, form.HinhThuc, NguoiThu, ct, UserId,
+                form.Tong, order.TableId == null || form.DaMangRa, tienMat, khachDua);
             if (r.Ok)
             {
                 var o = r.Value!;
-                TempData["Success"] = $"Đã thu {PosRules.Money(o.TienMat + o.ChuyenKhoan)}"
+                TempData["Success"] = (o.TienThoi > 0 ? $"Thối lại khách {PosRules.Money(o.TienThoi)}. " : "") + $"Đã thu {PosRules.Money(o.TienMat + o.ChuyenKhoan)}"
                     + (o.SoDiemTru > 0 ? $" + {o.SoDiemTru:N0} điểm" : "")
                     + (o.SoDiemCong > 0 ? $". Khách được cộng {o.SoDiemCong:N0} điểm." : ".");
                 if ((await PosCheckouts.ForAsync(_db, o.TenantId, o.StationId, o.ShopId, ct)).TuInHoaDon)
@@ -275,7 +315,7 @@ public class BanHangController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Huy(long id, string? lyDo, CancellationToken ct)
+    public async Task<IActionResult> Huy(long id, string? lyDo, string? khac, CancellationToken ct)
     {
         var order = await LoadAsync(id, ct);
         if (order == null) return NotFound();
@@ -285,7 +325,13 @@ public class BanHangController : Controller
             TempData["Error"] = "Tiền của hóa đơn này đã nộp khi chốt ca. Chỉ chủ trạm hủy được.";
             return RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") });
         }
-        var r = await _pos.CancelAsync(_db, id, lyDo, NguoiThu, ct);
+        lyDo = PosEditRules.LyDo(lyDo, khac);
+        var r = await _pos.CancelAsync(_db, id, lyDo, Actor, ct);
+        if (!r.Ok && !daThu)
+        {
+            TempData["Error"] = r.Error;
+            return RedirectToAction(nameof(ThanhToan), new { id });
+        }
         if (r.Ok && daThu)
         {
             _audit.Add("Hủy hóa đơn bán hàng", $"{order.SoHoaDon} – {PosRules.Money(order.TongTien)} – {lyDo}");
@@ -308,18 +354,100 @@ public class BanHangController : Controller
         var allowed = sellers.Select(SellerKey).ToHashSet();
         orders = orders.Where(o => (_access.LaChuTram || allowed.Contains(SellerKey(o.StationId, o.ShopId)))
                                    && (chon == null || SellerKey(o.StationId, o.ShopId) == chon)).ToList();
-        return View(new PosOrdersViewModel { Ngay = d, Chon = chon, Sellers = sellers, Orders = orders });
+        return View(new PosOrdersViewModel { Ngay = d, Chon = chon, Sellers = sellers, Orders = orders, XemNhatKy = await _access.CanManageAsync(ct) });
     }
 
-    /// <summary>Ảnh QR VietQR cho số tiền còn phải trả của hóa đơn chờ thu (sau khi trừ <paramref name="diem"/> điểm).</summary>
+    // ---------- Sửa đơn chưa thu ----------
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> BotMon(long id, long mon, int bot, string? lyDo, string? khac, CancellationToken ct)
+    {
+        var order = await LoadAsync(id, ct);
+        if (order == null) return NotFound();
+        var r = await PosService.ReduceLineAsync(_db, id, mon, bot, PosEditRules.LyDo(lyDo, khac), Actor, ct);
+        TempData[r.Ok ? "Success" : "Error"] = !r.Ok ? r.Error : r.Value!.TrangThai == PosOrderStatus.DaHuy ? $"Đã bớt món cuối cùng nên hủy đơn {order.SoHoaDon}." : "Đã bớt món.";
+        return r.Ok && r.Value!.TrangThai == PosOrderStatus.DaHuy ? Redirect(VeUrl(order)) : RedirectToAction(nameof(ThanhToan), new { id });
+    }
+
+    /// <summary>Chọn món tách sang hóa đơn riêng.</summary>
     [HttpGet]
-    public async Task<IActionResult> Qr(long id, int diem = 0, CancellationToken ct = default)
+    public async Task<IActionResult> Tach(long id, CancellationToken ct)
+    {
+        var order = await LoadAsync(id, ct);
+        if (order == null) return NotFound();
+        return order.TrangThai == PosOrderStatus.ChoThanhToan && order.Lines.Sum(l => l.SoLuong) > 1 ? View(order) : RedirectToAction(nameof(ThanhToan), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Tach(long id, Dictionary<long, int> lay, CancellationToken ct)
+    {
+        var order = await LoadAsync(id, ct);
+        if (order == null) return NotFound();
+        var r = await PosService.SplitAsync(_db, id, lay ?? [], ct);
+        if (!r.Ok)
+        {
+            TempData["Error"] = r.Error;
+            return RedirectToAction(nameof(Tach), new { id });
+        }
+        TempData["Success"] = $"Đã tách. Thu hóa đơn này trước, hóa đơn cũ {order.SoHoaDon} còn {PosRules.Money(order.TongTien - r.Value!.TongTien)}.";
+        return RedirectToAction(nameof(ThanhToan), new { id = r.Value.Id });
+    }
+
+    // ---------- Hết món ----------
+
+    /// <summary>Nhân viên báo hết món ở quầy / quán mình bán: khách và nhân viên không chọn được đến hết hôm nay.</summary>
+    [HttpGet]
+    public async Task<IActionResult> HetMon(int tram, int? quan, CancellationToken ct)
+    {
+        var se = await _access.FindAsync(tram, quan, ct);
+        return se == null ? Forbid() : View(new PosSoldOutViewModel { Seller = se, Menu = await PosService.MenuAsync(_db, _db.CurrentTenantId ?? 0, tram, quan, ct) });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> HetMon(int tram, int? quan, int mon, bool het, CancellationToken ct)
+    {
+        if (await _access.FindAsync(tram, quan, ct) == null) return Forbid();
+        var r = await PosService.SetSoldOutAsync(_db, _db.CurrentTenantId ?? 0, tram, quan, mon, het, NguoiThu, ct);
+        TempData[r.Ok ? "Success" : "Error"] = !r.Ok ? r.Error : het ? $"Đã báo hết {r.Value!.Ten}. Ngày mai tự bán lại." : $"Đã bán lại {r.Value!.Ten}.";
+        return RedirectToAction(nameof(HetMon), new { tram, quan });
+    }
+
+    // ---------- Nhật ký bớt món / hủy đơn ----------
+
+    /// <summary>Ai bớt món, hủy đơn, lý do, sau khi in phiếu tạm tính hay chưa. Chủ đầu tư thấy tất cả; quản lý quán chỉ quán mình.</summary>
+    [HttpGet]
+    public async Task<IActionResult> NhatKy(string? thang, CancellationToken ct)
+    {
+        var managed = await _access.ManagedShopIdsAsync(ct);
+        if (managed is { Count: 0 }) return Forbid();
+        var m = DateTime.TryParseExact(thang, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x) ? x : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var den = m.AddMonths(1);
+        var ids = managed?.ToList();
+        var homQua = DateTime.Today.AddDays(-1);
+        return View(new PosVoidsViewModel
+        {
+            Thang = m,
+            Items = await _db.PosVoids.AsNoTracking().Where(v => v.Luc >= m && v.Luc < den && (ids == null || (v.ShopId != null && ids.Contains(v.ShopId.Value))))
+                .OrderByDescending(v => v.Luc).ToListAsync(ct),
+            BoQuen = await _db.PosOrders.AsNoTracking().Include(o => o.Lines)
+                .Where(o => o.TrangThai == PosOrderStatus.ChoThanhToan && o.TaoLuc >= m && o.TaoLuc < den && o.TaoLuc < homQua
+                            && (ids == null || (o.ShopId != null && ids.Contains(o.ShopId.Value))))
+                .OrderByDescending(o => o.TaoLuc).ToListAsync(ct),
+            NoiBan = (await _access.SellersAsync(ct)).ToDictionary(s => (s.StationId, s.ShopId), s => $"{s.Ten} · {s.TenTram}"),
+        });
+    }
+
+    /// <summary>Ảnh QR VietQR cho số tiền còn phải trả của hóa đơn chờ thu (sau khi trừ <paramref name="diem"/> điểm và <paramref name="tm"/> đồng tiền mặt).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Qr(long id, int diem = 0, long tm = 0, CancellationToken ct = default)
     {
         var order = await LoadAsync(id, ct);
         if (order == null || order.TrangThai != PosOrderStatus.ChoThanhToan) return NotFound();
         var setting = await PosService.SettingAsync(_db, order.TenantId, ct);
         var max = PosShopRules.MaxPoints(order.Shop, order.TongTien, setting.GiaTriMotDiemVnd);
         var conLai = PosRules.Split(order.TongTien, Math.Clamp(diem, 0, max), setting.GiaTriMotDiemVnd).TienConLai;
+        if (tm > 0) conLai -= tm;
+        if (conLai <= 0) return NotFound();
         var checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct);
         var payload = PosCheckouts.QrPayload(checkout, conLai, order.SoHoaDon);
         if (payload == null) return NotFound();
@@ -338,6 +466,8 @@ public class BanHangController : Controller
         if (order == null) return NotFound();
         if (bep && auto && order.DaInBepLuc == null)
             await _db.PosOrders.Where(o => o.Id == id && o.DaInBepLuc == null).ExecuteUpdateAsync(s => s.SetProperty(o => o.DaInBepLuc, DateTime.Now), ct);
+        if (!bep && order.TrangThai == PosOrderStatus.ChoThanhToan && order.InTamTinhLuc == null)
+            await _db.PosOrders.Where(o => o.Id == id && o.InTamTinhLuc == null).ExecuteUpdateAsync(s => s.SetProperty(o => o.InTamTinhLuc, DateTime.Now), ct);
         var checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct);
         var qr = !bep && order.TrangThai == PosOrderStatus.ChoThanhToan ? PosCheckouts.QrPayload(checkout, order.TongTien, order.SoHoaDon) : null;
         return View(new PosReceiptViewModel
@@ -368,7 +498,7 @@ public class BanHangController : Controller
         {
             SoHoaDon = "POS-IN-THU", TaoLuc = DateTime.Now, ThanhToanLuc = DateTime.Now, TrangThai = PosOrderStatus.DaThanhToan,
             TongTien = 70000, TienTruBangDiem = 20000, SoDiemTru = 20000 / Math.Max(1, (await PosService.SettingAsync(_db, tid, ct)).GiaTriMotDiemVnd),
-            TienMat = 50000, SoDiemCong = 2, SoDienThoai = "0912345678", NguoiThu = NguoiThu,
+            TienMat = 50000, TienKhachDua = 100000, SoDiemCong = 2, SoDienThoai = "0912345678", NguoiThu = NguoiThu,
             Lines = [new PosOrderLine { TenMon = "Cà phê sữa đá", DonGia = 25000, SoLuong = 2 }, new PosOrderLine { TenMon = "Bánh mì thịt", DonGia = 20000, SoLuong = 1 }],
         };
         return View(nameof(In), new PosReceiptViewModel

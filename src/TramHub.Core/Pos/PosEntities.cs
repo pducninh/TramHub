@@ -36,6 +36,9 @@ public class PosProduct : ITenantOwned
     /// <summary>Món nổi bật / bán chạy — đứng đầu thực đơn của khách, có nhãn.</summary>
     public bool NoiBat { get; set; }
 
+    /// <summary>Đang báo hết ở trạm đang xem (<see cref="PosSoldOut"/>). Không lưu trên bảng này — <c>PosService.MenuAsync</c> điền.</summary>
+    public bool HetMon { get; set; }
+
     public Station? Station { get; set; }
     public PosShop? Shop { get; set; }
 }
@@ -61,6 +64,8 @@ public enum PosMoneyMethod
 {
     TienMat = 0,
     ChuyenKhoan = 1,
+    /// <summary>Một phần tiền mặt, phần còn lại chuyển khoản.</summary>
+    CaHai = 2,
 }
 
 /// <summary>Hóa đơn bán hàng. <see cref="SoHoaDon"/> là ReferenceId của bút toán điểm (SourceModule.Pos).</summary>
@@ -85,6 +90,9 @@ public class PosOrder : ITenantOwned
     public decimal TienTruBangDiem { get; set; }
     public decimal TienMat { get; set; }
     public decimal ChuyenKhoan { get; set; }
+    /// <summary>Tiền mặt khách đưa (để in tiền thối); null = không ghi.</summary>
+    public decimal? TienKhachDua { get; set; }
+    public decimal TienThoi => TienKhachDua is decimal d && d > TienMat ? d - TienMat : 0;
     public int SoDiemCong { get; set; }
 
     public int? CustomerId { get; set; }
@@ -103,6 +111,8 @@ public class PosOrder : ITenantOwned
 
     /// <summary>Đã tự in phiếu bếp (đơn khách gọi tại xe) — tránh in lặp khi màn hình bán hàng tải lại.</summary>
     public DateTime? DaInBepLuc { get; set; }
+    /// <summary>Đã in phiếu tạm tính đưa khách lần đầu lúc nào — bớt món / hủy sau đó được đánh dấu trong nhật ký.</summary>
+    public DateTime? InTamTinhLuc { get; set; }
     public string? LyDoHuy { get; set; }
 
     /// <summary>Quán bán hóa đơn này; null = quầy của chủ trạm.</summary>

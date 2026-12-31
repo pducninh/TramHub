@@ -29,13 +29,43 @@ public sealed class PosService
     public static async Task<PosSetting> SettingAsync(AppDbContext db, int tenantId, CancellationToken ct = default) =>
         await db.PosSettings.FirstOrDefaultAsync(s => s.TenantId == tenantId, ct) ?? new PosSetting { TenantId = tenantId };
 
-    /// <summary>Món đang bán của một người bán: quán <paramref name="shopId"/>, hoặc quầy chủ trạm ở trạm <paramref name="stationId"/> (shopId null).</summary>
-    public static Task<List<PosProduct>> MenuAsync(AppDbContext db, int tenantId, int stationId, int? shopId, CancellationToken ct = default) =>
-        db.PosProducts.AsNoTracking()
+    /// <summary>
+    /// Món đang bán của một người bán: quán <paramref name="shopId"/>, hoặc quầy chủ trạm ở trạm <paramref name="stationId"/> (shopId null).
+    /// Món đang báo hết ở trạm này vẫn trả về, kèm <see cref="PosProduct.HetMon"/>.
+    /// </summary>
+    public static async Task<List<PosProduct>> MenuAsync(AppDbContext db, int tenantId, int stationId, int? shopId, CancellationToken ct = default)
+    {
+        var menu = await db.PosProducts.AsNoTracking()
             .Where(p => p.TenantId == tenantId && p.DangBan
                         && (shopId != null ? p.ShopId == shopId : p.ShopId == null && (p.StationId == null || p.StationId == stationId)))
             .OrderBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten)
             .ToListAsync(ct);
+        var now = DateTime.Now;
+        var het = (await db.PosSoldOuts.AsNoTracking().Where(x => x.TenantId == tenantId && x.StationId == stationId && x.Den > now)
+            .Select(x => x.ProductId).ToListAsync(ct)).ToHashSet();
+        foreach (var p in menu) p.HetMon = het.Contains(p.Id);
+        return menu;
+    }
+
+    /// <summary>Báo hết món ở một trạm đến hết hôm nay, hoặc bán lại. Món phải thuộc thực đơn của người bán này.</summary>
+    public static async Task<ServiceResult<PosProduct>> SetSoldOutAsync(AppDbContext db, int tenantId, int stationId, int? shopId, int productId, bool het,
+        string nguoi, CancellationToken ct = default)
+    {
+        var p = (await MenuAsync(db, tenantId, stationId, shopId, ct)).FirstOrDefault(x => x.Id == productId);
+        if (p == null) return ServiceResult<PosProduct>.Fail("Món này không còn trong thực đơn.");
+        var row = await db.PosSoldOuts.FirstOrDefaultAsync(x => x.StationId == stationId && x.ProductId == productId, ct);
+        if (het)
+        {
+            if (row == null) db.PosSoldOuts.Add(row = new PosSoldOut { TenantId = tenantId, StationId = stationId, ProductId = productId });
+            row.Den = PosEditRules.HetDen(DateTime.Now);
+            row.NguoiBao = Cut(nguoi, 150);
+        }
+        else if (row != null) db.PosSoldOuts.Remove(row);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }   // hai máy cùng báo một món: kết quả như nhau
+        p.HetMon = het;
+        return ServiceResult<PosProduct>.Success(p);
+    }
 
     /// <summary>
     /// Trạm nhận gọi món tại xe: trạm + chủ đầu tư hoạt động, bật & phát hành POS, còn dùng dịch vụ, bật gọi món.
@@ -74,10 +104,8 @@ public sealed class PosService
         }
         if (shopId != null && !await db.PosShops.AnyAsync(s => s.Id == shopId && s.StationId == station.Id && s.TenantId == station.TenantId && s.DangHoatDong, ct))
             return ServiceResult<PosOrder>.Fail("Quán này đang tạm nghỉ.");
-        var products = await MenuAsync(db, station.TenantId, station.Id, shopId, ct);
-        var byId = products.ToDictionary(p => p.Id);
-        if (cart.Keys.Any(id => !byId.ContainsKey(id)))
-            return ServiceResult<PosOrder>.Fail("Có món vừa ngừng bán. Vui lòng chọn lại.");
+        var byId = (await MenuAsync(db, station.TenantId, station.Id, shopId, ct)).ToDictionary(p => p.Id);
+        if (CartError(byId, cart) is { } loi) return ServiceResult<PosOrder>.Fail(loi);
 
         var now = DateTime.Now;
         var order = new PosOrder
@@ -110,15 +138,48 @@ public sealed class PosService
         return ServiceResult<PosOrder>.Success(order);
     }
 
+    private static string? CartError(Dictionary<int, PosProduct> byId, Dictionary<int, int> cart)
+    {
+        if (cart.Keys.Any(id => !byId.ContainsKey(id))) return "Có món vừa ngừng bán. Vui lòng chọn lại.";
+        var het = cart.Keys.Where(id => byId[id].HetMon).Select(id => byId[id].Ten).ToList();
+        return het.Count == 0 ? null : $"Vừa hết món: {string.Join(", ", het)}. Vui lòng chọn món khác.";
+    }
+
+    /// <summary>
+    /// Thêm món vào đơn bán tại quầy chưa thu. Đơn của bàn / khách tự gọi thì ghi thành đơn MỚI (<see cref="CreateAsync"/>) để bếp không sót món.
+    /// </summary>
+    public static async Task<ServiceResult<PosOrder>> AddItemsAsync(AppDbContext db, long orderId, Dictionary<int, int>? cart, CancellationToken ct = default)
+    {
+        if (cart == null) return ServiceResult<PosOrder>.Fail("Chưa chọn món nào.");
+        var o = await db.PosOrders.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == orderId, ct);
+        if (o == null || o.TrangThai != PosOrderStatus.ChoThanhToan) return ServiceResult<PosOrder>.Fail("Hóa đơn này đã xử lý xong.");
+        if (PosRules.CoNoiGiao(o)) return ServiceResult<PosOrder>.Fail("Đơn này đã gửi bếp. Hãy ghi món thêm thành đơn mới.");
+        var byId = (await MenuAsync(db, o.TenantId, o.StationId, o.ShopId, ct)).ToDictionary(p => p.Id);
+        if (CartError(byId, cart) is { } loi) return ServiceResult<PosOrder>.Fail(loi);
+        foreach (var (id, sl) in cart)
+        {
+            var p = byId[id];
+            var l = o.Lines.FirstOrDefault(x => x.ProductId == id && x.DonGia == p.Gia);
+            if (l == null) o.Lines.Add(new PosOrderLine { TenantId = o.TenantId, ProductId = id, TenMon = p.Ten, DonGia = p.Gia, SoLuong = sl });
+            else if (l.SoLuong + sl > PosRules.MaxQuantity) return ServiceResult<PosOrder>.Fail($"Mỗi món tối đa {PosRules.MaxQuantity} phần một hóa đơn.");
+            else l.SoLuong += sl;
+        }
+        if (o.Lines.Count > PosRules.MaxLines) return ServiceResult<PosOrder>.Fail($"Mỗi hóa đơn tối đa {PosRules.MaxLines} món khác nhau.");
+        o.TongTien = PosRules.Total(o.Lines);
+        return await SaveAsync(db, o, ct);
+    }
+
     /// <summary>
     /// Thu tiền hóa đơn. <paramref name="verifiedCustomerId"/> CHỈ truyền khi khách đã xác minh (OTP) — bắt buộc nếu dùng điểm.
     /// <paramref name="phone"/> (nhân viên nhập) chỉ để CỘNG điểm khi mua.
     /// </summary>
     /// <param name="tongDaXem">Tổng tiền nhân viên nhìn thấy lúc bấm thu; khác tổng hiện tại (bàn vừa gộp / bớt món) thì từ chối.</param>
+    /// <param name="tienMat">Phần tiền mặt khi <paramref name="method"/> = <see cref="PosMoneyMethod.CaHai"/>.</param>
+    /// <param name="khachDua">Tiền mặt khách đưa (để tính, in tiền thối).</param>
     /// <param name="daMangRa">false = khách trả trước, món chưa mang ra → đơn còn ở màn hình "Đơn theo bàn".</param>
     public async Task<ServiceResult<PosOrder>> PayAsync(AppDbContext db, long orderId, int soDiem, int? verifiedCustomerId,
         string? phone, PosMoneyMethod method, string nguoiThu, CancellationToken ct = default, string? nguoiThuId = null,
-        decimal? tongDaXem = null, bool daMangRa = true)
+        decimal? tongDaXem = null, bool daMangRa = true, decimal? tienMat = null, decimal? khachDua = null)
     {
         var order = await db.PosOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == orderId, ct);
         if (order == null) return ServiceResult<PosOrder>.Fail("Không tìm thấy hóa đơn.");
@@ -134,6 +195,11 @@ public sealed class PosService
         var earnRate = PosShopRules.EarnRate(shop, setting);
         if (pay.SoDiem > 0 && verifiedCustomerId == null)
             return ServiceResult<PosOrder>.Fail("Muốn trừ điểm, khách cần đọc mã OTP nhận qua Zalo.");
+        if (PosEditRules.Money(pay.TienConLai, method, tienMat) is not { } tien)
+            return ServiceResult<PosOrder>.Fail($"Số tiền mặt phải lớn hơn 0 và nhỏ hơn {PosRules.Money(pay.TienConLai)}.");
+        if (tien.TienMat == 0) khachDua = null;
+        if (khachDua is decimal dua && dua < tien.TienMat)
+            return ServiceResult<PosOrder>.Fail($"Khách đưa chưa đủ, còn thiếu {PosRules.Money(tien.TienMat - dua)}.");
 
         Customer? customer = null;
         if (verifiedCustomerId is int vid) customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == vid, ct);
@@ -160,8 +226,9 @@ public sealed class PosService
         order.SoDienThoai = customer?.SoDienThoai ?? order.SoDienThoai;
         order.SoDiemTru = pay.SoDiem;
         order.TienTruBangDiem = pay.TienTruBangDiem;
-        order.TienMat = method == PosMoneyMethod.TienMat ? pay.TienConLai : 0;
-        order.ChuyenKhoan = method == PosMoneyMethod.ChuyenKhoan ? pay.TienConLai : 0;
+        order.TienMat = tien.TienMat;
+        order.ChuyenKhoan = tien.ChuyenKhoan;
+        order.TienKhachDua = khachDua;
         order.TrangThai = PosOrderStatus.DaThanhToan;
         order.ThanhToanLuc = DateTime.Now;
         order.NguoiThu = Cut(nguoiThu, 150);
@@ -227,25 +294,66 @@ public sealed class PosService
         return await SaveAsync(db, o, ct);
     }
 
-    /// <summary>Bỏ một món khỏi đơn chưa thu (VD hết món). Bỏ món cuối cùng thì hủy đơn.</summary>
-    public static async Task<ServiceResult<PosOrder>> RemoveLineAsync(AppDbContext db, long orderId, long lineId, CancellationToken ct = default)
+    /// <summary>
+    /// Bớt <paramref name="bot"/> phần của một món khỏi đơn chưa thu; bớt hết món cuối cùng thì hủy đơn. Bắt buộc có lý do, ghi
+    /// <see cref="PosVoid"/>.
+    /// </summary>
+    public static async Task<ServiceResult<PosOrder>> ReduceLineAsync(AppDbContext db, long orderId, long lineId, int bot, string? lyDo, PosActor nguoi,
+        CancellationToken ct = default)
     {
+        lyDo = PosEditRules.LyDo(lyDo);
+        if (lyDo == null) return ServiceResult<PosOrder>.Fail("Chọn lý do bớt món.");
         var o = await db.PosOrders.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == orderId, ct);
         var l = o?.Lines.FirstOrDefault(x => x.Id == lineId);
         if (o == null || l == null) return ServiceResult<PosOrder>.Fail("Món này không còn trong đơn.");
         if (o.TrangThai != PosOrderStatus.ChoThanhToan) return ServiceResult<PosOrder>.Fail("Hóa đơn này đã xử lý xong.");
-        if (o.Lines.Count == 1)
-        {
-            o.TrangThai = PosOrderStatus.DaHuy;
-            o.LyDoHuy = Cut($"Bỏ món: {l.TenMon}", 300);
-        }
+        if (bot < 1 || bot > l.SoLuong) return ServiceResult<PosOrder>.Fail("Số lượng bớt chưa đúng. Tải lại trang để xem đơn mới nhất.");
+        if (bot == l.SoLuong && o.Lines.Count == 1) return await CancelUnpaidAsync(db, o, lyDo, nguoi, ct);
+
+        Log(db, o, PosVoidKind.BotMon, $"{bot}× {l.TenMon}", bot * l.DonGia, lyDo, nguoi);
+        if (bot < l.SoLuong) l.SoLuong -= bot;
         else
         {
             o.Lines.Remove(l);
             db.PosOrderLines.Remove(l);
-            o.TongTien = PosRules.Total(o.Lines);
         }
+        o.TongTien = PosRules.Total(o.Lines);
         return await SaveAsync(db, o, ct);
+    }
+
+    private static Task<ServiceResult<PosOrder>> CancelUnpaidAsync(AppDbContext db, PosOrder o, string lyDo, PosActor nguoi, CancellationToken ct)
+    {
+        Log(db, o, PosVoidKind.HuyDonChuaThu, PosEditRules.Summary(o.Lines), o.TongTien, lyDo, nguoi);
+        o.TrangThai = PosOrderStatus.DaHuy;
+        o.LyDoHuy = Cut(lyDo, 300);
+        return SaveAsync(db, o, ct);
+    }
+
+    private static void Log(AppDbContext db, PosOrder o, PosVoidKind viec, string mon, decimal soTien, string lyDo, PosActor nguoi) =>
+        db.PosVoids.Add(new PosVoid
+        {
+            TenantId = o.TenantId, StationId = o.StationId, ShopId = o.ShopId, OrderId = o.Id, SoHoaDon = o.SoHoaDon, Viec = viec,
+            Mon = mon, SoTien = soTien, LyDo = Cut(lyDo, 300)!, SauTamTinh = o.InTamTinhLuc != null, NguoiLam = Cut(nguoi.Ten, 150) ?? "Nhân viên", NguoiLamId = nguoi.Id,
+        });
+
+    /// <summary>Tách một phần món sang hóa đơn mới (cùng bàn / nơi bán) để thu riêng. Trả hóa đơn MỚI.</summary>
+    public static async Task<ServiceResult<PosOrder>> SplitAsync(AppDbContext db, long orderId, IReadOnlyDictionary<long, int> lay, CancellationToken ct = default)
+    {
+        var o = await db.PosOrders.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == orderId, ct);
+        if (o == null || o.TrangThai != PosOrderStatus.ChoThanhToan) return ServiceResult<PosOrder>.Fail("Hóa đơn này đã xử lý xong.");
+        var goc = o.Lines.ToList();
+        var moi = new PosOrder
+        {
+            TenantId = o.TenantId, StationId = o.StationId, ShopId = o.ShopId, SoHoaDon = await NewNumberAsync(db, DateTime.Now, ct),
+            Nguon = o.Nguon, ViTri = o.ViTri, TableId = o.TableId, GhiChu = o.GhiChu, TenKhach = o.TenKhach,
+            // Giữ giờ gọi, trạng thái làm món và dấu đã in: tách hóa đơn không phải đơn mới với bếp.
+            TaoLuc = o.TaoLuc, NhanDonLuc = o.NhanDonLuc, PhucVuXongLuc = o.PhucVuXongLuc, DaInBepLuc = o.DaInBepLuc, InTamTinhLuc = o.InTamTinhLuc,
+        };
+        if (PosEditRules.Split(o, moi, lay) is { } loi) return ServiceResult<PosOrder>.Fail(loi);
+        db.PosOrderLines.RemoveRange(goc.Except(o.Lines));
+        db.PosOrders.Add(moi);
+        var r = await SaveAsync(db, o, ct);
+        return r.Ok ? ServiceResult<PosOrder>.Success(moi) : r;
     }
 
     /// <summary>Gộp mọi đơn chưa thu của bàn thành một hóa đơn để thu một lần (<see cref="PosTableRules.Merge"/>).</summary>
@@ -290,34 +398,35 @@ public sealed class PosService
         return ServiceResult<PosOrder>.Success(o);
     }
 
-    /// <summary>Hủy hóa đơn: chưa thu → hủy luôn; đã thu (chỉ trong ngày) → hoàn điểm đã trừ, thu lại điểm đã cộng.</summary>
-    public async Task<ServiceResult<PosOrder>> CancelAsync(AppDbContext db, long orderId, string? lyDo, string nguoi, CancellationToken ct = default)
+    /// <summary>Hủy hóa đơn (bắt buộc có lý do, ghi <see cref="PosVoid"/>): đã thu thì chỉ trong ngày, hoàn điểm đã trừ và thu lại điểm đã cộng.</summary>
+    public async Task<ServiceResult<PosOrder>> CancelAsync(AppDbContext db, long orderId, string? lyDo, PosActor actor, CancellationToken ct = default)
     {
-        var order = await db.PosOrders.FirstOrDefaultAsync(o => o.Id == orderId, ct);
+        var nguoi = actor.Ten;
+        lyDo = PosEditRules.LyDo(lyDo);
+        var order = await db.PosOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == orderId, ct);
         if (order == null) return ServiceResult<PosOrder>.Fail("Không tìm thấy hóa đơn.");
         if (order.TrangThai == PosOrderStatus.DaHuy) return ServiceResult<PosOrder>.Fail("Hóa đơn đã hủy trước đó.");
-        if (order.TrangThai == PosOrderStatus.DaThanhToan)
+        if (lyDo == null) return ServiceResult<PosOrder>.Fail("Chọn lý do hủy đơn.");
+        if (order.TrangThai == PosOrderStatus.ChoThanhToan) return await CancelUnpaidAsync(db, order, lyDo, actor, ct);
+        if (order.ThanhToanLuc?.Date != DateTime.Today) return ServiceResult<PosOrder>.Fail("Chỉ hủy được hóa đơn đã thu trong ngày.");
+        if (order.CustomerId is int cid)
         {
-            if (string.IsNullOrWhiteSpace(lyDo)) return ServiceResult<PosOrder>.Fail("Vui lòng ghi lý do hủy hóa đơn đã thu tiền.");
-            if (order.ThanhToanLuc?.Date != DateTime.Today) return ServiceResult<PosOrder>.Fail("Chỉ hủy được hóa đơn đã thu trong ngày.");
-            if (order.CustomerId is int cid)
+            if (order.SoDiemTru > 0)
             {
-                if (order.SoDiemTru > 0)
-                {
-                    var r = await _wallet.EarnAsync(cid, order.TenantId, order.SoDiemTru, SourceModule.Pos, order.SoHoaDon + "-HOAN",
-                        $"Hoàn điểm hóa đơn hủy {order.SoHoaDon}", nguoi, ct);
-                    if (!r.Ok) return ServiceResult<PosOrder>.Fail(r.Error ?? "Không hoàn được điểm.");
-                }
-                if (order.SoDiemCong > 0)
-                {
-                    var r = await _wallet.DeductAsync(cid, order.TenantId, order.SoDiemCong, SourceModule.Pos, order.SoHoaDon + "-THU",
-                        $"Thu lại điểm hóa đơn hủy {order.SoHoaDon}", nguoi, ct);
-                    if (!r.Ok) _log.LogWarning("Không thu lại được điểm hóa đơn {So}: {Loi}", order.SoHoaDon, r.Error);
-                }
+                var r = await _wallet.EarnAsync(cid, order.TenantId, order.SoDiemTru, SourceModule.Pos, order.SoHoaDon + "-HOAN",
+                    $"Hoàn điểm hóa đơn hủy {order.SoHoaDon}", nguoi, ct);
+                if (!r.Ok) return ServiceResult<PosOrder>.Fail(r.Error ?? "Không hoàn được điểm.");
+            }
+            if (order.SoDiemCong > 0)
+            {
+                var r = await _wallet.DeductAsync(cid, order.TenantId, order.SoDiemCong, SourceModule.Pos, order.SoHoaDon + "-THU",
+                    $"Thu lại điểm hóa đơn hủy {order.SoHoaDon}", nguoi, ct);
+                if (!r.Ok) _log.LogWarning("Không thu lại được điểm hóa đơn {So}: {Loi}", order.SoHoaDon, r.Error);
             }
         }
+        Log(db, order, PosVoidKind.HuyDonDaThu, PosEditRules.Summary(order.Lines), order.TongTien, lyDo, actor);
         order.TrangThai = PosOrderStatus.DaHuy;
-        order.LyDoHuy = Cut(string.IsNullOrWhiteSpace(lyDo) ? "Hủy đơn chưa thu" : lyDo.Trim(), 300);
+        order.LyDoHuy = Cut(lyDo, 300);
         return await SaveAsync(db, order, ct);
     }
 

@@ -107,9 +107,9 @@
 
 @{
     var groups = PosPhotoRules.Groups(Model.Menu);
-    var noiBat = Model.Menu.Where(p => p.NoiBat).ToList();
+    var noiBat = Model.Menu.Where(p => p.NoiBat && !p.HetMon).ToList();
     var eagerLeft = 4; // ảnh đầu trang tải ngay, còn lại tải lười (đỡ tốn 4G)
-    string Data(PosProduct p) => $"data-id=\"{p.Id}\" data-price=\"{(long)p.Gia}\"";
+    string Data(PosProduct p) => p.HetMon ? "" : $"data-id=\"{p.Id}\" data-price=\"{(long)p.Gia}\"";
 }
 
 <nav class="gm-nav" aria-label="Nhóm món">
@@ -157,23 +157,27 @@
         <div class="gm-list">
             @foreach (var p in groups[i])
             {
-                <div class="gm-item gm-prod" @Html.Raw(Data(p))
+                <div class="gm-item gm-prod @(p.HetMon ? "is-out" : "")" @Html.Raw(Data(p))
                      data-name="@p.Ten" data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)"
                      data-tone="@PosPhotoRules.Tile(p.Nhom).Tone" data-icon="@PosPhotoRules.Tile(p.Nhom).Icon">
-                    <button type="button" class="gm-open" aria-label="Xem @p.Ten">@PosMenuHtml.Thumb(p, "thumb-96", eager: eagerLeft-- > 0)</button>
+                    <button type="button" class="gm-open" aria-label="Xem @p.Ten" disabled="@p.HetMon">@PosMenuHtml.Thumb(p, "thumb-96", eager: eagerLeft-- > 0)</button>
                     <div class="gm-info">
-                        <button type="button" class="gm-open">
+                        <button type="button" class="gm-open" disabled="@p.HetMon">
                             @if (p.NoiBat) { <span class="gm-badge-hot"><i class="bi bi-fire"></i> Bán chạy</span> }
                             <div class="gm-name">@p.Ten</div>
                             @if (p.MoTa != null) { <div class="gm-desc">@p.MoTa</div> }
                         </button>
                         <div class="gm-row-end">
                             <span class="gm-price">@PosRules.Money(p.Gia)</span>
+                            @if (p.HetMon) { <span class="text-danger fw-semibold">Hết món</span> }
+                            else
+                            {
                             <div class="gm-step">
                                 <button type="button" class="gm-minus" aria-label="Bớt @p.Ten">−</button>
                                 <span class="gm-qty">0</span>
                                 <button type="button" class="gm-plus" aria-label="Thêm @p.Ten">+</button>
                             </div>
+                            }
                         </div>
                     </div>
                 </div>
@@ -263,7 +267,7 @@
     const key = form.dataset.cartKey;
     const q = new Map();      // mã món → số lượng
     const info = new Map();   // mã món → { name, price, img, tone, icon, desc }
-    document.querySelectorAll('.gm-prod').forEach(r => info.set(r.dataset.id, {
+    document.querySelectorAll('.gm-prod[data-id]').forEach(r => info.set(r.dataset.id, {
         name: r.dataset.name, price: +r.dataset.price, desc: r.dataset.desc || '',
         img: r.dataset.img || '', tone: r.dataset.tone, icon: r.dataset.icon,
         thumb: r.querySelector('.pos-thumb img')?.getAttribute('src') || ''

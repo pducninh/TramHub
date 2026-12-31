@@ -116,8 +116,8 @@ public class PosTests
         var o = await CreateAsync(db, new() { [CaPhe] = 1 });
         await _pos.PayAsync(db, o.Id, 5, Khach, null, PosMoneyMethod.TienMat, "NV"); // 5 điểm + 20.000 đ → +2
 
-        Assert.False((await _pos.CancelAsync(db, o.Id, null, "NV")).Ok); // đã thu phải có lý do
-        var r = await _pos.CancelAsync(db, o.Id, "Khách đổi ý", "NV");
+        Assert.False((await _pos.CancelAsync(db, o.Id, null, new("NV"))).Ok); // đã thu phải có lý do
+        var r = await _pos.CancelAsync(db, o.Id, "Khách đổi ý", new("NV"));
         Assert.True(r.Ok, r.Error);
         Assert.Equal(PosOrderStatus.DaHuy, r.Value!.TrangThai);
         Assert.Equal(30, await _wallet.GetAvailableAsync(Khach, Chu));

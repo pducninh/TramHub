@@ -7,4 +7,8 @@
         <partial name="_ChiTiet" model="Model" />
     </div>
 </div>
-@section Scripts { <script src="~/js/pos-board.js" asp-append-version="true"></script> }
+<partial name="~/Areas/Manage/Views/BanHang/_BotMon.cshtml" model="true" />
+@section Scripts {
+    <script src="~/js/pos-edit.js" asp-append-version="true"></script>
+    <script src="~/js/pos-board.js" asp-append-version="true"></script>
+}

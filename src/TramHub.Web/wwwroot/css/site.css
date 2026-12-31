@@ -469,3 +469,7 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .gm-steps { display: flex; gap: .4rem; list-style: none; padding: 0; margin: 0 0 .75rem; }
 .gm-steps li { flex: 1; padding-top: .4rem; border-top: 4px solid var(--th-line); font-size: .85rem; color: var(--th-muted); }
 .gm-steps li.on { border-color: var(--th-green); color: var(--th-ink); font-weight: 700; }
+
+/* Bán hàng: nút đủ to để chạm, món đang báo hết */
+.pos-tap { min-height: var(--th-tap); min-width: var(--th-tap); display: inline-flex; align-items: center; justify-content: center; }
+.pos-tile.is-out, .gm-item.is-out .pos-thumb, .gm-item.is-out .gm-name { opacity: .5; }

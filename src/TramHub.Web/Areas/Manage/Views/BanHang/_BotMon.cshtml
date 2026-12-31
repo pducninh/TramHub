@@ -1,0 +1,23 @@
+@* Hộp "Bớt món" dùng chung (wwwroot/js/pos-edit.js). Model: true = gửi ngầm qua pos-board.js, false = gửi thường. *@
+@model bool
+<div class="modal fade" id="bot-mon" tabindex="-1" aria-labelledby="bot-mon-ten" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" class="modal-content" data-post="@(Model ? "" : null)" data-loading="@(Model ? null : "Đang bớt món...")" asp-antiforgery="@(!Model)">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="bot-mon-ten">Bớt <span data-bot-ten></span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="bot" value="1" />
+                <div class="d-flex align-items-center gap-3 mb-3" data-bot-hang>
+                    <span class="flex-grow-1">Số lượng bớt<span class="d-block small text-secondary" data-bot-con></span></span>
+                    <button type="button" class="btn btn-outline-secondary pos-tap" data-bot-buoc="-1" aria-label="Giảm">−</button>
+                    <strong class="fs-5" data-bot-sl>1</strong>
+                    <button type="button" class="btn btn-outline-secondary pos-tap" data-bot-buoc="1" aria-label="Tăng">+</button>
+                </div>
+                <partial name="~/Areas/Manage/Views/BanHang/_LyDo.cshtml" model="@("bot")" />
+                <button type="submit" class="btn btn-danger btn-lg w-100">Bớt món</button>
+            </div>
+        </form>
+    </div>
+</div>

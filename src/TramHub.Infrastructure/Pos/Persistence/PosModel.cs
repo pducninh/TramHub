@@ -13,7 +13,9 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosShop>,
     IEntityTypeConfiguration<PosShopStaff>,
     IEntityTypeConfiguration<PosShopPayout>,
-    IEntityTypeConfiguration<PosTable>
+    IEntityTypeConfiguration<PosTable>,
+    IEntityTypeConfiguration<PosVoid>,
+    IEntityTypeConfiguration<PosSoldOut>
 {
     public void Configure(EntityTypeBuilder<PosProduct> e)
     {
@@ -22,6 +24,7 @@ internal sealed class PosModel :
         e.Property(x => x.Gia).HasPrecision(14, 0);
         e.Property(x => x.AnhTep).HasMaxLength(32).IsUnicode(false);
         e.Property(x => x.MoTa).HasMaxLength(PosPhotoRules.MaxMoTa);
+        e.Ignore(x => x.HetMon);
         e.HasIndex(x => new { x.TenantId, x.DangBan, x.ThuTu });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
@@ -39,8 +42,9 @@ internal sealed class PosModel :
         e.Property(x => x.NguoiThuId).HasMaxLength(450);
         e.HasIndex(x => new { x.TenantId, x.NguoiThuId, x.ChotCaId });
         e.Property(x => x.LyDoHuy).HasMaxLength(300);
-        foreach (var p in new[] { nameof(PosOrder.TongTien), nameof(PosOrder.TienTruBangDiem), nameof(PosOrder.TienMat), nameof(PosOrder.ChuyenKhoan) })
+        foreach (var p in new[] { nameof(PosOrder.TongTien), nameof(PosOrder.TienTruBangDiem), nameof(PosOrder.TienMat), nameof(PosOrder.ChuyenKhoan), nameof(PosOrder.TienKhachDua) })
             e.Property(p).HasPrecision(14, 0);
+        e.Ignore(x => x.TienThoi);
         e.HasIndex(x => new { x.TenantId, x.StationId, x.TrangThai, x.TaoLuc });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
@@ -70,6 +74,24 @@ internal sealed class PosModel :
         e.HasIndex(x => new { x.TenantId, x.StationId, x.ShopId, x.DangDung });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<PosVoid> e)
+    {
+        e.Property(x => x.SoHoaDon).HasMaxLength(20).IsUnicode(false).IsRequired();
+        e.Property(x => x.Mon).HasMaxLength(300).IsRequired();
+        e.Property(x => x.LyDo).HasMaxLength(300).IsRequired();
+        e.Property(x => x.NguoiLam).HasMaxLength(150).IsRequired();
+        e.Property(x => x.NguoiLamId).HasMaxLength(450);
+        e.Property(x => x.SoTien).HasPrecision(14, 0);
+        e.HasIndex(x => new { x.TenantId, x.Luc });
+    }
+
+    public void Configure(EntityTypeBuilder<PosSoldOut> e)
+    {
+        e.Property(x => x.NguoiBao).HasMaxLength(150);
+        e.HasIndex(x => new { x.StationId, x.ProductId }).IsUnique();
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
     }
 
     public void Configure(EntityTypeBuilder<PosSetting> e)

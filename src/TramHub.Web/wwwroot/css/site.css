@@ -62,6 +62,8 @@ body.site, body.zalo-app, body.khach-app { overflow-x: hidden; }
 .site-nav .nav-link { color: var(--th-muted); font-weight: 500; }
 .site-nav .nav-link.active, .site-nav .nav-link:hover { color: var(--ev); }
 .site-brand { text-decoration: none; font-weight: 800; font-size: 1.25rem; color: var(--ev); display: inline-flex; align-items: center; gap: .45rem; letter-spacing: -.01em; }
+.site-help { min-height: 44px; display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .7rem; font-weight: 600; white-space: nowrap; }
+@media (min-width: 1200px) { .site-help { display: none; } }
 .site-logo { width: 34px; height: 34px; border-radius: 10px; background: var(--th-green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
 
 
@@ -139,6 +141,7 @@ body.site, body.zalo-app, body.khach-app { overflow-x: hidden; }
 
 /* ================= Zalo In-App Browser (Mobile-First) ================= */
 body.zalo-app, body.khach-app { background: var(--th-paper); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+@media (max-width: 991.98px) { body.site.has-bottom-nav { padding-bottom: calc(57px + env(safe-area-inset-bottom, 0px)); } }
 body.zalo-app.has-bottom-nav, body.khach-app.has-bottom-nav { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 body.zalo-app input, body.zalo-app select, body.zalo-app textarea, body.khach-app input, body.khach-app select, body.khach-app textarea { font-size: 16px; }
 .zalo-topbar { position: sticky; top: 0; z-index: 1020; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--th-line); padding: .5rem 0; }

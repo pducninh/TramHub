@@ -1,0 +1,17 @@
+@* Mô phỏng màn hình "Hoàn thành sạc" của trụ VinFast (theo ảnh chụp thật 12/2026), khoanh số kWh. Dùng chung hai bản hướng dẫn tài xế. *@
+<style>
+    .tru { border-radius: 14px; background: var(--th-ink); color: #fff; padding: 14px; max-width: 340px; margin: 0 auto; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .tru-xong { font-weight: 800; font-size: 1.1em; }
+    .tru-nho { font-size: .8em; }
+    .tru-so { display: flex; justify-content: space-between; align-items: center; gap: 4px; background: rgba(255, 255, 255, .22); border-radius: 10px; padding: 10px 8px; margin: 10px 0; font-weight: 700; font-size: .9em; white-space: nowrap; }
+    .tru-kwh { border: 3px solid var(--th-volt); border-radius: 999px; padding: 4px 8px; font-weight: 800; }
+    .tru-nut { display: block; width: max-content; border: 1.5px solid #fff; border-radius: 6px; padding: 3px 8px; font-size: .75em; }
+    .tru-chu { text-align: center; font-size: .85em; color: var(--th-muted); margin: 6px 0 0; }
+</style>
+<div class="tru" role="img" aria-label="Màn hình trụ báo Hoàn thành sạc, số 18.422 kWh được khoanh lại">
+    <div class="tru-xong">Hoàn thành sạc</div>
+    <div class="tru-nho">Vui lòng rút súng và để vào trụ</div>
+    <div class="tru-so"><span>100%</span><span class="tru-kwh">18.422kWh</span><span>0h34min</span></div>
+    <span class="tru-nut">Màn hình chính (23s)</span>
+</div>
+<p class="tru-chu">Hình mô phỏng. Chụp thấy rõ số <strong>kWh</strong> được khoanh.</p>

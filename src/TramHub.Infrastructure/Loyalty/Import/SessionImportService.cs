@@ -252,6 +252,7 @@ public sealed class SessionImportService
 
         outcome.Batch = batch;
         outcome.DoiSoat = await ClaimReconciler.ReconcileAsync(_db, tenantId, ct);
+        await DriverChargeReconciler.MatchAsync(_db, tenantId, DateTime.Now, ct);
         return outcome;
     }
 }

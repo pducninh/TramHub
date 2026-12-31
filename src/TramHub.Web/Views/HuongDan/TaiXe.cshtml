@@ -1,0 +1,100 @@
+@model HuongDanTaiXeViewModel
+@{
+    ViewData["Title"] = "Hướng dẫn tích điểm cho tài xế Xanh SM, xe dịch vụ";
+    ViewData["Description"] = "Tài xế không có ứng dụng VinFast vẫn tích điểm được: chụp màn hình trụ sạc, gửi ảnh, nhận điểm đổi quà.";
+    Layout = "_LayoutSite";
+}
+
+<section class="section pt-4">
+    <div class="container" style="max-width: 640px">
+        <h1 class="h3 fw-bold mb-1">Hướng dẫn tích điểm cho tài xế Xanh SM</h1>
+        <p class="text-secondary">Không cần ứng dụng VinFast. Sạc xong, chụp màn hình trụ rồi gửi ảnh. Xe dịch vụ khác làm tương tự.</p>
+        @if (Model.TenTram != null)
+        {
+            <div class="alert alert-success py-2"><i class="bi bi-geo-alt-fill"></i> Trạm: <strong>@Model.TenTram</strong></div>
+        }
+        else
+        {
+            <div class="alert alert-light border">Chỉ áp dụng ở trạm có chương trình cho tài xế. Hỏi nhân viên trạm nếu bạn chưa rõ.</div>
+        }
+
+        <h2 class="h5 fw-bold mt-4">Lần đầu: nhờ nhân viên trạm</h2>
+        <div class="card shadow-sm"><div class="card-body">
+            <ol class="mb-0 ps-3">
+                <li class="mb-1">Đọc <strong>số điện thoại</strong> và biển số xe để nhân viên báo chủ trạm thêm vào danh sách tài xế.</li>
+                <li class="mb-1">Nhờ nhân viên <strong>kích hoạt ví</strong>: quét mã trên máy nhân viên, tự đặt mật khẩu ít nhất 8 ký tự, có chữ số.</li>
+                @if (Model.TenOa != null)
+                {
+                    <li>Muốn xem điểm trên Zalo: xin nhân viên <strong>mã liên kết</strong>, rồi nhắn <strong>LK</strong> và mã đó vào Zalo @Model.TenOa.</li>
+                }
+            </ol>
+        </div></div>
+
+        <h2 class="h5 fw-bold mt-4">Mỗi lần sạc</h2>
+        <div class="card shadow-sm mb-3"><div class="card-body">
+            <div class="fw-semibold mb-1">1. Sạc xong, chụp màn hình trụ</div>
+            <p>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>. Màn hình này tự tắt sau vài chục giây, đừng bấm <strong>Màn hình chính</strong> trước khi chụp.</p>
+            <partial name="Site/_ManHinhTru" />
+        </div></div>
+        <div class="card shadow-sm mb-3"><div class="card-body">
+            <div class="fw-semibold mb-1">2. Gửi ảnh ngay</div>
+            <p>Gửi chậm nhất <strong>30 phút</strong> sau khi rút sạc.</p>
+            @if (Model.UrlGui != null)
+            {
+                <p>Trên web: chọn ảnh, nhập số điện thoại đã đăng ký. Máy tự đọc số kWh.</p>
+                <a class="btn btn-volt btn-lg w-100" href="@Model.UrlGui"><i class="bi bi-camera"></i> Gửi ảnh trụ sạc</a>
+            }
+            else
+            {
+                <p class="mb-0">Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế không có app VinFast</strong>, rồi chọn ảnh, nhập số điện thoại đã đăng ký.</p>
+            }
+            @if (Model.TenOa != null)
+            {
+                <p class="mt-3 mb-2">Trên Zalo: chỉ cần gửi ảnh. Zalo chưa liên kết ví thì nhắn số điện thoại trước.</p>
+                <a class="btn btn-outline-primary btn-lg w-100" href="@Model.LinkZalo" target="_blank" rel="noopener"><i class="bi bi-chat-dots"></i> Mở Zalo @Model.TenOa</a>
+            }
+        </div></div>
+        <div class="card shadow-sm mb-3"><div class="card-body">
+            <div class="fw-semibold mb-1">3. Nhận điểm sau khoảng 7 ngày</div>
+            <p class="mb-0">Trạm đối chiếu ảnh với dữ liệu sạc. Điểm tính theo số kWh trong dữ liệu của trạm.</p>
+        </div></div>
+
+        @if (Model.TenTram != null)
+        {
+            <h2 class="h5 fw-bold mt-4">Điểm và quà</h2>
+            <div class="card shadow-sm"><div class="card-body">
+                <div class="guide-offer"><span>Mặc định</span><strong>1 kWh = 1 điểm</strong></div>
+                @foreach (var r in Model.KhungGio)
+                {
+                    <div class="guide-offer"><span>@r.Ten <span class="text-secondary small">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span></span><strong>@r.DiemMoiKwh.ToString("0.##") điểm/kWh</strong></div>
+                }
+                @foreach (var q in Model.Qua)
+                {
+                    <div class="guide-offer"><span><i class="bi bi-gift text-ev"></i> @q.Ten</span><strong>@q.SoDiem.ToString("N0") điểm</strong></div>
+                }
+            </div></div>
+        }
+
+        <h2 class="h5 fw-bold mt-4">Hay gặp</h2>
+        <div class="vstack gap-2">
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Báo "Số này chưa có trong danh sách"</summary>
+                <div class="card-body pt-0">Kiểm tra lại số điện thoại. Nếu đúng, nhờ nhân viên báo chủ trạm thêm số ngay, rồi gửi lại ảnh trong vòng 30 phút sau khi rút sạc.</div></details>
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Ảnh bị mờ hoặc lóa đèn</summary>
+                <div class="card-body pt-0">Cứ gửi. Nếu máy không đọc được, nhân viên trạm xem ảnh và tìm lượt sạc giúp bạn.</div></details>
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Quên chụp màn hình trụ</summary>
+                <div class="card-body pt-0">Không có ảnh thì chưa tích điểm được cho lần sạc đó.</div></details>
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Quá 7 ngày chưa thấy điểm</summary>
+                <div class="card-body pt-0">Mở ví, xem mục "Ảnh trụ sạc đã gửi" để biết ảnh đang ở bước nào, hoặc hỏi nhân viên trạm@(Model.SoDienThoaiTram != null ? $" ({Model.SoDienThoaiTram})" : "").</div></details>
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Báo "Khách khác đã tích"</summary>
+                <div class="card-body pt-0">Lần sạc đó đã được tích bằng ảnh ứng dụng VinFast. Nếu bạn chắc là của mình, hỏi nhân viên trạm.</div></details>
+        </div>
+
+        <h2 class="h5 fw-bold mt-4">Đổi quà</h2>
+        <div class="card shadow-sm"><div class="card-body">
+            <p>Đăng nhập ví, chọn quà, bấm đổi, rồi đưa mã quà cho nhân viên. Không đưa mật khẩu hay mã 6 số cho ai, kể cả nhân viên.</p>
+            <a class="btn btn-outline-primary btn-lg w-100" href="/Khach"><i class="bi bi-wallet2"></i> Mở ví điểm</a>
+        </div></div>
+
+        <p class="text-center mt-4 mb-0"><a href="/huong-dan/tai-xe/in@(Model.ThamSo)"><i class="bi bi-printer"></i> Bản in A4</a></p>
+    </div>
+</section>

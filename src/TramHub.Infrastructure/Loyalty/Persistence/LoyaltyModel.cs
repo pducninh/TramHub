@@ -10,6 +10,7 @@ internal sealed class LoyaltyModel :
     IEntityTypeConfiguration<ChargingSession>,
     IEntityTypeConfiguration<ImportBatch>,
     IEntityTypeConfiguration<PointClaim>,
+    IEntityTypeConfiguration<DriverCharge>,
     IEntityTypeConfiguration<Reward>,
     IEntityTypeConfiguration<Redemption>,
     IEntityTypeConfiguration<PointRateRule>,
@@ -67,6 +68,25 @@ internal sealed class LoyaltyModel :
         e.Property(x => x.HeSoDiem).HasPrecision(4, 2).HasDefaultValue(1m);
         e.HasIndex(x => new { x.TenantId, x.TrangThai, x.NgayGui });
         e.HasIndex(x => new { x.CustomerId, x.NgayGui });
+        e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<DriverCharge> e)
+    {
+        e.Property(x => x.AnhPath).HasMaxLength(300);
+        e.Property(x => x.AnhSha256).HasMaxLength(64).IsUnicode(false);
+        e.HasIndex(x => x.AnhSha256).IsUnique();
+        e.Property(x => x.AiNhaCungCap).HasMaxLength(30);
+        e.Property(x => x.AiModel).HasMaxLength(100);
+        e.Property(x => x.KwhAi).HasPrecision(10, 3);
+        e.Property(x => x.Kwh).HasPrecision(10, 3);
+        e.Property(x => x.GhiChu).HasMaxLength(500);
+        e.Property(x => x.NguoiXuLyTen).HasMaxLength(150);
+        e.HasIndex(x => x.SessionId).IsUnique().HasFilter("[SessionId] IS NOT NULL"); // một phiên chỉ một tài xế nhận
+        e.HasIndex(x => new { x.TenantId, x.TrangThai, x.GuiLuc });
+        e.HasIndex(x => new { x.CustomerId, x.GuiLuc });
         e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Restrict);

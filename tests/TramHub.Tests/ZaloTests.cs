@@ -373,6 +373,8 @@ public sealed class FakeReader : IReceiptReader
 {
     public AiReadResult Result { get; set; } = new() { Success = false };
     public Task<AiReadResult> ReadAsync(byte[] image, string mime, CancellationToken ct = default) => Task.FromResult(Result);
+    public ScreenReadResult? Screen { get; set; }
+    public Task<ScreenReadResult?> ReadScreenAsync(byte[] image, string mime, CancellationToken ct = default) => Task.FromResult(Screen);
 }
 
 /// <summary>Luồng Zalo OA: gửi ảnh, liên kết, OTP, thông báo gom tin, việc định kỳ.</summary>
@@ -422,7 +424,7 @@ public class ZaloFlowTests : IDisposable
     private ZaloSender Sender() => new(_api, new ZaloTokenService(_api, _secrets, NullLogger<ZaloTokenService>.Instance), _zo);
 
     private ZaloConversationService Conv() => new(_dbf, Sender(), _reader, new ClaimService(_dbf, _storage, NullLogger<ClaimService>.Instance),
-        new RedemptionService(_dbf), _zo, _storage, NullLogger<ZaloConversationService>.Instance);
+        new DriverChargeService(_dbf, _reader, _storage, NullLogger<DriverChargeService>.Instance), new RedemptionService(_dbf), _zo, _storage, NullLogger<ZaloConversationService>.Instance);
 
     private async Task SendAsync(string json, int oa = OaChung)
     {

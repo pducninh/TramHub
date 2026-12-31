@@ -73,7 +73,7 @@ public class DoanhNghiepController : Controller
         var c = new FleetCompany { NgayTao = DateTime.Now };
         Apply(c, vm);
         _db.FleetCompanies.Add(c);
-        _audit.Add("Thêm khách doanh nghiệp", $"{c.Ten} – hệ số điểm ×{c.HeSoDiem.ToString("0.##", Vi)}");
+        _audit.Add("Thêm khách doanh nghiệp", $"{c.Ten} – hệ số điểm ×{c.HeSoDiem.ToString("0.##", Vi)}{(c.ChoGuiAnhTru ? ", nhận ảnh màn hình trụ" : "")}");
         await _db.SaveChangesAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(vm.DanhSach))
@@ -94,6 +94,7 @@ public class DoanhNghiepController : Controller
         {
             Id = c.Id, Ten = c.Ten, MaSoThue = c.MaSoThue, NguoiLienHe = c.NguoiLienHe, SoDienThoai = c.SoDienThoai,
             Email = c.Email, NgayKy = c.NgayKy, HeSoDiem = c.HeSoDiem, GhiChu = c.GhiChu, DangHoatDong = c.DangHoatDong,
+            ChoGuiAnhTru = c.ChoGuiAnhTru,
         });
     }
 
@@ -111,7 +112,10 @@ public class DoanhNghiepController : Controller
             return View("Form", vm);
         }
         var heSoCu = c.HeSoDiem;
+        var anhTruCu = c.ChoGuiAnhTru;
         Apply(c, vm);
+        if (anhTruCu != c.ChoGuiAnhTru)
+            _audit.Add("Sửa khách doanh nghiệp", $"{c.Ten} – {(c.ChoGuiAnhTru ? "bật" : "tắt")} tích điểm bằng ảnh màn hình trụ");
         _audit.Add("Sửa khách doanh nghiệp", heSoCu == c.HeSoDiem
             ? c.Ten
             : $"{c.Ten} – hệ số điểm ×{heSoCu.ToString("0.##", Vi)} → ×{c.HeSoDiem.ToString("0.##", Vi)}");
@@ -334,6 +338,7 @@ public class DoanhNghiepController : Controller
         c.GhiChu = T(vm.GhiChu);
         c.HeSoDiem = FleetRules.ClampHeSo(vm.HeSoDiem);
         c.DangHoatDong = vm.DangHoatDong;
+        c.ChoGuiAnhTru = vm.ChoGuiAnhTru;
     }
 
     /// <summary>Thêm biển số / tài xế từ danh sách dán vào; trả các dòng báo kết quả thân thiện.</summary>

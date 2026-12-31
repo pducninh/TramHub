@@ -41,17 +41,7 @@
 
     @if (showBottomNav)
     {
-    <nav class="zalo-bottom-nav" aria-label="Điều hướng">
-        <div class="zalo-bottom-nav-inner">
-            <a class="zalo-nav-item" href="/tram"><i class="bi bi-geo-alt"></i><span>Tìm trạm</span></a>
-            <a class="zalo-nav-item @(tab == "tich-diem" ? "active" : "")" href="/TichDiem" aria-current="@(tab == "tich-diem" ? "page" : null)">
-                <i class="bi @(tab == "tich-diem" ? "bi-camera-fill" : "bi-camera")"></i><span>Tích điểm</span>
-            </a>
-            <a class="zalo-nav-item @(tab == "vi" ? "active" : "")" href="/Khach" aria-current="@(tab == "vi" ? "page" : null)">
-                <i class="bi @(tab == "vi" ? "bi-wallet-fill" : "bi-wallet2")"></i><span>Ví điểm</span>
-            </a>
-        </div>
-    </nav>
+    <partial name="Site/_ThanhDuoiKhach" model="@(new KhachNavModel(tab, HuongDanSlug: ViewData["HuongDanSlug"] as string))" />
     }
 
     <div class="modal fade" id="confirmModal" tabindex="-1">

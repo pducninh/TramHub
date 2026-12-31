@@ -23,6 +23,9 @@ public class FleetCompany : ITenantOwned
     /// </summary>
     public decimal HeSoDiem { get; set; } = 1m;
 
+    /// <summary>Tài xế không có ứng dụng VinFast (VD Xanh SM): SĐT trong danh sách được tích điểm bằng ảnh màn hình trụ.</summary>
+    public bool ChoGuiAnhTru { get; set; }
+
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 

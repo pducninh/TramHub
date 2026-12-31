@@ -3,6 +3,7 @@
     ViewData["Title"] = "Hướng dẫn tích điểm và mở ví";
     ViewData["Description"] = "Sạc xe, gửi ảnh phiên sạc, nhận điểm và kích hoạt ví để đổi quà: 3 bước ngắn gọn cho khách mới.";
     Layout = "_LayoutSite";
+    ViewData["ThanhDuoi"] = true;
 }
 
 <section class="section pt-4">
@@ -87,6 +88,10 @@
             </div>
         </div>
 
+        <div class="alert alert-light border mt-3 mb-0" id="tai-xe">
+            <strong>Tài xế không có ứng dụng VinFast (VD Xanh SM)?</strong> Ở trạm có chương trình cho tài xế: nhờ nhân viên ghi số điện thoại của bạn, rồi mỗi lần trụ hiện "Hoàn thành sạc", chụp màn hình có số kWh và quét mã QR tích điểm tại trạm để gửi. Điểm cộng khoảng 7 ngày sau. <a href="/huong-dan/tai-xe">Xem hướng dẫn cho tài xế</a>
+        </div>
+
         <h2 class="h5 fw-bold mt-4" id="kich-hoat">Bước 3. Kích hoạt ví để đổi quà</h2>
         <p class="text-secondary">Chưa kích hoạt thì điểm vẫn được cộng. Kích hoạt chỉ làm một lần, miễn phí. Chọn đúng trường hợp của bạn:</p>
         <div class="d-grid gap-2">
@@ -162,3 +167,5 @@
         <p class="text-center mt-4 mb-0"><a href="@Model.UrlBanIn"><i class="bi bi-file-earmark-pdf"></i> Bản in hoặc lưu PDF</a></p>
     </div>
 </section>
+
+<partial name="Site/_ThanhDuoiKhach" model="@(new KhachNavModel("huong-dan", Model.UrlGuiPhieu, Model.TenantSlug, "d-lg-none"))" />

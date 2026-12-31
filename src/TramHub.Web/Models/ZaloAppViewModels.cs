@@ -24,6 +24,7 @@ public sealed class ZaloAppShell
     public string UrlTichDiem => $"/s/{TenantSlug}";
     public string UrlRewards => $"/s/{TenantSlug}/rewards";
     public string UrlCarWash => $"/s/{TenantSlug}/carwash";
+    public string UrlHuongDan => $"/huong-dan?t={TenantSlug}";
 
     public static ZaloAppShell From(Tenant t, string activeTab, bool daDangNhap) => new()
     {

@@ -56,6 +56,18 @@ public static class CustomerErasure
             p.BienSo = null;
         }
 
+        foreach (var p in await db.DriverCharges.Where(p => p.CustomerId == c.Id).ToListAsync(ct))
+        {
+            if (!string.IsNullOrEmpty(p.AnhPath))
+            {
+                try { files.Add(storage.Resolve(p.AnhPath)); } catch (InvalidOperationException) { /* đường dẫn lạ — bỏ qua */ }
+            }
+            p.AnhPath = string.Empty;
+            if (!DriverChargeRules.IsOpen(p.TrangThai)) continue;
+            p.TrangThai = DriverChargeStatus.TuChoi;
+            p.SessionId = null;
+        }
+
         foreach (var r in await db.Redemptions.Where(r => r.CustomerId == c.Id && r.TrangThai == RedemptionStatus.ChuaDung).ToListAsync(ct))
             r.TrangThai = RedemptionStatus.Huy;
 

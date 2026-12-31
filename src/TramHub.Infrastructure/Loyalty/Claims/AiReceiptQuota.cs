@@ -13,11 +13,12 @@ public static class AiReceiptQuota
 {
     public static DateTime MonthStart(DateTime now) => new(now.Year, now.Month, 1);
 
-    public static Task<int> UsedAsync(AppDbContext db, int tenantId, DateTime now, CancellationToken ct = default)
+    public static async Task<int> UsedAsync(AppDbContext db, int tenantId, DateTime now, CancellationToken ct = default)
     {
         var from = MonthStart(now);
-        return db.PointClaims.IgnoreQueryFilters()
-            .CountAsync(c => c.TenantId == tenantId && c.AiNhaCungCap != null && c.NgayGui >= from, ct);
+        return await db.PointClaims.IgnoreQueryFilters()
+            .CountAsync(c => c.TenantId == tenantId && c.AiNhaCungCap != null && c.NgayGui >= from, ct)
+            + await db.DriverCharges.IgnoreQueryFilters().CountAsync(c => c.TenantId == tenantId && c.AiNhaCungCap != null && c.GuiLuc >= from, ct);
     }
 
     public static async Task<int?> LimitAsync(AppDbContext db, int tenantId, CancellationToken ct = default)

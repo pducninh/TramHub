@@ -47,6 +47,7 @@
         <ul>
             <li>Số điện thoại (bắt buộc — dùng làm tài khoản ví điểm); họ tên, biển số xe nếu bạn cung cấp.</li>
             <li>Ảnh chụp màn hình chi tiết phiên sạc bạn gửi, và các thông tin đọc được trên ảnh: mã phiên, thời gian, số kWh, số tiền, tên trạm.</li>
+            <li>Tài xế xe dịch vụ không có ứng dụng VinFast: họ tên, số điện thoại, biển số do chủ trạm nhập theo thỏa thuận với doanh nghiệp; ảnh màn hình trụ sạc bạn gửi, số kWh, thời gian sạc và thời điểm gửi.</li>
             <li>Lịch sử phiên sạc (từ dữ liệu của trạm), điểm, quà đã đổi, mã khuyến mãi, đơn gọi món, lượt rửa xe, lịch sử nạp và dùng tiền trong ví, đánh giá trạm, mã giới thiệu bạn bè.</li>
             <li>Khi dùng Zalo OA: mã người dùng Zalo, tên hiển thị, nội dung tin nhắn và ảnh bạn gửi cho OA, số điện thoại bạn nhắn cho OA.</li>
             <li>Mật khẩu ví (chỉ lưu dạng băm, không ai đọc được, kể cả chúng tôi).</li>
@@ -72,7 +73,7 @@
         <p>Chúng tôi không bán, cho thuê dữ liệu cá nhân. Dữ liệu chỉ được chia sẻ với:</p>
         <ul>
             <li><strong>Chủ đầu tư trạm</strong> nơi bạn giao dịch (chỉ dữ liệu phát sinh tại trạm của họ). Nhân viên chỉ thấy trạm được giao.</li>
-            <li><strong>Dịch vụ AI đọc ảnh</strong> — ảnh phiên sạc được gửi để đọc mã phiên, kWh, thời gian; ảnh chuyển khoản gói dịch vụ được gửi để đọc số tiền, nội dung, tài khoản nhận; nhà cung cấp chỉ xử lý theo yêu cầu, không dùng ảnh cho mục đích khác theo điều khoản dịch vụ API của họ.</li>
+            <li><strong>Dịch vụ AI đọc ảnh</strong> — ảnh phiên sạc được gửi để đọc mã phiên, kWh, thời gian; ảnh màn hình trụ sạc được gửi để đọc số kWh, thời gian sạc; ảnh chuyển khoản gói dịch vụ được gửi để đọc số tiền, nội dung, tài khoản nhận; nhà cung cấp chỉ xử lý theo yêu cầu, không dùng ảnh cho mục đích khác theo điều khoản dịch vụ API của họ.</li>
             <li><strong>Zalo (Công ty Cổ phần VNG)</strong> — để gửi, nhận tin nhắn trên Zalo OA.</li>
             <li><strong>Nhà cung cấp hạ tầng</strong>: máy chủ, gửi email, đối soát chuyển khoản ngân hàng. Khi bạn chuyển khoản tiền rửa xe hoặc nạp ví, dịch vụ báo tiền về do chủ đầu tư đăng ký (như SePay) gửi cho chúng tôi số tiền, thời gian và nội dung chuyển khoản (có thể có tên người chuyển) để bật máy hoặc cộng tiền vào ví; chúng tôi không lưu số tài khoản của bạn.</li>
             <li><strong>Cơ quan nhà nước có thẩm quyền</strong> khi pháp luật yêu cầu.</li>
@@ -80,7 +81,7 @@
         <p>Trên trang công khai, đánh giá trạm chỉ hiện tên rút gọn — <strong>không hiện số điện thoại</strong>. Báo cáo gửi doanh nghiệp đội xe không chứa số điện thoại.</p>
 
         <h2 class="h5 mt-4" id="nuoc-ngoai">5. Chuyển dữ liệu ra nước ngoài</h2>
-        <p>Một số dịch vụ AI đọc ảnh (như Google Gemini, OpenAI, Anthropic) đặt máy chủ ở nước ngoài. Khi bạn gửi ảnh phiên sạc, <strong>chỉ ảnh đó</strong> được gửi đi để đọc — không kèm số điện thoại hay tên của bạn. Bản đồ tìm trạm tải ảnh nền từ OpenStreetMap (máy chủ nhận địa chỉ IP của trình duyệt). Chúng tôi thực hiện các thủ tục về chuyển dữ liệu ra nước ngoài theo quy định.</p>
+        <p>Một số dịch vụ AI đọc ảnh (như Google Gemini, OpenAI, Anthropic) đặt máy chủ ở nước ngoài. Khi bạn gửi ảnh phiên sạc hoặc ảnh màn hình trụ sạc, <strong>chỉ ảnh đó</strong> được gửi đi để đọc — không kèm số điện thoại hay tên của bạn. Bản đồ tìm trạm tải ảnh nền từ OpenStreetMap (máy chủ nhận địa chỉ IP của trình duyệt). Chúng tôi thực hiện các thủ tục về chuyển dữ liệu ra nước ngoài theo quy định.</p>
 
         <h2 class="h5 mt-4" id="cookie">6. Cookie và bộ nhớ trình duyệt</h2>
         <p>Chỉ dùng cookie cần thiết cho hoạt động — <strong>không có cookie quảng cáo, không có công cụ theo dõi bên thứ ba</strong>.</p>

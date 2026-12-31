@@ -31,6 +31,10 @@
         </div>
     }
 }
+@if (Model.NhanAnhTru)
+{
+    <a class="btn btn-outline-success btn-lg w-100 mb-3" href="/tai-xe/@Uri.EscapeDataString(Model.MaTram!)"><i class="bi bi-taxi-front"></i> Tài xế không có app VinFast</a>
+}
 @if (Model.Loi != null)
 {
     <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @Model.Loi</div>

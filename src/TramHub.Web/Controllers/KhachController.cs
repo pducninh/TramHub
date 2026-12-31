@@ -215,6 +215,8 @@ public class KhachController : Controller
             HoTen = c.HoTen,
             Vi = await LoyaltyWallets.ListAsync(db, Me),
             PhieuGanDay = claims,
+            PhieuTaiXe = await db.DriverCharges.AsNoTracking().Include(x => x.Station)
+                .Where(x => x.CustomerId == Me && x.TrangThai != DriverChargeStatus.DaCongDiem).OrderByDescending(x => x.GuiLuc).Take(10).ToListAsync(),
             SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == Me && r.TrangThai == RedemptionStatus.ChuaDung),
         };
         var tids = claims.Select(x => x.TenantId).Distinct().ToList();

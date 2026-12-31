@@ -224,7 +224,7 @@ public class WalkInCustomerTests
         var storage = new StorageOptions { Root = Path.Combine(Path.GetTempPath(), "walkin") };
         var sender = new ZaloSender(_api, new ZaloTokenService(_api, _secrets, NullLogger<ZaloTokenService>.Instance), zo);
         await new ZaloConversationService(_dbf, sender, new FakeReader(), new ClaimService(_dbf, storage, NullLogger<ClaimService>.Instance),
-            new RedemptionService(_dbf), zo, storage, NullLogger<ZaloConversationService>.Instance).ProcessAsync(db, inbound);
+            new DriverChargeService(_dbf, new FakeReader(), storage, NullLogger<DriverChargeService>.Instance), new RedemptionService(_dbf), zo, storage, NullLogger<ZaloConversationService>.Instance).ProcessAsync(db, inbound);
     }
 
     [Fact]

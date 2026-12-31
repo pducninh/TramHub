@@ -1,0 +1,16 @@
+@model KhachNavModel
+@* Thanh điều hướng dưới đáy của khách (chọn bằng ngón cái) — dùng chung _LayoutKhach và trang /huong-dan. *@
+<nav class="zalo-bottom-nav @Model.Lop" aria-label="Điều hướng">
+    <div class="zalo-bottom-nav-inner">
+        <a class="zalo-nav-item" href="/tram"><i class="bi bi-geo-alt"></i><span>Tìm trạm</span></a>
+        <a class="zalo-nav-item @(Model.Tab == "tich-diem" ? "active" : "")" href="@Model.UrlTichDiem" aria-current="@(Model.Tab == "tich-diem" ? "page" : null)">
+            <i class="bi @(Model.Tab == "tich-diem" ? "bi-camera-fill" : "bi-camera")"></i><span>Tích điểm</span>
+        </a>
+        <a class="zalo-nav-item @(Model.Tab == "vi" ? "active" : "")" href="/Khach" aria-current="@(Model.Tab == "vi" ? "page" : null)">
+            <i class="bi @(Model.Tab == "vi" ? "bi-wallet-fill" : "bi-wallet2")"></i><span>Ví điểm</span>
+        </a>
+        <a class="zalo-nav-item @(Model.Tab == "huong-dan" ? "active" : "")" href="@Model.UrlHuongDan" aria-current="@(Model.Tab == "huong-dan" ? "page" : null)">
+            <i class="bi @(Model.Tab == "huong-dan" ? "bi-question-circle-fill" : "bi-question-circle")"></i><span>Hướng dẫn</span>
+        </a>
+    </div>
+</nav>

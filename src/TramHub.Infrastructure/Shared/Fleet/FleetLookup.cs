@@ -8,6 +8,10 @@ namespace TramHub.Infrastructure.Shared.Fleet;
 /// <summary>Tra cứu khách doanh nghiệp: hệ số điểm của tài xế, chỉ mục biển số / SĐT → doanh nghiệp.</summary>
 public static class FleetLookup
 {
+    /// <summary>Tài xế được tích điểm bằng ảnh màn hình trụ (doanh nghiệp đang hoạt động và bật cách này).</summary>
+    public static IQueryable<FleetDriver> ScreenPhotoDrivers(AppDbContext db) =>
+        db.FleetDrivers.AsNoTracking().Where(d => d.FleetCompany!.DangHoatDong && d.FleetCompany.ChoGuiAnhTru);
+
     /// <summary>
     /// Hệ số điểm của tài xế có SĐT trong danh sách doanh nghiệp ĐANG HOẠT ĐỘNG của chủ đầu tư; không có → 1.
     /// Chỉ theo SĐT do chủ trạm nhập (không theo biển số khách tự khai).

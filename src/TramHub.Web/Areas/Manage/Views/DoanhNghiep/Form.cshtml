@@ -72,6 +72,12 @@
                 <textarea class="form-control" asp-for="GhiChu" rows="2" placeholder="VD Giảm 5% rửa xe, ưu tiên trụ 4–6 giờ sáng"></textarea>
             </div>
 
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" asp-for="ChoGuiAnhTru" />
+                <label class="form-check-label" asp-for="ChoGuiAnhTru"></label>
+                <div class="form-text mt-0">Tài xế có SĐT trong danh sách được tích điểm bằng ảnh màn hình trụ. Hệ thống dò lượt sạc trong Excel; điểm cộng sau 7 ngày để ưu tiên khách có ảnh ứng dụng.</div>
+            </div>
+
             <div class="form-check form-switch">
                 <input class="form-check-input" asp-for="DangHoatDong" />
                 <label class="form-check-label" asp-for="DangHoatDong"></label>

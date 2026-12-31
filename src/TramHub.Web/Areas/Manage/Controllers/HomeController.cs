@@ -76,6 +76,8 @@ public class HomeController : Controller
         };
         var claims = _db.PointClaims.AsNoTracking();
         if (allowed != null) claims = claims.Where(c => allowed.Contains(c.StationId));
+        vm.PhieuTaiXeCanChon = await _db.DriverCharges
+            .CountAsync(c => c.TrangThai == DriverChargeStatus.CanChon && (allowed == null || allowed.Contains(c.StationId)), ct);
         vm.PhieuCanXemLai = await claims.CountAsync(c => c.TrangThai == ClaimStatus.CanXemLai, ct);
         vm.PhieuChoDoiSoat = await claims.CountAsync(c => c.TrangThai == ClaimStatus.ChoDoiSoat, ct);
 

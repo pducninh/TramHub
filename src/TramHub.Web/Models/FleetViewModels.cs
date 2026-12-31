@@ -40,6 +40,9 @@ public class FleetFormViewModel
     [StringLength(1000), Display(Name = "Ghi chú (ưu đãi đã thỏa thuận…)")]
     public string? GhiChu { get; set; }
 
+    [Display(Name = "Tài xế không có ứng dụng VinFast (VD Xanh SM)")]
+    public bool ChoGuiAnhTru { get; set; }
+
     [Display(Name = "Đang hợp tác")]
     public bool DangHoatDong { get; set; } = true;
 
@@ -64,4 +67,28 @@ public class FleetDetailViewModel
     public Dictionary<string, DateTime> LanCuoiTaiXe { get; set; } = new();
     /// <summary>Kết quả lần dán danh sách gần nhất (qua TempData).</summary>
     public List<string> KetQuaDan { get; set; } = new();
+}
+
+/// <summary>Tài xế không có ứng dụng VinFast gửi ảnh màn hình trụ.</summary>
+public class TaiXeViewModel
+{
+    public string? MaTram { get; set; }
+    public string? TenTram { get; set; }
+    public string? SoDienThoai { get; set; }
+    public string? Loi { get; set; }
+}
+
+public sealed record TaiXeKetQua(string TenTram, decimal Kwh, bool CanKiemTra, string? MaTram);
+
+public class PhieuTaiXeViewModel
+{
+    /// <summary>Trạm người xem được in hướng dẫn tài xế; rỗng khi chưa doanh nghiệp nào bật cách này.</summary>
+    public List<TramHub.Core.Shared.Station> TramIn { get; set; } = new();
+    public DriverChargeStatus? TrangThai { get; set; }
+    public Dictionary<DriverChargeStatus, int> Dem { get; set; } = new();
+    public List<DriverCharge> Items { get; set; } = new();
+    /// <summary>Phiên gợi ý theo Id phiếu (chỉ phiếu cần chọn).</summary>
+    public Dictionary<long, List<DriverSession>> GoiY { get; set; } = new();
+    public int Trang { get; set; } = 1;
+    public int SoTrang { get; set; } = 1;
 }

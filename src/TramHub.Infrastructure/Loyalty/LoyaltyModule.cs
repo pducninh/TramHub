@@ -11,6 +11,8 @@ public static class LoyaltyModule
         services.AddScoped<SessionImportService>();
         services.AddScoped<IReceiptReader, ReceiptReader>();
         services.AddScoped<ClaimService>();
+        services.AddScoped<DriverChargeService>();
+        services.AddHostedService<DriverChargeWorker>();
         services.AddMemoryCache();
         services.AddScoped<StationBusyQueries>();
         services.AddScoped<RedemptionService>();

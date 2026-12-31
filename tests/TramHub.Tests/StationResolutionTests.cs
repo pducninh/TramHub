@@ -269,7 +269,7 @@ public class StationResolutionTests : IDisposable
         await db.SaveChangesAsync();
         var zo = new ZaloOptions { PublicUrl = "https://evs.test", WorkerEnabled = false, GioYenLang = false };
         var sender = new ZaloSender(_api, new ZaloTokenService(_api, _secrets, NullLogger<ZaloTokenService>.Instance), zo);
-        await new ZaloConversationService(_dbf, sender, _reader, Claims(), new RedemptionService(_dbf), zo, _storage,
+        await new ZaloConversationService(_dbf, sender, _reader, Claims(), new DriverChargeService(_dbf, _reader, _storage, NullLogger<DriverChargeService>.Instance), new RedemptionService(_dbf), zo, _storage,
             NullLogger<ZaloConversationService>.Instance).ProcessAsync(db, inbound);
     }
 

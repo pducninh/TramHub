@@ -362,7 +362,7 @@ public sealed class ClaimService
     /// Trạm còn nhận phiếu: trạm hoạt động, chủ đầu tư hoạt động, bật module tích điểm VÀ gói chưa tạm ngưng
     /// (gói quá hạn ở chế độ chỉ xem vẫn nhận phiếu để không ảnh hưởng uy tín trạm).
     /// </summary>
-    private static IQueryable<Station> ActiveStations(AppDbContext db)
+    internal static IQueryable<Station> ActiveStations(AppDbContext db)
     {
         var tamNgung = SubscriptionRules.TamNgungNeuHetHanTruoc(DateTime.Now);
         return db.Stations.AsNoTracking().Where(x => x.DangHoatDong && x.Tenant!.DangHoatDong && x.Tenant.EnableLoyalty

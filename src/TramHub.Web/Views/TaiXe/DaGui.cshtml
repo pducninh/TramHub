@@ -1,0 +1,23 @@
+@model TaiXeKetQua
+@{
+    ViewData["Title"] = "Đã nhận ảnh";
+    Layout = "_LayoutKhach";
+}
+
+<div class="text-center py-3">
+    <i class="bi bi-check-circle-fill text-success display-4"></i>
+    <h1 class="h4 mt-2">Đã nhận ảnh của bạn</h1>
+    <p class="mb-0">@Model.TenTram@if (Model.Kwh > 0) {<text> · <strong>@Model.Kwh.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) kWh</strong></text>}</p>
+</div>
+@if (Model.CanKiemTra)
+{
+    <div class="alert alert-warning">Ảnh chưa rõ số kWh, nhân viên trạm sẽ xem lại. Bạn không cần gửi lại.</div>
+}
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="fw-semibold mb-1">Khi nào có điểm?</div>
+        <p class="mb-2">Khoảng 7 ngày sau khi sạc, nếu lượt sạc khớp với dữ liệu của trạm.</p>
+        <p class="mb-0 small text-secondary">Để xem điểm và đổi quà, nhờ nhân viên trạm kích hoạt ví cho số của bạn. Miễn phí, chỉ làm một lần.</p>
+    </div>
+</div>
+<a class="btn btn-volt btn-lg w-100" href="/Khach">Xem ví điểm</a>

@@ -8,6 +8,8 @@ namespace TramHub.Web.Models;
 
 public class GuiPhieuViewModel
 {
+    /// <summary>Trạm nhận ảnh màn hình trụ của tài xế không có ứng dụng VinFast.</summary>
+    public bool NhanAnhTru { get; set; }
     public string? MaTram { get; set; }
     public string? TenTram { get; set; }
     public string? SoDienThoai { get; set; }
@@ -47,9 +49,9 @@ public class XacNhanPhieuViewModel
     public int? TramId { get; set; }
     /// <summary>Các trạm để khách chọn khi trùng tên hoặc chưa nhận ra trạm (trống = đã rõ trạm, không hỏi).</summary>
     public IReadOnlyList<StationCandidate> TramCanChon { get; set; } = [];
+    public bool KhongNhanRaTram { get; set; }
 
     public bool CoTheUocTinhDiem { get; set; }
-    public bool KhongNhanRaTram { get; set; }
     public int DiemUocTinh { get; set; }
     /// <summary>Hệ số điểm doanh nghiệp (lớn hơn 1 khi SĐT là tài xế doanh nghiệp đăng ký với chủ trạm).</summary>
     public decimal HeSoDiem { get; set; } = 1m;
@@ -125,6 +127,8 @@ public class ViKhachViewModel
     public string? HoTen { get; set; }
     public List<WalletInfo> Vi { get; set; } = new();
     public List<PointClaim> PhieuGanDay { get; set; } = new();
+    /// <summary>Ảnh màn hình trụ đã gửi, chưa thành phiếu tích điểm.</summary>
+    public List<DriverCharge> PhieuTaiXe { get; set; } = new();
     public Dictionary<int, string> TenChuDauTu { get; set; } = new();
     public int SoMaChuaDung { get; set; }
     public List<string> ZaloDaLienKet { get; set; } = new();

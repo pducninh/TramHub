@@ -85,6 +85,29 @@ public class TramFinderModel
 /// <summary>Khối hướng dẫn 4 bước lấy ảnh phiên sạc (Views/Shared/Site/_HuongDanChupAnh).</summary>
 public sealed record GuideBlockModel(string Id, bool Collapsible);
 
+/// <summary>Thanh điều hướng dưới đáy của khách. Tab: "tich-diem" | "vi" | "huong-dan"; HuongDanSlug = chủ đầu tư của trạm đang xem.</summary>
+public sealed record KhachNavModel(string Tab, string UrlTichDiem = "/TichDiem", string? HuongDanSlug = null, string? Lop = null)
+{
+    public string UrlHuongDan => "/huong-dan" + (string.IsNullOrEmpty(HuongDanSlug) ? "" : "?t=" + HuongDanSlug);
+}
+
+/// <summary>Hướng dẫn riêng cho tài xế không có ứng dụng VinFast (VD Xanh SM).</summary>
+public sealed class HuongDanTaiXeViewModel
+{
+    /// <summary>Trạm đang nhận ảnh màn hình trụ; null = bản chung, không có QR gửi ảnh.</summary>
+    public string? MaTram { get; init; }
+    public string? TenTram { get; init; }
+    public string? SoDienThoaiTram { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<PointRateRule> KhungGio { get; init; } = [];
+    public IReadOnlyList<Reward> Qua { get; init; } = [];
+    /// <summary>OA đã kết nối (nhận ảnh được); null = chỉ hướng dẫn gửi trên web.</summary>
+    public string? TenOa { get; init; }
+    public string? LinkZalo { get; init; }
+    public string? UrlGui => MaTram == null ? null : "/tai-xe/" + Uri.EscapeDataString(MaTram);
+    public string ThamSo => MaTram == null ? "" : "?tram=" + Uri.EscapeDataString(MaTram);
+}
+
 /// <summary>Trang /huong-dan: hướng dẫn chung + ưu đãi của chủ đầu tư (nếu có ?t=slug).</summary>
 public sealed class HuongDanViewModel
 {

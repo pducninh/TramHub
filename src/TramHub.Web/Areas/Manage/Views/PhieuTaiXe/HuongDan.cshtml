@@ -1,0 +1,135 @@
+@inject SiteOptions Site
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hướng dẫn nhân viên trạm: tích điểm cho tài xế Xanh SM</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <style>
+        @@page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); font-size: 16px; line-height: 1.45; color: var(--th-ink); background: var(--th-paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        p, ol, ul, h1, h2, dl, dd { margin: 0; }
+        .tools { max-width: 210mm; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+        .tools button, .tools a { font: inherit; min-height: 44px; padding: 8px 18px; border-radius: var(--th-radius-sm); border: 1px solid var(--th-green); color: var(--th-green); background: var(--th-surface); text-decoration: none; display: inline-flex; align-items: center; }
+        .tools button { background: var(--th-green); color: var(--th-surface); font-weight: 600; }
+        .sheet { background: var(--th-surface); max-width: 210mm; margin: 0 auto 16px; padding: 20px; display: flex; flex-direction: column; gap: 22px; }
+        h1 { font-size: 28px; line-height: 1.2; font-weight: 800; margin-bottom: 6px; }
+        h2 { font-size: 20px; line-height: 1.25; font-weight: 800; margin-bottom: 6px; }
+        ol, ul { padding-left: 1.35em; }
+        li { margin-bottom: 4px; }
+        section > p + p, section > ol + p, section > p + ol { margin-top: 6px; }
+        .nho { background: var(--th-green-soft); border-radius: var(--th-radius); padding: 10px 14px; }
+        .mau { border: 1.5px solid var(--th-line); border-radius: var(--th-radius); padding: 12px 14px; margin: 10px 0; }
+        .phien { border: 1.5px solid var(--th-line); border-radius: var(--th-radius-sm); padding: 8px 12px; margin-top: 6px; }
+        .dung { border: 2px solid var(--th-green); background: var(--th-green-soft); }
+        .chu { color: var(--th-muted); font-size: .88em; }
+        dt { font-weight: 700; }
+        dd { margin-bottom: 8px; }
+        footer { color: var(--th-muted); font-size: 14px; }
+        @@media (min-width: 640px) { dl { display: grid; grid-template-columns: 11em 1fr; gap: 6px 16px; } dd { margin: 0; } }
+        @@media print {
+            .tools { display: none; }
+            body { background: none; font-size: 12pt; line-height: 1.4; }
+            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 12mm 14mm; gap: 5mm; overflow: hidden; break-after: page; }
+            .sheet:last-child { break-after: auto; }
+            h1 { font-size: 25pt; } h2 { font-size: 16pt; }
+            dl { display: grid; grid-template-columns: 11em 1fr; gap: 2mm 5mm; } dd { margin: 0; }
+            footer { margin-top: auto; font-size: 10pt; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <button type="button" onclick="window.print()">In hoặc lưu PDF</button>
+        <a asp-action="Index">Mở Phiếu tài xế</a>
+        <a href="/huong-dan/tai-xe">Bản cho tài xế</a>
+    </div>
+
+    <main>
+    <div class="sheet">
+        <header>
+            <h1>Nhân viên trạm: tích điểm cho tài xế Xanh SM</h1>
+            <p>Tài xế không có ứng dụng VinFast nên gửi ảnh màn hình trụ. Máy tự dò lượt sạc và cộng điểm. Bạn giúp tài xế lần đầu và xử lý những ảnh máy chưa chắc.</p>
+        </header>
+
+        <section>
+            <h2>1. Tài xế đến lần đầu</h2>
+            <ol>
+                <li>Hỏi <strong>số điện thoại, biển số, họ tên</strong> rồi gửi cho chủ trạm. Chỉ chủ trạm thêm được số vào danh sách tài xế.</li>
+                <li>Vào <strong>Khách hàng → Khách lẻ</strong>, tìm số đó. Chưa có thì nhập số và bấm <strong>Mở tài khoản</strong>.</li>
+                <li>Gọi thử để chắc tài xế là chủ số điện thoại.</li>
+                <li>Bấm <strong>Kích hoạt tài khoản</strong>. Tài xế quét mã trong 10 phút và tự đặt mật khẩu: ít nhất 8 ký tự, có chữ số.</li>
+                <li>Tài xế dùng Zalo, trạm đã kết nối Zalo: bấm <strong>Cấp mã liên kết Zalo</strong>. Tài xế nhắn <strong>LK</strong> và mã vào Zalo của trạm trong 15 phút.</li>
+            </ol>
+        </section>
+
+        <section>
+            <h2>2. Nhắc tài xế mỗi lần sạc</h2>
+            <ul>
+                <li>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>. Màn hình tự tắt sau vài chục giây.</li>
+                <li>Quét mã QR tích điểm <strong>của trạm này</strong>, bấm <strong>Tài xế không có app VinFast</strong>, gửi ảnh. Có Zalo của trạm thì gửi ảnh qua Zalo cũng được.</li>
+                <li>Gửi trong <strong>30 phút</strong> sau khi rút sạc. Mỗi ngày tối đa @DriverChargeRules.ToiDaMoiNgay ảnh.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>3. Mỗi ngày: chọn phiên cho ảnh máy chưa chắc</h2>
+            <p>Vào <strong>Tích điểm → Phiếu tài xế</strong>, mở mục <strong>Cần chọn phiên</strong>. Bấm vào ảnh để xem số kWh và thời gian sạc, rồi chọn phiên giống nhất.</p>
+            <div class="mau">
+                <div>Ảnh ghi <strong>18.422kWh</strong> và <strong>0h34min</strong></div>
+                <div class="phien dung"><strong>18,42 kWh</strong> · 09:05–09:41 · 35 phút &nbsp;<strong>← chọn</strong></div>
+                <div class="phien"><strong>18,30 kWh</strong> · 08:38–09:42 · 62 phút</div>
+                <p class="chu" style="margin-top:6px">Ví dụ. Dấu chấm trên trụ là dấu thập phân: 18.422 là hơn 18 kWh. Số kWh phải gần bằng nhau, thời gian lệch vài phút là bình thường.</p>
+            </div>
+            <p class="nho"><strong>Không chắc thì đừng chọn.</strong> Hỏi lại tài xế hoặc chủ trạm. Chọn nhầm là lấy mất lượt sạc của người khác.</p>
+        </section>
+        <footer>@Site.Ten – trang 1/2</footer>
+    </div>
+
+    <div class="sheet">
+        <section>
+            <h2>4. Khi nào từ chối</h2>
+            <p>Chỉ từ chối khi ảnh rõ ràng sai: ảnh của trạm khác, ảnh không phải lượt sạc của tài xế. Bấm <strong>Từ chối phiếu</strong> và ghi lý do dễ hiểu, vì tài xế sẽ đọc được. Từ chối rồi thì không mở lại được.</p>
+        </section>
+
+        <section>
+            <h2>5. Phiếu đang ở bước nào</h2>
+            <dl>
+                <dt>Chờ đối soát</dt><dd>Chưa có dữ liệu sạc. Để quá 2 ngày thì nhắc chủ trạm nhập Excel.</dd>
+                <dt>Cần chọn phiên</dt><dd>Việc của bạn: làm theo mục 3.</dd>
+                <dt>Chờ cộng điểm</dt><dd>Đã rõ lượt sạc. Điểm tự cộng sau 7 ngày kể từ lúc sạc, không cần làm gì.</dd>
+                <dt>Không thấy phiên</dt><dd>Thường do gửi ảnh trễ, quét mã của trạm khác hoặc Excel thiếu ngày. Nếu phiếu có hiện phiên đúng thì chọn, không thì báo chủ trạm.</dd>
+                <dt>Đã cộng điểm</dt><dd>Xong. Tài xế xem điểm và đổi quà trong ví.</dd>
+                <dt>Khách khác đã tích</dt><dd>Lượt sạc đã được tích bằng ảnh ứng dụng VinFast. Tài xế chắc là của mình thì báo chủ trạm.</dd>
+            </dl>
+        </section>
+
+        <section>
+            <h2>6. Tài xế hỏi, bạn trả lời</h2>
+            <dl>
+                <dt>"Báo số chưa có trong danh sách"</dt><dd>Kiểm tra lại số. Đúng số thì gọi chủ trạm thêm ngay, để tài xế kịp gửi lại trong 30 phút.</dd>
+                <dt>"Sao chưa có điểm?"</dt><dd>Điểm cộng sau 7 ngày. Quá 7 ngày thì tìm phiếu ở mục Tất cả để xem đang ở bước nào.</dd>
+                <dt>"Ảnh bị mờ, lóa"</dt><dd>Cứ gửi. Bạn xem ảnh và chọn phiên sau.</dd>
+                <dt>"Tôi quên chụp"</dt><dd>Không có ảnh thì lần sạc đó chưa tích điểm được.</dd>
+                <dt>"Tôi quên mật khẩu ví"</dt><dd>Mở trang của khách, bấm <strong>Cấp lại mật khẩu</strong>. Phải chắc đúng chủ số điện thoại.</dd>
+            </dl>
+        </section>
+
+        <section>
+            <h2>Việc của chủ trạm</h2>
+            <ul>
+                <li><strong>Một lần:</strong> vào Khách hàng → Khách doanh nghiệp, tạo Xanh SM và bật <strong>Tài xế không có ứng dụng VinFast</strong>.</li>
+                <li><strong>Có tài xế mới:</strong> mở Xanh SM, dán biển số, số điện thoại, họ tên vào ô <strong>Thêm xe / tài xế</strong>.</li>
+                <li><strong>Đều đặn, tốt nhất mỗi ngày:</strong> nhập Excel phiên sạc. Chưa nhập thì máy không có gì để đối chiếu.</li>
+            </ul>
+        </section>
+
+        <p class="nho"><strong>An toàn:</strong> không hỏi mật khẩu ví của tài xế, không đặt mật khẩu thay, không gửi ảnh và số điện thoại của tài xế cho người ngoài.</p>
+        <footer>@Site.Ten – trang 2/2</footer>
+    </div>
+    </main>
+</body>
+</html>

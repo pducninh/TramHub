@@ -1,0 +1,117 @@
+@model HuongDanTaiXeViewModel
+@inject SiteOptions Site
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Hướng dẫn tích điểm cho tài xế – @(Model.TenTram ?? Site.Ten)</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <partial name="_BrandStyle" model="Model.MauThuongHieu" />
+    <style>
+        @@page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: var(--th-font); font-size: 16px; line-height: 1.4; color: var(--th-ink); background: var(--th-paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        p, ol, h1, h2 { margin: 0; }
+        .tools { max-width: 210mm; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+        .tools button, .tools a { font: inherit; min-height: 44px; padding: 8px 18px; border-radius: var(--th-radius-sm); border: 1px solid var(--th-green); color: var(--th-green); background: var(--th-surface); text-decoration: none; display: inline-flex; align-items: center; }
+        .tools button { background: var(--th-green); color: var(--th-surface); font-weight: 600; }
+        .sheet { background: var(--th-surface); max-width: 210mm; margin: 0 auto 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+        .place { font-weight: 700; color: var(--th-green); }
+        h1 { font-size: 30px; line-height: 1.15; font-weight: 800; margin: 2px 0 6px; }
+        h2 { font-size: 21px; line-height: 1.25; font-weight: 800; margin-bottom: 4px; }
+        ol { padding-left: 1.35em; }
+        .box { border: 1.5px solid var(--th-line); border-radius: var(--th-radius); padding: 14px 16px; }
+        .main { border: 2px solid var(--th-green); }
+        .two { display: grid; gap: 14px; }
+        .qrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+        .qr { text-align: center; font-size: 13px; font-weight: 600; max-width: 170px; overflow-wrap: anywhere; }
+        .qr img { width: 150px; height: 150px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+        .qua { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .safe { background: var(--th-green-soft); border-radius: var(--th-radius); padding: 10px 16px; }
+        footer { color: var(--th-muted); font-size: 14px; }
+        @@media (min-width: 640px) { .two { grid-template-columns: 1fr auto; align-items: center; } }
+        @@media print {
+            .tools { display: none; }
+            body { background: none; font-size: 13pt; }
+            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 12mm; gap: 4.5mm; overflow: hidden; }
+            h1 { font-size: 30pt; } h2 { font-size: 18pt; } .hinh { width: 86mm; }
+            .two { grid-template-columns: 1fr auto; align-items: center; gap: 6mm; }
+            .box { padding: 4mm 5mm; }
+            .qrs { gap: 4mm; flex-wrap: nowrap; }
+            .qr { font-size: 10pt; max-width: 36mm; } .qr img { width: 34mm; height: 34mm; }
+            footer { margin-top: auto; font-size: 10pt; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <button type="button" onclick="window.print()">In hoặc lưu PDF</button>
+        <a href="/huong-dan/tai-xe@(Model.ThamSo)">Xem bản trên điện thoại</a>
+    </div>
+    <main class="sheet">
+        <header>
+            <div class="place">@(Model.TenTram ?? Site.Ten)</div>
+            <h1>Tài xế Xanh SM: sạc xe, tích điểm</h1>
+            <p>Không cần ứng dụng VinFast. Sạc xong, chụp màn hình trụ rồi gửi ảnh. Xe dịch vụ khác làm tương tự.</p>
+        </header>
+
+        <section class="box">
+            <h2>Lần đầu: nhờ nhân viên trạm</h2>
+            <ol>
+                <li>Đọc <strong>số điện thoại</strong> và biển số xe để được thêm vào danh sách tài xế.</li>
+                <li>Nhờ <strong>kích hoạt ví</strong> để xem điểm và đổi quà. Miễn phí, chỉ làm một lần.</li>
+            </ol>
+        </section>
+
+        <section class="box main two">
+            <div>
+                <h2>1. Chụp màn hình trụ</h2>
+                <p>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>.</p>
+                <p>Màn hình tự tắt sau vài chục giây. Ảnh phải thấy rõ số <strong>kWh</strong>.</p>
+            </div>
+            <div class="hinh"><partial name="Site/_ManHinhTru" /></div>
+        </section>
+
+        <section class="box main two">
+            <div>
+                <h2>2. Gửi ảnh trong 30 phút</h2>
+                @if (Model.UrlGui != null)
+                {
+                    <p><strong>Trên web:</strong> quét mã, chọn ảnh, nhập số điện thoại đã đăng ký.</p>
+                }
+                else
+                {
+                    <p>Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế không có app VinFast</strong>, chọn ảnh, nhập số điện thoại đã đăng ký.</p>
+                }
+                @if (Model.TenOa != null)
+                {
+                    <p><strong>Trên Zalo:</strong> quét mã Zalo, nhắn số điện thoại (lần đầu), rồi gửi ảnh.</p>
+                }
+            </div>
+            @if (Model.UrlGui != null)
+            {
+                <div class="qrs">
+                    <div class="qr"><img src="@QrImage.DataUri(Site.Url(Model.UrlGui), 8)" alt="Mã QR trang gửi ảnh" />Gửi ảnh trên web</div>
+                    @if (Model.LinkZalo != null) { <div class="qr"><img src="@QrImage.DataUri(Model.LinkZalo, 8)" alt="Mã QR Zalo" />Zalo @Model.TenOa</div> }
+                </div>
+            }
+        </section>
+
+        <section class="box main">
+            <h2>3. Nhận điểm sau khoảng 7 ngày</h2>
+            <p>Trạm đối chiếu ảnh với dữ liệu sạc rồi cộng điểm.@(Model.TenTram != null && Model.KhungGio.Count == 0 ? " 1 kWh = 1 điểm." : "")</p>
+            @if (Model.Qua.Count > 0)
+            {
+                <p class="qua"><strong>Đổi quà:</strong> @string.Join(" · ", Model.Qua.Select(q => $"{q.Ten} ({q.SoDiem:N0} điểm)"))</p>
+            }
+        </section>
+
+        <p class="safe"><strong>Cần giúp?</strong> Hỏi nhân viên trạm@(Model.SoDienThoaiTram != null ? $" hoặc gọi {Model.SoDienThoaiTram}" : ""). Không đưa mật khẩu hay mã 6 số cho ai, kể cả nhân viên.</p>
+        <footer>@Site.Ten – @Site.Host</footer>
+    </main>
+</body>
+</html>

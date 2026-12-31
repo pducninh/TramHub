@@ -205,6 +205,24 @@
     }
 </div>
 
+@if (Model.PhieuTaiXe.Count > 0)
+{
+    <h2 class="h6 mt-4">Ảnh trụ sạc đã gửi</h2>
+    <div class="list-group shadow-sm mb-3">
+        @foreach (var p in Model.PhieuTaiXe)
+        {
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between gap-2">
+                    <span>@p.GuiLuc.ToString("dd/MM/yyyy HH:mm")</span>
+                    <span class="badge @DriverChargeStatusText.Badge(p.TrangThai)">@(p.TrangThai == DriverChargeStatus.CanChon ? "Trạm đang kiểm tra" : DriverChargeStatusText.Label(p.TrangThai))</span>
+                </div>
+                <div class="small text-secondary">@(p.Station?.TenTram)@(p.Kwh > 0 ? $" · {p.Kwh:0.##} kWh" : "")</div>
+                @if (p.GhiChu != null) { <div class="small text-danger">@p.GhiChu</div> }
+            </div>
+        }
+    </div>
+}
+
 <p class="text-center small mt-4 mb-2">
     <a class="text-secondary" href="/quyen-rieng-tu">Quyền riêng tư</a> ·
     <a class="text-secondary" asp-action="XoaTaiKhoan">Xóa tài khoản</a>

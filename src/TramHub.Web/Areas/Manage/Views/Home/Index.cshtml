@@ -60,6 +60,12 @@
         <span><i class="bi bi-receipt"></i> Có <b>@Model.PhieuCanXemLai</b> phiếu tích điểm cần xem lại</span><i class="bi bi-chevron-right"></i>
     </a>
 }
+@if (Model.PhieuTaiXeCanChon > 0)
+{
+    <a class="alert alert-warning d-flex justify-content-between align-items-center text-decoration-none" asp-controller="PhieuTaiXe" asp-action="Index">
+        <span><i class="bi bi-taxi-front"></i> Có <b>@Model.PhieuTaiXeCanChon</b> phiếu tài xế cần chọn phiên</span><i class="bi bi-chevron-right"></i>
+    </a>
+}
 @if (Model.PhieuChoDoiSoat > 0)
 {
     <div class="alert alert-info"><i class="bi bi-hourglass-split"></i> <b>@Model.PhieuChoDoiSoat</b> phiếu đang chờ đối soát — nhập file Excel mới nhất để khách được cộng điểm.</div>

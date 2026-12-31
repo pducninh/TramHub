@@ -84,6 +84,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ChargingSession> ChargingSessions => Set<ChargingSession>();
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<PointClaim> PointClaims => Set<PointClaim>();
+    public DbSet<DriverCharge> DriverCharges => Set<DriverCharge>();
     public DbSet<Reward> Rewards => Set<Reward>();
     public DbSet<Redemption> Redemptions => Set<Redemption>();
     public DbSet<PointRateRule> PointRateRules => Set<PointRateRule>();

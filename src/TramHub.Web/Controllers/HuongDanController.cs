@@ -30,6 +30,43 @@ public class HuongDanController : Controller
     [HttpGet("/huong-dan/in"), EnableRateLimiting(RateLimits.Public)]
     public async Task<IActionResult> In(string? t, CancellationToken ct) => View(await LoadAsync(t, ct));
 
+    /// <summary>Tài xế không có ứng dụng VinFast: xem trên điện thoại, và tờ A4 dán tại trạm. Hai bản cùng nội dung.</summary>
+    [HttpGet("/huong-dan/tai-xe"), EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> TaiXe(string? tram, CancellationToken ct) => View(await LoadDriverAsync(tram, ct));
+
+    [HttpGet("/huong-dan/tai-xe/in"), EnableRateLimiting(RateLimits.Public)]
+    public async Task<IActionResult> TaiXeIn(string? tram, CancellationToken ct) => View(await LoadDriverAsync(tram, ct));
+
+    private async Task<HuongDanTaiXeViewModel> LoadDriverAsync(string? maTram, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var ma = maTram?.Trim();
+        var st = string.IsNullOrEmpty(ma) ? null : await db.Stations.AsNoTracking().Include(s => s.Tenant)
+            .FirstOrDefaultAsync(s => s.MaTram == ma && s.DangHoatDong && s.Tenant!.DangHoatDong, ct);
+        // Trạm chưa bật cách này thì hiện bản chung, không in QR dẫn tới trang không nhận ảnh.
+        if (st != null && (!TenantModules.IsEnabled(st.Tenant!, SourceModule.Loyalty)
+            || !await db.FleetCompanies.AnyAsync(c => c.TenantId == st.TenantId && c.DangHoatDong && c.ChoGuiAnhTru, ct))) st = null;
+        if (st == null) return new HuongDanTaiXeViewModel();
+
+        var oa = await ZaloOaResolver.ForTenantAsync(db, st.TenantId, ct);
+        var coZalo = ZaloOaResolver.IsConnected(oa);
+        return new HuongDanTaiXeViewModel
+        {
+            MaTram = st.MaTram,
+            TenTram = st.TenTram,
+            SoDienThoaiTram = st.SoDienThoai,
+            MauThuongHieu = st.Tenant!.MauThuongHieu,
+            TenOa = coZalo ? oa!.Ten : null,
+            LinkZalo = coZalo ? "https://zalo.me/" + oa!.OaId : null,
+            KhungGio = await db.PointRateRules.AsNoTracking()
+                .Where(r => r.TenantId == st.TenantId && r.DangBat && (r.StationId == null || r.StationId == st.Id))
+                .OrderByDescending(r => r.DiemMoiKwh).Take(3).ToListAsync(ct),
+            Qua = await db.Rewards.AsNoTracking()
+                .Where(r => r.TenantId == st.TenantId && r.DangMo && (r.SoLuongCon == null || r.SoLuongCon > 0))
+                .OrderBy(r => r.ThuTu).ThenBy(r => r.SoDiem).Take(4).ToListAsync(ct),
+        };
+    }
+
     private async Task<HuongDanViewModel> LoadAsync(string? t, CancellationToken ct)
     {
         await using var db = _dbf.Create();

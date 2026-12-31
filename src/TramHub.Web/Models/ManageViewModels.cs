@@ -24,6 +24,7 @@ public class DashboardViewModel
     public List<DayStat> TheoNgay { get; set; } = new();
     public List<StationStat> TheoTram { get; set; } = new();
     public int PhieuCanXemLai { get; set; }
+    public int PhieuTaiXeCanChon { get; set; }
     public int PhieuChoDoiSoat { get; set; }
 
     /// <summary>Tóm tắt Rửa xe IoT — chỉ có khi chủ đầu tư bật module CarWash.</summary>

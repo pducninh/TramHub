@@ -66,6 +66,10 @@ public class TichDiemController : Controller
                 vm.MaTram = st.MaTram;
                 vm.TenTram = st.TenTram;
                 vm.KhungGioUuDai = await LoadPointRateRulesAsync(st);
+                await using var db = _dbf.Create();
+                vm.NhanAnhTru = await db.FleetCompanies.AnyAsync(c => c.TenantId == st.TenantId && c.DangHoatDong && c.ChoGuiAnhTru);
+                // Mục "Hướng dẫn" ở thanh dưới mở đúng ưu đãi, quà và Zalo của chủ trạm này.
+                ViewData["HuongDanSlug"] = await db.Tenants.Where(t => t.Id == st.TenantId).Select(t => t.Slug).FirstOrDefaultAsync();
             }
         }
         return View(vm);
@@ -293,9 +297,9 @@ public class TichDiemController : Controller
         var doc = draft.Receipt with { MaPhien = vm.MaPhien, DiaChi = vm.DiaChi };
         var tram = await _claims.ResolveStationAsync(doc, draft.StationId, draft.TenantScope, null);
         vm.TramCanChon = tram.CanChon;
+        vm.KhongNhanRaTram = tram.KhongNhanRaTram;
         var st = tram.Station ?? tram.CanChon.FirstOrDefault(x => x.Id == vm.TramId);
         if (st == null && draft.StationId is int sid) st = await _claims.GetStationAsync(sid);
-        vm.KhongNhanRaTram = tram.KhongNhanRaTram;
         if (st != null) vm.TenTram = st.TenTram;
         vm.CoTheUocTinhDiem = st != null;
         if (st != null)

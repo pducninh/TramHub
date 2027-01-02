@@ -130,7 +130,85 @@ public class PosTableTests
         Assert.True((await PosService.ServedAsync(db, a.Id)).Ok);
         b = await PosTableBoard.LoadAsync(db, Tram, null, DateTime.Today);
         Assert.Empty(b.CanLam);
+        Assert.Equal(PosTableState.ChoDon, b.Ban.Single(x => x.Ban.Id == Ban1).TrangThai);   // khách còn ngồi
+        Assert.True((await PosTableBoard.ClearAsync(db, Ban1, DateTime.Today)).Ok);
+        b = await PosTableBoard.LoadAsync(db, Tram, null, DateTime.Today);
         Assert.Equal(PosTableState.Trong, b.Ban.Single(x => x.Ban.Id == Ban1).TrangThai);
+    }
+
+    private static async Task<PosTableView> Xem(AppDbContext db, int ban, DateTime? luc = null) =>
+        (await PosTableBoard.LoadAsync(db, Tram, null, DateTime.Today, default, luc)).Ban.Single(x => x.Ban.Id == ban);
+
+    [Fact]
+    public async Task Seated_table_is_occupied_until_cleared_or_forgotten()
+    {
+        await using var db = _dbf.Create();
+        var ngoi = DateTime.Now.AddMinutes(-20);
+        await PosTableBoard.SeatAsync(db, Ban2, ngoi);
+        await PosTableBoard.SeatAsync(db, Ban2, DateTime.Now);   // bấm lại: giữ giờ cũ
+        var t = await Xem(db, Ban2);
+        Assert.Equal((PosTableState.ChoGoiMon, ngoi), (t.TrangThai, t.CoKhachTu));
+
+        await Goi("Lan", CaPhe, ban: Ban2);   // gọi món sau khi ngồi: giờ ngồi không đổi
+        await using var db2 = _dbf.Create();
+        Assert.Equal(ngoi, (await Xem(db2, Ban2)).CoKhachTu);
+        Assert.Equal(PosTableState.Trong, (await Xem(db2, Ban1)).TrangThai);
+
+        await PosTableBoard.SeatAsync(db2, Ban1, DateTime.Now);
+        Assert.Equal(PosTableState.Trong, (await Xem(db2, Ban1, DateTime.Now.AddHours(PosTableRules.GioTuTrong + 1))).TrangThai);
+    }
+
+    [Fact]
+    public async Task Table_with_unpaid_or_unserved_order_cannot_be_cleared()
+    {
+        var a = (await Goi("Lan", CaPhe)).Value!;
+        await using var db = _dbf.Create();
+        Assert.False((await PosTableBoard.ClearAsync(db, Ban1, DateTime.Today)).Ok);
+        Assert.True((await _pos.PayAsync(db, a.Id, 0, null, null, PosMoneyMethod.TienMat, "NV", daMangRa: false)).Ok);
+        Assert.False((await PosTableBoard.ClearAsync(db, Ban1, DateTime.Today)).Ok);
+        await PosService.ServedAsync(db, a.Id);
+        Assert.True((await PosTableBoard.ClearAsync(db, Ban1, DateTime.Today)).Ok);
+    }
+
+    [Fact]
+    public async Task Moving_guests_moves_seating_time_and_frees_old_table()
+    {
+        await using var db = _dbf.Create();
+        var ngoi = DateTime.Now.AddMinutes(-30);
+        await PosTableBoard.SeatAsync(db, Ban1, ngoi);
+        await PosTableBoard.SeatAsync(db, Ban2, DateTime.Now);
+        var b1 = await db.PosTables.FirstAsync(t => t.Id == Ban1);
+        Assert.True((await PosService.MoveTableAsync(db, b1, Ban2)).Ok);   // chưa gọi món vẫn chuyển được
+        Assert.Equal(PosTableState.Trong, (await Xem(db, Ban1)).TrangThai);
+        Assert.Equal(ngoi, (await Xem(db, Ban2)).CoKhachTu);
+        Assert.False((await PosService.MoveTableAsync(db, b1, Ban2)).Ok);
+    }
+
+    [Fact]
+    public async Task Live_view_counts_only_this_seller_right_now()
+    {
+        var a = (await Goi("Lan", CaPhe, 2)).Value!;
+        await Goi("Nam", Tra, ban: Ban2);
+        await Goi("Quán khác", 102, ban: BanQuan, shop: Quan);
+        await using var db = _dbf.Create();
+        Assert.True((await _pos.PayAsync(db, a.Id, 0, null, null, PosMoneyMethod.TienMat, "NV")).Ok);
+        db.PosOrders.Add(new PosOrder { TenantId = Chu, StationId = Tram, SoHoaDon = "CU", TrangThai = PosOrderStatus.DaThanhToan, TongTien = 7000, ChuyenKhoan = 7000,
+            TaoLuc = DateTime.Today.AddHours(-3), ThanhToanLuc = DateTime.Today.AddHours(-3) });
+        db.PosStocks.Add(new PosStock { TenantId = Chu, StationId = Tram, ProductId = Tra, Ton = 2 });
+        (await db.PosProducts.FirstAsync(p => p.Id == Tra)).TheoDoiKho = true;
+        await db.SaveChangesAsync();
+        Assert.True((await PosService.SetSoldOutAsync(db, Chu, Tram, null, CaPhe, true, "NV")).Ok);
+
+        var l = await PosLive.LoadAsync(db, Tram, null, DateTime.Now);
+        Assert.Equal((1, 50000m, 50000m, 0m), (l.HomNay.SoDon, l.HomNay.DoanhThu, l.HomNay.TienMat, l.HomNay.ChuyenKhoan));
+        Assert.Equal(7000, l.HomQua);
+        Assert.Equal((1, 10000m), (l.SoDonChoThu, l.TienChoThu));
+        Assert.Equal((2, 2, 1, 1), (l.TongBan, l.BanCoKhach, l.BanChoDon, l.DonCanLam));
+        Assert.Equal(["Trà"], l.SapHet);
+        Assert.Equal(1, l.BaoHetMon);
+
+        var q = await PosLive.LoadAsync(db, Tram, Quan, DateTime.Now);
+        Assert.Equal((0m, 40000m, 1, 0), (q.HomNay.DoanhThu, q.TienChoThu, q.BanCoKhach, q.BaoHetMon));
     }
 
     [Fact]

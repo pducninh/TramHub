@@ -133,6 +133,11 @@ public sealed class PosService
         if (AddLines(order, byId, cart, tenKhach) is { } loiMon) return ServiceResult<PosOrder>.Fail(loiMon);
         PosPriceRules.Reprice(order, await PromotionsAsync(db, station.TenantId, station.Id, shopId, ct));
         db.PosOrders.Add(order);
+        if (ban != null)
+        {
+            var b = await db.PosTables.FirstAsync(t => t.Id == ban.Id, ct);
+            b.CoKhachTu = PosTableRules.CoKhachTu(b, [], now) ?? now;
+        }
         await db.SaveChangesAsync(ct);
         return ServiceResult<PosOrder>.Success(order);
     }
@@ -488,7 +493,13 @@ public sealed class PosService
         if (den == null || den.Id == tu.Id) return ServiceResult<int>.Fail("Chọn bàn muốn chuyển tới.");
         var orders = await db.PosOrders.Where(o => o.TableId == tu.Id
             && (o.TrangThai == PosOrderStatus.ChoThanhToan || (o.TrangThai == PosOrderStatus.DaThanhToan && o.PhucVuXongLuc == null))).ToListAsync(ct);
-        if (orders.Count == 0) return ServiceResult<int>.Fail("Bàn này không có đơn để chuyển.");
+        var now = DateTime.Now;
+        var nguon = await db.PosTables.FirstAsync(t => t.Id == tu.Id, ct);
+        var ngoi = PosTableRules.CoKhachTu(nguon, orders, now);
+        if (ngoi == null) return ServiceResult<int>.Fail("Bàn này đang trống.");
+        // Ghép vào bàn đang có khách thì giữ giờ của người ngồi sớm hơn.
+        den.CoKhachTu = PosTableRules.CoKhachTu(den, [], now) is { } cu && cu < ngoi ? cu : ngoi;
+        (nguon.CoKhachTu, nguon.GoiLuc) = (null, null);
         foreach (var o in orders)
         {
             o.TableId = den.Id;

@@ -61,22 +61,29 @@
     @if (b.Ban.Count > 0)
     {
         <section aria-label="Sơ đồ bàn">
-            <h2 class="h6 fw-bold">Bàn (@b.Ban.Count(t => t.Don.Count > 0)/@b.Ban.Count có khách)</h2>
+            <h2 class="h6 fw-bold">Bàn (@b.Ban.Count(t => t.CoKhach)/@b.Ban.Count có khách)</h2>
             @foreach (var khu in b.Ban.GroupBy(t => t.Ban.KhuVuc))
             {
                 if (khu.Key != null) { <h3 class="small text-secondary fw-semibold mt-2 mb-1">@khu.Key</h3> }
                 <div class="table-grid mb-2">
                     @foreach (var t in khu)
                     {
+                        <div class="table-cell">
                         <a class="table-tile s@((int)t.TrangThai) @(t.Ban.GoiLuc != null ? "is-calling" : "")" asp-action="ChiTiet" asp-route-id="@t.Ban.Id">
                             <span class="name">@t.Ban.Ten @if (t.Ban.GoiLuc != null) { <i class="bi bi-bell-fill"></i> }</span>
                             <span class="state">@PosTableRules.StateLabel(t.TrangThai)</span>
+                            @if (t.CoKhachTu is { } ngoi) { <span class="state"><i class="bi bi-clock"></i> Ngồi @PosTableRules.WaitLabel(ngoi, now)</span> }
                             @if (t.Don.Count > 0)
                             {
                                 <span class="people">@string.Join(", ", t.Don.Select(PosTableRules.NguoiGoi).Distinct())</span>
                                 <span class="money">@(t.ConPhaiThu > 0 ? PosRules.Money(t.ConPhaiThu) : "Đã trả tiền")</span>
                             }
                         </a>
+                        @if (t.TrangThai == PosTableState.ChoDon)
+                        {
+                            <form data-post action="@Url.Action("DonBan", new { id = t.Ban.Id })"><button type="submit" class="btn btn-outline-primary pos-tap w-100">Dọn bàn</button></form>
+                        }
+                        </div>
                     }
                 </div>
             }

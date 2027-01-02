@@ -3047,6 +3047,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CoKhachTu")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("DangDung")
                         .HasColumnType("bit");
 

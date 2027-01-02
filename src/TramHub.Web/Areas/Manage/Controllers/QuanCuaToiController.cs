@@ -25,15 +25,20 @@ public class ShopProfileForm
     public bool XoaLogo { get; set; }
 }
 
+/// <summary>Khối "lúc này" ở đầu trang (tự cập nhật).</summary>
+public sealed record LucNayViewModel(PosSeller Seller, PosLiveView So);
+
 public class TrangQuanViewModel
 {
-    /// <summary>Quán người này được quản lý (chủ đầu tư: mọi quán đang hoạt động).</summary>
-    public List<PosShop> Shops { get; set; } = new();
-    public PosShop Shop { get; set; } = null!;
+    /// <summary>Quầy / quán người này được quản lý (chủ đầu tư: mọi quầy và quán; quản lý quán: quán của mình).</summary>
+    public List<PosSeller> Sellers { get; set; } = new();
+    public PosSeller Seller { get; set; } = null!;
+    /// <summary>null = quầy của chủ trạm (không có phần sửa thông tin quán).</summary>
+    public PosShop? Shop { get; set; }
+    public LucNayViewModel LucNay { get; set; } = null!;
     public ShopProfileForm Form { get; set; } = new();
     public PosShopDashboard Stats { get; set; } = null!;
     public Dictionary<int, PosProduct> Mon { get; set; } = new();
-    public int ChoThuTien { get; set; }
     public int SoMon { get; set; }
     public int SoMonChuaAnh { get; set; }
     public string? LogoUrl { get; set; }
@@ -42,7 +47,7 @@ public class TrangQuanViewModel
 }
 
 /// <summary>
-/// "Trang quán" — màn hình quản lý riêng của chủ quán (quản lý quán) và chủ đầu tư: tổng quan doanh thu, món bán chạy,
+/// "Trang quán" — màn hình quản lý riêng của chủ quán (quản lý quán) và chủ đầu tư (cả quầy của trạm): tình hình lúc này, tổng quan doanh thu, món bán chạy,
 /// lối tắt bán hàng / thực đơn / in / đối soát, tự sửa thông tin & logo quán. Nhân viên quán thường không vào được.
 /// </summary>
 [Area("Manage"), Authorize(Policy = Policies.BanHang), RequireModule(SourceModule.Pos)]
@@ -65,19 +70,22 @@ public class QuanCuaToiController : Controller
         _site = site;
     }
 
-    public async Task<IActionResult> Index(int? quan, CancellationToken ct)
+    public async Task<IActionResult> Index(int? tram, int? quan, CancellationToken ct)
     {
         var managed = await _access.ManagedShopIdsAsync(ct);
-        if (managed is { Count: 0 }) return RedirectToAction("Index", "BanHang");
-        var shops = await ShopsAsync(managed, ct);
-        if (shops.Count == 0)
-        {
-            if (managed != null) return RedirectToAction("Index", "BanHang");
-            TempData["Error"] = "Chưa có quán nào tại trạm. Thêm quán trước, rồi mở Trang quán để xem doanh thu và thông tin quán.";
-            return RedirectToAction("Index", "Quan");
-        }
-        var shop = shops.FirstOrDefault(s => s.Id == quan) ?? shops[0];
-        return View(await BuildAsync(shops, shop, managed == null, ct));
+        var sellers = (await _access.SellersAsync(ct)).Where(s => managed == null || (s.ShopId is int q && managed.Contains(q))).ToList();
+        if (sellers.Count == 0) return RedirectToAction("Index", "BanHang");
+        var se = (quan != null ? sellers.FirstOrDefault(s => s.ShopId == quan) : tram is int t ? PosSellers.Find(sellers, t, null) : null) ?? sellers[0];
+        return View(await BuildAsync(sellers, se, managed == null, ct));
+    }
+
+    /// <summary>Khối "lúc này" (trang hỏi lại 15 giây / lần).</summary>
+    [HttpGet]
+    public async Task<IActionResult> LucNay(int tram, int? quan, CancellationToken ct)
+    {
+        var se = await _access.FindAsync(tram, quan, ct);
+        if (se == null || !await _access.CanConfigureAsync(quan, ct)) return Forbid();
+        return PartialView("_LucNay", new LucNayViewModel(se, await PosLive.LoadAsync(_db, tram, quan, DateTime.Now, ct)));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -117,37 +125,36 @@ public class QuanCuaToiController : Controller
         return RedirectToAction(nameof(Index), new { quan = f.Id });
     }
 
-    private Task<List<PosShop>> ShopsAsync(HashSet<int>? managed, CancellationToken ct) =>
-        _db.PosShops.AsNoTracking().Include(s => s.Station)
-            .Where(s => s.DangHoatDong && (managed == null || managed.Contains(s.Id)))
-            .OrderBy(s => s.Station!.TenTram).ThenBy(s => s.Ten).ToListAsync(ct);
-
-    private async Task<TrangQuanViewModel> BuildAsync(List<PosShop> shops, PosShop shop, bool laChuTram, CancellationToken ct)
+    private async Task<TrangQuanViewModel> BuildAsync(List<PosSeller> sellers, PosSeller se, bool laChuTram, CancellationToken ct)
     {
+        int tram = se.StationId;
+        int? quan = se.ShopId;
+        var shop = quan == null ? null : await _db.PosShops.AsNoTracking().FirstAsync(s => s.Id == quan, ct);
+        var maTram = await _db.Stations.Where(s => s.Id == tram).Select(s => s.MaTram).FirstAsync(ct);
         var today = DateTime.Today;
         var from = PosShopStats.LoadFrom(today);
         var orders = await _db.PosOrders.AsNoTracking().Include(o => o.Lines)
-            .Where(o => o.ShopId == shop.Id && o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from)
+            .Where(o => o.StationId == tram && o.ShopId == quan && o.TrangThai == PosOrderStatus.DaThanhToan && o.ThanhToanLuc >= from)
             .ToListAsync(ct);
         var stats = PosShopStats.Build(orders, today);
         var topIds = stats.BanChay.Where(t => t.ProductId != null).Select(t => t.ProductId!.Value).ToList();
-        var menu = await _db.PosProducts.AsNoTracking().Where(p => p.ShopId == shop.Id && p.DangBan)
+        var menu = await _db.PosProducts.AsNoTracking().Where(p => p.ShopId == quan && p.DangBan && (quan != null || p.StationId == null || p.StationId == tram))
             .Select(p => new { p.AnhTep }).ToListAsync(ct);
-        var setting = await PosService.SettingAsync(_db, shop.TenantId, ct);
+        var setting = await PosService.SettingAsync(_db, _db.CurrentTenantId ?? 0, ct);
         return new TrangQuanViewModel
         {
-            Shops = shops,
+            Sellers = sellers,
+            Seller = se,
             Shop = shop,
+            LucNay = new LucNayViewModel(se, await PosLive.LoadAsync(_db, tram, quan, DateTime.Now, ct)),
             LaChuTram = laChuTram,
             Stats = stats,
             Mon = await _db.PosProducts.AsNoTracking().Where(p => topIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct),
-            ChoThuTien = await _db.PosOrders.CountAsync(o => o.ShopId == shop.Id && o.TrangThai == PosOrderStatus.ChoThanhToan
-                                                          && o.TaoLuc >= today.AddDays(-1), ct),
             SoMon = menu.Count,
             SoMonChuaAnh = menu.Count(m => m.AnhTep == null),
             LogoUrl = PosShopRules.LogoOf(shop, setting, thumb: false),
-            GoiMonUrl = _site.Url($"/goi-mon/{Uri.EscapeDataString(shop.Station?.MaTram ?? "")}?quan={shop.Id}"),
-            Form = new ShopProfileForm
+            GoiMonUrl = _site.Url($"/goi-mon/{Uri.EscapeDataString(maTram)}" + (quan == null ? "" : $"?quan={quan}")),
+            Form = shop == null ? new() : new ShopProfileForm
             {
                 Id = shop.Id, Ten = shop.Ten, SoDienThoai = shop.SoDienThoai, GioMoCua = shop.GioMoCua, MoTa = shop.MoTa,
                 NhanGoiMonTaiXe = shop.NhanGoiMonTaiXe,

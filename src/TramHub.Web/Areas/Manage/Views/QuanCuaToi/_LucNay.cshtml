@@ -1,0 +1,64 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model LucNayViewModel
+@{
+    var l = Model.So;
+    var t = l.HomNay;
+    var now = DateTime.Now;
+    var tram = Model.Seller.StationId;
+    var quan = Model.Seller.ShopId;
+    string Ban() => Url.Action("Index", "Ban", new { tram, quan })!;
+    string BanHang() => Url.Action("Index", "BanHang", new { tram, quan })!;
+}
+<div class="row g-2 mb-2">
+    <div class="col-12 col-md-6"><div class="shop-kpi">
+        <div class="lbl">Tiền bán hôm nay</div>
+        <div class="val fs-2 text-success">@PosRules.Money(t.DoanhThu)</div>
+        <div class="sub mb-2">@t.SoDon đơn đã thu · hôm qua cả ngày @PosRules.Money(l.HomQua)</div>
+        <div class="d-flex justify-content-between border-top py-1"><span><i class="bi bi-cash"></i> Tiền mặt</span><b>@PosRules.Money(t.TienMat)</b></div>
+        <div class="d-flex justify-content-between border-top py-1"><span><i class="bi bi-qr-code"></i> Chuyển khoản</span><b>@PosRules.Money(t.ChuyenKhoan)</b></div>
+        @if (t.TienDiem > 0) { <div class="d-flex justify-content-between border-top py-1"><span><i class="bi bi-star"></i> Trả bằng điểm</span><b>@PosRules.Money(t.TienDiem)</b></div> }
+    </div></div>
+    <div class="col-12 col-md-6"><div class="row g-2 h-100">
+        <div class="col-6"><a class="shop-kpi" href="@Ban()">
+            <div class="lbl">Bàn có khách</div>
+            <div class="val">@(l.TongBan == 0 ? "Chưa tạo bàn" : $"{l.BanCoKhach}/{l.TongBan}")</div>
+            <div class="sub">@(l.TongBan == 0 ? "Bấm để tạo bàn" : $"còn {l.TongBan - l.BanCoKhach} bàn trống")</div>
+        </a></div>
+        <div class="col-6"><a class="shop-kpi" href="@Ban()">
+            <div class="lbl">Đơn đang làm</div>
+            <div class="val">@l.DonCanLam</div>
+            <div class="sub">@(l.ChoLauNhat is { } c ? "chờ lâu nhất " + PosTableRules.WaitLabel(c, now) : "không có đơn chờ")</div>
+        </a></div>
+        <div class="col-12"><a class="shop-kpi" href="@BanHang()">
+            <div class="lbl">Chưa thu tiền</div>
+            <div class="val">@PosRules.Money(l.TienChoThu)</div>
+            <div class="sub">@(l.SoDonChoThu == 0 ? "không có đơn chờ thu" : l.SoDonChoThu + " đơn, chưa tính vào tiền bán hôm nay")</div>
+        </a></div>
+    </div></div>
+</div>
+@if (l.CoViec)
+{
+    <div class="list-group mb-2">
+        @foreach (var b in l.BanGoi)
+        {
+            <a class="list-group-item list-group-item-action list-group-item-danger d-flex align-items-center gap-2 pos-tap" asp-controller="Ban" asp-action="ChiTiet" asp-route-id="@b.Id"><i class="bi bi-bell-fill"></i><span class="flex-grow-1"><b>@b.Ten</b> @(b.GoiViec == PosTableCall.TinhTien ? "xin tính tiền" : "gọi nhân viên") · @PosTableRules.WaitLabel(b.GoiLuc!.Value, now)</span><i class="bi bi-chevron-right"></i></a>
+        }
+        @{ await Viec(l.TienCanXem, "bi-lightning-charge", $"{l.TienCanXem} khoản chuyển khoản cần xem lại", Url.Action("Index", "TienBanHang", new { quan })!); }
+        @{ await Viec(l.HoaDonLoi, "bi-receipt-cutoff", $"{l.HoaDonLoi} hóa đơn điện tử chưa xuất được", Url.Action("Index", "HoaDonDienTu", new { quan })!); }
+        @{ await Viec(l.SapHet.Count, "bi-box-seam", $"{l.SapHet.Count} món sắp hết hàng: {string.Join(", ", l.SapHet.Take(3))}{(l.SapHet.Count > 3 ? "…" : "")}", Url.Action("Index", "Kho", new { tram, quan })!); }
+        @{ await Viec(l.BaoHetMon, "bi-slash-circle", $"{l.BaoHetMon} món đang báo hết, khách không gọi được", Url.Action("HetMon", "BanHang", new { tram, quan })!); }
+        @{ await Viec(l.BanChoDon, "bi-grid-3x3-gap", $"{l.BanChoDon} bàn đã trả tiền, chờ dọn", Ban()); }
+    </div>
+}
+<div class="small text-secondary mb-3">Cập nhật lúc @now.ToString("HH:mm"), tự làm mới khi trang đang mở.</div>
+@functions {
+    Task Viec(int n, string icon, string chu, string url)
+    {
+        if (n > 0)
+        {
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 pos-tap" href="@url"><i class="bi @icon"></i><span class="flex-grow-1">@chu</span><i class="bi bi-chevron-right"></i></a>
+        }
+        return Task.CompletedTask;
+    }
+}

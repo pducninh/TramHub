@@ -399,6 +399,8 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .shop-kpi .lbl { font-size: .8rem; color: var(--th-muted); }
 .shop-kpi .val { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
 .shop-kpi .sub { font-size: .78rem; color: var(--th-muted); }
+a.shop-kpi { display: block; color: inherit; text-decoration: none; }
+a.shop-kpi:hover { border-color: var(--th-green); }
 .shop-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
 .shop-actions .btn { min-height: 56px; display: flex; align-items: center; gap: .5rem; text-align: left; font-weight: 600; }
 .shop-actions .btn .bi { font-size: 1.3rem; }
@@ -489,6 +491,9 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .order-card footer a.btn { display: inline-flex; align-items: center; justify-content: center; }
 .table-grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .table-tile { display: flex; flex-direction: column; min-height: 92px; padding: .6rem .7rem; border: 1px solid var(--th-line); border-radius: var(--th-radius); background: var(--th-surface); color: var(--th-ink); text-decoration: none; }
+.table-cell { display: flex; flex-direction: column; gap: .35rem; }
+.table-cell .table-tile { flex: 1 1 auto; }
+.table-tile.s4, .table-tile.s5 { border-style: dashed; border-color: var(--th-green); }
 .table-tile:hover { border-color: var(--th-green); }
 .table-tile .name { font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
 .table-tile .state { font-size: .8rem; color: var(--th-muted); }

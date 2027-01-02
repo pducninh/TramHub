@@ -177,6 +177,24 @@ public class BanController : Controller
         return Json(new { ok = true });
     }
 
+    /// <summary>Khách vừa ngồi, chưa gọi món.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> KhachVao(int id, CancellationToken ct)
+    {
+        var (ban, se) = await TableAsync(id, ct);
+        if (ban == null || se == null) return NotFound();
+        await PosTableBoard.SeatAsync(_db, id, DateTime.Now, ct);
+        return Json(new { ok = true });
+    }
+
+    /// <summary>Khách đã về, bàn trống trở lại.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DonBan(int id, CancellationToken ct)
+    {
+        var (ban, se) = await TableAsync(id, ct);
+        return ban == null || se == null ? NotFound() : Ket(await PosTableBoard.ClearAsync(_db, id, DateTime.Today, ct));
+    }
+
     private JsonResult Ket<T>(ServiceResult<T> r, string? url = null) => Json(new { ok = r.Ok, error = r.Error, url });
 
     // ---------- Tạo bàn & mã QR (chủ đầu tư, quản lý quán) ----------

@@ -34,6 +34,10 @@ public class PosTable : ITenantOwned
     public DateTime? GoiLuc { get; set; }
     public PosTableCall GoiViec { get; set; }
 
+    /// <summary>Khách bắt đầu ngồi: đơn đầu tiên của bàn hoặc nhân viên bấm "Khách vào bàn". null = trống (đã dọn).
+    /// Đọc CHỈ qua <see cref="PosTableRules.CoKhachTu"/>.</summary>
+    public DateTime? CoKhachTu { get; set; }
+
     public DateTime NgayTao { get; set; } = DateTime.Now;
 
     public Station? Station { get; set; }
@@ -60,6 +64,10 @@ public enum PosTableState
     CoDonMoi = 1,
     DangLam = 2,
     DaMangRa = 3,
+    /// <summary>Khách đã ngồi, chưa gọi món.</summary>
+    ChoGoiMon = 4,
+    /// <summary>Đã trả tiền và ra đủ món, bàn chưa dọn.</summary>
+    ChoDon = 5,
 }
 
 /// <summary>Quy tắc thuần của gọi món tại bàn (có test).</summary>
@@ -72,6 +80,9 @@ public static class PosTableRules
     public const int MaxBan = 200;
     /// <summary>Đơn chưa thu tối đa ở một bàn — chặn người lạ có ảnh QR gửi đơn hàng loạt.</summary>
     public const int MaxDonMo = 30;
+
+    /// <summary>Quên bấm "Dọn bàn" thì sau chừng này giờ bàn không còn đơn tự coi là trống.</summary>
+    public const int GioTuTrong = 6;
 
     private const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
 
@@ -110,11 +121,26 @@ public static class PosTableRules
         : orders.Any(o => ServeState(o) == PosServeState.DangLam) ? PosTableState.DangLam
         : PosTableState.DaMangRa;
 
+    /// <summary>Trạng thái bàn kể cả khi hết đơn mở: khách còn ngồi thì chưa trống. <paramref name="daTra"/> = đã có đơn thu tiền từ lúc khách ngồi.</summary>
+    public static PosTableState StateOf(PosTable ban, IReadOnlyCollection<PosOrder> orders, bool daTra, DateTime now) =>
+        orders.Count > 0 ? StateOf(orders) : CoKhachTu(ban, orders, now) == null ? PosTableState.Trong : daTra ? PosTableState.ChoDon : PosTableState.ChoGoiMon;
+
+    /// <summary>Khách ngồi từ lúc nào; null = bàn trống.</summary>
+    public static DateTime? CoKhachTu(PosTable ban, IReadOnlyCollection<PosOrder> orders, DateTime now)
+    {
+        var ngoi = ban.CoKhachTu > now.AddHours(-GioTuTrong) ? ban.CoKhachTu : null;
+        if (orders.Count == 0) return ngoi;
+        var don = orders.Min(o => o.TaoLuc);
+        return ngoi < don ? ngoi : don;
+    }
+
     public static string StateLabel(PosTableState s) => s switch
     {
         PosTableState.Trong => "Trống",
         PosTableState.CoDonMoi => "Có đơn mới",
         PosTableState.DangLam => "Đang làm món",
+        PosTableState.ChoGoiMon => "Chưa gọi món",
+        PosTableState.ChoDon => "Đã trả tiền, chờ dọn",
         _ => "Đã mang ra",
     };
 

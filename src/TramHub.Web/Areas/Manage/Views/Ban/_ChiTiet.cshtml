@@ -9,9 +9,9 @@
 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h1 class="h4 mb-0">@ban.Ten</h1>
-        <div class="small text-secondary">@Model.Seller.Ten@(ban.KhuVuc != null ? " · " + ban.KhuVuc : "") · @PosTableRules.StateLabel(Model.Ban.TrangThai)</div>
+        <div class="small text-secondary">@Model.Seller.Ten@(ban.KhuVuc != null ? " · " + ban.KhuVuc : "") · @PosTableRules.StateLabel(Model.Ban.TrangThai)@(Model.Ban.CoKhachTu is { } ngoi ? $" · khách ngồi từ {ngoi:HH:mm} ({PosTableRules.WaitLabel(ngoi, now)})" : "")</div>
     </div>
-    <a class="btn btn-outline-primary btn-lg" asp-controller="BanHang" asp-action="Index" asp-route-tram="@ban.StationId" asp-route-quan="@ban.ShopId" asp-route-ban="@ban.Id"><i class="bi bi-plus-lg"></i> Ghi thêm món</a>
+    <a class="btn btn-outline-primary btn-lg text-nowrap flex-shrink-0" asp-controller="BanHang" asp-action="Index" asp-route-tram="@ban.StationId" asp-route-quan="@ban.ShopId" asp-route-ban="@ban.Id"><i class="bi bi-plus-lg"></i> Ghi thêm món</a>
 </div>
 
 @if (ban.GoiLuc != null)
@@ -21,7 +21,16 @@
         <button type="submit" class="btn btn-danger">Đã tới</button>
     </form>
 }
-@if (don.Count == 0) { <div class="board-empty mb-3">Bàn đang trống.</div> }
+@if (!Model.Ban.CoKhach)
+{
+    <div class="board-empty mb-3">Bàn đang trống.</div>
+    <form data-post action="@Url.Action("KhachVao", new { id = ban.Id })" class="mb-3"><button type="submit" class="btn btn-outline-primary btn-lg w-100">Khách vào bàn</button></form>
+}
+else if (don.Count == 0)
+{
+    <div class="board-empty mb-3">@(Model.Ban.DaTra ? "Khách đã trả tiền, món đã ra đủ." : "Khách đã ngồi, chưa gọi món.")</div>
+    <form data-post action="@Url.Action("DonBan", new { id = ban.Id })" class="mb-3"><button type="submit" class="btn btn-success btn-lg w-100">Khách đã về, dọn bàn</button></form>
+}
 
 @foreach (var o in don)
 {
@@ -77,7 +86,7 @@
         }
     </form>
 }
-@if (don.Count > 0 && Model.BanKhac.Count > 0)
+@if (Model.Ban.CoKhach && Model.BanKhac.Count > 0)
 {
     <form data-post action="@Url.Action("ChuyenBan", new { id = ban.Id })" class="d-flex gap-2 mb-4">
         <select class="form-select form-select-lg" name="toi" required aria-label="Chuyển sang bàn">

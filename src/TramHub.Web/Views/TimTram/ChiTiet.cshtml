@@ -135,14 +135,18 @@
                     else
                     {
                         <div class="small mb-3">
-                            <div class="fw-semibold"><i class="bi bi-stars text-warning"></i> Giờ vàng thưởng thêm điểm</div>
+                            <div class="fw-semibold"><i class="bi bi-stars text-warning"></i> Điểm theo giờ sạc</div>
                             @foreach (var r in Model.KhungGio)
                             {
-                                <div class="text-secondary">@(string.IsNullOrWhiteSpace(r.Ten) ? "Khung giờ" : r.Ten) (@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm")): <strong class="text-body">@r.DiemMoiKwh.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) điểm/kWh</strong></div>
+                                <div class="text-secondary">@(string.IsNullOrWhiteSpace(r.Ten) ? "Khung giờ" : r.Ten) (@TramHub.Core.Loyalty.PointRates.PhamVi(r, DateTime.Today)): <strong class="text-body">@r.DiemMoiKwh.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) điểm/kWh</strong></div>
                             }
                             <div class="text-secondary">Giờ khác: 1 kWh = 1 điểm. <a href="/Khach">Xem ví điểm của bạn</a>.</div>
                         </div>
                     }
+                }
+                @if (Model.UrlTheLe != null)
+                {
+                    <p class="mb-3"><a href="@Model.UrlTheLe"><i class="bi bi-file-text"></i> Xem thể lệ tích điểm</a></p>
                 }
                 @if (Model.DoDong.Count > 0)
                 {

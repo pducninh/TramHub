@@ -33,6 +33,8 @@ public class PosProductForm
 
     /// <summary>Giá vốn như người dùng gõ; trống = chưa có.</summary>
     [StringLength(30)] public string? GiaVon { get; set; }
+    /// <summary>Thuế suất GTGT riêng; null = theo cài đặt hóa đơn điện tử.</summary>
+    public int? ThueSuat { get; set; }
     public bool TheoDoiKho { get; set; }
     [Range(0, PosStockRules.MaxSoLuong)] public int MucSapHet { get; set; } = 5;
 
@@ -139,6 +141,7 @@ public class MonBanController : Controller
         _tenant = tenant;
         _access = access;
         _photos = photos;
+        _aiPhotos = aiPhotos;
         _protection = protection;
     }
 
@@ -151,7 +154,7 @@ public class MonBanController : Controller
             {
                 Id = p.Id, Ten = p.Ten, Nhom = p.Nhom, Gia = p.Gia, Ban = PosProductForm.BanOf(p), ThuTu = p.ThuTu,
                 MoTa = p.MoTa, NoiBat = p.NoiBat, AnhUrl = PosPhotoRules.UrlOf(p),
-                GiaVon = Vnd(p.GiaVon), TheoDoiKho = p.TheoDoiKho, MucSapHet = p.MucSapHet,
+                GiaVon = Vnd(p.GiaVon), TheoDoiKho = p.TheoDoiKho, MucSapHet = p.MucSapHet, ThueSuat = p.ThueSuat,
             };
         else vm.Form.Ban = ban ?? (vm.LaChuTram ? "" : vm.Shops.Select(s => "q" + s.Id).FirstOrDefault());
         return View(vm);
@@ -212,6 +215,7 @@ public class MonBanController : Controller
         p.MoTa = PosPhotoRules.CleanMoTa(form.MoTa);
         p.NoiBat = form.NoiBat;
         (p.GiaVon, p.TheoDoiKho, p.MucSapHet) = (giaVon, form.TheoDoiKho, form.MucSapHet);
+        p.ThueSuat = form.ThueSuat is int thue && PosEInvoiceRules.ThueSuat.Contains(thue) ? thue : null;
 
         var hasPhoto = anh is { Length: > 0 };
         if (hasPhoto || form.XoaAnh) p.AnhAi = hasPhoto && form.AnhAi;

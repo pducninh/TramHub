@@ -18,12 +18,12 @@ public static class TestIds
 public class ClaimRulesTests
 {
     private static readonly DateTime Now = new(2026, 12, 8, 10, 0, 0);
-    private static readonly DateTime Start = new(2026, 12, 7, 15, 5, 1);
+    internal static readonly DateTime Start = new(2026, 12, 7, 15, 5, 1);
 
     private static readonly StationCandidate Tram =
         new(10, 1, "Trạm sạc Lê Duẩn", "123 Lê Duẩn", "VinFast Le Duan 12762", 3858m);
 
-    private static ReceiptData Receipt(DateTime? start = null, decimal? kwh = 47.71m, decimal? tien = 184065m, string? id = null) => new()
+    internal static ReceiptData Receipt(DateTime? start = null, decimal? kwh = 47.71m, decimal? tien = 184065m, string? id = null) => new()
     {
         LaPhieuSac = true,
         MaPhien = id ?? TestIds.For(Start),
@@ -34,7 +34,7 @@ public class ClaimRulesTests
         DiaChi = "Trạm sạc Lê Duẩn, 123 Lê Duẩn, Đà Nẵng",
     };
 
-    private static ClaimDecision Eval(ReceiptData r, Action<ClaimInputBuilder>? cfg = null)
+    internal static ClaimDecision Eval(ReceiptData r, Action<ClaimInputBuilder>? cfg = null)
     {
         var b = new ClaimInputBuilder();
         cfg?.Invoke(b);
@@ -42,7 +42,7 @@ public class ClaimRulesTests
         {
             Receipt = r, Now = Now, Station = b.NoStation ? null : Tram, StationProblem = b.Problem,
             MaPhienDaTichDiem = b.Claimed, AnhDaGui = b.DupImage, Session = b.Session, KhachSuaTay = b.Edited,
-            SoPhieuCuaKhachHomNay = b.Today, TrungGioPhieuKhac = b.Overlap,
+            SoPhieuCuaKhachHomNay = b.Today, TrungGioPhieuKhac = b.Overlap, RateRules = b.Rates,
         });
     }
 
@@ -52,6 +52,7 @@ public class ClaimRulesTests
         public string? Problem;
         public SessionFacts? Session;
         public int Today;
+        public IReadOnlyList<PointRateRule>? Rates;
     }
 
     [Fact]
@@ -255,5 +256,56 @@ public class LoyaltyHelperTests
         Assert.Equal(80, PointRules.Calculate(40m, day.AddHours(10), day.AddHours(11), rules, stationId: 10));
         // Ngoài mọi khung giờ (17:00–18:00): mặc định 1 kWh = 1 điểm
         Assert.Equal(40, PointRules.Calculate(40m, day.AddHours(17), day.AddHours(18), rules, stationId: 1));
+    }
+
+    private static PointRateRule Muc(decimal diem, decimal? kw = null, DateTime? tu = null, DateTime? den = null) =>
+        new() { Ten = "Mức", DiemMoiKwh = diem, CongSuatKw = kw, TuNgay = tu, DenNgay = den };   // 00:00–00:00 = cả ngày
+
+    [Fact]
+    public void Point_rate_follows_charger_power_from_excel_model()
+    {
+        PointRateRule[] rules = [Muc(0.5m, kw: 120), Muc(2m, kw: 20), Muc(1.5m)];
+        var t = new DateTime(2027, 1, 5, 10, 0, 0);
+        Assert.Equal(20, PointRules.Calculate(40m, t, t.AddHours(1), rules, 1, 1m, "SC_120kW_L_SAS"));
+        Assert.Equal(80, PointRules.Calculate(40m, t, t.AddHours(1), rules, 1, 1m, "AC_20kW"));
+        Assert.Equal(60, PointRules.Calculate(40m, t, t.AddHours(1), rules, 1, 1m, "SC_60kW_V3"));
+        Assert.Equal(60, PointRules.Calculate(40m, t, t.AddHours(1), rules, 1));   // Excel không ghi loại trụ
+        Assert.Equal(20, PointRules.Estimate(40m, t, t.AddHours(1), rules, 1));    // chưa đối soát: không hứa quá
+    }
+
+    [Fact]
+    public void Point_rate_uses_charging_date_not_reconcile_date()
+    {
+        var doi = new DateTime(2027, 1, 5);
+        var cu = Muc(2m);
+        var moi = PointRates.DoiTuNgay(cu, Muc(0.5m), doi);
+        PointRateRule[] rules = [moi, cu];
+        Assert.Equal(doi.AddDays(-1), cu.DenNgay);
+        Assert.Equal(80, PointRules.Calculate(40m, doi.AddHours(-3), doi.AddHours(-2), rules));
+        Assert.Equal(20, PointRules.Calculate(40m, doi.AddHours(1), doi.AddHours(2), rules));
+        // Sạc vắt qua nửa đêm ngày đổi mức: nửa mức cũ, nửa mức mới.
+        Assert.Equal(50, PointRules.Calculate(40m, doi.AddHours(-1), doi.AddHours(1), rules));
+        // Chương trình hết hạn thì về mặc định; đổi mức không kéo dài chương trình đã có ngày cuối.
+        Assert.Equal(40, PointRules.Calculate(40m, doi.AddDays(3), null, [Muc(2m, den: doi)]));
+        var ngan = Muc(2m, den: doi.AddDays(-10));
+        PointRates.DoiTuNgay(ngan, Muc(1m), doi);
+        Assert.Equal(doi.AddDays(-10), ngan.DenNgay);
+    }
+
+    [Fact]
+    public void Claim_uses_model_of_excel_session_and_conservative_estimate_before()
+    {
+        PointRateRule[] rules = [Muc(0.5m, kw: 120), Muc(2m, kw: 60)];
+        Assert.Equal(23, ClaimRulesTests.Eval(ClaimRulesTests.Receipt(), b => b.Rates = rules).DiemDuKien);
+        Assert.Equal(95, ClaimRulesTests.Eval(ClaimRulesTests.Receipt(), b => { b.Rates = rules; b.Session = new SessionFacts(5, ClaimRulesTests.Start, 47.73m, Model: "SC_60kW_V3"); }).DiemCong);
+    }
+
+    [Fact]
+    public void Rate_label_shows_charger_and_dates_and_hides_ended()
+    {
+        var nay = new DateTime(2027, 1, 2);
+        Assert.Equal("cả ngày, trụ 120 kW, từ 05/01, đến 31/01", PointRates.PhamVi(Muc(1m, 120m, new(2027, 1, 5), new(2027, 1, 31)), nay));
+        Assert.Equal("cả ngày", PointRates.PhamVi(Muc(1m, tu: nay), nay));
+        Assert.DoesNotContain("9 điểm", TramHub.Core.Channels.Zalo.ZaloText.PointRateDescription([Muc(9m, den: nay.AddDays(-1))], nay));
     }
 }

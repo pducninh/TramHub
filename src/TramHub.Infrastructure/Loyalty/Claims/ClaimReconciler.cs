@@ -87,7 +87,7 @@ public static class ClaimReconciler
                 {
                     c.TrangThai = ClaimStatus.DaXacNhan;
                     c.HeSoDiem = heSoTheoKhach.GetValueOrDefault(c.CustomerId, 1m);
-                    c.DiemCong = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rateRules, s.StationId, c.HeSoDiem);
+                    c.DiemCong = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rateRules, s.StationId, c.HeSoDiem, s.Model);
                     c.NgayXuLy = now;
                     c.NguoiXuLyTen = "Tự động (đối soát Excel)";
                     ClaimCredit.Add(db, c, c.DiemCong.Value);

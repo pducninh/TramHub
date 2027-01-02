@@ -215,7 +215,7 @@ public sealed class ClaimService
         if (id != null && station != null)
             session = await db.ChargingSessions.AsNoTracking()
                 .Where(x => x.MaPhien == id && x.StationId == station.Id)
-                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh, x.KetThuc, x.ThieuKwh))
+                .Select(x => new SessionFacts(x.Id, x.BatDau, x.Kwh, x.KetThuc, x.ThieuKwh, x.Model))
                 .FirstOrDefaultAsync(ct);
 
         List<PointRateRule>? rateRules = null;

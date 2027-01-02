@@ -118,6 +118,9 @@ internal sealed class LoyaltyModel :
     {
         e.Property(x => x.Ten).HasMaxLength(120).IsRequired();
         e.Property(x => x.DiemMoiKwh).HasPrecision(6, 2);
+        e.Property(x => x.CongSuatKw).HasPrecision(6, 1);
+        e.Property(x => x.TuNgay).HasColumnType("date");
+        e.Property(x => x.DenNgay).HasColumnType("date");
         e.HasIndex(x => new { x.TenantId, x.StationId, x.UuTien });
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Cascade);
     }

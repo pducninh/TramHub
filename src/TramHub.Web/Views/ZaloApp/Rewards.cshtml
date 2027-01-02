@@ -50,7 +50,7 @@ else
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPos" type="button" role="tab">
+            <button class="nav-link" data-bs-toggle="pill" id="nutGoiMon" data-bs-target="#tabPos" type="button" role="tab">
                 <i class="bi bi-cup-hot"></i> Gọi món
             </button>
         </li>
@@ -186,3 +186,10 @@ else
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        // Từ ô "Gọi món" ở trang chủ khách → mở sẵn thẻ Gọi món.
+        if (location.hash === '#goi-mon') document.getElementById('nutGoiMon')?.click();
+    </script>
+}

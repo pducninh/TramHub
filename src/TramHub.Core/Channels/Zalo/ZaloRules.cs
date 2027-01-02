@@ -31,6 +31,9 @@ public enum ZaloCommandKind
 
     /// <summary>"xe" = xem xe của tôi; "xe 51K12345" = chọn xe đang sạc (Value = biển số chuẩn hóa, "" = biển số sai).</summary>
     Xe,
+
+    /// <summary>"xep hang" = xem bảng xếp hạng tháng; "an xep hang" / "hien xep hang" (Value = "an" / "hien").</summary>
+    XepHang,
 }
 
 public sealed record ZaloCommand(ZaloCommandKind Kind, string? Value = null);
@@ -88,6 +91,9 @@ public static class ZaloCommandParser
             "qua" or "doiqua" or "xemqua" or "danhmucqua" or "uudai" => new(ZaloCommandKind.Qua),
             "ma" or "makhuyenmai" or "makm" or "xemma" or "macuatoi" => new(ZaloCommandKind.Ma),
             "otp" or "maotp" or "dangnhap" or "laymadangnhap" or "quenmatkhau" => new(ZaloCommandKind.Otp),
+            "xephang" or "bangxephang" or "hang" or "thuhang" => new(ZaloCommandKind.XepHang),
+            "anxephang" => new(ZaloCommandKind.XepHang, "an"),
+            "hienxephang" => new(ZaloCommandKind.XepHang, "hien"),
             "kichhoat" or "kichhoatvi" or "kichhoattaikhoan" => new(ZaloCommandKind.KichHoat),
             "bc" or "baocao" or "baocaongay" => new(ZaloCommandKind.BaoCao),
             "cachtichdiem" or "tichdiem" or "huongdanchup" or "cachchup" or "chupanh" or "guianh" or "lamsaotichdiem" => new(ZaloCommandKind.CachTichDiem),
@@ -241,6 +247,8 @@ public static class ZaloKinds
     public const string BaoMat = "bao-mat";
     /// <summary>Báo chủ trạm có tiền rửa xe chuyển khoản không tự xử lý được.</summary>
     public const string TienRuaXe = "tien-rua-xe";
+    /// <summary>Báo chủ trạm có tiền bán hàng chuyển khoản cần xem lại.</summary>
+    public const string TienBanHang = "tien-ban-hang";
     /// <summary>Báo chủ trạm nhân viên vừa nộp tiền mặt cuối ca.</summary>
     public const string ChotCa = "chot-ca";
     /// <summary>Báo khách tiền trong ví thay đổi (nạp, trạm trả lại) — gửi ngay để khách phát hiện ghi sai.</summary>
@@ -252,7 +260,7 @@ public static class ZaloKinds
     public static string Label(string loai) => loai switch
     {
         TraLoi => "Trả lời", CongDiem => "Cộng điểm", TuChoi => "Từ chối phiếu", KhongTimThay => "Không tìm thấy phiên",
-        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe", ChotCa => "Chốt ca tiền mặt", ViTien => "Ví tiền",
+        PhieuXemLai => "Phiếu cần xem lại", MaHetHan => "Mã sắp hết hạn", NhacExcel => "Nhắc nhập Excel", BaoCao => "Báo cáo ngày", GiaHan => "Gói dịch vụ", SuCo => "Sự cố trụ", ChienDich => "Chiến dịch", BaoMat => "Bảo mật tài khoản", TienRuaXe => "Tiền rửa xe", TienBanHang => "Tiền bán hàng", ChotCa => "Chốt ca tiền mặt", ViTien => "Ví tiền",
         "otp" => "Mã OTP", "anh" => "Ảnh", "xin-sdt" => "Mời chia sẻ SĐT", _ => loai,
     };
 }
@@ -370,10 +378,11 @@ public static class ZaloText
         return sb.ToString().TrimEnd();
     }
 
-    public static string PointRateDescription(IReadOnlyList<PointRateRule>? rules)
+    public static string PointRateDescription(IReadOnlyList<PointRateRule>? rules, DateTime? homNay = null)
     {
+        var ngay = homNay ?? DateTime.Today;
         var activeRules = rules?
-            .Where(r => r.DangBat && r.DiemMoiKwh > 0)
+            .Where(r => r.DangBat && r.DiemMoiKwh > 0 && !PointRates.DaKetThuc(r, ngay))
             .OrderByDescending(r => r.StationId != null)
             .ThenBy(r => r.UuTien)
             .ThenBy(r => r.TuGio)
@@ -389,7 +398,7 @@ public static class ZaloText
                 : rule.Station.TenTram;
             var tenKhung = string.IsNullOrWhiteSpace(rule.Ten) ? "Khung giờ" : rule.Ten.Trim();
             sb.AppendLine();
-            sb.Append($"• {tram}: {tenKhung} ({rule.TuGio:hh\\:mm}–{rule.DenGio:hh\\:mm}) — {rule.DiemMoiKwh:0.##} điểm/kWh");
+            sb.Append($"• {tram}: {tenKhung} ({PointRates.PhamVi(rule, ngay)}) — {rule.DiemMoiKwh:0.##} điểm/kWh");
         }
         sb.AppendLine();
         sb.Append("Ngoài các khung giờ đã cấu hình: 1 kWh = 1 điểm.");
@@ -490,6 +499,24 @@ public static class ZaloText
 
     public static string MoneyBalances(IEnumerable<(string Ten, decimal SoDu)> vi) =>
         "💵 Tiền trong ví:\n" + string.Join("\n", vi.Select(v => $"• {v.Ten}: {Vnd(v.SoDu)}"));
+
+    /// <summary>Bảng xếp hạng tháng của một chủ đầu tư, kèm vị trí của khách. Tên đã rút gọn qua <see cref="LeaderboardRules.PublicName"/>.</summary>
+    public static string Leaderboard(string tenChuDauTu, DateTime thang, IReadOnlyList<LeaderEntry> bang, int customerId, bool dangAn, string? giaiThuong)
+    {
+        var sb = new StringBuilder($"🏆 Khách sạc nhiều tháng {thang:M/yyyy}, {tenChuDauTu}\n");
+        if (bang.Count < LeaderboardRules.SoKhachToiThieu) sb.Append("Tháng này chưa đủ khách để xếp hạng.\n");
+        else
+        {
+            foreach (var e in bang.Take(LeaderboardRules.SoHangZalo))
+                sb.Append($"{e.Hang}. {(e.Khach.CustomerId == customerId ? "Bạn" : e.TenCongKhai)}: {LeaderboardRules.KwhText(e.Khach.Kwh)}\n");
+            if (!dangAn)
+                sb.Append(LeaderboardRules.Position(bang, customerId) is { } p
+                    ? $"Bạn đứng hạng {p.Hang}/{p.TongKhach}, {LeaderboardRules.KwhText(p.Kwh)}.\n"
+                    : "Bạn chưa có lượt sạc nào được cộng điểm tháng này.\n");
+        }
+        if (!string.IsNullOrWhiteSpace(giaiThuong)) sb.Append($"Giải thưởng: {giaiThuong.Trim()}\n");
+        return sb.ToString().TrimEnd();
+    }
 
     public static string Wallets(IReadOnlyList<WalletLine> wallets, string? linkVi)
     {

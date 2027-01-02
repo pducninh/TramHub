@@ -6,7 +6,7 @@
     var quanLyMon = Model.ChuTram || Model.QuanLyQuan;
 }
 <li class="nav-item dropdown">
-    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "Ban" or "MonBan" or "Quan" or "DoiSoatQuan" or "QuanCuaToi" or "GiamGia" or "Kho" or "BaoCaoBan" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
+    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "Ban" or "MonBan" or "Quan" or "DoiSoatQuan" or "QuanCuaToi" or "GiamGia" or "Kho" or "BaoCaoBan" or "TienBanHang" or "HoaDonDienTu" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
     <ul class="dropdown-menu">
         @if (quanLyMon)
         {
@@ -26,6 +26,8 @@
             <li><a class="dropdown-item" asp-area="Manage" asp-controller="GiamGia" asp-action="Index"><i class="bi bi-tag"></i> Giảm giá, phụ thu</a></li>
             <li><a class="dropdown-item" asp-area="Manage" asp-controller="Kho" asp-action="Index"><i class="bi bi-box-seam"></i> Kho hàng</a></li>
             <li><a class="dropdown-item" asp-area="Manage" asp-controller="BaoCaoBan" asp-action="Index"><i class="bi bi-graph-up"></i> Báo cáo bán hàng</a></li>
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="TienBanHang" asp-action="Index"><i class="bi bi-lightning-charge"></i> Tiền chuyển khoản</a></li>
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="HoaDonDienTu" asp-action="Index"><i class="bi bi-receipt-cutoff"></i> Hóa đơn điện tử</a></li>
         }
         @if (Model.ChuTram)
         {

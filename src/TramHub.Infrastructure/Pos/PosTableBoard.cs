@@ -38,13 +38,13 @@ public static class PosTableBoard
     public static async Task<PosTableView> TableAsync(AppDbContext db, PosTable ban, DateTime today, CancellationToken ct = default) =>
         new(ban, await Open(db, today).Where(o => o.TableId == ban.Id).OrderBy(o => o.TaoLuc).ToListAsync(ct));
 
-    /// <summary>Đơn còn việc phải làm: chưa thu tiền, hoặc đơn tại bàn đã trả trước mà chưa mang ra. Đơn cũ hơn hôm qua coi như bỏ quên.</summary>
+    /// <summary>Đơn còn việc phải làm: chưa thu tiền, hoặc đơn có nơi giao đã trả trước mà chưa mang ra. Đơn cũ hơn hôm qua coi như bỏ quên.</summary>
     private static IQueryable<PosOrder> Open(AppDbContext db, DateTime today)
     {
         var tu = today.AddDays(-1);
         return db.PosOrders.AsNoTracking().Include(o => o.Lines).Where(o => o.TaoLuc >= tu
             && (o.TrangThai == PosOrderStatus.ChoThanhToan
-                || (o.TrangThai == PosOrderStatus.DaThanhToan && o.TableId != null && o.PhucVuXongLuc == null)));
+                || (o.TrangThai == PosOrderStatus.DaThanhToan && (o.TableId != null || o.Nguon != PosOrderSource.TaiQuay) && o.PhucVuXongLuc == null)));
     }
 
     /// <summary>

@@ -28,6 +28,7 @@ public class QuaTangController : Controller
         var stats = await _db.Redemptions.GroupBy(r => r.RewardId)
             .Select(g => new { g.Key, DaDoi = g.Count(r => r.TrangThai != RedemptionStatus.Huy), DaDung = g.Count(r => r.TrangThai == RedemptionStatus.DaDung) })
             .ToDictionaryAsync(x => x.Key);
+        ViewBag.UrlTheLe = TheLeViewModel.Link((await TramHub.Infrastructure.Loyalty.ProgramTermsQueries.SlugsAsync(_db, _db.CurrentTenantId)).FirstOrDefault());
         ViewBag.HanDiemThang = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.HanDiemThang).FirstOrDefaultAsync();
         ViewBag.ThuongGioiThieu = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => x.ThuongGioiThieuDiem).FirstOrDefaultAsync();
         ViewBag.ChaoMung = await _db.Tenants.Where(x => x.Id == _db.CurrentTenantId).Select(x => new int?[] { x.ThuongKichHoatDiem, x.ThuongLienKetZaloDiem }).FirstOrDefaultAsync();

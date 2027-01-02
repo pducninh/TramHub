@@ -1,0 +1,14 @@
+@* Lối vào thể lệ công khai — dùng ở trang Khung giờ tính điểm và Quà đổi điểm. *@
+@if (ViewBag.UrlTheLe is string theLe)
+{
+    <div class="card mb-3">
+        <div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <div class="me-auto">
+                <div class="fw-semibold"><i class="bi bi-file-text"></i> Thể lệ cho khách</div>
+                <div class="small text-secondary">Tự tạo từ mức điểm, quà và hạn điểm đang áp dụng. Đổi cấu hình thì in lại bản dán tại trạm.</div>
+            </div>
+            <a class="btn btn-outline-success" href="@theLe" target="_blank" rel="noopener">Xem thể lệ</a>
+            <a class="btn btn-outline-success" href="@theLe/in" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Bản in có QR</a>
+        </div>
+    </div>
+}

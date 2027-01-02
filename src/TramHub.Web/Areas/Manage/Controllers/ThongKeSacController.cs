@@ -62,7 +62,7 @@ public class ThongKeSacController : Controller
         var previousRows = await LoadRowsAsync(prevFrom, prevTo, stationId, ct);
         var schedules = await GetSchedulesAsync(ct);
 
-        var rulesQuery = _db.PointRateRules.AsNoTracking().Where(r => r.DangBat);
+        var rulesQuery = _db.PointRateRules.AsNoTracking().ConHien(DateTime.Today).Where(r => r.TuNgay == null || r.TuNgay <= DateTime.Today);
         if (stationId != null)
             rulesQuery = rulesQuery.Where(r => r.StationId == null || r.StationId == stationId);
         var activeRules = await rulesQuery.ToListAsync(ct);
@@ -427,7 +427,7 @@ public class ThongKeSacController : Controller
         var currentRows = await LoadRowsAsync(from, to, stationId, ct);
         var previousRows = await LoadRowsAsync(prevFrom, prevTo, stationId, ct);
         var schedules = await GetSchedulesAsync(ct);
-        var activeRules = await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync(ct);
+        var activeRules = await _db.PointRateRules.AsNoTracking().ConHien(DateTime.Today).Where(r => r.TuNgay == null || r.TuNgay <= DateTime.Today).ToListAsync(ct);
         var stationIds = stations.Select(s => s.Id).ToArray();
         var solarQuery = _db.ChargingSolarProductions.AsNoTracking()
             .Include(x => x.Station)

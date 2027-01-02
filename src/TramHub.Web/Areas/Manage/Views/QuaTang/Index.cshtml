@@ -10,6 +10,8 @@
 </div>
 <p class="text-secondary small">Điểm tính theo kWh và <a asp-controller="KhungGioDiem" asp-action="Index">khung giờ tính điểm</a> (mặc định 1 kWh = 1 điểm). Khách đổi quà trên điện thoại, nhận mã khuyến mãi, đưa mã cho nhân viên ở mục <a asp-controller="MaKhuyenMai" asp-action="Index">Xác nhận mã</a>.</p>
 
+<partial name="_TheLe" />
+
 @if (isOwner)
 {
     int? han = ViewBag.HanDiemThang;

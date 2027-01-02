@@ -355,6 +355,9 @@ public sealed class PosService
         // Tiền đã thu xong: trừ kho lỗi thì không báo lỗi thu tiền, trang kho sẽ trừ bù (CatchUpAsync).
         try { await PosInventory.SellAsync(db, order.Id, ct); }
         catch (Exception ex) { _log.LogError(ex, "Chưa trừ được kho cho hóa đơn {So}", order.SoHoaDon); }
+        // Hóa đơn điện tử cũng không được làm hỏng việc thu tiền: thiếu thì trang Hóa đơn điện tử liệt kê để xuất bù.
+        try { await PosEInvoiceService.AutoAsync(db, order, shop, ct); }
+        catch (Exception ex) { _log.LogError(ex, "Chưa xếp hàng được hóa đơn điện tử cho {So}", order.SoHoaDon); }
         return ServiceResult<PosOrder>.Success(order);
     }
 
@@ -370,6 +373,17 @@ public sealed class PosService
         var r = await _wallet.EarnAsync(cid, o.TenantId, soDiem, SourceModule.Pos, o.SoHoaDon + "-HOAN",
             $"Hoàn điểm hóa đơn {o.SoHoaDon} (chưa thu được)", nguoi, ct);
         if (!r.Ok) _log.LogError("Không hoàn được {Diem} điểm hóa đơn {So}: {Loi}", soDiem, o.SoHoaDon, r.Error);
+    }
+
+    /// <summary>Ghi SĐT khách lên hóa đơn chưa thu — tiền chuyển khoản tự thu thì khách vẫn được cộng điểm. Trống = bỏ số.</summary>
+    public static async Task<bool> SetPhoneAsync(AppDbContext db, long orderId, string? phone, CancellationToken ct = default)
+    {
+        var p = TextNormalizer.Phone(phone);
+        if (p == null && !string.IsNullOrWhiteSpace(phone)) return false;
+        var o = await db.PosOrders.FirstOrDefaultAsync(x => x.Id == orderId && x.TrangThai == PosOrderStatus.ChoThanhToan, ct);
+        if (o == null) return false;
+        o.SoDienThoai = p;
+        return (await SaveAsync(db, o, ct)).Ok;
     }
 
     /// <summary>Quán nhận đơn (bắt đầu làm món).</summary>
@@ -531,8 +545,13 @@ public sealed class PosService
         order.LyDoHuy = Cut(lyDo, 300);
         var kq = await SaveAsync(db, order, ct);
         if (kq.Ok)
+        {
             try { await PosInventory.ReturnAsync(db, order.Id, nguoi, ct); }
             catch (Exception ex) { _log.LogError(ex, "Chưa trả lại kho được cho hóa đơn hủy {So}", order.SoHoaDon); }
+            // Hóa đơn điện tử đã gửi thì không rút lại được (chỗ gọi báo người dùng); chưa gửi thì bỏ, worker cũng tự kiểm lại đơn.
+            try { await PosEInvoiceService.OrderCancelledAsync(db, order.Id, ct); }
+            catch (Exception ex) { _log.LogError(ex, "Chưa bỏ được hóa đơn điện tử của {So}", order.SoHoaDon); }
+        }
         return kq;
     }
 
@@ -557,6 +576,12 @@ public static class PosModule
         services.AddScoped<PosService>();
         services.AddScoped<PosPhotos>();
         services.AddScoped<PosAiPhotos>();
+        services.AddScoped<PosBankService>();
+        services.AddSingleton<EInvoiceSecretProtector>();
+        services.AddSingleton<SePayEInvoiceClient>();   // giữ mã truy cập dùng lại trong 24 giờ
+        services.AddScoped<PosEInvoiceService>();
+        services.AddHttpClient(SePayEInvoiceClient.ClientName, c => c.Timeout = TimeSpan.FromSeconds(40));
+        services.AddHostedService<PosEInvoiceWorker>();
         return services;
     }
 }

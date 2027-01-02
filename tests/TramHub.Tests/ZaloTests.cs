@@ -590,6 +590,34 @@ public class ZaloFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Ranking_shows_only_when_owner_turns_it_on_and_customer_can_hide()
+    {
+        var cid = await LinkAsync("u1");
+        await GivePointsAsync(cid, 10);
+        await TextAsync("u1", "xep hang");
+        Assert.Contains("chưa mở bảng xếp hạng", _api.LastText);
+        await TextAsync("u1", "diem");
+        Assert.DoesNotContain("XEP HANG", _api.LastText);
+
+        await using (var db = _dbf.Create())
+        {
+            (await db.Tenants.FirstAsync(t => t.Id == 1)).BangXepHang = LeaderboardMode.TatCa;
+            await db.SaveChangesAsync();
+        }
+        await TextAsync("u1", "diem");
+        Assert.Contains("Nhắn XEP HANG", _api.LastText);
+        await TextAsync("u1", "xep hang");
+        Assert.Contains("Khách sạc nhiều tháng", _api.LastText);
+        await TextAsync("u1", "an xep hang");
+        Assert.Contains("Đã ẩn", _api.LastText);
+        await TextAsync("u1", "xep hang");
+        Assert.Contains("HIEN XEP HANG", _api.LastText);
+
+        await TextAsync("la", "xep hang");          // Zalo chưa liên kết → không xem được
+        Assert.DoesNotContain("🏆", _api.LastText);
+    }
+
+    [Fact]
     public async Task Wrong_number_cancel_and_other_command_leave_reward_step()
     {
         var cid = await LinkAsync("u1");

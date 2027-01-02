@@ -1,0 +1,56 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.PosPayViewModel
+@{
+    var o = Model.Order;
+    var h = Model.EInvoice;
+    var c = Model.EConfig;
+    // Chưa kết nối và chưa có hóa đơn điện tử thì không hiện gì.
+    if (o.TrangThai == PosOrderStatus.ChoThanhToan || (h == null && (c is not { SanSang: true } || o.TrangThai != PosOrderStatus.DaThanhToan || o.TongTien <= 0))) { return; }
+    var sua = o.TrangThai == PosOrderStatus.DaThanhToan && c is { SanSang: true } && (h == null || PosEInvoiceRules.SuaDuoc(h));
+    var hen = h is { TrangThai: PosEInvoiceStatus.ChoGui } && h.LanToi > DateTime.Now.AddSeconds(30);
+}
+<div class="card shadow-sm mb-3" id="hoa-don-dien-tu">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-semibold"><i class="bi bi-receipt-cutoff"></i> Hóa đơn điện tử</span>
+        @if (h != null) { <span class="badge @PosEInvoiceRules.Badge(h.TrangThai)">@PosEInvoiceRules.Label(h.TrangThai)</span> }
+    </div>
+    <div class="card-body">
+        @if (h != null)
+        {
+            <div class="mb-2">
+                @if (h.SoHddt != null) { <div><strong>Số @h.SoHddt</strong> · @h.KyHieu @(h.NgayXuat is DateTime nx ? "· " + nx.ToString("HH:mm dd/MM/yyyy") : "")</div> }
+                <div class="small text-secondary">@(h.TenDonVi ?? h.NguoiMua ?? "Khách lẻ")@(h.MaSoThue != null ? " · MST " + h.MaSoThue : "")@(h.Email != null ? " · " + h.Email : "")</div>
+                @if (h.ChayThu) { <div class="small text-warning-emphasis">Hóa đơn chạy thử, không có giá trị.</div> }
+                @if (hen && h.Loi == null) { <div>Tự xuất lúc <strong>@h.LanToi.ToString("HH:mm")</strong>. Khách cần hóa đơn công ty thì nhập trước giờ này.</div> }
+                @if (h.Loi != null) { <div class="text-danger">@h.Loi</div> }
+                @if (PosEInvoiceRules.HuySauKhiXuat(h, o)) { <div class="text-danger">Đơn đã hủy nhưng hóa đơn đã gửi đi. Báo kế toán lập hóa đơn điều chỉnh hoặc thay thế ở SePay.</div> }
+            </div>
+            @if (h.TrangThai == PosEInvoiceStatus.DaXuat) { <a class="btn btn-outline-primary btn-lg w-100" asp-controller="HoaDonDienTu" asp-action="Pdf" asp-route-id="@h.Id"><i class="bi bi-file-earmark-pdf"></i> Tải hóa đơn PDF</a> }
+            @if (h.TrangThai == PosEInvoiceStatus.CanKiemTra)
+            {
+                <form asp-controller="HoaDonDienTu" asp-action="KiemTraLai" asp-route-id="@h.Id" method="post" class="mb-2" data-loading="Đang hỏi SePay..."><button class="btn btn-primary btn-lg w-100">Kiểm tra lại với SePay</button></form>
+                <form asp-controller="HoaDonDienTu" asp-action="ChoGuiLai" asp-route-id="@h.Id" method="post"><button class="btn btn-link w-100 pos-tap" data-confirm="Chỉ bấm khi SePay đã trả lời là KHÔNG có hóa đơn này. Gửi nhầm sẽ thành hai hóa đơn thuế cho một lần bán.">SePay đã xác nhận chưa có hóa đơn này</button></form>
+            }
+        }
+        @if (sua)
+        {
+            <form asp-controller="HoaDonDienTu" asp-action="Xuat" method="post" class="mb-2" data-loading="Đang gửi...">
+                <input type="hidden" name="don" value="@o.Id" />
+                <input type="hidden" name="giuNguoiMua" value="true" />
+                <button class="btn btn-outline-primary btn-lg w-100">@(h == null ? "Xuất cho khách lẻ" : h.TrangThai == PosEInvoiceStatus.Loi ? "Gửi lại" : "Xuất ngay")</button>
+            </form>
+            <details>
+                <summary class="py-2 fw-semibold">Khách lấy hóa đơn công ty</summary>
+                <form asp-controller="HoaDonDienTu" asp-action="Xuat" method="post" data-loading="Đang gửi...">
+                    <input type="hidden" name="don" value="@o.Id" />
+                    <div class="mb-2"><label class="form-label" for="hd-mst">Mã số thuế</label><input class="form-control form-control-lg" id="hd-mst" name="maSoThue" value="@h?.MaSoThue" inputmode="numeric" maxlength="20" autocomplete="off" required /></div>
+                    <div class="mb-2"><label class="form-label" for="hd-cty">Tên công ty</label><input class="form-control form-control-lg" id="hd-cty" name="tenDonVi" value="@h?.TenDonVi" maxlength="250" autocomplete="off" required /></div>
+                    <div class="mb-2"><label class="form-label" for="hd-dc">Địa chỉ</label><input class="form-control form-control-lg" id="hd-dc" name="diaChi" value="@h?.DiaChi" maxlength="300" autocomplete="off" required /></div>
+                    <div class="mb-2"><label class="form-label" for="hd-email">Email nhận hóa đơn <span class="text-secondary small">(không bắt buộc)</span></label><input class="form-control form-control-lg" id="hd-email" name="email" value="@h?.Email" type="email" maxlength="150" autocomplete="off" /></div>
+                    <div class="mb-3"><label class="form-label" for="hd-nm">Tên người mua <span class="text-secondary small">(không bắt buộc)</span></label><input class="form-control form-control-lg" id="hd-nm" name="nguoiMua" value="@h?.NguoiMua" maxlength="150" autocomplete="off" /></div>
+                    <button class="btn btn-primary btn-lg w-100" data-confirm="Xuất hóa đơn cho công ty này? Kiểm tra kỹ mã số thuế, hóa đơn đã xuất không sửa được.">Xuất hóa đơn công ty</button>
+                </form>
+            </details>
+        }
+    </div>
+</div>

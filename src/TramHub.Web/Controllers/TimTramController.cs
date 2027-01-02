@@ -1,3 +1,4 @@
+using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Discovery;
 using TramHub.Infrastructure.Data;
@@ -76,14 +77,16 @@ public class TimTramController : Controller
 
         var qua = new List<Core.Loyalty.Reward>();
         var khungGio = new List<Core.Loyalty.PointRateRule>();
+        string? theLe = null;
         if (st.DichVu.Contains(StationService.TichDiem))
         {
             await using var db = _dbf.Create();
             qua = await LoyaltyCatalog.OpenRewards(db, st.TenantId).Take(12).ToListAsync(ct);
-            khungGio = await db.PointRateRules.AsNoTracking()
+            khungGio = await db.PointRateRules.AsNoTracking().ConHien(DateTime.Today)
                 .Where(r => r.TenantId == st.TenantId && r.DangBat && r.DiemMoiKwh > 0 && (r.StationId == null || r.StationId == st.Id))
                 .OrderBy(r => r.TuGio)
                 .ToListAsync(ct);
+            theLe = TheLeViewModel.Link((await ProgramTermsQueries.SlugsAsync(db, st.TenantId, ct)).FirstOrDefault());
         }
         await using var rdb = _dbf.Create();
         var stars = await rdb.StationReviews.AsNoTracking().Where(r => r.StationId == st.Id).Select(r => r.SoSao).ToListAsync(ct);
@@ -98,7 +101,7 @@ public class TimTramController : Controller
         var doDong = await _busy.LoadAsync(st.Id, ct);
         return View(new TramCongKhaiViewModel
         {
-            Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio,
+            Tram = st, Qua = qua, GanDo = nearby, KhungGio = khungGio, UrlTheLe = theLe,
             DanhGia = reviews, DiemTrungBinh = sl >= ReviewRules.ToiThieuDeHien ? tb : 0, SoDanhGia = sl,
             DoDong = doDong,
         });

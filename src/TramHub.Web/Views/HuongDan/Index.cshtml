@@ -31,7 +31,7 @@
                                 @foreach (var r in Model.KhungGioUuDai)
                                 {
                                     <div class="guide-offer">
-                                        <span>@r.Ten <span class="text-secondary small">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span></span>
+                                        <span>@r.Ten <span class="text-secondary small">(@TramHub.Core.Loyalty.PointRates.PhamVi(r, DateTime.Today))</span></span>
                                         <span class="badge bg-warning text-dark fs-6">@r.DiemMoiKwh.ToString("0.##") điểm/kWh</span>
                                     </div>
                                 }
@@ -57,6 +57,11 @@
                     </div>
                 }
             </div>
+        }
+
+        @if (Model.UrlTheLe is { } theLe)
+        {
+            <a class="btn btn-outline-primary btn-lg w-100" href="@theLe"><i class="bi bi-file-text"></i> Xem thể lệ tích điểm</a>
         }
 
         <h2 class="h5 fw-bold mt-4" id="chup-anh">Bước 1. Chụp ảnh phiên sạc</h2>
@@ -133,7 +138,7 @@
                     <summary class="card-body fw-semibold">Tôi đã có mật khẩu, muốn dùng thêm Zalo</summary>
                     <div class="card-body pt-0">
                         <ol class="mb-0 ps-3">
-                            <li><a href="/Khach">Đăng nhập ví điểm</a>, tìm mục Zalo, bấm <strong>Lấy mã liên kết Zalo</strong>.</li>
+                            <li><a href="/Khach/TaiKhoan#zalo">Đăng nhập ví điểm</a>, vào <strong>Tài khoản</strong>, tìm mục Zalo, bấm <strong>Lấy mã liên kết Zalo</strong>.</li>
                             <li>Nhắn <strong>LK</strong> và mã đó vào Zalo trong 15 phút.</li>
                         </ol>
                     </div>

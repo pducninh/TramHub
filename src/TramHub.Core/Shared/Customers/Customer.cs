@@ -40,6 +40,9 @@ public class Customer
     /// <summary>Đã xét thưởng giới thiệu (có hoặc không thưởng) — không xét lại.</summary>
     public DateTime? ThuongGioiThieuLuc { get; set; }
 
+    /// <summary>Khách không muốn có tên trong bảng xếp hạng của bất kỳ trạm nào.</summary>
+    public bool AnXepHang { get; set; }
+
     public bool DaKichHoat => KichHoatLuc != null && MatKhauHash != null;
 }
 

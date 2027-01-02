@@ -111,7 +111,7 @@ public class PhieuTichDiemController : Controller
             ImportBatch = importBatch,
             CoTheDuyet = session != null && !session.ThieuKwh && IsOpen(c.TrangThai),
             DiemNeuDuyet = session == null || session.ThieuKwh ? null : PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId,
-                await FleetLookup.MultiplierAsync(_db, c.TenantId, c.Customer?.SoDienThoai)),
+                await FleetLookup.MultiplierAsync(_db, c.TenantId, c.Customer?.SoDienThoai), session.Model),
             SoPhieuTruoc = previousClaims.Count,
             SoPhienDaTichDiemTruoc = previousClaims.Count(p => p.TrangThai == ClaimStatus.DaXacNhan),
             DiemDaCongTruoc = previousClaims.Where(p => p.TrangThai == ClaimStatus.DaXacNhan).Sum(p => p.DiemCong ?? 0),
@@ -151,7 +151,7 @@ public class PhieuTichDiemController : Controller
         }
         var rateRules = await _db.PointRateRules.AsNoTracking().Where(r => r.DangBat).ToListAsync();
         var heSo = await FleetLookup.MultiplierAsync(_db, c.TenantId, c.Customer?.SoDienThoai);
-        var points = PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId, heSo);
+        var points = PointRules.Calculate(session.Kwh, session.BatDau, session.KetThuc, rateRules, session.StationId, heSo, session.Model);
         c.SessionId = session.Id;
         c.HeSoDiem = heSo;
         c.TrangThai = ClaimStatus.DaXacNhan;

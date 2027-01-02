@@ -51,6 +51,9 @@ public class PosProduct : ITenantOwned
     /// <summary>Số còn ở trạm đang xem; null = không theo dõi. Không lưu — <c>PosService.MenuAsync</c> điền.</summary>
     public int? TonKho { get; set; }
 
+    /// <summary>Thuế suất GTGT riêng của món (<see cref="PosEInvoiceRules.ThueSuat"/>); null = theo cài đặt hóa đơn điện tử.</summary>
+    public int? ThueSuat { get; set; }
+
     /// <summary>Nhóm size / topping của món — đọc qua <see cref="PosOptionRules.Groups"/>.</summary>
     public List<PosProductOption> TuyChon { get; set; } = [];
 
@@ -213,6 +216,9 @@ public class PosSetting : ITenantOwned, IPosCheckoutConfig
     public string? ChanHoaDon { get; set; }
     public string? LogoTep { get; set; }
     public int GiamGiaToiDa { get; set; }
+    public string? SePayKhoaHash { get; set; }
+    public DateTime? SePayKhoaLuc { get; set; }
+    public DateTime? SePayTinCuoiLuc { get; set; }
 }
 
 public sealed record PosPayment(int SoDiem, decimal TienTruBangDiem, decimal TienConLai);

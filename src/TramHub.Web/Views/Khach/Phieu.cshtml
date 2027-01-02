@@ -1,0 +1,50 @@
+@model PhieuDaGuiViewModel
+@{
+    ViewData["Title"] = "Phiếu đã gửi";
+    Layout = "_LayoutKhach";
+}
+
+<a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Ví điểm</a>
+<h1 class="h5 my-3">Phiếu đã gửi</h1>
+<div class="list-group shadow-sm mb-3">
+    @if (Model.Phieu.Count == 0)
+    {
+        <div class="list-group-item text-secondary">Chưa có phiếu nào.</div>
+    }
+    @foreach (var c in Model.Phieu)
+    {
+        <a class="list-group-item list-group-item-action" asp-action="Anh" asp-route-id="@c.Id" target="_blank">
+            <div class="d-flex justify-content-between">
+                <span>@c.BatDauTheoMa.ToString("dd/MM/yyyy HH:mm")</span>
+                <span class="badge @ClaimStatusText.Badge(c.TrangThai)">@ClaimStatusText.Label(c.TrangThai)</span>
+            </div>
+            <div class="small text-secondary">
+                @(c.Station?.TenTram) · @(c.AnhKwh?.ToString("N2") ?? "?") kWh ·
+                @(c.DiemCong is int d ? $"+{d:N0} điểm" : $"dự kiến {c.DiemDuKien:N0} điểm")
+            </div>
+            @if (c.TrangThai is ClaimStatus.TuChoi or ClaimStatus.KhongTimThay && c.GhiChu != null)
+            {
+                <div class="small text-danger">@c.GhiChu</div>
+            }
+        </a>
+    }
+</div>
+
+@if (Model.PhieuTaiXe.Count > 0)
+{
+    <h2 class="h6 mt-4">Ảnh trụ sạc đã gửi</h2>
+    <div class="list-group shadow-sm mb-3">
+        @foreach (var p in Model.PhieuTaiXe)
+        {
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between gap-2">
+                    <span>@p.GuiLuc.ToString("dd/MM/yyyy HH:mm")</span>
+                    <span class="badge @DriverChargeStatusText.Badge(p.TrangThai)">@(p.TrangThai == DriverChargeStatus.CanChon ? "Trạm đang kiểm tra" : DriverChargeStatusText.Label(p.TrangThai))</span>
+                </div>
+                <div class="small text-secondary">@(p.Station?.TenTram)@(p.Kwh > 0 ? $" · {p.Kwh:0.##} kWh" : "")</div>
+                @if (p.GhiChu != null) { <div class="small text-danger">@p.GhiChu</div> }
+            </div>
+        }
+    </div>
+}
+

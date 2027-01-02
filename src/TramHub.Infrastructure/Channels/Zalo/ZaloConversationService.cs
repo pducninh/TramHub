@@ -236,6 +236,9 @@ public sealed class ZaloConversationService
                 await c.Db.SaveChangesAsync(c.Ct);
                 await ReplyAsync(c, "Đã hủy liên kết Zalo này với tài khoản tích điểm.");
                 return;
+            case ZaloCommandKind.XepHang:
+                await LeaderboardAsync(c, cmd.Value);
+                return;
             case ZaloCommandKind.Xe:
                 await VehicleAsync(c, cmd.Value);
                 return;
@@ -811,9 +814,10 @@ public sealed class ZaloConversationService
             await NeedLinkAsync(c);
             return;
         }
-        var wallets = (await LoyaltyWallets.ListAsync(c.Db, cus.Id, c.Ct))
-            .Where(w => c.Oa.TenantId == null || w.TenantId == c.Oa.TenantId)
-            .Select(w => new WalletLine(w.TenChuDauTu, w.SoDu, w.DiemCho)).ToList();
+        var vi = (await LoyaltyWallets.ListAsync(c.Db, cus.Id, c.Ct))
+            .Where(w => c.Oa.TenantId == null || w.TenantId == c.Oa.TenantId).ToList();
+        var viIds = vi.Select(w => w.TenantId).ToList();
+        var wallets = vi.Select(w => new WalletLine(w.TenChuDauTu, w.SoDu, w.DiemCho)).ToList();
         var tien = await c.Db.MoneyLedgers.Where(l => l.CustomerId == cus.Id && (c.Oa.TenantId == null || l.TenantId == c.Oa.TenantId))
             .GroupBy(l => l.TenantId).Select(g => new { g.Key, SoDu = g.Sum(l => l.SoTien) }).Where(x => x.SoDu > 0).ToListAsync(c.Ct);
         var text = ZaloText.Wallets(wallets, _options.Url("/Khach"));
@@ -823,7 +827,41 @@ public sealed class ZaloConversationService
             var ten = await c.Db.Tenants.Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten, c.Ct);
             text = ZaloText.MoneyBalances(tien.Select(x => (ten[x.Key], x.SoDu))) + "\n\n" + text;
         }
+        if ((await Leaderboard.OpenTenantsAsync(c.Db, viIds, c.Ct)).Count > 0) text += "\n🏆 Nhắn XEP HANG để xem thứ hạng tháng này.";
         await ReplyAsync(c, text);
+    }
+
+    /// <summary>"xep hang": bảng xếp hạng tháng ở các trạm khách có điểm; "an / hien xep hang": ẩn, hiện tên mình.</summary>
+    private async Task LeaderboardAsync(Ctx c, string? viec)
+    {
+        var cus = await LinkedCustomerAsync(c);
+        if (cus == null)
+        {
+            await NeedLinkAsync(c);
+            return;
+        }
+        if (viec != null)
+        {
+            await Leaderboard.SetHiddenAsync(c.Db, cus.Id, viec == "an", c.Ct);
+            await ReplyAsync(c, viec == "an"
+                ? "✅ Đã ẩn bạn khỏi bảng xếp hạng. Nhắn HIEN XEP HANG để hiện lại."
+                : "✅ Bạn đã có tên lại trong bảng xếp hạng.");
+            return;
+        }
+        var ids = (await LoyaltyWallets.ListAsync(c.Db, cus.Id, c.Ct)).Select(w => w.TenantId)
+            .Where(id => c.Oa.TenantId == null || id == c.Oa.TenantId).ToList();
+        var mo = (await Leaderboard.OpenTenantsAsync(c.Db, ids, c.Ct)).Take(2).ToList();
+        if (mo.Count == 0)
+        {
+            await ReplyAsync(c, "🏆 Trạm bạn sạc chưa mở bảng xếp hạng.");
+            return;
+        }
+        var thang = LeaderboardRules.Thang(DateTime.Now);
+        var tin = new List<string>();
+        foreach (var t in mo)
+            tin.Add(ZaloText.Leaderboard(t.Ten, thang, await Leaderboard.LoadAsync(c.Db, t.Id, t.BangXepHang, thang, c.Ct), cus.Id, cus.AnXepHang, t.GiaiThuongXepHang));
+        tin.Add(cus.AnXepHang ? "Bạn đang ẩn tên. Nhắn HIEN XEP HANG để hiện lại." : "Không muốn có tên: nhắn AN XEP HANG.");
+        await ReplyAsync(c, string.Join("\n\n", tin));
     }
 
     private async Task RewardsAsync(Ctx c)

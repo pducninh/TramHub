@@ -105,6 +105,13 @@
                     <input class="form-control form-control-lg" id="giavon" name="Form.GiaVon" value="@f.GiaVon" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Chưa biết thì để trống" />
                     <span class="text-danger small" asp-validation-for="Form.GiaVon"></span>
                 </div>
+                <div class="mb-3">
+                    <label class="form-label" for="thuesuat">Thuế suất GTGT <span class="text-secondary small">(chỉ dùng khi xuất hóa đơn GTGT)</span></label>
+                    <select class="form-select form-select-lg" id="thuesuat" name="Form.ThueSuat">
+                        <option value="">Theo cài đặt chung</option>
+                        @foreach (var t in PosEInvoiceRules.ThueSuat) { <option value="@t" selected="@(f.ThueSuat == t)">@PosEInvoiceRules.TaxLabel(t)</option> }
+                    </select>
+                </div>
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" role="switch" id="theodoi" name="Form.TheoDoiKho" value="true" checked="@f.TheoDoiKho" data-bs-toggle="collapse" data-bs-target="#mucbao" />
                     <input type="hidden" name="Form.TheoDoiKho" value="false" />

@@ -70,6 +70,8 @@
         <a class="btn btn-outline-secondary" asp-controller="GiamGia" asp-action="Index" asp-route-quan="@s.Id"><i class="bi bi-tag"></i> Giảm giá, phụ thu</a>
         <a class="btn btn-outline-secondary" asp-controller="Kho" asp-action="Index" asp-route-tram="@s.StationId" asp-route-quan="@s.Id"><i class="bi bi-box-seam"></i> Kho hàng</a>
         <a class="btn btn-outline-secondary" asp-controller="BaoCaoBan" asp-action="Index" asp-route-chon="@BanHangController.SellerKey(s.StationId, s.Id)"><i class="bi bi-graph-up"></i> Báo cáo bán hàng</a>
+        <a class="btn btn-outline-secondary" asp-controller="TienBanHang" asp-action="Index" asp-route-quan="@s.Id"><i class="bi bi-lightning-charge"></i> Tiền chuyển khoản</a>
+        <a class="btn btn-outline-secondary" asp-controller="HoaDonDienTu" asp-action="Index" asp-route-quan="@s.Id"><i class="bi bi-receipt-cutoff"></i> Hóa đơn điện tử</a>
         <a class="btn btn-outline-secondary" asp-controller="MonBan" asp-action="Index" asp-route-ban="q@(s.Id)">
             <i class="bi bi-cup-straw"></i><span>Thực đơn<br /><small class="fw-normal text-secondary">@Model.SoMon món@(Model.SoMonChuaAnh > 0 ? $" · {Model.SoMonChuaAnh} chưa ảnh" : "")</small></span>
         </a>

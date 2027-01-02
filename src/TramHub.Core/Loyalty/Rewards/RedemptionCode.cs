@@ -17,13 +17,15 @@ public static class PointRules
     /// - Khung giờ riêng của trạm ưu tiên hơn khung giờ chung của chủ đầu tư, sau đó theo UuTien nhỏ hơn.
     /// </summary>
     /// - <paramref name="heSo"/>: hệ số doanh nghiệp (tài xế đội xe đã đăng ký) nhân thêm sau khung giờ; ≤ 1 = không thưởng.
-    public static int Calculate(decimal kwh, DateTime? batDau, DateTime? ketThuc, IReadOnlyList<PointRateRule>? rules, int? stationId = null, decimal heSo = 1m)
+    /// - <paramref name="model"/>: cột "Model Trụ" của phiên trong Excel — mức điểm riêng theo loại trụ chỉ áp khi đọc được công suất.
+    /// - Mức điểm xét theo ngày giờ SẠC (<see cref="PointRateRule.TuNgay"/> / DenNgay): đổi mức không ảnh hưởng phiên cũ.
+    public static int Calculate(decimal kwh, DateTime? batDau, DateTime? ketThuc, IReadOnlyList<PointRateRule>? rules, int? stationId = null, decimal heSo = 1m, string? model = null)
     {
         if (kwh <= 0) return 0;
         var bonus = heSo > 1m ? heSo : 1m;
         if (batDau == null || rules == null || rules.Count == 0) return FromKwh(kwh * bonus);
 
-        var applicable = OrderApplicable(rules, stationId);
+        var applicable = OrderApplicable(rules, stationId, ChargingStats.ParseRatedPowerKw(model));
         if (applicable.Count == 0) return FromKwh(kwh * bonus);
 
         var start = batDau.Value;
@@ -35,29 +37,45 @@ public static class PointRules
                 decimal sumRate = 0m;
                 for (var i = 0; i < totalMinutes; i++)
                 {
-                    var t = start.AddMinutes(i).TimeOfDay;
-                    sumRate += RateAt(t, applicable);
+                    sumRate += RateAt(start.AddMinutes(i), applicable);
                 }
                 var avgRate = sumRate / totalMinutes;
                 return (int)Math.Floor(kwh * avgRate * bonus);
             }
         }
 
-        var rate = RateAt(start.TimeOfDay, applicable);
+        var rate = RateAt(start, applicable);
         return (int)Math.Floor(kwh * rate * bonus);
     }
 
-    public static List<PointRateRule> OrderApplicable(IReadOnlyList<PointRateRule> rules, int? stationId) =>
-        rules.Where(r => r.DangBat && r.DiemMoiKwh > 0 && (r.StationId == null || (stationId != null && r.StationId == stationId)))
-            .OrderByDescending(r => r.StationId != null) // riêng trạm ưu tiên hơn chung chủ đầu tư
-            .ThenBy(r => r.UuTien)
-            .ThenBy(r => r.Id)
+    /// <summary>
+    /// Điểm dự kiến khi CHƯA có phiên trong Excel (phiếu không ghi loại trụ): lấy mức thấp nhất trong các loại trụ
+    /// để không hứa quá số điểm khách nhận được.
+    /// </summary>
+    public static int Estimate(decimal kwh, DateTime? batDau, DateTime? ketThuc, IReadOnlyList<PointRateRule>? rules, int? stationId = null, decimal heSo = 1m)
+    {
+        var diem = Calculate(kwh, batDau, ketThuc, rules, stationId, heSo);
+        foreach (var kw in (rules ?? []).Where(r => r.CongSuatKw != null).Select(r => r.CongSuatKw!.Value).Distinct())
+            diem = Math.Min(diem, Calculate(kwh, batDau, ketThuc, rules, stationId, heSo, kw.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "kW"));
+        return diem;
+    }
+
+    public static List<PointRateRule> OrderApplicable(IReadOnlyList<PointRateRule> rules, int? stationId, decimal? congSuatKw = null) =>
+        ThuTuXet(rules.Where(r => r.DangBat && r.DiemMoiKwh > 0 && (r.StationId == null || (stationId != null && r.StationId == stationId))
+                         && (r.CongSuatKw == null || r.CongSuatKw == congSuatKw)))
             .ToList();
 
-    public static decimal RateAt(TimeSpan time, IReadOnlyList<PointRateRule> orderedRules)
+    /// <summary>Thứ tự xét mức điểm — bảng mức điểm trong thể lệ hiện đúng thứ tự này.</summary>
+    public static IEnumerable<PointRateRule> ThuTuXet(IEnumerable<PointRateRule> rules) =>
+        rules.OrderByDescending(r => r.StationId != null) // riêng trạm ưu tiên hơn chung chủ đầu tư
+            .ThenByDescending(r => r.CongSuatKw != null) // rồi tới mức riêng cho loại trụ
+            .ThenBy(r => r.UuTien)
+            .ThenBy(r => r.Id);
+
+    public static decimal RateAt(DateTime luc, IReadOnlyList<PointRateRule> orderedRules)
     {
         foreach (var r in orderedRules)
-            if (Contains(time, r.TuGio, r.DenGio))
+            if (PointRates.HieuLuc(r, luc) && Contains(luc.TimeOfDay, r.TuGio, r.DenGio))
                 return r.DiemMoiKwh;
         return DefaultRate;
     }

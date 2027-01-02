@@ -4,6 +4,7 @@
     var isNew = Model.Id == null;
     ViewData["Title"] = isNew ? "Thêm khung giờ tính điểm" : "Sửa khung giờ tính điểm";
     var stations = ViewBag.Stations as List<Station> ?? new();
+    var loaiTru = ViewBag.LoaiTru as List<decimal> ?? new();
 }
 
 <div class="row justify-content-center">
@@ -30,6 +31,21 @@
                 <div class="form-text">Khung giờ chọn riêng cho 1 trạm sẽ được ưu tiên hơn khung giờ chung.</div>
             </div>
 
+            <div class="mb-3">
+                <label asp-for="CongSuatKw" class="form-label"></label>
+                @* Giá trị gửi lên dạng 7.4 (dấu chấm) → báo máy chủ đọc theo kiểu chuẩn, không theo kiểu Việt Nam. *@
+                <input type="hidden" name="__Invariant" value="CongSuatKw" />
+                <select asp-for="CongSuatKw" class="form-select">
+                    <option value="">Mọi loại trụ</option>
+                    @foreach (var kw in loaiTru)
+                    {
+                        <option value="@kw.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" selected="@(Model.CongSuatKw == kw)">@($"Trụ {kw:0.#} kW")</option>
+                    }
+                </select>
+                <div class="form-text">@(loaiTru.Count == 0 ? "Nhập file Excel phiên sạc trước, hệ thống sẽ tự lấy các loại trụ của bạn." : "Mức riêng cho một loại trụ được ưu tiên hơn mức cho mọi loại trụ.")</div>
+                <span asp-validation-for="CongSuatKw" class="text-danger small"></span>
+            </div>
+
             <div class="row g-3 mb-3">
                 <div class="col-6">
                     <label asp-for="TuGio" class="form-label"></label>
@@ -42,7 +58,7 @@
                     <span asp-validation-for="DenGio" class="text-danger small"></span>
                 </div>
                 <div class="col-12 mt-1">
-                    <div class="form-text">Nếu <em>Từ giờ</em> lớn hơn <em>Đến giờ</em> (VD <code>22:00 → 06:00</code>), hệ thống tự hiểu là khung giờ xuyên nửa đêm.</div>
+                    <div class="form-text">Nếu <em>Từ giờ</em> lớn hơn <em>Đến giờ</em> (VD <code>22:00 → 06:00</code>), hệ thống tự hiểu là khung giờ xuyên nửa đêm. Muốn áp dụng cả ngày thì đặt hai ô cùng một giờ (VD <code>00:00</code>).</div>
                 </div>
             </div>
 
@@ -60,17 +76,52 @@
                 </div>
             </div>
 
-            <div class="form-check form-switch mb-3">
-                <input asp-for="DangBat" class="form-check-input" role="switch" />
-                <label asp-for="DangBat" class="form-check-label"></label>
+            @if (Model.DaApDung)
+            {
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6">Thay đổi này là</legend>
+                    <div class="form-check py-1">
+                        <input class="form-check-input" type="radio" name="SuaLoi" id="mucMoi" value="false" checked="@(!Model.SuaLoi)" />
+                        <label class="form-check-label" for="mucMoi"><strong>Mức mới</strong>, tính từ ngày chọn bên dưới. Phiên sạc trước đó giữ mức cũ.</label>
+                    </div>
+                    <div class="form-check py-1">
+                        <input class="form-check-input" type="radio" name="SuaLoi" id="suaLoi" value="true" checked="@Model.SuaLoi" />
+                        <label class="form-check-label" for="suaLoi"><strong>Sửa lỗi nhập</strong>: phiếu đang chờ đối soát cũng tính theo số đã sửa. Điểm đã cộng không đổi.</label>
+                    </div>
+                </fieldset>
+            }
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-sm-6" id="oTuNgay">
+                    <label asp-for="TuNgay" class="form-label"></label>
+                    <input asp-for="TuNgay" type="date" class="form-control" value="@Model.TuNgay?.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="TuNgay" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="DenNgay" class="form-label"></label>
+                    <input asp-for="DenNgay" type="date" class="form-control" value="@Model.DenNgay?.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="DenNgay" class="text-danger small"></span>
+                </div>
             </div>
 
             <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+                <button type="submit" class="btn btn-success btn-lg flex-grow-1"><i class="bi bi-check-lg"></i> Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-lg">Quay lại</a>
             </div>
         </form>
     </div>
 </div>
 
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Sửa lỗi nhập giữ nguyên ngày bắt đầu cũ → ẩn ô ngày cho đỡ nhầm.
+        (() => {
+            const suaLoi = document.getElementById('suaLoi');
+            if (!suaLoi) return;
+            const o = document.getElementById('oTuNgay');
+            const capNhat = () => { o.hidden = suaLoi.checked; };
+            document.querySelectorAll('input[name="SuaLoi"]').forEach(x => x.addEventListener('change', capNhat));
+            capNhat();
+        })();
+    </script>
+}

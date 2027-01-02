@@ -228,6 +228,24 @@ body.zalo-app input, body.zalo-app select, body.zalo-app textarea, body.khach-ap
 .guide-tips i { color: var(--ev); margin-right: .3rem; }
 .guide-offer { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .55rem 0; border-top: 1px solid var(--th-line); font-size: .95rem; }
 .guide-offer:first-child { border-top: 0; }
+/* ================= Thể lệ tích điểm (/the-le và bản in — bản in không có Bootstrap) ================= */
+.terms h2 { font-size: 1.15rem; font-weight: 800; margin: 0 0 .5rem; }
+.terms p { margin: 0; }
+.terms ul { margin: 0; padding-left: 1.2em; }
+.terms li { margin-bottom: .35rem; }
+.terms li::marker { color: var(--th-green); }
+.terms-block { background: var(--th-surface); border: 1px solid var(--th-line); border-radius: var(--th-radius); padding: 1rem; margin-bottom: 1rem; }
+.terms-photo { margin-bottom: 1rem; }
+.terms-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--th-line); break-inside: avoid; }
+.terms-row:first-of-type { border-top: 0; }
+.terms-row > span { min-width: 0; overflow-wrap: anywhere; }
+.terms-row b { font-weight: 600; }
+.terms-row small { display: block; font-size: .875rem; color: var(--th-muted); }
+.terms-row > strong { flex-shrink: 0; color: var(--th-green); white-space: nowrap; }
+.terms-call { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; white-space: nowrap; color: var(--th-green); }
+.terms .terms-note { margin-top: .5rem; font-size: .9rem; color: var(--th-muted); }
+.terms .guide-tips { display: none; } /* đã có ở mục "Ảnh được nhận khi" */
+@media print { .terms-block { break-inside: avoid; } }
 /* ================= Biển số xe (gửi phiếu, ví khách, doanh nghiệp) ================= */
 .plate-input { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .plate-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; font-family: inherit; }
@@ -261,6 +279,8 @@ body.zalo-app input, body.zalo-app select, body.zalo-app textarea, body.khach-ap
 .hbar-track { height: 10px; background: var(--th-paper); border-radius: 99px; overflow: hidden; margin: .25rem 0 .15rem; }
 .hbar-fill { height: 100%; border-radius: 99px; min-width: 2px; }
 .rank-dot { flex: 0 0 auto; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--th-green-soft); color: var(--th-muted); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.rank-dot.top { background: var(--th-green); color: var(--th-surface); }
+.rank-me { background: var(--th-green-soft); }
 .insight-link { transition: box-shadow .15s, transform .15s; }
 .insight-link:hover { box-shadow: 0 .4rem 1rem rgba(0,0,0,.08) !important; }
 
@@ -411,6 +431,19 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .wallet-battery > div { height: 100%; border-radius: 3px; background: var(--th-volt); }
 .wallet-warn { margin-top: .6rem; background: rgba(255,255,255,.12); border-radius: var(--th-radius-sm); padding: .45rem .6rem; font-size: .88rem; }
 .wallet .badge.text-bg-light, .wallet .badge.bg-light { color: var(--th-ink); }
+
+/* Trang chủ khách (/Khach) */
+.home-who { display: flex; align-items: center; gap: .75rem; min-height: var(--th-tap); padding: .7rem .9rem; background: var(--th-surface); border: 1px solid var(--th-line); border-radius: var(--th-radius); color: var(--th-ink); text-decoration: none; }
+.home-row { display: flex; justify-content: space-between; align-items: center; min-height: 52px; }
+.home-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.home-tiles:not(:has(a:nth-child(5))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-tiles a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; min-height: 88px; padding: .5rem .25rem; text-align: center; background: var(--th-surface); border: 1px solid var(--th-line); border-radius: var(--th-radius); color: var(--th-ink); font-size: .9rem; font-weight: 600; text-decoration: none; }
+.home-tiles a:hover, .home-tiles a:active { background: var(--th-green-soft); }
+.home-tiles i { font-size: 1.6rem; line-height: 1; color: var(--th-green); }
+.home-tiles b { position: absolute; top: .4rem; right: .5rem; min-width: 1.4rem; padding: 0 .35rem; border-radius: 99px; background: var(--th-danger); color: #fff; font-size: .8rem; line-height: 1.4rem; }
+.home-wallets { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin-bottom: .75rem; }
+.home-wallets a { flex: 0 0 auto; display: flex; align-items: center; gap: .4rem; min-height: var(--th-tap); padding: 0 .9rem; border: 1px solid var(--th-line); border-radius: 99px; background: var(--th-surface); color: var(--th-ink); text-decoration: none; }
+.home-wallets a.active { border-color: var(--th-green); background: var(--th-green-soft); color: var(--th-green-deep); }
 
 /* Xem trước màu thương hiệu (Manage/ZaloOa) */
 .brand-preview { display: flex; align-items: center; gap: .5rem; padding: .35rem; border: 1px solid var(--th-line); border-radius: var(--th-radius); background: #fff; }

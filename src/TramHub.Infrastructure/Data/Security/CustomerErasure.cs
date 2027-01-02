@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TramHub.Core.Loyalty;
+using TramHub.Core.Pos;
 using TramHub.Infrastructure.Shared;
 
 namespace TramHub.Infrastructure.Data.Security;
@@ -79,6 +80,9 @@ public static class CustomerErasure
             o.GhiChu = null;
             foreach (var l in o.Lines) (l.NguoiGoi, l.GhiChu) = (null, null);
         }
+        // Thông tin người mua trên hóa đơn điện tử: đã (có thể đã) phát hành là chứng từ thuế nên giữ; chưa gửi thì xóa.
+        foreach (var h in await db.PosEInvoices.Where(h => h.Order!.CustomerId == c.Id).ToListAsync(ct))
+            if (PosEInvoiceRules.SuaDuoc(h)) (h.NguoiMua, h.TenDonVi, h.MaSoThue, h.DiaChi, h.Email) = (null, null, null, null, null);
 
         // Nhân viên có thể ghi biển số / tên khách vào ghi chú lượt rửa.
         foreach (var w in await db.CarWashSessions.Where(w => w.CustomerId == c.Id && w.GhiChu != null).ToListAsync(ct))

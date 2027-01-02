@@ -1,0 +1,70 @@
+@model TheLeViewModel
+@* Nội dung thể lệ dùng chung cho trang điện thoại và bản in A4. Trang in không nạp Bootstrap nên chỉ dùng lớp .terms-*. *@
+<div class="terms">
+    <div class="terms-top">
+    <section class="terms-block">
+        <h2>Mức điểm</h2>
+        @foreach (var m in Model.MucDiem)
+        {
+            <div class="terms-row">
+                <span><b>@m.Ten</b><small>@m.PhamVi</small></span>
+                <strong>@m.DiemText</strong>
+            </div>
+        }
+    </section>
+
+    @if (Model.Qua.Count > 0)
+    {
+        <section class="terms-block">
+            <h2>Quà đổi điểm</h2>
+            @foreach (var q in Model.Qua)
+            {
+                <div class="terms-row">
+                    <span>
+                        <b>@q.Ten</b>
+                        @if (!string.IsNullOrWhiteSpace(q.MoTa)) { <small>@q.MoTa</small> }
+                        @if (q.QuanId is int quan && Model.NoiNhanQua.TryGetValue(quan, out var noi)) { <small>Nhận tại @noi</small> }
+                    </span>
+                    <strong>@q.SoDiem.ToString("N0") điểm</strong>
+                </div>
+            }
+            <p class="terms-note">Một số quà có số lượng giới hạn, hết thì trạm ngừng đổi.</p>
+        </section>
+    }
+    else if (Model.TamNgungDoiQua)
+    {
+        <section class="terms-block"><h2>Quà đổi điểm</h2><p>Trạm đang tạm ngừng đổi quà. Điểm của bạn vẫn được giữ.</p></section>
+    }
+    </div>
+
+    <section class="terms-photo">
+        <h2>Cách lấy ảnh phiên sạc</h2>
+        <partial name="Site/_HuongDanChupAnh" model="@(new GuideBlockModel("tl-anh", false))" />
+    </section>
+
+    <div class="terms-rules">
+    @foreach (var s in Model.Muc)
+    {
+        <section class="terms-block" id="@s.Id">
+            <h2>@s.TieuDe</h2>
+            <ul>@foreach (var y in s.Y) { <li>@y</li> }</ul>
+        </section>
+    }
+    </div>
+
+    <section class="terms-block" id="tram">
+        <h2>Trạm áp dụng</h2>
+        @if (Model.Tram.Count == 0)
+        {
+            <p>Các trạm sạc của @Model.TenChuDauTu.</p>
+        }
+        @foreach (var t in Model.Tram)
+        {
+            <div class="terms-row">
+                <span><b>@t.TenTram</b>@if (!string.IsNullOrWhiteSpace(t.DiaChi)) { <small>@t.DiaChi</small> }</span>
+                @if (!string.IsNullOrWhiteSpace(t.SoDienThoai)) { <a class="terms-call" href="tel:@t.SoDienThoai" aria-label="Gọi @t.TenTram">@t.SoDienThoai</a> }
+            </div>
+        }
+        <p class="terms-note">Cần hỗ trợ: hỏi nhân viên tại trạm@(Model.Tram.Any(t => !string.IsNullOrWhiteSpace(t.SoDienThoai)) ? " hoặc gọi số của trạm" : ""), kèm ảnh phiên sạc.</p>
+    </section>
+</div>

@@ -1,0 +1,121 @@
+@using TramHub.Core.Shared.Text
+@model TaiKhoanKhachViewModel
+@{
+    ViewData["Title"] = "Tài khoản";
+    Layout = "_LayoutKhach";
+}
+
+<a class="small" asp-action="Index"><i class="bi bi-arrow-left"></i> Ví điểm</a>
+<h1 class="h5 mt-3 mb-1">@(Model.HoTen ?? "Khách hàng")</h1>
+<p class="text-secondary">@Masking.Phone(Model.SoDienThoai)</p>
+
+<div class="card shadow-sm mb-3" id="xe">
+    <div class="card-body">
+        <div class="fw-semibold mb-1"><i class="bi bi-car-front text-success"></i> Xe của tôi</div>
+        @if (Model.Xe.Count == 0)
+        {
+            <div class="small text-secondary mb-2">Lưu biển số để mỗi lần gửi phiếu không phải gõ lại.</div>
+        }
+        else
+        {
+            <div class="mb-2">
+                @for (var i = 0; i < Model.Xe.Count; i++)
+                {
+                    var x = Model.Xe[i];
+                    var plate = TramHub.Core.Shared.Fleet.VehiclePlate.Format(x.BienSo);
+                    <div class="vehicle-row">
+                        <span class="plate-badge">@plate</span>
+                        @if (i == 0)
+                        {
+                            <span class="badge text-bg-success">Đang dùng</span>
+                        }
+                        <div class="actions">
+                            @if (i > 0)
+                            {
+                                <form asp-action="DungXe" method="post" data-loading>
+                                    <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                    <button class="btn btn-outline-success btn-sm" title="Dùng xe này">Dùng</button>
+                                </form>
+                            }
+                            <form asp-action="XoaXe" method="post">
+                                <input type="hidden" name="bienSo" value="@x.BienSo" />
+                                <button class="btn btn-outline-secondary btn-sm" data-confirm="Xóa xe @plate khỏi danh sách?" aria-label="Xóa xe @plate"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="small text-secondary mb-2">Phiếu không ghi biển số sẽ tính cho xe đang dùng.</div>
+        }
+        @if (Model.Xe.Count < TramHub.Core.Shared.CustomerVehicle.ToiDaMoiKhach)
+        {
+            <form asp-action="DungXe" method="post" data-loading class="d-flex gap-2">
+                <input class="form-control form-control-lg plate-input" name="bienSo" data-plate id="xeMoi" required
+                       placeholder="Thêm xe, VD 51K-123.45" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Biển số xe mới" />
+                <button class="btn btn-success btn-lg flex-shrink-0" aria-label="Thêm xe"><i class="bi bi-plus-lg"></i></button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm mb-3" id="zalo">
+    <div class="card-body">
+        <div class="fw-semibold mb-1"><i class="bi bi-chat-dots text-primary"></i> Zalo</div>
+        @if (Model.ZaloDaLienKet.Count > 0)
+        {
+            <div class="small mb-2"><i class="bi bi-check-circle-fill text-success"></i> Đã liên kết qua: @string.Join(", ", Model.ZaloDaLienKet). Bạn có thể gửi ảnh phiếu, xem điểm, nhận thông báo cộng điểm ngay trên Zalo.</div>
+        }
+        else
+        {
+            <div class="small text-secondary mb-2">Liên kết Zalo để gửi ảnh phiếu, xem điểm, nhận báo cộng điểm và lấy mã đăng nhập qua Zalo OA của trạm.</div>
+        }
+        @if (Model.MaLienKetZalo != null)
+        {
+            <div class="alert alert-success text-center py-2">
+                <div class="small">Mở Zalo OA của trạm và nhắn:</div>
+                <div class="fs-3 font-mono fw-bold">LK @Model.MaLienKetZalo</div>
+                <div class="small">Hiệu lực 15 phút.</div>
+            </div>
+        }
+        <div class="d-flex gap-2">
+            <form asp-action="TaoMaLienKetZalo" method="post"><button class="btn btn-sm btn-outline-primary">Lấy mã liên kết Zalo</button></form>
+            @if (Model.ZaloDaLienKet.Count > 0)
+            {
+                <form asp-action="HuyLienKetZalo" method="post"><button class="btn btn-sm btn-outline-secondary" data-confirm="Hủy liên kết Zalo?">Hủy liên kết</button></form>
+            }
+        </div>
+    </div>
+</div>
+
+@if (Model.LinkGioiThieu != null)
+{
+    <div class="card shadow-sm mb-3" id="gioi-thieu">
+        <div class="card-body">
+            <div class="fw-semibold mb-1"><i class="bi bi-people text-success"></i> Giới thiệu bạn bè</div>
+            <div class="small text-secondary mb-2">Bạn bè gửi phiếu sạc đầu tiên qua link của bạn → cả hai cùng được thưởng điểm (ở trạm có chương trình). Mã của bạn: <strong>@Model.MaGioiThieu</strong>@(Model.SoBanDaGioiThieu > 0 ? $" · đã giới thiệu {Model.SoBanDaGioiThieu} bạn" : "")</div>
+            <div class="input-group">
+                <input class="form-control" id="gt-link" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
+                <button class="btn btn-success" type="button" id="gt-share" style="min-height:44px"><i class="bi bi-share"></i> Gửi</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById('gt-share').addEventListener('click', async () => {
+            const url = document.getElementById('gt-link').value;
+            try {
+                if (navigator.share) { await navigator.share({ title: 'Tích điểm sạc xe', url }); return; }
+                await navigator.clipboard.writeText(url);
+                document.getElementById('gt-share').innerHTML = '<i class="bi bi-check2"></i> Đã chép';
+            } catch { }
+        });
+    </script>
+}
+
+<div class="list-group shadow-sm mb-3">
+    <a class="list-group-item list-group-item-action home-row" asp-action="DangNhapOtp" asp-route-datLai="true"><span><i class="bi bi-key"></i> Đổi mật khẩu</span><i class="bi bi-chevron-right"></i></a>
+    <a class="list-group-item list-group-item-action home-row" href="/quyen-rieng-tu"><span><i class="bi bi-shield-check"></i> Quyền riêng tư</span><i class="bi bi-chevron-right"></i></a>
+    <a class="list-group-item list-group-item-action home-row" asp-action="XoaTaiKhoan"><span><i class="bi bi-person-x"></i> Xóa tài khoản</span><i class="bi bi-chevron-right"></i></a>
+</div>
+<form asp-action="DangXuat" method="post">
+    <button class="btn btn-outline-secondary btn-lg w-100"><i class="bi bi-box-arrow-right"></i> Đăng xuất</button>
+</form>

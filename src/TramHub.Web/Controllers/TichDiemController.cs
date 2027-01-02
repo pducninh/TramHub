@@ -311,7 +311,7 @@ public class TichDiemController : Controller
             var start = Combine(vm.Ngay, vm.GioCam) ?? draft.Receipt.BatDau;
             var end = Combine(vm.Ngay, vm.GioRut) ?? draft.Receipt.KetThuc;
             vm.HeSoDiem = await FleetLookup.MultiplierAsync(db, st.TenantId, draft.Phone);
-            vm.DiemUocTinh = PointRules.Calculate(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0, start, end, rateRules, st.Id, vm.HeSoDiem);
+            vm.DiemUocTinh = PointRules.Estimate(ReceiptJson.ParseVnNumber(vm.Kwh) ?? 0, start, end, rateRules, st.Id, vm.HeSoDiem);
         }
         if (c != null)
         {
@@ -324,7 +324,7 @@ public class TichDiemController : Controller
     private async Task<List<PointRateRule>> LoadPointRateRulesAsync(Station station)
     {
         await using var db = _dbf.Create();
-        return await db.PointRateRules.AsNoTracking()
+        return await db.PointRateRules.AsNoTracking().ConHien(DateTime.Today)
             .Where(r => r.TenantId == station.TenantId && r.DangBat && (r.StationId == null || r.StationId == station.Id))
             .OrderByDescending(r => r.StationId != null)
             .ThenBy(r => r.UuTien)

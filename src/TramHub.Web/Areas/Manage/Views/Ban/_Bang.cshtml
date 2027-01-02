@@ -43,7 +43,7 @@
                         {
                             <form data-post action="@Url.Action("NhanDon", new { id = o.Id })"><button type="submit" class="btn btn-primary">Nhận đơn</button></form>
                         }
-                        else if (o.TableId != null)
+                        else if (o.TableId != null || o.TrangThai == PosOrderStatus.DaThanhToan)
                         {
                             <form data-post action="@Url.Action("MangRa", new { id = o.Id })"><button type="submit" class="btn btn-outline-primary">Đã mang ra</button></form>
                         }

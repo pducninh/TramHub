@@ -65,6 +65,11 @@ public class Tenant
     /// <summary>Thưởng chào mừng khi khách mới liên kết Zalo OA với ví (null/0 = tắt).</summary>
     public int? ThuongLienKetZaloDiem { get; set; }
 
+    /// <summary>Bảng xếp hạng khách sạc nhiều theo tháng (mặc định tắt).</summary>
+    public LeaderboardMode BangXepHang { get; set; }
+    /// <summary>Giải thưởng chủ trạm tự ghi cho khách xem; hệ thống không tự trao.</summary>
+    public string? GiaiThuongXepHang { get; set; }
+
     /// <summary>Nhận tiền khách nạp trước vào ví (mặc định tắt). Kiểm CHỈ qua <see cref="Wallet.MoneyWalletRules.ChoNap"/>.</summary>
     public bool ChoNapTien { get; set; }
 

@@ -1,46 +1,25 @@
 @using TramHub.Core.Shared.Text
-@model ViKhachViewModel
+@model TrangChuKhachViewModel
 @{
     ViewData["Title"] = "Ví điểm";
     Layout = "_LayoutKhach";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <div class="fw-semibold">@(Model.HoTen ?? "Khách hàng")</div>
-        <div class="small text-secondary">@Masking.Phone(Model.SoDienThoai)</div>
-    </div>
-    <form asp-action="DangXuat" method="post">
-        <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-box-arrow-right"></i> Đăng xuất</button>
-    </form>
-</div>
+<a class="home-who mb-3" asp-action="TaiKhoan">
+    <span class="min-w-0">
+        <span class="d-block fw-semibold text-truncate">@(Model.HoTen ?? "Khách hàng")</span>
+        <span class="small text-secondary">@Masking.Phone(Model.SoDienThoai)</span>
+    </span>
+    @if (Model.BienSo != null)
+    {
+        <span class="plate-badge ms-auto">@TramHub.Core.Shared.Fleet.VehiclePlate.Format(Model.BienSo)</span>
+    }
+    <i class="bi bi-chevron-right @(Model.BienSo == null ? "ms-auto" : "")"></i>
+</a>
 
-@if (Model.SoMaChuaDung > 0)
-{
-    <a class="alert alert-success d-flex justify-content-between align-items-center text-decoration-none" asp-action="Ma">
-        <span><i class="bi bi-ticket-perforated"></i> Bạn có <strong>@Model.SoMaChuaDung</strong> mã khuyến mãi chưa dùng</span>
-        <i class="bi bi-chevron-right"></i>
-    </a>
-}
+<partial name="_ChonVi" model="@(new ChonViModel(Model.Vi, Model.DangXem?.TenantId, "Index"))" />
 
-@foreach (var v in Model.ViTien)
-{
-    <div class="card shadow-sm mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center gap-2">
-            <div class="min-w-0">
-                <div class="small text-secondary text-truncate">Ví tiền · @v.Ten</div>
-                <div class="fs-4 fw-bold">@MoneyWalletRules.Money(v.SoDu)</div>
-            </div>
-            <a class="btn btn-outline-success btn-lg flex-shrink-0" asp-action="NapTien" asp-route-id="@v.TenantId">@(v.ChoNap ? "Nạp tiền" : "Xem")</a>
-        </div>
-    </div>
-}
-
-@if (Model.Vi.Count == 0)
-{
-    <div class="alert alert-light border">Bạn chưa có điểm. <a href="/TichDiem">Gửi phiếu sạc đầu tiên</a>.</div>
-}
-@foreach (var w in Model.Vi)
+@if (Model.DangXem is { } w)
 {
     var next = MemberTiers.Next(w.Diem12Thang);
     // Cục pin: phần trăm điểm 12 tháng so với mốc lên hạng kế tiếp (đã hạng cao nhất → đầy).
@@ -70,160 +49,66 @@
         {
             <div class="wallet-warn"><i class="bi bi-hourglass-split"></i> @w.SapHetHan.ToString("N0") điểm hết hạn trong 30 ngày. Đổi quà trước khi mất điểm.</div>
         }
-        @if (w.ChuDauTuHoatDong)
-        {
-            <a class="btn btn-volt btn-lg w-100 mt-3" asp-action="Qua" asp-route-id="@w.TenantId"><i class="bi bi-gift"></i> Đổi quà</a>
-        }
     </section>
 }
-<p class="small text-secondary">Điểm của mỗi chủ trạm chỉ đổi được quà của chủ trạm đó. Điểm có hạn 12 tháng kể từ ngày được cộng.</p>
-
-@if (Model.LinkGioiThieu != null)
+else
 {
-    <div class="card shadow-sm mb-3" id="gioi-thieu">
-        <div class="card-body">
-            <div class="fw-semibold mb-1"><i class="bi bi-people text-success"></i> Giới thiệu bạn bè</div>
-            <div class="small text-secondary mb-2">Bạn bè gửi phiếu sạc đầu tiên qua link của bạn → cả hai cùng được thưởng điểm (ở trạm có chương trình). Mã của bạn: <strong>@Model.MaGioiThieu</strong>@(Model.SoBanDaGioiThieu > 0 ? $" · đã giới thiệu {Model.SoBanDaGioiThieu} bạn" : "")</div>
-            <div class="input-group">
-                <input class="form-control" id="gt-link" value="@Model.LinkGioiThieu" readonly aria-label="Link giới thiệu" />
-                <button class="btn btn-success" type="button" id="gt-share" style="min-height:44px"><i class="bi bi-share"></i> Gửi</button>
-            </div>
-        </div>
-    </div>
-    <script>
-        document.getElementById('gt-share').addEventListener('click', async () => {
-            const url = document.getElementById('gt-link').value;
-            try {
-                if (navigator.share) { await navigator.share({ title: 'Tích điểm sạc xe', url }); return; }
-                await navigator.clipboard.writeText(url);
-                document.getElementById('gt-share').innerHTML = '<i class="bi bi-check2"></i> Đã chép';
-            } catch { }
-        });
-    </script>
+    <div class="alert alert-light border">Bạn chưa có điểm. Gửi phiếu sạc đầu tiên để bắt đầu tích điểm.</div>
 }
 
-<div class="card shadow-sm mb-3" id="xe">
-    <div class="card-body">
-        <div class="fw-semibold mb-1"><i class="bi bi-car-front text-success"></i> Xe của tôi</div>
-        @if (Model.Xe.Count == 0)
-        {
-            <div class="small text-secondary mb-2">Lưu biển số để mỗi lần gửi phiếu không phải gõ lại.</div>
-        }
-        else
-        {
-            <div class="mb-2">
-                @for (var i = 0; i < Model.Xe.Count; i++)
-                {
-                    var x = Model.Xe[i];
-                    var plate = TramHub.Core.Shared.Fleet.VehiclePlate.Format(x.BienSo);
-                    <div class="vehicle-row">
-                        <span class="plate-badge">@plate</span>
-                        @if (i == 0)
-                        {
-                            <span class="badge text-bg-success">Đang dùng</span>
-                        }
-                        <div class="actions">
-                            @if (i > 0)
-                            {
-                                <form asp-action="DungXe" method="post" data-loading>
-                                    <input type="hidden" name="bienSo" value="@x.BienSo" />
-                                    <button class="btn btn-outline-success btn-sm" title="Dùng xe này">Dùng</button>
-                                </form>
-                            }
-                            <form asp-action="XoaXe" method="post">
-                                <input type="hidden" name="bienSo" value="@x.BienSo" />
-                                <button class="btn btn-outline-secondary btn-sm" data-confirm="Xóa xe @plate khỏi danh sách?" aria-label="Xóa xe @plate"><i class="bi bi-trash"></i></button>
-                            </form>
-                        </div>
-                    </div>
-                }
-            </div>
-            <div class="small text-secondary mb-2">Phiếu không ghi biển số sẽ tính cho xe đang dùng.</div>
-        }
-        @if (Model.Xe.Count < TramHub.Core.Shared.CustomerVehicle.ToiDaMoiKhach)
-        {
-            <form asp-action="DungXe" method="post" data-loading class="d-flex gap-2">
-                <input class="form-control form-control-lg plate-input" name="bienSo" data-plate id="xeMoi" required
-                       placeholder="Thêm xe, VD 51K-123.45" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Biển số xe mới" />
-                <button class="btn btn-success btn-lg flex-shrink-0" aria-label="Thêm xe"><i class="bi bi-plus-lg"></i></button>
-            </form>
-        }
-    </div>
-</div>
+<a class="btn btn-volt btn-lg zalo-btn-main w-100 mb-3" href="/TichDiem"><i class="bi bi-camera-fill"></i> Gửi phiếu sạc</a>
 
-<div class="card shadow-sm mb-3" id="zalo">
-    <div class="card-body">
-        <div class="fw-semibold mb-1"><i class="bi bi-chat-dots text-primary"></i> Zalo</div>
-        @if (Model.ZaloDaLienKet.Count > 0)
-        {
-            <div class="small mb-2"><i class="bi bi-check-circle-fill text-success"></i> Đã liên kết qua: @string.Join(", ", Model.ZaloDaLienKet). Bạn có thể gửi ảnh phiếu, xem điểm, nhận thông báo cộng điểm ngay trên Zalo.</div>
-        }
-        else
-        {
-            <div class="small text-secondary mb-2">Liên kết Zalo để gửi ảnh phiếu, xem điểm, nhận báo cộng điểm và lấy mã đăng nhập qua Zalo OA của trạm.</div>
-        }
-        @if (Model.MaLienKetZalo != null)
-        {
-            <div class="alert alert-success text-center py-2">
-                <div class="small">Mở Zalo OA của trạm và nhắn:</div>
-                <div class="fs-3 font-mono fw-bold">LK @Model.MaLienKetZalo</div>
-                <div class="small">Hiệu lực 15 phút.</div>
+<nav class="home-tiles mb-3" aria-label="Chức năng">
+    @if (Model.UrlDoiQua != null) { <a href="@Model.UrlDoiQua"><i class="bi bi-gift"></i><span>Đổi quà</span></a> }
+    @if (Model.UrlGoiMon != null) { <a href="@Model.UrlGoiMon"><i class="bi bi-cup-hot"></i><span>Gọi món</span></a> }
+    @if (Model.UrlRuaXe != null) { <a href="@Model.UrlRuaXe"><i class="bi bi-droplet"></i><span>Rửa xe</span></a> }
+    <a asp-action="Ma"><i class="bi bi-ticket-perforated"></i><span>Mã của tôi</span>@if (Model.SoMaChuaDung > 0) { <b aria-label="@Model.SoMaChuaDung mã chưa dùng">@Model.SoMaChuaDung</b> }</a>
+    @if (Model.DangXem != null) { <a asp-action="LichSuDiem" asp-route-id="@Model.DangXem.TenantId"><i class="bi bi-clock-history"></i><span>Lịch sử điểm</span></a> }
+    @if (Model.UrlXepHang != null) { <a href="@Model.UrlXepHang"><i class="bi bi-trophy"></i><span>Xếp hạng</span></a> }
+    <a asp-action="TaiKhoan"><i class="bi bi-person"></i><span>Tài khoản</span></a>
+</nav>
+
+@foreach (var v in Model.ViTien)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center gap-2">
+            <div class="min-w-0">
+                <div class="small text-secondary text-truncate">Ví tiền · @v.Ten</div>
+                <div class="fs-4 fw-bold">@MoneyWalletRules.Money(v.SoDu)</div>
             </div>
-        }
-        <div class="d-flex gap-2">
-            <form asp-action="TaoMaLienKetZalo" method="post"><button class="btn btn-sm btn-outline-primary">Lấy mã liên kết Zalo</button></form>
-            @if (Model.ZaloDaLienKet.Count > 0)
-            {
-                <form asp-action="HuyLienKetZalo" method="post"><button class="btn btn-sm btn-outline-secondary" data-confirm="Hủy liên kết Zalo?">Hủy liên kết</button></form>
-            }
+            <a class="btn btn-outline-success btn-lg flex-shrink-0" asp-action="NapTien" asp-route-id="@v.TenantId">@(v.ChoNap ? "Nạp tiền" : "Xem")</a>
         </div>
     </div>
-</div>
+}
 
-<h2 class="h6 mt-4">Phiếu đã gửi</h2>
-<div class="list-group shadow-sm mb-3">
-    @if (Model.PhieuGanDay.Count == 0)
-    {
-        <div class="list-group-item text-secondary">Chưa có phiếu nào.</div>
-    }
-    @foreach (var c in Model.PhieuGanDay)
-    {
-        <a class="list-group-item list-group-item-action" asp-action="Anh" asp-route-id="@c.Id" target="_blank">
-            <div class="d-flex justify-content-between">
-                <span>@c.BatDauTheoMa.ToString("dd/MM/yyyy HH:mm")</span>
-                <span class="badge @ClaimStatusText.Badge(c.TrangThai)">@ClaimStatusText.Label(c.TrangThai)</span>
-            </div>
-            <div class="small text-secondary">
-                @(c.Station?.TenTram) · @(c.AnhKwh?.ToString("N2") ?? "?") kWh ·
-                @(c.DiemCong is int d ? $"+{d:N0} điểm" : $"dự kiến {c.DiemDuKien:N0} điểm")
-            </div>
-            @if (c.TrangThai is ClaimStatus.TuChoi or ClaimStatus.KhongTimThay && c.GhiChu != null)
-            {
-                <div class="small text-danger">@c.GhiChu</div>
-            }
-        </a>
-    }
-</div>
-
-@if (Model.PhieuTaiXe.Count > 0)
+@if (Model.PhieuGanDay.Count > 0)
 {
-    <h2 class="h6 mt-4">Ảnh trụ sạc đã gửi</h2>
-    <div class="list-group shadow-sm mb-3">
-        @foreach (var p in Model.PhieuTaiXe)
+    <h2 class="h6 mt-4">Phiếu gần đây</h2>
+    <div class="list-group shadow-sm mb-2">
+        @foreach (var c in Model.PhieuGanDay)
         {
-            <div class="list-group-item">
+            <a class="list-group-item list-group-item-action" asp-action="Phieu">
                 <div class="d-flex justify-content-between gap-2">
-                    <span>@p.GuiLuc.ToString("dd/MM/yyyy HH:mm")</span>
-                    <span class="badge @DriverChargeStatusText.Badge(p.TrangThai)">@(p.TrangThai == DriverChargeStatus.CanChon ? "Trạm đang kiểm tra" : DriverChargeStatusText.Label(p.TrangThai))</span>
+                    <span class="text-truncate">@(c.Station?.TenTram) · @(c.AnhKwh?.ToString("0.##") ?? "?") kWh</span>
+                    <span class="badge @ClaimStatusText.Badge(c.TrangThai)">@ClaimStatusText.Label(c.TrangThai)</span>
                 </div>
-                <div class="small text-secondary">@(p.Station?.TenTram)@(p.Kwh > 0 ? $" · {p.Kwh:0.##} kWh" : "")</div>
-                @if (p.GhiChu != null) { <div class="small text-danger">@p.GhiChu</div> }
-            </div>
+                <div class="small text-secondary">@c.BatDauTheoMa.ToString("dd/MM/yyyy HH:mm") · @(c.DiemCong is int d ? $"+{d:N0} điểm" : $"dự kiến {c.DiemDuKien:N0} điểm")</div>
+            </a>
         }
     </div>
 }
+@if (Model.CoPhieu)
+{
+    <a class="btn btn-link w-100 mb-2" asp-action="Phieu">Xem tất cả phiếu đã gửi</a>
+}
 
-<p class="text-center small mt-4 mb-2">
-    <a class="text-secondary" href="/quyen-rieng-tu">Quyền riêng tư</a> ·
-    <a class="text-secondary" asp-action="XoaTaiKhoan">Xóa tài khoản</a>
-</p>
+<a class="home-who mb-3" href="/Khach/TaiKhoan#gioi-thieu">
+    <i class="bi bi-people text-success fs-4"></i>
+    <span><span class="d-block fw-semibold">Giới thiệu bạn bè</span><span class="small text-secondary">Cả hai cùng được thưởng điểm ở trạm có chương trình.</span></span>
+    <i class="bi bi-chevron-right ms-auto"></i>
+</a>
+
+@if (Model.DangXem is { } xem)
+{
+    <p class="small text-secondary">Điểm ở @xem.TenChuDauTu chỉ đổi được quà tại đó. @(xem.HanDiemThang is > 0 ? $"Điểm hết hạn sau {xem.HanDiemThang} tháng kể từ ngày được cộng." : "Điểm hiện không có hạn dùng.")@if (Model.UrlTheLe != null) { <text> <a href="@Model.UrlTheLe">Xem thể lệ</a></text> }</p>
+}

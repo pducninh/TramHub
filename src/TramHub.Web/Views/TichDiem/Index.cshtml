@@ -25,11 +25,15 @@
             <strong>Điểm theo khung giờ:</strong>
             @foreach (var r in Model.KhungGioUuDai)
             {
-                <div>@r.Ten (@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm")) — @r.DiemMoiKwh.ToString("0.##") điểm/kWh</div>
+                <div>@r.Ten (@TramHub.Core.Loyalty.PointRates.PhamVi(r, DateTime.Today)) — @r.DiemMoiKwh.ToString("0.##") điểm/kWh</div>
             }
             <div class="mt-1">Ngoài các khung giờ trên: mặc định 1 kWh = 1 điểm.</div>
         </div>
     }
+}
+@if (TheLeViewModel.Link(ViewData["HuongDanSlug"] as string) is { } theLe)
+{
+    <p class="small"><a href="@theLe">Xem thể lệ tích điểm và quà</a></p>
 }
 @if (Model.NhanAnhTru)
 {

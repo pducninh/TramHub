@@ -1,0 +1,77 @@
+@model XepHangKhachViewModel
+@{
+    ViewData["Title"] = "Bảng xếp hạng";
+    Layout = "_LayoutKhach";
+    var t = Model.ChuDauTu;
+    var duNguoi = Model.Bang.Count >= LeaderboardRules.SoKhachToiThieu;
+}
+
+<a class="small" asp-action="Index" asp-route-vi="@t.Id"><i class="bi bi-arrow-left"></i> Ví điểm</a>
+<h1 class="h5 mt-3 mb-1">Khách sạc nhiều tháng @Model.Thang.ToString("M/yyyy")</h1>
+<p class="text-secondary">@t.Ten</p>
+
+<partial name="_ChonVi" model="@(new ChonViModel(Model.CacVi, t.Id, "XepHang"))" />
+
+<div class="btn-group w-100 mb-3" role="group" aria-label="Chọn tháng">
+    <a class="btn btn-lg @(Model.ThangTruoc ? "btn-outline-success" : "btn-success")" href="/Khach/XepHang/@t.Id" aria-current="@(Model.ThangTruoc ? null : "true")">Tháng này</a>
+    <a class="btn btn-lg @(Model.ThangTruoc ? "btn-success" : "btn-outline-success")" href="/Khach/XepHang/@t.Id?truoc=true" aria-current="@(Model.ThangTruoc ? "true" : null)">Tháng trước</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(t.GiaiThuongXepHang))
+{
+    <div class="alert alert-light border"><i class="bi bi-gift text-ev"></i> <strong>Giải thưởng:</strong> @t.GiaiThuongXepHang</div>
+}
+
+@if (Model.DangAn)
+{
+    <div class="alert alert-light border">Bạn đang ẩn khỏi bảng xếp hạng nên không có thứ hạng.</div>
+}
+else if (duNguoi && Model.CuaToi is { } toi)
+{
+    <div class="card shadow-sm wallet-card mb-3">
+        <div class="card-body">
+            <div class="small text-secondary">Hạng của bạn</div>
+            <div class="points">@toi.Hang<small class="fs-6 fw-normal">/@toi.TongKhach khách</small></div>
+            <div class="small text-secondary">@LeaderboardRules.KwhText(toi.Kwh), @toi.SoPhien lượt sạc.@(toi.ConThieuKwh is > 0 && !Model.ThangTruoc ? $" Thêm {LeaderboardRules.KwhText(toi.ConThieuKwh.Value)} là bằng người đứng trên." : "")</div>
+        </div>
+    </div>
+}
+else if (duNguoi)
+{
+    <div class="alert alert-light border">Bạn chưa có lượt sạc nào được cộng điểm trong tháng này.</div>
+}
+
+@if (!duNguoi)
+{
+    <div class="alert alert-light border">@(Model.ThangTruoc ? "Tháng trước chưa đủ khách để xếp hạng." : "Tháng này chưa đủ khách để xếp hạng. Gửi phiếu sạc để có tên trong bảng.")</div>
+}
+else
+{
+    <div class="list-group shadow-sm mb-2">
+        @foreach (var e in Model.Bang.Take(LeaderboardRules.SoHangHien))
+        {
+            var laToi = e.Khach.CustomerId == Model.ToiId;
+            <div class="list-group-item d-flex align-items-center gap-3 @(laToi ? "rank-me" : "")">
+                <span class="rank-dot @(e.Hang <= 3 ? "top" : "")">@e.Hang</span>
+                <span class="flex-grow-1 min-w-0 text-truncate @(laToi ? "fw-bold" : "")">@(laToi ? "Bạn" : e.TenCongKhai)</span>
+                <strong class="text-nowrap">@LeaderboardRules.KwhText(e.Khach.Kwh)</strong>
+            </div>
+        }
+    </div>
+    if (LeaderboardRules.TamTinh(Model.Thang, DateTime.Today))
+    {
+        <p class="small text-secondary">Tạm tính, còn thay đổi đến hết ngày @LeaderboardRules.TamTinhDen(Model.Thang).ToString("dd/MM").</p>
+    }
+}
+
+<a class="btn btn-volt btn-lg zalo-btn-main w-100 my-3" href="/TichDiem"><i class="bi bi-camera-fill"></i> Gửi phiếu sạc</a>
+
+<details class="card shadow-sm mb-3">
+    <summary class="card-body fw-semibold">Cách xếp hạng</summary>
+    <div class="card-body pt-0"><ul class="mb-0 ps-3">@foreach (var y in LeaderboardRules.Rules(t.BangXepHang)) { <li>@y</li> }</ul></div>
+</details>
+
+<form asp-action="AnXepHang" asp-route-id="@t.Id" method="post" data-loading>
+    <input type="hidden" name="an" value="@(Model.DangAn ? "false" : "true")" />
+    <button class="btn btn-outline-secondary btn-lg w-100">@(Model.DangAn ? "Hiện tôi trong bảng xếp hạng" : "Ẩn tôi khỏi bảng xếp hạng")</button>
+</form>

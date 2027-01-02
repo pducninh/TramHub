@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using TramHub.Core.Loyalty;
 using TramHub.Core.CarWash;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Text;
@@ -57,7 +58,7 @@ public class ZaloAppController : Controller
             phone = await db.Customers.Where(c => c.Id == customerId).Select(c => c.SoDienThoai).FirstOrDefaultAsync(ct);
 
         var rateRules = TenantModules.IsEnabled(tenant, SourceModule.Loyalty)
-            ? await db.PointRateRules.AsNoTracking()
+            ? await db.PointRateRules.AsNoTracking().ConHien(DateTime.Today)
                 .Include(r => r.Station)
                 .Where(r => r.TenantId == tenant.Id && r.DangBat)
                 .OrderByDescending(r => r.DiemMoiKwh)

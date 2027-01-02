@@ -27,7 +27,8 @@
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>
 #include <Update.h>
-#include <mbedtls/sha256.h>
+#include <psa/crypto.h>
+#include <mbedtls/version.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/base64.h>
 
@@ -717,7 +718,12 @@ bool signatureValid(const uint8_t hash[32], const String& sigBase64) {
   mbedtls_pk_context pk;
   mbedtls_pk_init(&pk);
   int rc = mbedtls_pk_parse_public_key(&pk, (const uint8_t*)FIRMWARE_PUBLIC_KEY_PEM, strlen(FIRMWARE_PUBLIC_KEY_PEM) + 1);
-  if (rc == 0) rc = mbedtls_pk_can_do(&pk, MBEDTLS_PK_ECKEY) ? mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, sig, sigLen) : -1;
+#if MBEDTLS_VERSION_MAJOR >= 4 // Lõi esp32 4.x
+  bool isEc = rc == 0 && mbedtls_pk_can_do_psa(&pk, PSA_ALG_ECDSA(PSA_ALG_SHA_256), PSA_KEY_USAGE_VERIFY_HASH);
+#else                          // Lõi esp32 3.x
+  bool isEc = rc == 0 && mbedtls_pk_can_do(&pk, MBEDTLS_PK_ECKEY);
+#endif
+  if (rc == 0) rc = isEc ? mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, 32, sig, sigLen) : -1;
   mbedtls_pk_free(&pk);
   return rc == 0;
 }
@@ -746,9 +752,8 @@ void performOta() {
   if (http.getSize() != (int)o.size) { http.end(); otaFail(o.version, "size"); return; }
   if (!Update.begin(o.size, U_FLASH)) { http.end(); otaFail(o.version, "space"); return; }
 
-  mbedtls_sha256_context sha;
-  mbedtls_sha256_init(&sha);
-  mbedtls_sha256_starts(&sha, 0);
+  psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
+  bool hashOk = psa_crypto_init() == PSA_SUCCESS && psa_hash_setup(&sha, PSA_ALG_SHA_256) == PSA_SUCCESS;
   WiFiClient* stream = http.getStreamPtr();
   static uint8_t buf[2048];
   uint32_t got = 0;
@@ -766,19 +771,20 @@ void performOta() {
     int n = stream->readBytes(buf, want);
     if (n <= 0) break;
     lastData = millis();
-    mbedtls_sha256_update(&sha, buf, n);
+    hashOk = hashOk && psa_hash_update(&sha, buf, n) == PSA_SUCCESS;
     if (Update.write(buf, n) != (size_t)n) { writeOk = false; break; }
     got += n;
   }
   http.end();
-  uint8_t hash[32];
-  mbedtls_sha256_finish(&sha, hash);
-  mbedtls_sha256_free(&sha);
+  uint8_t hash[32] = {0};
+  size_t hashLen = 0;
+  hashOk = hashOk && psa_hash_finish(&sha, hash, sizeof(hash), &hashLen) == PSA_SUCCESS && hashLen == sizeof(hash);
+  psa_hash_abort(&sha);
 
   const char* err = nullptr;
   if (!writeOk) err = "write";
   else if (got != o.size) err = "timeout";
-  else if (!sha256Matches(hash, o.sha256)) err = "sha";
+  else if (!hashOk || !sha256Matches(hash, o.sha256)) err = "sha";
   else if (!signatureValid(hash, o.sig)) err = "sig";
   if (err != nullptr) {
     Update.abort();

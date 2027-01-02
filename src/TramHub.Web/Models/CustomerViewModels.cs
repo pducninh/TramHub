@@ -118,28 +118,73 @@ public class KichHoatViewModel
     public string NhapLai { get; set; } = string.Empty;
 }
 
-public class ViKhachViewModel
+/// <summary>Trang chủ của khách: ví đang xem, lối tắt dịch vụ của trạm đó, vài phiếu gần nhất.</summary>
+public class TrangChuKhachViewModel
+{
+    public string SoDienThoai { get; set; } = string.Empty;
+    public string? HoTen { get; set; }
+    public string? BienSo { get; set; }
+    /// <summary>Mọi ví của khách, kể cả nơi mới mở tài khoản chưa có điểm.</summary>
+    public List<WalletInfo> Vi { get; set; } = new();
+    public WalletInfo? DangXem { get; set; }
+    /// <summary>Lối tắt của trạm đang xem; null = trạm chưa có dịch vụ → ẩn ô.</summary>
+    public string? UrlDoiQua { get; set; }
+    public string? UrlGoiMon { get; set; }
+    public string? UrlRuaXe { get; set; }
+    public string? UrlTheLe { get; set; }
+    public string? UrlXepHang { get; set; }
+    public int SoMaChuaDung { get; set; }
+    public List<ViTienDong> ViTien { get; set; } = new();
+    public List<PointClaim> PhieuGanDay { get; set; } = new();
+    /// <summary>Có phiếu hoặc ảnh trụ để xem ở trang "Phiếu đã gửi".</summary>
+    public bool CoPhieu { get; set; }
+}
+
+public sealed record ChonViModel(IReadOnlyList<WalletInfo> Vi, int? DangXem, string Action);
+
+public class LichSuDiemViewModel
+{
+    public WalletInfo Vi { get; set; } = null!;
+    public List<WalletInfo> CacVi { get; set; } = new();
+    public PointHistoryPage Trang { get; set; } = null!;
+    public bool TrangDau { get; set; }
+}
+
+public class PhieuDaGuiViewModel
+{
+    public List<PointClaim> Phieu { get; set; } = new();
+    /// <summary>Ảnh màn hình trụ đã gửi, chưa thành phiếu tích điểm.</summary>
+    public List<DriverCharge> PhieuTaiXe { get; set; } = new();
+}
+
+/// <summary>Trang "Tài khoản" của khách: xe, Zalo, giới thiệu, đăng xuất, xóa tài khoản.</summary>
+public class XepHangKhachViewModel
+{
+    public required Tenant ChuDauTu { get; init; }
+    /// <summary>Các ví có bảng xếp hạng (để chuyển qua lại).</summary>
+    public List<WalletInfo> CacVi { get; init; } = new();
+    public DateTime Thang { get; init; }
+    public bool ThangTruoc { get; init; }
+    public IReadOnlyList<LeaderEntry> Bang { get; init; } = [];
+    public LeaderPosition? CuaToi { get; init; }
+    public int ToiId { get; init; }
+    public bool DangAn { get; init; }
+}
+
+public class TaiKhoanKhachViewModel
 {
     public string? MaGioiThieu { get; set; }
     public string? LinkGioiThieu { get; set; }
     public int SoBanDaGioiThieu { get; set; }
     public string SoDienThoai { get; set; } = string.Empty;
     public string? HoTen { get; set; }
-    public List<WalletInfo> Vi { get; set; } = new();
-    public List<PointClaim> PhieuGanDay { get; set; } = new();
-    /// <summary>Ảnh màn hình trụ đã gửi, chưa thành phiếu tích điểm.</summary>
-    public List<DriverCharge> PhieuTaiXe { get; set; } = new();
-    public Dictionary<int, string> TenChuDauTu { get; set; } = new();
-    public int SoMaChuaDung { get; set; }
     public List<string> ZaloDaLienKet { get; set; } = new();
     /// <summary>"Xe của tôi" — phần tử đầu là xe đang dùng.</summary>
     public List<CustomerVehicle> Xe { get; set; } = new();
     public string? MaLienKetZalo { get; set; }
-
-    /// <summary>Ví tiền nạp trước ở từng chủ trạm (còn tiền, hoặc trạm đang nhận nạp).</summary>
-    public List<ViTienDong> ViTien { get; set; } = new();
 }
 
+/// <summary>Ví tiền nạp trước ở một chủ trạm (còn tiền, hoặc trạm đang nhận nạp).</summary>
 public sealed record ViTienDong(int TenantId, string Ten, string? Slug, decimal SoDu, bool ChoNap);
 
 public class NapTienViewModel

@@ -101,8 +101,20 @@
         </details>
     }
 
+    @if (o.TrangThai == PosOrderStatus.DaThanhToan)
+    {
+        <div class="alert alert-success text-center" id="da-thu">
+            <i class="bi bi-check-circle-fill fs-1 d-block"></i>
+            <div class="fs-5 fw-bold">Đã thu @PosRules.Money(o.TienMat + o.ChuyenKhoan)</div>
+            <div class="small">@(o.ChuyenKhoan > 0 ? o.TienMat > 0 ? "Tiền mặt và chuyển khoản" : "Chuyển khoản" : "Tiền mặt") · @o.ThanhToanLuc?.ToString("HH:mm dd/MM") · @o.NguoiThu</div>
+            @if (o.TableId == null) { <a class="btn btn-success btn-lg w-100 mt-3" asp-action="Index" asp-route-tram="@o.StationId" asp-route-quan="@o.ShopId">Bán đơn mới</a> }
+        </div>
+    }
+    <partial name="_HoaDonDienTu" model="Model" />
+
     @if (o.TrangThai == PosOrderStatus.ChoThanhToan)
     {
+        <div class="alert alert-info @(Model.DaNhan > 0 ? "" : "d-none")" id="da-nhan" role="status">Đã nhận <strong data-nhan>@PosRules.Money(Model.DaNhan)</strong> chuyển khoản. Còn thiếu <strong data-thieu>@PosRules.Money(Math.Max(0, o.TongTien - Model.DaNhan))</strong>.<div class="small">Thu nốt bằng tiền mặt, hoặc chọn "Chuyển khoản" để khách quét QR trả phần còn thiếu.</div></div>
         <form asp-action="ThanhToan" asp-route-id="@o.Id" method="post" class="card shadow-sm mb-3" data-loading="Đang thu tiền...">
             <div class="card-body">
                 <input type="hidden" name="Tong" value="@((long)o.TongTien)" />
@@ -162,7 +174,8 @@
                     {
                         <img id="qr-img" data-src="@Url.Action("Qr", new { id = o.Id })" alt="Mã QR chuyển khoản" width="240" height="240" class="border rounded" style="image-rendering:pixelated;max-width:100%" />
                         <div class="small mt-1">@TramHub.Web.Infrastructure.PosCheckouts.BankName(bank) · <span class="font-mono">@bank.AccountNo</span>@(bank.AccountName != null ? " · " + bank.AccountName : "")</div>
-                        <div class="small text-secondary">Nội dung: <span class="font-mono">@o.SoHoaDon</span> · thấy tiền về rồi mới bấm "Đã nhận tiền".</div>
+                        <div class="small text-secondary">Nội dung: <span class="font-mono">@o.SoHoaDon</span> @(Model.TuNhanTien ? "" : "· thấy tiền về rồi mới bấm \"Đã nhận tiền\".")</div>
+                        @if (Model.TuNhanTien) { <div class="mt-2 fw-semibold text-success" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Đang chờ tiền về. Đủ tiền thì hóa đơn tự thu, không cần bấm.</div> }
                     }
                     else
                     {
@@ -220,7 +233,7 @@
     const el = id => document.getElementById(id), ck = el('ck'), ch = el('ch');
     const tienMat = el('tien-mat'), dua = el('khach-dua'), nhanh = el('dua-nhanh'), thoi = el('thoi');
     const fmt = n => n.toLocaleString('vi-VN') + ' đ', so = i => +i.value.replace(/\D/g, '');
-    let timer = 0, lastSrc = '', goiY = -1;
+    let timer = 0, lastSrc = '', goiY = -1, nhanCu = @((long)Model.DaNhan), dangHoi = false;
     // Vài số tiền khách hay đưa: tròn lên theo tờ 10k, 50k, 100k, 200k, 500k.
     function chips(can) {
         if (can === goiY) return;
@@ -258,21 +271,54 @@
         thoi.lastElementChild.textContent = fmt(Math.abs(x - conLai));
 
         // QR đúng số tiền chuyển khoản (đổi điểm / phần tiền mặt thì tạo lại QR).
-        const showQr = conLai > 0 && (ck.checked || (chia && chiaDung));
+        // Phần khách đã chuyển rồi thì không đòi lại trong QR.
+        const showQr = conLai - tm - nhanCu > 0 && (ck.checked || (chia && chiaDung));
         qrBox.classList.toggle('d-none', !showQr);
         if (showQr && qr) {
             clearTimeout(timer);
             timer = setTimeout(() => {
-                const src = qr.dataset.src + '?diem=' + d + (chia ? '&tm=' + tm : '');
+                const src = qr.dataset.src + '?diem=' + d + (chia ? '&tm=' + tm : '') + (nhanCu ? '&nhan=' + nhanCu : '');
                 if (src !== lastSrc) { qr.src = src; lastSrc = src; }
             }, 300);
         }
     }
+    // Khách đã chuyển một phần: chọn sẵn "Cả hai", tiền mặt = phần còn thiếu, để không ghi nhầm hết là tiền mặt.
+    function chonCaHai() {
+        if (nhanCu <= 0 || nhanCu >= tong) return;
+        ch.checked = true; tienMat.value = (tong - nhanCu).toLocaleString('vi-VN');
+    }
+    // Lưu SĐT ngay khi gõ xong: tiền tự thu thì khách vẫn được cộng điểm.
+    const sdt = el('sdt'), token = document.querySelector('input[name=__RequestVerificationToken]').value;
+    sdt.addEventListener('change', () => {
+        const body = new FormData(); body.append('sdt', sdt.value); body.append('__RequestVerificationToken', token);
+        fetch('@Url.Action("GhiSdt", new { id = o.Id })', { method: 'POST', body }).catch(() => { });
+    });
+    // Tiền về (SePay báo) thì chuyển trang ngay; trả một phần thì hiện số còn thiếu.
+    const nhanBox = el('da-nhan'), tuNhan = @(Model.TuNhanTien ? "true" : "false");
+    setInterval(async () => {
+        if (!tuNhan || document.hidden || dangHoi) return;
+        dangHoi = true;
+        try {
+            const r = await fetch('@Url.Action("TrangThai", new { id = o.Id })');
+            const j = r.ok ? await r.json() : null;
+            if (j && !j.cho) { location.replace(j.url || location.pathname); return; }
+            if (j && j.nhan !== nhanCu) {
+                nhanCu = j.nhan;
+                nhanBox.querySelector('[data-nhan]').textContent = fmt(j.nhan);
+                nhanBox.querySelector('[data-thieu]').textContent = fmt(Math.max(0, j.tong - j.nhan));
+                nhanBox.classList.toggle('d-none', j.nhan <= 0);
+                chonCaHai(); upd();
+                nhanBox.scrollIntoView({ block: 'center' });
+            }
+        } catch { }
+        dangHoi = false;
+    }, 3000);
     document.querySelectorAll('[data-vnd]').forEach(i => i.addEventListener('input', () => {
         const n = so(i); i.value = n ? n.toLocaleString('vi-VN') : ''; upd();
     }));
     if (diem) diem.addEventListener('input', upd);
     document.querySelectorAll('input[name=HinhThuc]').forEach(r => r.addEventListener('change', upd));
+    if (!tienMat.value) chonCaHai();
     upd();
 })();
 </script>

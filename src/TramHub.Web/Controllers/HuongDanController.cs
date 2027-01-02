@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using TramHub.Core.Loyalty;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Text;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Loyalty;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
 
@@ -58,7 +60,7 @@ public class HuongDanController : Controller
             MauThuongHieu = st.Tenant!.MauThuongHieu,
             TenOa = coZalo ? oa!.Ten : null,
             LinkZalo = coZalo ? "https://zalo.me/" + oa!.OaId : null,
-            KhungGio = await db.PointRateRules.AsNoTracking()
+            KhungGio = await db.PointRateRules.AsNoTracking().ConHien(DateTime.Today)
                 .Where(r => r.TenantId == st.TenantId && r.DangBat && (r.StationId == null || r.StationId == st.Id))
                 .OrderByDescending(r => r.DiemMoiKwh).Take(3).ToListAsync(ct),
             Qua = await db.Rewards.AsNoTracking()
@@ -83,7 +85,7 @@ public class HuongDanController : Controller
         var linkZalo = coZalo ? "https://zalo.me/" + oa!.OaId : null;
         if (tenant == null) return new HuongDanViewModel { CoZalo = coZalo, TenOa = tenOa, LinkZalo = linkZalo };
 
-        var rules = await db.PointRateRules.AsNoTracking()
+        var rules = await db.PointRateRules.AsNoTracking().ConHien(DateTime.Today)
             .Where(r => r.TenantId == tenant.Id && r.DangBat)
             .OrderByDescending(r => r.DiemMoiKwh).ThenBy(r => r.TuGio)
             .ToListAsync(ct);
@@ -97,6 +99,7 @@ public class HuongDanController : Controller
         {
             TenChuDauTu = tenant.Ten,
             TenantSlug = tenant.Slug,
+            UrlTheLe = TheLeViewModel.Link((await ProgramTermsQueries.SlugsAsync(db, tenant.Id, ct)).FirstOrDefault()),
             KhungGioUuDai = rules,
             Qua = rewards,
             UrlGuiPhieu = "/s/" + tenant.Slug,

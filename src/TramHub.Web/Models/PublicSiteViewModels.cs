@@ -30,6 +30,7 @@ public class TramCongKhaiViewModel
 {
     public PublicStation Tram { get; init; } = null!;
     public IReadOnlyList<Reward> Qua { get; init; } = [];
+    public string? UrlTheLe { get; init; }
     public IReadOnlyList<StationHit> GanDo { get; init; } = [];
     /// <summary>Khung giờ tính điểm đang bật áp cho trạm này (chung chủ đầu tư hoặc riêng trạm).</summary>
     public IReadOnlyList<PointRateRule> KhungGio { get; init; } = [];
@@ -123,5 +124,31 @@ public sealed class HuongDanViewModel
     public bool CoZalo { get; init; }
     public string? TenOa { get; init; }
     public string? LinkZalo { get; init; }
+    /// <summary>Thể lệ của chủ đầu tư (null = chưa có trang).</summary>
+    public string? UrlTheLe { get; init; }
     public string UrlBanIn => "/huong-dan/in" + (TenantSlug == null ? "" : "?t=" + TenantSlug);
+}
+/// <summary>Trang /the-le/{slug}: thể lệ tích điểm tự dựng từ cấu hình của chủ đầu tư.</summary>
+public sealed class TheLeViewModel
+{
+    public required string TenChuDauTu { get; init; }
+    public required string Slug { get; init; }
+    public string? MauThuongHieu { get; init; }
+    public IReadOnlyList<PublicStation> Tram { get; init; } = [];
+    public IReadOnlyList<TermsRate> MucDiem { get; init; } = [];
+    public IReadOnlyList<Reward> Qua { get; init; } = [];
+    public bool TamNgungDoiQua { get; init; }
+    public IReadOnlyDictionary<int, string> NoiNhanQua { get; init; } = new Dictionary<int, string>();
+    public IReadOnlyList<TermsSection> Muc { get; init; } = [];
+
+    /// <summary>Chỉ có khi OA đã kết nối (trả lời tin tự động được).</summary>
+    public string? TenOa { get; init; }
+    public string? LinkZalo { get; init; }
+
+    public string Url => Link(Slug)!;
+    public string UrlGuiPhieu => "/s/" + Slug;
+    public string UrlHuongDan => "/huong-dan?t=" + Slug;
+
+    /// <summary>Đường dẫn thể lệ; null khi chủ đầu tư chưa có mã đường dẫn.</summary>
+    public static string? Link(string? slug) => string.IsNullOrEmpty(slug) ? null : "/the-le/" + slug;
 }

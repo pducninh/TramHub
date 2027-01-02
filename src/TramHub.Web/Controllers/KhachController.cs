@@ -200,35 +200,157 @@ public class KhachController : Controller
     private Task SignInAsync(Customer c) =>
         HttpContext.SignInAsync(CustomerAuth.Scheme, CustomerAuth.Principal(c), new AuthenticationProperties { IsPersistent = true });
 
-    // ---------------- Ví & lịch sử ----------------
+    // ---------------- Trang chủ, lịch sử, tài khoản ----------------
 
-    public async Task<IActionResult> Index()
+    /// <summary>Trang chủ của khách. <paramref name="vi"/>: chủ đầu tư đang xem (trống = nơi có giao dịch điểm gần nhất).</summary>
+    public async Task<IActionResult> Index(int? vi, CancellationToken ct)
     {
         await using var db = _dbf.Create();
         await RedemptionService.ExpireOverdueAsync(db, Me);
-        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == Me);
-        var claims = await db.PointClaims.AsNoTracking().Include(x => x.Station)
-            .Where(x => x.CustomerId == Me).OrderByDescending(x => x.NgayGui).Take(30).ToListAsync();
-        var vm = new ViKhachViewModel
+        var me = Me;
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct);
+        var wallets = await WalletsAsync(db, c, ct);
+        var vm = new TrangChuKhachViewModel
         {
             SoDienThoai = c.SoDienThoai,
             HoTen = c.HoTen,
-            Vi = await LoyaltyWallets.ListAsync(db, Me),
-            PhieuGanDay = claims,
-            PhieuTaiXe = await db.DriverCharges.AsNoTracking().Include(x => x.Station)
-                .Where(x => x.CustomerId == Me && x.TrangThai != DriverChargeStatus.DaCongDiem).OrderByDescending(x => x.GuiLuc).Take(10).ToListAsync(),
-            SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == Me && r.TrangThai == RedemptionStatus.ChuaDung),
+            BienSo = await CustomerVehicles.CurrentAsync(db, me, ct),
+            Vi = wallets.Vi,
+            ViTien = wallets.Tien,
+            SoMaChuaDung = await db.Redemptions.CountAsync(r => r.CustomerId == me && r.TrangThai == RedemptionStatus.ChuaDung, ct),
+            PhieuGanDay = await db.PointClaims.AsNoTracking().Include(x => x.Station)
+                .Where(x => x.CustomerId == me).OrderByDescending(x => x.NgayGui).Take(3).ToListAsync(ct),
         };
-        var tids = claims.Select(x => x.TenantId).Distinct().ToList();
-        vm.TenChuDauTu = await db.Tenants.Where(t => tids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Ten);
-        vm.ZaloDaLienKet = await _zaloLinks.LinkedOaNamesAsync(Me, null);
-        vm.MaLienKetZalo = TempData["MaLienKetZalo"] as string;
-        vm.Xe = await CustomerVehicles.ListAsync(db, Me);
-        vm.MaGioiThieu = await TramHub.Infrastructure.Shared.Wallet.Referrals.EnsureCodeAsync(db, Me);
-        vm.LinkGioiThieu = _site.Url("/TichDiem?gt=" + vm.MaGioiThieu);
-        vm.ViTien = await MoneyWalletsAsync(db, c, vm.Vi.Select(v => v.TenantId));
-        vm.SoBanDaGioiThieu = await db.Customers.CountAsync(x => x.GioiThieuBoiId == Me);
+        vm.CoPhieu = vm.PhieuGanDay.Count > 0 || await db.DriverCharges.AnyAsync(x => x.CustomerId == me && x.TrangThai != DriverChargeStatus.DaCongDiem, ct);
+
+        vm.DangXem = vm.Vi.FirstOrDefault(v => v.TenantId == vi);
+        if (vm.DangXem == null)
+        {
+            var ganNhat = await db.PointLedgers.Where(l => l.CustomerId == me).OrderByDescending(l => l.Id).Select(l => (int?)l.TenantId).FirstOrDefaultAsync(ct);
+            vm.DangXem = vm.Vi.FirstOrDefault(v => v.TenantId == ganNhat) ?? vm.Vi.FirstOrDefault();
+        }
+        if (vm.DangXem is { } w) await AttachShortcutsAsync(db, vm, w.TenantId, ct);
         return View(vm);
+    }
+
+    /// <summary>Ví điểm của khách + nơi mới có ví tiền / mới mở tài khoản (khách không sạc xe) với 0 điểm.</summary>
+    private static async Task<(List<WalletInfo> Vi, List<ViTienDong> Tien)> WalletsAsync(AppDbContext db, Customer c, CancellationToken ct)
+    {
+        var vi = await LoyaltyWallets.ListAsync(db, c.Id, ct);
+        var tien = await MoneyWalletsAsync(db, c, vi.Select(v => v.TenantId));
+        var daCo = vi.Select(v => v.TenantId).ToHashSet();
+        var them = tien.Select(t => t.TenantId).Union(c.TaoTaiTenantId is int noiMo ? [noiMo] : []).Where(id => !daCo.Contains(id)).ToList();
+        vi.AddRange((await db.Tenants.AsNoTracking().Where(t => them.Contains(t.Id)).OrderBy(t => t.Ten).ToListAsync(ct))
+            .Select(t => new WalletInfo { TenantId = t.Id, TenChuDauTu = t.Ten, ChuDauTuHoatDong = t.DangHoatDong, HanDiemThang = t.HanDiemThang, Hang = MemberTiers.Of(0) }));
+        return (vi, tien);
+    }
+
+    /// <summary>Chỉ hiện ô dịch vụ dùng được thật ở trạm đang xem.</summary>
+    private static async Task AttachShortcutsAsync(AppDbContext db, TrangChuKhachViewModel vm, int tenantId, CancellationToken ct)
+    {
+        var t = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId, ct);
+        if (!t.DangHoatDong) return;
+        if (TenantModules.IsAvailable(t, SourceModule.Loyalty)) vm.UrlDoiQua = $"/Khach/Qua/{t.Id}";
+        if ((await Leaderboard.OpenTenantsAsync(db, [t.Id], ct)).Count > 0) vm.UrlXepHang = $"/Khach/XepHang/{t.Id}";
+        vm.UrlTheLe = TheLeViewModel.Link((await ProgramTermsQueries.SlugsAsync(db, t.Id, ct)).FirstOrDefault());
+        if (string.IsNullOrEmpty(t.Slug) || !TramHub.Core.Shared.Billing.SubscriptionRules.Evaluate(t, DateTime.Now).ChoDichVu) return;
+
+        if (TenantModules.IsAvailable(t, SourceModule.CarWash)
+            && await db.CarWashBays.AnyAsync(b => b.TenantId == t.Id && b.DangHoatDong && b.Station!.DangHoatDong, ct))
+            vm.UrlRuaXe = $"/s/{t.Slug}/carwash";
+
+        if (TenantModules.IsAvailable(t, SourceModule.Pos)
+            && (await TramHub.Infrastructure.Pos.PosService.SettingAsync(db, t.Id, ct)).ChoGoiMonTaiXe
+            && await db.PosProducts.AnyAsync(p => p.TenantId == t.Id && p.DangBan, ct))
+        {
+            var tram = await db.Stations.Where(s => s.TenantId == t.Id && s.DangHoatDong).Select(s => s.MaTram).Take(2).ToListAsync(ct);
+            vm.UrlGoiMon = tram.Count switch
+            {
+                0 => null,
+                1 => "/goi-mon/" + Uri.EscapeDataString(tram[0]),
+                _ => $"/s/{t.Slug}/rewards#goi-mon",   // nhiều trạm → khách chọn trạm ở đó
+            };
+        }
+    }
+
+    /// <summary>Từng lần cộng / trừ điểm ở một chủ đầu tư, kèm số dư sau mỗi lần.</summary>
+    public async Task<IActionResult> LichSuDiem(int? id, long? truoc, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var me = Me;
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct);
+        var (cacVi, _) = await WalletsAsync(db, c, ct);
+        if (cacVi.Count == 0) return RedirectToAction(nameof(Index));
+        var vi = id == null ? cacVi[0] : cacVi.FirstOrDefault(v => v.TenantId == id);
+        if (vi == null) return NotFound();
+        return View(new LichSuDiemViewModel
+        {
+            Vi = vi,
+            CacVi = cacVi,
+            Trang = await PointHistory.LoadAsync(db, me, vi.TenantId, truoc, ct),
+            TrangDau = truoc == null,
+        });
+    }
+
+    /// <summary>Bảng xếp hạng tháng này (hoặc tháng trước) ở chủ đầu tư khách có ví.</summary>
+    public async Task<IActionResult> XepHang(int? id, bool truoc, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var me = Me;
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct);
+        var (cacVi, _) = await WalletsAsync(db, c, ct);
+        var mo = await Leaderboard.OpenTenantsAsync(db, cacVi.Select(v => v.TenantId).ToList(), ct);
+        var t = id == null ? mo.FirstOrDefault() : mo.FirstOrDefault(x => x.Id == id);
+        if (t == null) return id == null ? RedirectToAction(nameof(Index)) : NotFound();
+        var thang = LeaderboardRules.Thang(DateTime.Today).AddMonths(truoc ? -1 : 0);
+        var bang = await Leaderboard.LoadAsync(db, t.Id, t.BangXepHang, thang, ct);
+        return View(new XepHangKhachViewModel
+        {
+            ChuDauTu = t, CacVi = cacVi.Where(v => mo.Any(x => x.Id == v.TenantId)).ToList(), Thang = thang, ThangTruoc = truoc,
+            Bang = bang, CuaToi = LeaderboardRules.Position(bang, me), ToiId = me, DangAn = c.AnXepHang,
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnXepHang(int id, bool an, CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        await Leaderboard.SetHiddenAsync(db, Me, an, ct);
+        TempData["Success"] = an ? "Đã ẩn bạn khỏi bảng xếp hạng ở mọi trạm." : "Bạn đã có tên lại trong bảng xếp hạng.";
+        return RedirectToAction(nameof(XepHang), new { id });
+    }
+
+    /// <summary>Phiếu sạc và ảnh màn hình trụ khách đã gửi.</summary>
+    public async Task<IActionResult> Phieu(CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var me = Me;
+        return View(new PhieuDaGuiViewModel
+        {
+            Phieu = await db.PointClaims.AsNoTracking().Include(x => x.Station)
+                .Where(x => x.CustomerId == me).OrderByDescending(x => x.NgayGui).Take(30).ToListAsync(ct),
+            PhieuTaiXe = await db.DriverCharges.AsNoTracking().Include(x => x.Station)
+                .Where(x => x.CustomerId == me && x.TrangThai != DriverChargeStatus.DaCongDiem).OrderByDescending(x => x.GuiLuc).Take(10).ToListAsync(ct),
+        });
+    }
+
+    public async Task<IActionResult> TaiKhoan(CancellationToken ct)
+    {
+        await using var db = _dbf.Create();
+        var me = Me;
+        var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == me, ct);
+        var ma = await Referrals.EnsureCodeAsync(db, me);
+        return View(new TaiKhoanKhachViewModel
+        {
+            SoDienThoai = c.SoDienThoai,
+            HoTen = c.HoTen,
+            Xe = await CustomerVehicles.ListAsync(db, me),
+            ZaloDaLienKet = await _zaloLinks.LinkedOaNamesAsync(me, null),
+            MaLienKetZalo = TempData["MaLienKetZalo"] as string,
+            MaGioiThieu = ma,
+            LinkGioiThieu = _site.Url("/TichDiem?gt=" + ma),
+            SoBanDaGioiThieu = await db.Customers.CountAsync(x => x.GioiThieuBoiId == me, ct),
+        });
     }
 
     // ---------------- Ví tiền nạp trước ----------------
@@ -427,7 +549,7 @@ public class KhachController : Controller
                 TempData["Success"] = $"Đang dùng xe {c.BienSo}.";
                 break;
         }
-        return RedirectToAction(nameof(Index), null, "xe");
+        return RedirectToAction(nameof(TaiKhoan), null, "xe");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -439,7 +561,7 @@ public class KhachController : Controller
             await db.SaveChangesAsync(ct);
             TempData["Success"] = "Đã xóa xe khỏi danh sách.";
         }
-        return RedirectToAction(nameof(Index), null, "xe");
+        return RedirectToAction(nameof(TaiKhoan), null, "xe");
     }
 
     /// <summary>Ảnh phiếu của chính khách.</summary>
@@ -456,7 +578,7 @@ public class KhachController : Controller
     public async Task<IActionResult> TaoMaLienKetZalo()
     {
         TempData["MaLienKetZalo"] = await _zaloLinks.CreateCodeAsync(Me, null);
-        return RedirectToAction(nameof(Index), null, "zalo");
+        return RedirectToAction(nameof(TaiKhoan), null, "zalo");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -464,7 +586,7 @@ public class KhachController : Controller
     {
         await _zaloLinks.UnlinkCustomerAsync(Me);
         TempData["Success"] = "Đã hủy liên kết Zalo.";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(TaiKhoan));
     }
 
     // ---------------- Đổi quà ----------------

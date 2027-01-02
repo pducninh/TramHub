@@ -257,7 +257,7 @@ public static class DriverChargeReconciler
         {
             var rules = await db.PointRateRules.AsNoTracking().Where(r => r.TenantId == p.TenantId && r.DangBat).ToListAsync(ct);
             var heSo = await FleetLookup.MultiplierAsync(db, p.TenantId, phone, ct);
-            var diem = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rules, s.StationId, heSo);
+            var diem = PointRules.Calculate(s.Kwh, s.BatDau, s.KetThuc, rules, s.StationId, heSo, s.Model);
             var claim = new PointClaim
             {
                 TenantId = p.TenantId, StationId = s.StationId, CustomerId = p.CustomerId, MaPhien = s.MaPhien, SessionId = s.Id,

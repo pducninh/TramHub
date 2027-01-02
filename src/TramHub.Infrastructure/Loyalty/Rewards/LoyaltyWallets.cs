@@ -25,6 +25,9 @@ public sealed class WalletInfo
 
     /// <summary>Điểm sẽ hết hạn trong 30 ngày tới (0 nếu chủ đầu tư không bật hạn điểm).</summary>
     public int SapHetHan { get; set; }
+
+    /// <summary>Hạn điểm chủ đầu tư đặt (tháng); null = không hết hạn.</summary>
+    public int? HanDiemThang { get; init; }
 }
 
 /// <summary>Danh sách ví của khách cho trang khách hàng / Zalo (db ngữ cảnh hệ thống — đã lọc theo khách).</summary>
@@ -47,6 +50,7 @@ public static class LoyaltyWallets
             TenantId = t,
             TenChuDauTu = tenants[t].Ten,
             ChuDauTuHoatDong = tenants[t].DangHoatDong,
+            HanDiemThang = tenants[t].HanDiemThang,
             SoDu = (balances.FirstOrDefault(b => b.Key == t)?.Sum ?? 0) - (held.FirstOrDefault(h => h.Key == t)?.Sum ?? 0),
             DiemCho = pending.FirstOrDefault(p => p.Key == t)?.Sum ?? 0,
         }).OrderByDescending(w => w.SoDu).ToList();

@@ -22,6 +22,9 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosOption>,
     IEntityTypeConfiguration<PosProductOption>,
     IEntityTypeConfiguration<PosPromotion>,
+    IEntityTypeConfiguration<PosBankPayment>,
+    IEntityTypeConfiguration<PosEInvoiceConfig>,
+    IEntityTypeConfiguration<PosEInvoice>,
     IEntityTypeConfiguration<PosSoldOut>
 {
     public void Configure(EntityTypeBuilder<PosProduct> e)
@@ -184,6 +187,54 @@ internal sealed class PosModel :
         e.Property(x => x.ChanHoaDon).HasMaxLength(200);
         e.Property(x => x.LogoTep).HasMaxLength(32).IsUnicode(false);
         e.Property(x => x.KhoGiayMm).HasDefaultValue(80);
+        e.Property(x => x.SePayKhoaHash).HasMaxLength(64).IsUnicode(false);
+    }
+
+    public void Configure(EntityTypeBuilder<PosBankPayment> e)
+    {
+        e.Property(x => x.MaGiaoDich).HasMaxLength(100).IsRequired();
+        e.Property(x => x.SoTien).HasPrecision(14, 0);
+        e.Property(x => x.NoiDung).HasMaxLength(500);
+        e.Property(x => x.GhiChu).HasMaxLength(300);
+        e.Property(x => x.NguoiXuLy).HasMaxLength(150);
+        e.HasIndex(x => new { x.TenantId, x.ShopId, x.MaGiaoDich }).IsUnique().HasFilter(null);   // ShopId null cũng phải chặn trùng
+        e.HasIndex(x => x.OrderId);
+    }
+
+    public void Configure(EntityTypeBuilder<PosEInvoiceConfig> e)
+    {
+        e.Property(x => x.ClientId).HasMaxLength(200).IsRequired();
+        e.Property(x => x.SecretMaHoa).HasMaxLength(2000).IsRequired();
+        e.Property(x => x.TaiKhoanId).HasMaxLength(64).IsUnicode(false);
+        e.Property(x => x.NhaCungCap).HasMaxLength(100);
+        e.Property(x => x.MauSo).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.KyHieu).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.LoiCuoi).HasMaxLength(500);
+        e.HasIndex(x => new { x.TenantId, x.ShopId }).IsUnique().HasFilter(null);
+        e.HasOne<PosShop>().WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<PosEInvoice> e)
+    {
+        e.Property(x => x.SoHoaDon).HasMaxLength(20).IsUnicode(false).IsRequired();
+        e.Property(x => x.TongTien).HasPrecision(14, 0);
+        e.Property(x => x.TienThue).HasPrecision(14, 0);
+        e.Property(x => x.TrangThai).IsConcurrencyToken();
+        e.Property(x => x.NguoiMua).HasMaxLength(150);
+        e.Property(x => x.TenDonVi).HasMaxLength(250);
+        e.Property(x => x.MaSoThue).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.DiaChi).HasMaxLength(300);
+        e.Property(x => x.Email).HasMaxLength(150);
+        e.Property(x => x.MaTheoDoi).HasMaxLength(100).IsUnicode(false);
+        e.Property(x => x.SoHddt).HasMaxLength(30);
+        e.Property(x => x.MauSo).HasMaxLength(20).IsUnicode(false);
+        e.Property(x => x.KyHieu).HasMaxLength(20);
+        e.Property(x => x.PdfUrl).HasMaxLength(1000);
+        e.Property(x => x.Loi).HasMaxLength(500);
+        e.HasIndex(x => x.OrderId).IsUnique();   // mỗi hóa đơn bán hàng tối đa một hóa đơn điện tử
+        e.HasIndex(x => new { x.TrangThai, x.LanToi });
+        e.HasIndex(x => new { x.TenantId, x.ShopId, x.TaoLuc });
+        e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
     }
 
     public void Configure(EntityTypeBuilder<PosShop> e)

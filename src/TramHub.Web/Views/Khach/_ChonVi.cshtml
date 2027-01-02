@@ -1,0 +1,12 @@
+@model ChonViModel
+@* Khách có điểm ở nhiều chủ trạm → chọn ví đang xem. *@
+@if (Model.Vi.Count > 1)
+{
+    <nav class="home-wallets" aria-label="Chọn ví">
+        @foreach (var v in Model.Vi)
+        {
+            var chon = v.TenantId == Model.DangXem;
+            <a class="@(chon ? "active" : "")" aria-current="@(chon ? "true" : null)" href="@(Model.Action == "Index" ? $"/Khach?vi={v.TenantId}" : $"/Khach/{Model.Action}/{v.TenantId}")">@v.TenChuDauTu <strong>@v.SoDu.ToString("N0")</strong></a>
+        }
+    </nav>
+}

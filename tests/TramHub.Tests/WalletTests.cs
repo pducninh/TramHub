@@ -41,6 +41,54 @@ public class WalletTests
         _wallet = new WalletService(_dbf, _clock);
     }
 
+    [Fact]
+    public async Task Customer_point_history_has_running_balance_paging_and_hides_staff_notes()
+    {
+        await using var db = _dbf.Create();
+        db.Stations.Add(new Station { Id = 1, TenantId = ChuA, MaTram = "A1", TenTram = "Trạm A1" });
+        const string phien = "6b366062bb1818e6a578305c";
+        db.PointClaims.Add(new PointClaim { TenantId = ChuA, StationId = 1, CustomerId = Khach, MaPhien = phien, AnhKwh = 25m });
+        var qua = new Redemption { TenantId = ChuA, CustomerId = Khach, RewardId = 1, TenQua = "Cà phê", SoDiem = 10, MaKhuyenMai = "ABCD2345" };
+        db.Redemptions.Add(qua);
+        await db.SaveChangesAsync();
+        var luc = new DateTime(2027, 1, 1, 8, 0, 0);
+        async Task Ghi(int tenant, LedgerType loai, int diem, SourceModule m, string r)
+        {
+            WalletLedger.Add(db, tenant, Khach, loai, diem, m, r, "ghi chú nội bộ", "Nhân viên", luc);
+            await db.SaveChangesAsync();
+        }
+        for (var i = 0; i < PointHistory.MoiTrang; i++) await Ghi(ChuA, LedgerType.Cong, 1, SourceModule.Pos, $"HD{i}");
+        await Ghi(ChuA, LedgerType.Cong, 25, SourceModule.Loyalty, phien);
+        await Ghi(ChuB, LedgerType.Cong, 99, SourceModule.Loyalty, "KH-1");
+        await Ghi(ChuA, LedgerType.Tru, -10, SourceModule.PartnerRedeem, qua.Id.ToString());
+        await Ghi(ChuA, LedgerType.DieuChinh, -5, SourceModule.Loyalty, "DC-1");
+
+        var p1 = await PointHistory.LoadAsync(db, Khach, ChuA);
+        Assert.Equal(PointHistory.MoiTrang, p1.Items.Count);
+        Assert.Equal([("Trạm điều chỉnh điểm", null, 40), ("Đổi quà", "Cà phê", 45), ("Sạc xe", "Trạm A1 · 25 kWh", 55), ("Mua hàng", "Hóa đơn HD29", 30)],
+            p1.Items.Take(4).Select(i => (i.TieuDe, i.ChiTiet, i.SoDuSau)));
+        Assert.DoesNotContain(p1.Items, i => (i.TieuDe + i.ChiTiet).Contains("nội bộ"));
+
+        var p2 = await PointHistory.LoadAsync(db, Khach, ChuA, p1.TiepTheo);
+        Assert.Equal(3, p2.Items.Count);
+        Assert.Equal(1, p2.Items[^1].SoDuSau);   // lần đầu tiên
+        Assert.Null(p2.TiepTheo);
+        Assert.Empty((await PointHistory.LoadAsync(db, 999, ChuA)).Items);
+    }
+
+    [Theory]
+    [InlineData(SourceModule.Pos, LedgerType.Cong, 5, "HD1-HOAN", "Hoàn điểm đơn hủy", "HD1")]
+    [InlineData(SourceModule.Pos, LedgerType.Tru, -5, "HD1-THU", "Thu lại điểm đơn hủy", "HD1")]
+    [InlineData(SourceModule.Loyalty, LedgerType.HetHan, -5, "HH-1-20270101", "Điểm hết hạn", null)]
+    [InlineData(SourceModule.Loyalty, LedgerType.Cong, 5, "GT-1-MOI", "Thưởng giới thiệu bạn bè", null)]
+    [InlineData(SourceModule.PartnerRedeem, LedgerType.Hoan, 5, "7", "Hoàn điểm đổi quà", null)]
+    public void Point_history_titles(SourceModule m, LedgerType loai, int diem, string r, string tieuDe, string? hoaDon)
+    {
+        var l = new PointLedger { SourceModule = m, Loai = loai, SoDiem = diem, ReferenceId = r };
+        Assert.Equal(tieuDe, PointHistoryRules.Title(l));
+        Assert.Equal(hoaDon, PointHistoryRules.SoHoaDon(l));
+    }
+
     private async Task<List<PointLedger>> LedgerAsync()
     {
         await using var db = _dbf.Create();

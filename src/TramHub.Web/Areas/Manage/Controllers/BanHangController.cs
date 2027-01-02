@@ -45,6 +45,8 @@ public class PosScreenViewModel
     public int SoBan { get; set; }
     /// <summary>Chương trình tự áp dụng đang trong giờ (để tính trước số tiền).</summary>
     public List<PosPromotion> KhuyenMai { get; set; } = new();
+    /// <summary>Đơn ra xe / tự lấy khách đã trả trước, món chưa giao.</summary>
+    public int SoChoGiao { get; set; }
 }
 
 public class PosPayForm
@@ -71,6 +73,13 @@ public class PosPayViewModel
     public PosPayForm Form { get; set; } = new();
     /// <summary>Người này được giảm tay tối đa bao nhiêu phần trăm; null = không giới hạn, 0 = không được.</summary>
     public int? GiamToiDa { get; set; }
+    /// <summary>SePay đang tự báo tiền về cho tài khoản nhận tiền của hóa đơn này.</summary>
+    public bool TuNhanTien { get; set; }
+    /// <summary>Chuyển khoản đã về (hóa đơn chưa thu đủ).</summary>
+    public decimal DaNhan { get; set; }
+    /// <summary>Kết nối hóa đơn điện tử của người bán (null = chưa có) và hóa đơn điện tử của đơn này.</summary>
+    public PosEInvoiceConfig? EConfig { get; set; }
+    public PosEInvoice? EInvoice { get; set; }
     /// <summary>Đang giảm tay hoặc theo mã (chương trình tự áp dụng thì không bỏ được).</summary>
     public bool BoGiamDuoc { get; set; }
 }
@@ -206,6 +215,8 @@ public class BanHangController : Controller
             vm.CoQuyenCaiDat = await _access.CanConfigureAsync(se.ShopId, ct);
             var tables = await PosTableBoard.TablesAsync(_db, se.StationId, se.ShopId, ct);
             vm.SoBan = tables.Count;
+            vm.SoChoGiao = await _db.PosOrders.CountAsync(o => o.StationId == se.StationId && o.ShopId == se.ShopId && o.TrangThai == PosOrderStatus.DaThanhToan
+                && o.TableId == null && o.Nguon != PosOrderSource.TaiQuay && o.PhucVuXongLuc == null && o.TaoLuc >= DateTime.Today.AddDays(-1), ct);
             vm.Ban = ban == null ? null : tables.FirstOrDefault(t => t.Id == ban);
             var checkout = await PosCheckouts.ForAsync(_db, tid, se.StationId, se.ShopId, ct);
             if (checkout.InPhieuBep)
@@ -260,7 +271,7 @@ public class BanHangController : Controller
     {
         var order = await LoadAsync(id, ct);
         if (order == null) return NotFound();
-        return View(new PosPayViewModel
+        return View(await FillAsync(new PosPayViewModel
         {
             Order = order,
             GiamToiDa = await DiscountLimitAsync(order, ct),
@@ -273,7 +284,45 @@ public class BanHangController : Controller
                 SoDienThoai = order.SoDienThoai,
                 DaMangRa = order.TableId == null || order.PhucVuXongLuc != null || order.TaoLuc <= DateTime.Now.AddMinutes(-15),
             },
-        });
+        }, ct));
+    }
+
+    private async Task<PosPayViewModel> FillAsync(PosPayViewModel vm, CancellationToken ct)
+    {
+        var o = vm.Order;
+        if (o.TrangThai == PosOrderStatus.ChoThanhToan)
+        {
+            vm.TuNhanTien = PosBankRules.DangChay(PosBankRules.ConfigOf(o.Shop, vm.Setting));
+            vm.DaNhan = await PosBankService.ReceivedAsync(_db, o.Id, 0, ct);
+        }
+        else
+        {
+            var nguoiBan = PosEInvoiceRules.SellerShopId(o.Shop);
+            vm.EConfig = await _db.PosEInvoiceConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.ShopId == nguoiBan, ct);
+            vm.EInvoice = await _db.PosEInvoices.AsNoTracking().FirstOrDefaultAsync(h => h.OrderId == o.Id, ct);
+        }
+        return vm;
+    }
+
+    /// <summary>Trang thu tiền hỏi vài giây / lần: hóa đơn đã được thu (SePay báo tiền về, hoặc máy khác) chưa.</summary>
+    [HttpGet]
+    public async Task<IActionResult> TrangThai(long id, CancellationToken ct)
+    {
+        var o = await LoadAsync(id, ct);
+        if (o == null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        var nhan = o.TrangThai == PosOrderStatus.ChoThanhToan ? await PosBankService.ReceivedAsync(_db, id, 0, ct) : 0;
+        var url = o.TrangThai == PosOrderStatus.DaThanhToan && (await PosCheckouts.ForAsync(_db, o.TenantId, o.StationId, o.ShopId, ct)).TuInHoaDon
+            ? Url.Action(nameof(In), new { id, auto = true }) : null;
+        return Json(new { cho = o.TrangThai == PosOrderStatus.ChoThanhToan, tong = (long)o.TongTien, nhan = (long)nhan, url });
+    }
+
+    /// <summary>Lưu SĐT khách ngay khi gõ, để tiền chuyển khoản tự thu vẫn cộng điểm cho khách.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> GhiSdt(long id, string? sdt, CancellationToken ct)
+    {
+        if (await LoadAsync(id, ct) == null) return NotFound();
+        return Json(new { ok = await PosService.SetPhoneAsync(_db, id, sdt, ct) });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -323,12 +372,12 @@ public class BanHangController : Controller
 
         TempData["Error"] = error;
         form.Otp = null;
-        return View(new PosPayViewModel
+        return View(await FillAsync(new PosPayViewModel
         {
             Order = order, Form = form, GiamToiDa = await DiscountLimitAsync(order, ct), BoGiamDuoc = await CanClearDiscountAsync(order, ct),
             Setting = await PosService.SettingAsync(_db, order.TenantId, ct),
             Checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct),
-        });
+        }, ct));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -355,6 +404,7 @@ public class BanHangController : Controller
             await _db.SaveChangesAsync(ct);
         }
         TempData[r.Ok ? "Success" : "Error"] = r.Ok ? $"Đã hủy hóa đơn {order.SoHoaDon}." : r.Error;
+        if (r.Ok && daThu && await PosEInvoiceService.OrderCancelledAsync(_db, id, ct) is { } canhBao) TempData["Error"] = canhBao;
         return daThu ? RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") })
                      : Redirect(VeUrl(order));
     }
@@ -509,6 +559,7 @@ public class BanHangController : Controller
         var max = PosShopRules.MaxPoints(order.Shop, order.TongTien, setting.GiaTriMotDiemVnd);
         var conLai = PosRules.Split(order.TongTien, Math.Clamp(diem, 0, max), setting.GiaTriMotDiemVnd).TienConLai;
         if (tm > 0) conLai -= tm;
+        conLai -= await PosBankService.ReceivedAsync(_db, id, 0, ct);   // khách đã chuyển một phần thì chỉ đòi phần còn thiếu
         if (conLai <= 0) return NotFound();
         var checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct);
         var payload = PosCheckouts.QrPayload(checkout, conLai, order.SoHoaDon);
@@ -531,7 +582,8 @@ public class BanHangController : Controller
         if (!bep && order.TrangThai == PosOrderStatus.ChoThanhToan && order.InTamTinhLuc == null)
             await _db.PosOrders.Where(o => o.Id == id && o.InTamTinhLuc == null).ExecuteUpdateAsync(s => s.SetProperty(o => o.InTamTinhLuc, DateTime.Now), ct);
         var checkout = await PosCheckouts.ForAsync(_db, order.TenantId, order.StationId, order.ShopId, ct);
-        var qr = !bep && order.TrangThai == PosOrderStatus.ChoThanhToan ? PosCheckouts.QrPayload(checkout, order.TongTien, order.SoHoaDon) : null;
+        var thieu = !bep && order.TrangThai == PosOrderStatus.ChoThanhToan ? order.TongTien - await PosBankService.ReceivedAsync(_db, id, 0, ct) : 0;
+        var qr = thieu > 0 ? PosCheckouts.QrPayload(checkout, thieu, order.SoHoaDon) : null;
         return View(new PosReceiptViewModel
         {
             Order = order, Checkout = checkout, Bep = bep, Auto = auto,
@@ -621,6 +673,8 @@ public class BanHangController : Controller
             if (setting.Id == 0) _db.PosSettings.Add(setting);
             cfg = setting;
         }
+        // Đổi số tài khoản: kết nối SePay cũ không còn báo đúng tiền → chờ tin mới, đừng hứa "tự nhận tiền".
+        if (PosBankRules.Account(cfg.BankAccountNo) != PosBankRules.Account(acc) || cfg.BankBin != bin) cfg.SePayTinCuoiLuc = null;
         cfg.BankBin = bin;
         cfg.BankAccountNo = string.IsNullOrEmpty(acc) ? null : acc;
         cfg.BankAccountName = string.IsNullOrWhiteSpace(f.BankAccountName) ? null : f.BankAccountName.Trim().ToUpperInvariant();

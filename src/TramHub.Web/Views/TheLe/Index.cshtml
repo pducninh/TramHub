@@ -1,0 +1,35 @@
+@model TheLeViewModel
+@{
+    ViewData["Title"] = "Thể lệ tích điểm – " + Model.TenChuDauTu;
+    ViewData["Description"] = $"Mức điểm, quà đổi điểm và điều kiện tích điểm khi sạc xe tại {Model.TenChuDauTu}.";
+    ViewData["CanonicalPath"] = Model.Url;
+    ViewData["ThanhDuoi"] = true;
+    Layout = "_LayoutSite";
+}
+@section Head { <partial name="_BrandStyle" model="Model.MauThuongHieu" /> }
+
+<section class="section pt-4">
+    <div class="container" style="max-width: 760px">
+        <div class="text-ev fw-semibold">@Model.TenChuDauTu</div>
+        <h1 class="h3 fw-bold mb-3">Thể lệ tích điểm sạc xe</h1>
+
+        <partial name="_NoiDung" />
+
+        @if (Model.LinkZalo != null)
+        {
+            <a class="btn btn-volt btn-lg w-100" href="@Model.LinkZalo" target="_blank" rel="noopener"><i class="bi bi-chat-dots-fill"></i> Gửi ảnh qua Zalo</a>
+            <p class="text-center mt-2">Không dùng Zalo? <a href="@Model.UrlGuiPhieu">Gửi ảnh trên web</a></p>
+        }
+        else
+        {
+            <a class="btn btn-volt btn-lg w-100 mb-3" href="@Model.UrlGuiPhieu"><i class="bi bi-camera-fill"></i> Gửi ảnh tích điểm</a>
+        }
+        <div class="d-grid gap-2 mb-3">
+            <a class="btn btn-outline-primary btn-lg" href="@Model.UrlHuongDan">Hướng dẫn từng bước</a>
+            <a class="btn btn-link" href="@Model.Url/in">Bản in A4</a>
+        </div>
+        <p class="small text-secondary">Mức điểm và quà hiện theo cấu hình mới nhất của trạm, ngày @DateTime.Today.ToString("dd/MM/yyyy"). Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a> và <a href="/quyen-rieng-tu">Chính sách quyền riêng tư</a>.</p>
+    </div>
+</section>
+
+<partial name="Site/_ThanhDuoiKhach" model="@(new KhachNavModel("huong-dan", Model.UrlGuiPhieu, Model.Slug, "d-lg-none"))" />

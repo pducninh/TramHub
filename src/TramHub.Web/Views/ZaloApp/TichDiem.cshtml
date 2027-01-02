@@ -18,6 +18,7 @@ else
         <h1 class="h5 fw-bold mb-1"><i class="bi bi-lightning-charge-fill text-ev"></i> Tích điểm phiên sạc</h1>
         <p class="text-secondary small mb-0">
             @(Model.KhungGioUuDai.Count == 0 ? "1 kWh = 1 điểm" : "Điểm theo khung giờ sạc (mặc định 1 kWh = 1 điểm)") · Gửi ảnh sạc VinFast trong 7 ngày.
+            @if (Model.TramHoatDong.Count > 0) { <a href="@TheLeViewModel.Link(Model.Shell.TenantSlug)">Xem thể lệ</a> }
         </p>
     </div>
 
@@ -25,7 +26,7 @@ else
     {
         <div class="card zalo-card shadow-sm mb-3 border-success-subtle">
             <div class="card-body py-2 px-3 small">
-                <div class="fw-semibold text-ev mb-1"><i class="bi bi-sun-fill"></i> Khung giờ tích điểm ưu đãi</div>
+                <div class="fw-semibold text-ev mb-1"><i class="bi bi-sun-fill"></i> Điểm theo giờ sạc</div>
                 @foreach (var r in Model.KhungGioUuDai)
                 {
                     <div class="d-flex justify-content-between align-items-center py-1 border-top">
@@ -35,7 +36,7 @@ else
                         {
                             <span class="text-secondary">(@(r.Station?.TenTram ?? "trạm riêng"))</span>
                         }
-                        <span class="text-secondary">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span>
+                        <span class="text-secondary">(@TramHub.Core.Loyalty.PointRates.PhamVi(r, DateTime.Today))</span>
                     </span>
                         <span class="badge bg-success-subtle text-success-emphasis">@r.DiemMoiKwh.ToString("0.##") điểm/kWh</span>
                     </div>

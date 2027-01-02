@@ -12,7 +12,7 @@ namespace TramHub.Infrastructure.Loyalty;
 /// </summary>
 public static class LoyaltyInsightQueries
 {
-    private static IQueryable<PointClaim> Verified(AppDbContext db, IReadOnlyCollection<int>? stationIds)
+    internal static IQueryable<PointClaim> Verified(AppDbContext db, IReadOnlyCollection<int>? stationIds)
     {
         var q = db.PointClaims.AsNoTracking().Where(c => c.TrangThai == ClaimStatus.DaXacNhan && c.SessionId != null);
         if (stationIds != null) q = q.Where(c => stationIds.Contains(c.StationId));

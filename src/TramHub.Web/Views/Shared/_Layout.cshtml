@@ -83,7 +83,7 @@
                                 <li class="nav-item"><a class="nav-link @Active("Manage", "Home")" asp-area="Manage" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i> Tổng quan</a></li>
                                 if (loyaltyOn) {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @Group("PhieuTichDiem", "PhieuTaiXe", "MaKhuyenMai", "QuaTang", "KhungGioDiem")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-stars"></i> Tích điểm</a>
+                                    <a class="nav-link dropdown-toggle @Group("PhieuTichDiem", "PhieuTaiXe", "MaKhuyenMai", "QuaTang", "KhungGioDiem", "XepHang")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-stars"></i> Tích điểm</a>
                                     <ul class="dropdown-menu">
                                         <li><h6 class="dropdown-header">Việc hằng ngày</h6></li>
                                         @Item("PhieuTichDiem", "bi-receipt", "Phiếu tích điểm cần duyệt", "Index", new { TrangThai = "CanXemLai" })
@@ -91,7 +91,7 @@
                                         @Item("MaKhuyenMai", "bi-qr-code-scan", "Xác nhận mã đổi quà")
                                         <li><hr class="dropdown-divider" /></li>
                                         @Item("QuaTang", "bi-gift", "Danh mục quà")
-                                        @if (isOwner) { @Item("KhungGioDiem", "bi-clock-history", "Khung giờ tính điểm") }
+                                        @if (isOwner) { @Item("KhungGioDiem", "bi-clock-history", "Khung giờ tính điểm") @Item("XepHang", "bi-trophy", "Bảng xếp hạng") }
                                     </ul>
                                 </li>
                                 <li class="nav-item dropdown">

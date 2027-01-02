@@ -66,7 +66,7 @@
                 <div class="guide-offer"><span>Mặc định</span><strong>1 kWh = 1 điểm</strong></div>
                 @foreach (var r in Model.KhungGio)
                 {
-                    <div class="guide-offer"><span>@r.Ten <span class="text-secondary small">(@r.TuGio.ToString(@"hh\:mm")–@r.DenGio.ToString(@"hh\:mm"))</span></span><strong>@r.DiemMoiKwh.ToString("0.##") điểm/kWh</strong></div>
+                    <div class="guide-offer"><span>@r.Ten <span class="text-secondary small">(@TramHub.Core.Loyalty.PointRates.PhamVi(r, DateTime.Today))</span></span><strong>@r.DiemMoiKwh.ToString("0.##") điểm/kWh</strong></div>
                 }
                 @foreach (var q in Model.Qua)
                 {

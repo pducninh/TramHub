@@ -1,0 +1,99 @@
+@using TramHub.Core.Pos
+@model TramHub.Web.Areas.Manage.Controllers.EInvoiceSettingsViewModel
+@{
+    ViewData["Title"] = "Cài đặt hóa đơn điện tử";
+    var c = Model.Config;
+    var quan = Model.Place.Quan;
+    var dangChon = c?.TaiKhoanId == null ? null : $"{c.TaiKhoanId}|{c.MauSo}|{c.KyHieu}";
+}
+<div class="mx-auto" style="max-width: 560px">
+    @if (c != null) { <a class="btn btn-link px-0 mb-2" asp-action="Index" asp-route-quan="@quan"><i class="bi bi-arrow-left"></i> Hóa đơn điện tử</a> }
+    <h1 class="h4 mb-3"><i class="bi bi-gear"></i> Cài đặt hóa đơn điện tử</h1>
+    @if (Model.Places.Count > 1)
+    {
+        <form method="get" class="mb-3">
+            <select name="quan" class="form-select form-select-lg" onchange="this.form.submit()" aria-label="Người đứng tên hóa đơn">
+                @foreach (var p in Model.Places) { <option value="@p.Quan" selected="@(p.Quan == quan)">@p.Ten</option> }
+            </select>
+        </form>
+    }
+
+    <div class="alert alert-light border small">
+        Hóa đơn xuất qua <strong>SePay eInvoice</strong>. Bạn cần đăng ký gói hóa đơn điện tử ở SePay và được cơ quan thuế duyệt trước.
+        Hỏi kế toán bạn dùng hóa đơn bán hàng hay hóa đơn GTGT, và có phải dùng loại khởi tạo từ máy tính tiền không.
+    </div>
+
+    <form asp-action="KetNoi" method="post" class="card shadow-sm mb-3" data-loading="Đang kết nối SePay..." autocomplete="off">
+        <div class="card-body">
+            <h2 class="h6 fw-bold">1. Mã kết nối</h2>
+            <input type="hidden" name="quan" value="@quan" />
+            <div class="mb-2">
+                <label class="form-label" for="cid">Client ID</label>
+                <input class="form-control form-control-lg" id="cid" name="clientId" value="@c?.ClientId" maxlength="200" required autocomplete="off" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="sec">Client Secret</label>
+                <input class="form-control form-control-lg" id="sec" name="clientSecret" type="password" maxlength="500" autocomplete="new-password" required="@(c == null)" placeholder="@(c == null ? "" : "Để trống nếu không đổi")" />
+                <div class="form-text">Lấy ở trang quản lý hóa đơn điện tử của SePay. Mã được mã hóa khi lưu.</div>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="thu" name="chayThu" value="true" checked="@(c?.ChayThu ?? false)" />
+                <label class="form-check-label" for="thu">Chạy thử (hóa đơn không có giá trị, cần mã riêng của môi trường thử)</label>
+            </div>
+            <button class="btn btn-lg w-100 @(c == null ? "btn-primary" : "btn-outline-primary")">@(c == null ? "Kết nối" : "Kiểm tra và lưu mã kết nối")</button>
+        </div>
+    </form>
+
+    @if (c != null)
+    {
+        <form asp-action="Luu" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
+            <div class="card-body">
+                <h2 class="h6 fw-bold">2. Mẫu và cách xuất</h2>
+                <input type="hidden" name="Quan" value="@quan" />
+                @if (Model.Loi != null) { <div class="alert alert-danger py-2">@Model.Loi</div> }
+                <div class="mb-3">
+                    <label class="form-label" for="mau">Mẫu hóa đơn</label>
+                    <select class="form-select form-select-lg" id="mau" name="Mau">
+                        <option value="">@(dangChon == null ? "Chọn mẫu" : $"Đang dùng: {c.MauSo} – {c.KyHieu}")</option>
+                        @foreach (var t in Model.TaiKhoan)
+                        {
+                            foreach (var m in t.Mau)
+                            {
+                                var v = $"{t.Id}|{m.MauSo}|{m.KyHieu}";
+                                <option value="@v" data-mau="@m.MauSo" selected="@(v == dangChon)">@m.Ten (@t.NhaCungCap)</option>
+                            }
+                        }
+                    </select>
+                    @foreach (var t in Model.TaiKhoan.Where(t => t.NgayDuyet == null)) { <div class="form-text text-warning-emphasis">@t.NhaCungCap: cơ quan thuế chưa duyệt đăng ký, chưa xuất hóa đơn thật được.</div> }
+                </div>
+                <div class="mb-3" id="thue-box">
+                    <label class="form-label" for="thue">Thuế suất GTGT chung</label>
+                    <select class="form-select form-select-lg" id="thue" name="ThueSuat">
+                        @foreach (var t in PosEInvoiceRules.ThueSuat) { <option value="@t" selected="@(t == c.ThueSuat)">@PosEInvoiceRules.TaxLabel(t)</option> }
+                    </select>
+                    <div class="form-text">Giá bán được hiểu là đã gồm thuế. Món có thuế suất khác thì sửa ở trang <a asp-controller="MonBan" asp-action="Index">Thực đơn</a>.</div>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="tu" name="TuXuat" value="true" checked="@c.TuXuat" />
+                    <label class="form-check-label" for="tu">Tự xuất sau khi thu tiền @PosEInvoiceRules.PhutCho phút (để kịp nhập thông tin công ty của khách)</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="bat" name="DangBat" value="true" checked="@c.DangBat" />
+                    <label class="form-check-label" for="bat">Bật xuất hóa đơn điện tử</label>
+                </div>
+                <button class="btn btn-primary btn-lg w-100">Lưu cài đặt</button>
+            </div>
+        </form>
+    }
+</div>
+@section Scripts {
+<script>
+(function () {
+    // Thuế suất chỉ có trên hóa đơn GTGT (mẫu 1).
+    const mau = document.getElementById('mau'), box = document.getElementById('thue-box'), cu = '@c?.MauSo';
+    if (!mau) return;
+    const upd = () => box.classList.toggle('d-none', (mau.selectedOptions[0].dataset.mau || cu) !== '1');
+    mau.addEventListener('change', upd); upd();
+})();
+</script>
+}

@@ -63,6 +63,10 @@
     <div class="col-6"><div class="card"><div class="card-body py-2"><div class="small text-secondary">Doanh thu hôm nay</div><div class="fw-bold text-success">@PosRules.Money(Model.DoanhThuHomNay)</div></div></div></div>
 </div>
 
+@if (Model.SoChoGiao > 0)
+{
+    <a class="alert alert-warning d-block text-decoration-none" asp-controller="Ban" asp-action="Index" asp-route-tram="@se.StationId" asp-route-quan="@se.ShopId"><i class="bi bi-bag-check"></i> <strong>@Model.SoChoGiao đơn</strong> khách đã trả tiền, chờ mang ra. Bấm để xem.</a>
+}
 <div id="pos-pending" data-url="@Url.Action("ChoCount", new { tram = se.StationId, quan = se.ShopId })" data-n="@Model.ChoThanhToan.Count">
     @if (Model.ChoThanhToan.Count > 0 && Model.Ban == null && Model.Don == null)
     {

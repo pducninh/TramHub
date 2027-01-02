@@ -85,6 +85,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PosStockMove> PosStockMoves => Set<PosStockMove>();
     public DbSet<PosPurchase> PosPurchases => Set<PosPurchase>();
     public DbSet<PosVoid> PosVoids => Set<PosVoid>();
+    public DbSet<PosBankPayment> PosBankPayments => Set<PosBankPayment>();
+    public DbSet<PosEInvoiceConfig> PosEInvoiceConfigs => Set<PosEInvoiceConfig>();
+    public DbSet<PosEInvoice> PosEInvoices => Set<PosEInvoice>();
     public DbSet<PosSoldOut> PosSoldOuts => Set<PosSoldOut>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();

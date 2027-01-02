@@ -1,7 +1,10 @@
 using System.Text;
 using System.Xml.Linq;
+using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Loyalty;
 using TramHub.Infrastructure.Shared.Discovery;
 using TramHub.Web.Infrastructure;
+using TramHub.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,11 +16,13 @@ public class SeoController : Controller
 {
     private readonly IStationDirectory _directory;
     private readonly SiteOptions _site;
+    private readonly SystemDbFactory _dbf;
 
-    public SeoController(IStationDirectory directory, SiteOptions site)
+    public SeoController(IStationDirectory directory, SiteOptions site, SystemDbFactory dbf)
     {
         _directory = directory;
         _site = site;
+        _dbf = dbf;
     }
 
     /// <summary>Ứng dụng web (PWA) cho chủ trạm / nhân viên: cài lên màn hình điện thoại, mở thẳng trang quản lý.</summary>
@@ -55,6 +60,8 @@ public class SeoController : Controller
         var urls = new List<string> { "/", "/tram", "/TichDiem", "/huong-dan", "/huong-dan/tai-xe", "/bang-gia", "/dang-ky", "/dieu-khoan", "/quyen-rieng-tu" };
         urls.AddRange(all.Select(s => s.TinhThanh).Where(t => t != null).Distinct().Select(t => "/tram?tinh=" + Uri.EscapeDataString(t!)));
         urls.AddRange(all.Select(s => "/tram/" + Uri.EscapeDataString(s.MaTram)));
+        await using (var db = _dbf.Create())
+            urls.AddRange((await ProgramTermsQueries.SlugsAsync(db, ct: ct)).Order().Select(s => TheLeViewModel.Link(s)!));
         var doc = new XDocument(new XDeclaration("1.0", "utf-8", null),
             new XElement(ns + "urlset", urls.Select(u => new XElement(ns + "url", new XElement(ns + "loc", _site.Url(u))))));
         return Content(doc.Declaration + "\n" + doc.Root, "application/xml", Encoding.UTF8);

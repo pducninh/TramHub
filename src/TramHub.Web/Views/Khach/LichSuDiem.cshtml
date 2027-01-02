@@ -1,0 +1,54 @@
+@model LichSuDiemViewModel
+@{
+    ViewData["Title"] = "Lịch sử điểm";
+    Layout = "_LayoutKhach";
+}
+
+<a class="small" asp-action="Index" asp-route-vi="@Model.Vi.TenantId"><i class="bi bi-arrow-left"></i> Ví điểm</a>
+<h1 class="h5 my-3">Lịch sử điểm</h1>
+
+<partial name="_ChonVi" model="@(new ChonViModel(Model.CacVi, Model.Vi.TenantId, "LichSuDiem"))" />
+
+<div class="card shadow-sm wallet-card mb-3">
+    <div class="card-body">
+        <div class="small text-secondary">Điểm dùng được tại @Model.Vi.TenChuDauTu</div>
+        <div class="points">@Model.Vi.SoDu.ToString("N0") <small class="fs-6 fw-normal">điểm</small></div>
+        @if (Model.Vi.DiemCho > 0)
+        {
+            <div class="small text-secondary mt-1">+@Model.Vi.DiemCho.ToString("N0") điểm đang chờ trạm đối soát, chưa có trong danh sách dưới đây.</div>
+        }
+    </div>
+</div>
+
+@if (Model.Trang.Items.Count == 0)
+{
+    <div class="alert alert-light border">@(Model.TrangDau ? "Chưa có lần cộng hay trừ điểm nào." : "Đã hết lịch sử.")</div>
+}
+@foreach (var thang in Model.Trang.Items.GroupBy(i => new DateTime(i.ThoiGian.Year, i.ThoiGian.Month, 1)))
+{
+    <h2 class="h6 mt-3">Tháng @thang.Key.ToString("M/yyyy")</h2>
+    <div class="list-group shadow-sm mb-3">
+        @foreach (var i in thang)
+        {
+            <div class="list-group-item d-flex justify-content-between gap-3">
+                <div class="min-w-0">
+                    <div class="fw-semibold">@i.TieuDe</div>
+                    @if (i.ChiTiet != null) { <div class="small text-secondary">@i.ChiTiet</div> }
+                    <div class="small text-secondary">@i.ThoiGian.ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+                <div class="text-end text-nowrap">
+                    <div class="fw-bold @(i.SoDiem > 0 ? "text-ev" : "")">@i.SoDiem.ToString("+#,0;−#,0;0")</div>
+                    <div class="small text-secondary">Còn @i.SoDuSau.ToString("N0")</div>
+                </div>
+            </div>
+        }
+    </div>
+}
+@if (Model.Trang.TiepTheo is long tiep)
+{
+    <a class="btn btn-outline-success btn-lg w-100" asp-action="LichSuDiem" asp-route-id="@Model.Vi.TenantId" asp-route-truoc="@tiep">Xem các lần cũ hơn</a>
+}
+@if (!Model.TrangDau)
+{
+    <a class="btn btn-link w-100 mt-2" asp-action="LichSuDiem" asp-route-id="@Model.Vi.TenantId">Về lần mới nhất</a>
+}

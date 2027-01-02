@@ -4,7 +4,7 @@ namespace TramHub.Core.Loyalty;
 
 public sealed record StationCandidate(int Id, int TenantId, string TenTram, string? DiaChi, string? TenNhanDien, decimal? DonGiaKwh);
 
-public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh, DateTime? KetThuc = null, bool ThieuKwh = false);
+public sealed record SessionFacts(long Id, DateTime BatDau, decimal Kwh, DateTime? KetThuc = null, bool ThieuKwh = false, string? Model = null);
 
 /// <summary>Dữ liệu đầu vào để quyết định một phiếu tích điểm — mọi tra cứu CSDL đã làm trước.</summary>
 public sealed record ClaimInput
@@ -109,12 +109,14 @@ public static class ClaimRules
 
         var calcStart = x.Session?.BatDau ?? r.BatDau ?? d.BatDauTheoMa;
         var calcEnd = x.Session?.KetThuc ?? r.KetThuc;
-        d.DiemDuKien = PointRules.Calculate(x.Session?.Kwh ?? r.Kwh ?? 0, calcStart, calcEnd, x.RateRules, x.Station?.Id, x.HeSoDiem);
+        d.DiemDuKien = x.Session != null
+            ? PointRules.Calculate(x.Session.Kwh, calcStart, calcEnd, x.RateRules, x.Station?.Id, x.HeSoDiem, x.Session.Model)
+            : PointRules.Estimate(r.Kwh ?? 0, calcStart, calcEnd, x.RateRules, x.Station?.Id, x.HeSoDiem);
         if (d.CanXemLai.Count > 0) d.Status = ClaimStatus.CanXemLai;
         else if (x.Session != null)
         {
             d.Status = ClaimStatus.DaXacNhan;
-            d.DiemCong = PointRules.Calculate(x.Session.Kwh, x.Session.BatDau, x.Session.KetThuc, x.RateRules, x.Station?.Id, x.HeSoDiem);
+            d.DiemCong = PointRules.Calculate(x.Session.Kwh, x.Session.BatDau, x.Session.KetThuc, x.RateRules, x.Station?.Id, x.HeSoDiem, x.Session.Model);
         }
         else d.Status = ClaimStatus.ChoDoiSoat;
         return d;

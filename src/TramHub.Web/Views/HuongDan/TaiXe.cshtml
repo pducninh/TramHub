@@ -1,14 +1,14 @@
 @model HuongDanTaiXeViewModel
 @{
     ViewData["Title"] = "Hướng dẫn tích điểm cho tài xế Xanh SM, xe dịch vụ";
-    ViewData["Description"] = "Tài xế không có ứng dụng VinFast vẫn tích điểm được: chụp màn hình trụ sạc, gửi ảnh, nhận điểm đổi quà.";
+    ViewData["Description"] = "Tài xế Xanh SM, xe dịch vụ tích điểm: chụp lịch sử sạc trong ứng dụng VinFast hoặc màn hình trụ, gửi ảnh, nhận điểm đổi quà.";
     Layout = "_LayoutSite";
 }
 
 <section class="section pt-4">
     <div class="container" style="max-width: 640px">
         <h1 class="h3 fw-bold mb-1">Hướng dẫn tích điểm cho tài xế Xanh SM</h1>
-        <p class="text-secondary">Không cần ứng dụng VinFast. Sạc xong, chụp màn hình trụ rồi gửi ảnh. Xe dịch vụ khác làm tương tự.</p>
+        <p class="text-secondary">Sạc xong, gửi một ảnh là được tích điểm. Xe dịch vụ khác làm tương tự.</p>
         @if (Model.TenTram != null)
         {
             <div class="alert alert-success py-2"><i class="bi bi-geo-alt-fill"></i> Trạm: <strong>@Model.TenTram</strong></div>
@@ -32,21 +32,31 @@
 
         <h2 class="h5 fw-bold mt-4">Mỗi lần sạc</h2>
         <div class="card shadow-sm mb-3"><div class="card-body">
-            <div class="fw-semibold mb-1">1. Sạc xong, chụp màn hình trụ</div>
-            <p>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>. Màn hình này tự tắt sau vài chục giây, đừng bấm <strong>Màn hình chính</strong> trước khi chụp.</p>
+            <div class="fw-semibold mb-2">1. Chụp một trong hai ảnh sau</div>
+            <div class="fw-semibold text-ev">Cách A: Lịch sử sạc trong ứng dụng VinFast</div>
+            <p class="mb-1">Dành cho tài xế quét mã sạc bằng ứng dụng. Gửi được trong <strong>@TramHub.Core.Loyalty.ClaimRules.HanGuiNgay ngày</strong> kể từ lúc sạc.</p>
+            <ol class="ps-3">
+                <li>Mở ứng dụng VinFast, vào <strong>Sạc xe - GSM</strong>.</li>
+                <li>Bấm biểu tượng <strong>lịch sử</strong> (trụ sạc có đồng hồ) ở góc phải trên.</li>
+                <li>Bấm vào lượt vừa sạc, đợi hiện <strong>Đã sạc xong</strong>.</li>
+                <li>Chụp trọn màn hình đó. Không chụp trang danh sách.</li>
+            </ol>
+            <partial name="Site/_ManHinhLichSu" />
+            <hr />
+            <div class="fw-semibold text-ev">Cách B: Màn hình trụ sạc</div>
+            <p>Dành cho tài xế không có ứng dụng. Gửi trong <strong>30 phút</strong> sau khi rút sạc. Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>. Màn hình này tự tắt sau vài chục giây, đừng bấm <strong>Màn hình chính</strong> trước khi chụp.</p>
             <partial name="Site/_ManHinhTru" />
         </div></div>
         <div class="card shadow-sm mb-3"><div class="card-body">
-            <div class="fw-semibold mb-1">2. Gửi ảnh ngay</div>
-            <p>Gửi chậm nhất <strong>30 phút</strong> sau khi rút sạc.</p>
+            <div class="fw-semibold mb-1">2. Gửi ảnh</div>
             @if (Model.UrlGui != null)
             {
-                <p>Trên web: chọn ảnh, nhập số điện thoại đã đăng ký. Máy tự đọc số kWh.</p>
-                <a class="btn btn-volt btn-lg w-100" href="@Model.UrlGui"><i class="bi bi-camera"></i> Gửi ảnh trụ sạc</a>
+                <p>Trên web: chọn ảnh, nhập số điện thoại đã đăng ký. Máy tự nhận ra loại ảnh và đọc số kWh.</p>
+                <a class="btn btn-volt btn-lg w-100" href="@Model.UrlGui"><i class="bi bi-camera"></i> Gửi ảnh sạc</a>
             }
             else
             {
-                <p class="mb-0">Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế không có app VinFast</strong>, rồi chọn ảnh, nhập số điện thoại đã đăng ký.</p>
+                <p class="mb-0">Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế Xanh SM, xe dịch vụ</strong>, rồi chọn ảnh, nhập số điện thoại đã đăng ký.</p>
             }
             @if (Model.TenOa != null)
             {
@@ -56,7 +66,7 @@
         </div></div>
         <div class="card shadow-sm mb-3"><div class="card-body">
             <div class="fw-semibold mb-1">3. Nhận điểm sau khoảng 7 ngày</div>
-            <p class="mb-0">Trạm đối chiếu ảnh với dữ liệu sạc. Điểm tính theo số kWh trong dữ liệu của trạm.</p>
+            <p class="mb-0">Trạm đối chiếu ảnh với dữ liệu sạc. Điểm tính theo số kWh trong dữ liệu của trạm. Ảnh có ghi <strong>Mã dịch vụ</strong> thì được cộng sớm hơn, thường 1–2 ngày.</p>
         </div></div>
 
         @if (Model.TenTram != null)
@@ -78,15 +88,18 @@
         <h2 class="h5 fw-bold mt-4">Hay gặp</h2>
         <div class="vstack gap-2">
             <details class="card shadow-sm"><summary class="card-body fw-semibold">Báo "Số này chưa có trong danh sách"</summary>
-                <div class="card-body pt-0">Kiểm tra lại số điện thoại. Nếu đúng, nhờ nhân viên báo chủ trạm thêm số ngay, rồi gửi lại ảnh trong vòng 30 phút sau khi rút sạc.</div></details>
+                <div class="card-body pt-0">Kiểm tra lại số điện thoại. Nếu đúng, nhờ nhân viên báo chủ trạm thêm số ngay, rồi gửi lại. Ảnh màn hình trụ chỉ nhận trong 30 phút sau khi rút sạc; ảnh lịch sử sạc thì gửi sau cũng được.</div></details>
             <details class="card shadow-sm"><summary class="card-body fw-semibold">Ảnh bị mờ hoặc lóa đèn</summary>
                 <div class="card-body pt-0">Cứ gửi. Nếu máy không đọc được, nhân viên trạm xem ảnh và tìm lượt sạc giúp bạn.</div></details>
             <details class="card shadow-sm"><summary class="card-body fw-semibold">Quên chụp màn hình trụ</summary>
-                <div class="card-body pt-0">Không có ảnh thì chưa tích điểm được cho lần sạc đó.</div></details>
+                <div class="card-body pt-0">Nếu bạn sạc bằng ứng dụng VinFast, mở lịch sử sạc và làm theo Cách A. Không có ứng dụng thì chưa tích điểm được cho lần sạc đó.</div></details>
+            <details class="card shadow-sm"><summary class="card-body fw-semibold">Ứng dụng VinFast không có mục Sạc xe - GSM</summary>
+                <div class="card-body pt-0">Tài khoản VinFast của bạn cần được đăng ký với hãng xe. Hỏi bộ phận quản lý tài xế của hãng. Trong lúc chờ, làm theo Cách B.
+                    <a href="@TramHub.Web.Models.HuongDanTaiXeViewModel.LinkGreenSm" target="_blank" rel="noopener">Hướng dẫn sạc xe của Green SM</a></div></details>
             <details class="card shadow-sm"><summary class="card-body fw-semibold">Quá 7 ngày chưa thấy điểm</summary>
-                <div class="card-body pt-0">Mở ví, xem mục "Ảnh trụ sạc đã gửi" để biết ảnh đang ở bước nào, hoặc hỏi nhân viên trạm@(Model.SoDienThoaiTram != null ? $" ({Model.SoDienThoaiTram})" : "").</div></details>
+                <div class="card-body pt-0">Mở ví, xem mục "Ảnh sạc đã gửi" để biết ảnh đang ở bước nào, hoặc hỏi nhân viên trạm@(Model.SoDienThoaiTram != null ? $" ({Model.SoDienThoaiTram})" : "").</div></details>
             <details class="card shadow-sm"><summary class="card-body fw-semibold">Báo "Khách khác đã tích"</summary>
-                <div class="card-body pt-0">Lần sạc đó đã được tích bằng ảnh ứng dụng VinFast. Nếu bạn chắc là của mình, hỏi nhân viên trạm.</div></details>
+                <div class="card-body pt-0">Lần sạc đó đã được người khác tích điểm bằng ảnh ứng dụng VinFast. Nếu bạn chắc là của mình, hỏi nhân viên trạm.</div></details>
         </div>
 
         <h2 class="h5 fw-bold mt-4">Đổi quà</h2>

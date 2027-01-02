@@ -27,20 +27,23 @@
         .box { border: 1.5px solid var(--th-line); border-radius: var(--th-radius); padding: 14px 16px; }
         .main { border: 2px solid var(--th-green); }
         .two { display: grid; gap: 14px; }
+        .cach { display: grid; gap: 18px; }
+        .nho { font-size: .9em; margin-bottom: 8px; }
         .qrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
         .qr { text-align: center; font-size: 13px; font-weight: 600; max-width: 170px; overflow-wrap: anywhere; }
         .qr img { width: 150px; height: 150px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
         .qua { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .safe { background: var(--th-green-soft); border-radius: var(--th-radius); padding: 10px 16px; }
         footer { color: var(--th-muted); font-size: 14px; }
-        @@media (min-width: 640px) { .two { grid-template-columns: 1fr auto; align-items: center; } }
+        @@media (min-width: 640px) { .cach { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr auto; align-items: center; } }
         @@media print {
             .tools { display: none; }
-            body { background: none; font-size: 13pt; }
-            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 12mm; gap: 4.5mm; overflow: hidden; }
-            h1 { font-size: 30pt; } h2 { font-size: 18pt; } .hinh { width: 86mm; }
+            body { background: none; font-size: 12pt; line-height: 1.35; }
+            .sheet { width: 210mm; height: 296mm; max-width: none; margin: 0; padding: 10mm 12mm; gap: 4mm; overflow: hidden; }
+            h1 { font-size: 27pt; } h2 { font-size: 16pt; }
+            .cach { grid-template-columns: 1fr 1fr; gap: 6mm; } .cach .lsu, .cach .tru { font-size: 10.5pt; }
             .two { grid-template-columns: 1fr auto; align-items: center; gap: 6mm; }
-            .box { padding: 4mm 5mm; }
+            .box { padding: 3.5mm 5mm; }
             .qrs { gap: 4mm; flex-wrap: nowrap; }
             .qr { font-size: 10pt; max-width: 36mm; } .qr img { width: 34mm; height: 34mm; }
             footer { margin-top: auto; font-size: 10pt; }
@@ -56,7 +59,7 @@
         <header>
             <div class="place">@(Model.TenTram ?? Site.Ten)</div>
             <h1>Tài xế Xanh SM: sạc xe, tích điểm</h1>
-            <p>Không cần ứng dụng VinFast. Sạc xong, chụp màn hình trụ rồi gửi ảnh. Xe dịch vụ khác làm tương tự.</p>
+            <p>Sạc xong, gửi một ảnh là được tích điểm. Xe dịch vụ khác làm tương tự.</p>
         </header>
 
         <section class="box">
@@ -67,25 +70,32 @@
             </ol>
         </section>
 
-        <section class="box main two">
-            <div>
-                <h2>1. Chụp màn hình trụ</h2>
-                <p>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>.</p>
-                <p>Màn hình tự tắt sau vài chục giây. Ảnh phải thấy rõ số <strong>kWh</strong>.</p>
+        <section class="box main">
+            <h2>1. Chụp một trong hai ảnh</h2>
+            <div class="cach">
+                <div>
+                    <p><strong>A. Có ứng dụng VinFast</strong></p>
+                    <p class="nho">Vào <strong>Sạc xe - GSM</strong>, bấm biểu tượng <strong>lịch sử</strong> ở góc phải trên, chọn lượt vừa sạc rồi chụp. Gửi trong <strong>@TramHub.Core.Loyalty.ClaimRules.HanGuiNgay ngày</strong>.</p>
+                    <partial name="Site/_ManHinhLichSu" />
+                </div>
+                <div>
+                    <p><strong>B. Không có ứng dụng</strong></p>
+                    <p class="nho">Chụp màn hình trụ ngay khi hiện <strong>Hoàn thành sạc</strong>, màn hình tự tắt rất nhanh. Gửi trong <strong>30 phút</strong> sau khi rút sạc.</p>
+                    <partial name="Site/_ManHinhTru" />
+                </div>
             </div>
-            <div class="hinh"><partial name="Site/_ManHinhTru" /></div>
         </section>
 
         <section class="box main two">
             <div>
-                <h2>2. Gửi ảnh trong 30 phút</h2>
+                <h2>2. Gửi ảnh</h2>
                 @if (Model.UrlGui != null)
                 {
                     <p><strong>Trên web:</strong> quét mã, chọn ảnh, nhập số điện thoại đã đăng ký.</p>
                 }
                 else
                 {
-                    <p>Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế không có app VinFast</strong>, chọn ảnh, nhập số điện thoại đã đăng ký.</p>
+                    <p>Quét mã QR tích điểm dán tại trạm, bấm <strong>Tài xế Xanh SM, xe dịch vụ</strong>, chọn ảnh, nhập số điện thoại đã đăng ký.</p>
                 }
                 @if (Model.TenOa != null)
                 {

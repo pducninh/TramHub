@@ -8,7 +8,7 @@ namespace TramHub.Web.Models;
 
 public class GuiPhieuViewModel
 {
-    /// <summary>Trạm nhận ảnh màn hình trụ của tài xế không có ứng dụng VinFast.</summary>
+    /// <summary>Trạm nhận ảnh sạc của tài xế xe dịch vụ (VD Xanh SM).</summary>
     public bool NhanAnhTru { get; set; }
     public string? MaTram { get; set; }
     public string? TenTram { get; set; }

@@ -26,7 +26,7 @@ public sealed record DriverChargeSubmission
 public sealed record DriverChargeResult(DriverCharge? Phieu, string? Loi = null, string? TenTram = null, Customer? Customer = null);
 
 /// <summary>
-/// Tài xế xe dịch vụ không có ứng dụng VinFast gửi ảnh màn hình trụ (luồng khách — CSDL hệ thống, tự lọc theo trạm).
+/// Tài xế xe dịch vụ gửi ảnh màn hình trụ hoặc "Lịch sử sạc" không có mã dịch vụ (luồng khách — CSDL hệ thống, tự lọc theo trạm).
 /// Chỉ nhận SĐT chủ trạm đã nhập trong doanh nghiệp bật <see cref="FleetCompany.ChoGuiAnhTru"/>.
 /// </summary>
 public sealed class DriverChargeService
@@ -57,6 +57,10 @@ public sealed class DriverChargeService
             .ToListAsync(ct);
     }
 
+    /// <summary>Trạm của lượt sạc: theo địa chỉ trên ảnh, hoặc trạm duy nhất; null = phải hỏi tài xế.</summary>
+    public static StationCandidate? Guess(IReadOnlyList<StationCandidate> trams, string? diaChi) =>
+        StationMatcher.Match(diaChi, trams) is { Count: 1 } m ? m[0] : trams.Count == 1 ? trams[0] : null;
+
     /// <summary>Có chủ đầu tư nào (trong phạm vi) đang nhận ảnh màn hình trụ không — để hiện lối vào.</summary>
     public async Task<bool> AnyAsync(int? tenantId, CancellationToken ct = default)
     {
@@ -86,8 +90,24 @@ public sealed class DriverChargeService
             return Loi($"Hôm nay bạn đã gửi {DriverChargeRules.ToiDaMoiNgay} ảnh. Vui lòng nhờ nhân viên trạm hỗ trợ.");
 
         var ai = await ReadAsync(db, station.TenantId, s.Image, kind.Mime, now, ct);
-        if (ai is { Screen.LaManHinh: false }) return Loi("Ảnh không phải màn hình trụ sạc. Chụp rõ màn hình trụ có số kWh khi vừa sạc xong.");
-        if (ai is { Screen.DangSac: true }) return Loi("Trụ còn đang sạc. Đợi màn hình hiện \"Hoàn thành sạc\" rồi chụp lại.");
+        if (ai is { Screen.LaManHinh: false })
+            return Loi("Ảnh không phải màn hình trụ sạc hay lịch sử sạc. Chụp trang chi tiết một lượt trong Lịch sử sạc, hoặc màn hình trụ có số kWh khi vừa sạc xong.");
+        var lichSu = ai is { Screen.LaLichSu: true } ? ai.Screen : null;
+        if (lichSu != null)
+        {
+            if (DriverChargeRules.CheckHistory(lichSu, now) is { } loi) return Loi(loi);
+            if (lichSu.MaPhien is { } ma && await db.PointClaims.AnyAsync(x => x.MaPhien == ma, ct)) return Loi("Lượt sạc này đã được tích điểm trước đó.");
+            // Ảnh ghi rõ trạm: gửi nhầm mã QR của trạm khác thì tự chuyển về đúng trạm của cùng chủ đầu tư.
+            var theoAnh = StationMatcher.Match(lichSu.DiaChi, await ClaimService.ActiveStations(db)
+                .Select(x => new StationCandidate(x.Id, x.TenantId, x.TenTram, x.DiaChi, x.TenNhanDien, x.DonGiaKwh)).ToListAsync(ct));
+            if (theoAnh.Count > 0 && theoAnh.All(x => x.Id != station.Id))
+            {
+                var cung = theoAnh.Where(x => x.TenantId == station.TenantId).ToList();
+                if (cung.Count != 1) return Loi($"Ảnh ghi trạm khác, không phải {station.TenTram}. Quét mã QR tại đúng trạm đã sạc rồi gửi lại.");
+                station = await ClaimService.ActiveStations(db).FirstAsync(x => x.Id == cung[0].Id, ct);
+            }
+        }
+        else if (ai is { Screen.DangSac: true }) return Loi("Trụ còn đang sạc. Đợi màn hình hiện \"Hoàn thành sạc\" rồi chụp lại.");
         // Không đọc được số kWh vẫn nhận: màn hình trụ đã tắt, tài xế không chụp lại được → nhân viên xem ảnh và chọn phiên.
         var kwh = ai?.Screen.Kwh is { } doc ? Math.Round(doc, 3) : (decimal?)null;
 
@@ -104,7 +124,7 @@ public sealed class DriverChargeService
         {
             TenantId = station.TenantId, StationId = station.Id, CustomerId = customer.Id, GuiLuc = s.GuiLuc ?? now,
             AnhPath = rel, AnhSha256 = sha, AiNhaCungCap = ai?.Provider, AiModel = ai?.Model,
-            KwhAi = kwh, Kwh = kwh ?? 0, PhutSac = ai?.Screen.Phut, CanKiemTra = kwh == null,
+            KwhAi = kwh, Kwh = kwh ?? 0, PhutSac = ai?.Screen.Phut, AnhBatDau = lichSu?.BatDau, AnhMaPhien = lichSu?.MaPhien, CanKiemTra = kwh == null,
         };
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         await File.WriteAllBytesAsync(full, s.Image, ct);
@@ -153,7 +173,8 @@ public static class DriverChargeReconciler
             .OrderBy(x => x.GuiLuc).ToListAsync(ct);
         if (pending.Count == 0) return 0;
 
-        var nhan = (await db.DriverCharges.Where(x => x.TenantId == tenantId && x.SessionId != null).Select(x => x.SessionId!.Value).ToListAsync(ct)).ToHashSet();
+        var nhan = await db.DriverCharges.Where(x => x.TenantId == tenantId && x.SessionId != null)
+            .ToDictionaryAsync(x => x.SessionId!.Value, x => x.CustomerId, ct);
         var doi = 0;
         foreach (var tram in pending.GroupBy(x => x.StationId))
         {
@@ -163,14 +184,19 @@ public static class DriverChargeReconciler
                 var sessions = await SessionsAsync(db, p, ct);
                 var ma = sessions.Select(x => x.MaPhien).ToList();
                 var daTich = (await db.PointClaims.IgnoreQueryFilters().Where(c => ma.Contains(c.MaPhien)).Select(c => c.MaPhien).ToListAsync(ct)).ToHashSet();
-                var m = DriverChargeRules.Match(p.GuiLuc, p.Kwh, p.PhutSac, p.CanKiemTra, sessions, den, daTich, nhan);
+                // Lượt sạc chính tài xế này đã gửi (VD chụp trụ rồi gửi thêm ảnh lịch sử): báo gửi trùng, không đưa nhân viên xử lý.
+                var cuaMinh = sessions.Where(x => nhan.TryGetValue(x.Id, out var kh) && kh == p.CustomerId).ToList();
+                daTich.ExceptWith(cuaMinh.Select(x => x.MaPhien));
+                var m = DriverChargeRules.Match(p.GuiLuc, p.Kwh, p.PhutSac, p.CanKiemTra, sessions, den, daTich,
+                    nhan.Where(x => x.Value != p.CustomerId).Select(x => x.Key).ToHashSet(), p.AnhBatDau, p.AnhMaPhien);
+                if (m.Session is { } trung && cuaMinh.Contains(trung)) m = new(DriverChargeStatus.TuChoi);
                 if (m.Status == p.TrangThai || m.Status == DriverChargeStatus.ChoDoiSoat) continue;
 
                 p.TrangThai = m.Status;
                 p.SessionId = m.Session?.Id;
                 p.NgayXuLy = now;
                 p.NguoiXuLyTen = "Tự động (đối soát Excel)";
-                if (m.Session != null) nhan.Add(m.Session.Id);
+                if (m.Session != null) nhan[m.Session.Id] = p.CustomerId;
                 doi++;
                 var tenTram = p.Station?.TenTram ?? "trạm";
                 switch (m.Status)
@@ -180,6 +206,9 @@ public static class DriverChargeReconciler
                         break;
                     case DriverChargeStatus.KhongThay:
                         ZaloNotify.Customer(db, tenantId, p.CustomerId, ZaloKinds.KhongTimThay, ZaloText.DriverNotFound(tenTram, p.GuiLuc, p.Kwh));
+                        break;
+                    case DriverChargeStatus.TuChoi:
+                        p.GhiChu = "Bạn đã gửi ảnh cho lượt sạc này rồi.";
                         break;
                     case DriverChargeStatus.NhuongUngDung:
                         ZaloNotify.Customer(db, tenantId, p.CustomerId, ZaloKinds.TuChoi, ZaloText.DriverYielded(tenTram, p.GuiLuc));
@@ -191,12 +220,13 @@ public static class DriverChargeReconciler
         return doi;
     }
 
-    /// <summary>Phiên của trạm quanh lúc gửi (đủ rộng để lọc tiếp bằng <see cref="DriverChargeRules.InWindow"/>).</summary>
+    /// <summary>Phiên của trạm quanh lúc gửi, hoặc quanh giờ cắm sạc trên ảnh lịch sử (đủ rộng để lọc tiếp bằng <see cref="DriverChargeRules.Candidates"/>).</summary>
     public static Task<List<DriverSession>> SessionsAsync(AppDbContext db, DriverCharge p, CancellationToken ct = default)
     {
-        var tu = p.GuiLuc - SessionDay.LuiLocBatDau;
+        var tu = p.AnhBatDau is { } bd ? bd - DriverChargeRules.LechGioGoiY : p.GuiLuc - SessionDay.LuiLocBatDau;
+        var den = p.AnhBatDau is { } bd2 ? bd2 + DriverChargeRules.LechGioGoiY : p.GuiLuc;
         return db.ChargingSessions.AsNoTracking()
-            .Where(x => x.StationId == p.StationId && x.TenantId == p.TenantId && x.BatDau >= tu && x.BatDau <= p.GuiLuc)
+            .Where(x => x.StationId == p.StationId && x.TenantId == p.TenantId && x.BatDau >= tu && x.BatDau <= den)
             .Select(x => new DriverSession(x.Id, x.MaPhien, x.BatDau, x.Dung, x.KetThuc, x.Kwh, x.ThieuKwh)).ToListAsync(ct);
     }
 
@@ -208,7 +238,7 @@ public static class DriverChargeReconciler
         {
             var moc = now.AddDays(-ClaimRules.HanGuiNgay);
             ids = await db.DriverCharges
-                .Where(x => x.TrangThai == DriverChargeStatus.ChoCongDiem && x.Session!.BatDau <= moc && !x.Session.ThieuKwh
+                .Where(x => x.TrangThai == DriverChargeStatus.ChoCongDiem && (x.Session!.BatDau <= moc || x.AnhMaPhien == x.Session.MaPhien) && !x.Session.ThieuKwh
                     && x.Station!.Tenant!.DangHoatDong && x.Station.Tenant.EnableLoyalty)
                 .OrderBy(x => x.Id).Select(x => x.Id).ToListAsync(ct);
         }
@@ -235,7 +265,7 @@ public static class DriverChargeReconciler
         var p = await db.DriverCharges.Include(x => x.Session).Include(x => x.Customer).Include(x => x.Station)
             .FirstAsync(x => x.Id == id, ct);
         var s = p.Session;
-        if (p.TrangThai != DriverChargeStatus.ChoCongDiem || s == null || now < DriverChargeRules.CongDiemTu(s.MaPhien, s.BatDau)) return false;
+        if (p.TrangThai != DriverChargeStatus.ChoCongDiem || s == null || now < DriverChargeRules.CongDiemTu(p, s.MaPhien, s.BatDau)) return false;
 
         p.NgayXuLy = now;
         var phone = p.Customer!.SoDienThoai;
@@ -261,11 +291,11 @@ public static class DriverChargeReconciler
             var claim = new PointClaim
             {
                 TenantId = p.TenantId, StationId = s.StationId, CustomerId = p.CustomerId, MaPhien = s.MaPhien, SessionId = s.Id,
-                AnhPath = p.AnhPath, AnhSha256 = p.AnhSha256, AnhKwh = p.Kwh,
+                AnhPath = p.AnhPath, AnhSha256 = p.AnhSha256, AnhKwh = p.Kwh, AnhBatDau = p.AnhBatDau,
                 BatDauTheoMa = SessionIdDecoder.DecodeStartLocal(s.MaPhien) ?? s.BatDau,
                 BienSo = await CustomerVehicles.CurrentAsync(db, p.CustomerId, ct),
                 HeSoDiem = heSo, DiemDuKien = diem, DiemCong = diem, TrangThai = ClaimStatus.DaXacNhan,
-                GhiChu = "Tài xế xe dịch vụ gửi ảnh màn hình trụ.", NgayGui = p.GuiLuc, NgayXuLy = now,
+                GhiChu = p.AnhBatDau != null ? "Tài xế xe dịch vụ gửi ảnh lịch sử sạc." : "Tài xế xe dịch vụ gửi ảnh màn hình trụ.", NgayGui = p.GuiLuc, NgayXuLy = now,
                 NguoiXuLyId = p.NguoiXuLyId, NguoiXuLyTen = p.NguoiXuLyTen ?? "Tự động",
             };
             db.PointClaims.Add(claim);

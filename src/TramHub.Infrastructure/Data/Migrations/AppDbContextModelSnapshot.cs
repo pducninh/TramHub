@@ -1384,6 +1384,14 @@ namespace TramHub.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTime?>("AnhBatDau")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AnhMaPhien")
+                        .HasMaxLength(24)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(24)");
+
                     b.Property<string>("AnhPath")
                         .IsRequired()
                         .HasMaxLength(300)

@@ -15,7 +15,7 @@ using TramHub.Web.Models;
 
 namespace TramHub.Web.Areas.Manage.Controllers;
 
-/// <summary>Ảnh màn hình trụ của tài xế không có ứng dụng VinFast: nhân viên chọn đúng phiên trong Excel hoặc từ chối.</summary>
+/// <summary>Ảnh sạc của tài xế xe dịch vụ (lịch sử sạc không có mã, màn hình trụ): nhân viên chọn đúng phiên trong Excel hoặc từ chối.</summary>
 [Area("Manage"), Authorize(Policy = Policies.NhanVienTram), RequireModule(SourceModule.Loyalty)]
 public class PhieuTaiXeController(AppDbContext db, StationScope scope, AuditWriter audit, ITenantContext tenant, StorageOptions storage) : Controller
 {
@@ -66,15 +66,36 @@ public class PhieuTaiXeController(AppDbContext db, StationScope scope, AuditWrit
         p.SessionId = s.Id;
         p.TrangThai = DriverChargeStatus.ChoCongDiem;
         Handled(p);
-        audit.Add("Chọn phiên cho phiếu tài xế", $"{s.MaPhien} ({s.Kwh:0.##} kWh) cho {p.Customer?.SoDienThoai}, ảnh trụ {p.Kwh:0.##} kWh");
+        audit.Add("Chọn phiên cho phiếu tài xế", $"{s.MaPhien} ({s.Kwh:0.##} kWh) cho {p.Customer?.SoDienThoai}, ảnh {p.Kwh:0.##} kWh");
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException)
         {
             TempData["Error"] = "Phiên này vừa được nhận cho phiếu khác. Vui lòng chọn lại.";
             return RedirectToAction(nameof(Index));
         }
-        TempData["Success"] = $"Đã nhận phiên. Điểm tự cộng từ {DriverChargeRules.CongDiemTu(s.MaPhien, s.BatDau):dd/MM/yyyy}.";
+        TempData["Success"] = $"Đã nhận phiên. Điểm tự cộng từ {DriverChargeRules.CongDiemTu(p, s.MaPhien, s.BatDau):dd/MM/yyyy}.";
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Máy chưa đọc được ảnh lịch sử sạc: nhân viên nhập giờ cắm và số kWh trên ảnh để tìm đúng lượt (ảnh có thể gửi sau vài ngày).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> NhapGio(long id, DateTime? gioCam, string? kwh, CancellationToken ct)
+    {
+        var p = await (await ScopedAsync()).Include(x => x.Customer).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p == null) return NotFound();
+        var so = ChargerScreenPrompt.ParseKwh(kwh);
+        if (!DriverChargeRules.NhapGioDuoc(p) || gioCam is not { } gio || gio > p.GuiLuc || gio < p.GuiLuc.AddDays(-ClaimRules.HanGuiNgay)
+            || so is not (> 0 and <= DriverChargeRules.KwhToiDa))
+        {
+            TempData["Error"] = $"Chưa lưu được. Giờ cắm phải trong {ClaimRules.HanGuiNgay} ngày trước lúc gửi ảnh, số kWh ghi như trên ảnh.";
+            return RedirectToAction(nameof(Index), new { trangThai = p.TrangThai });
+        }
+        p.AnhBatDau = gio;
+        p.Kwh = Math.Round(so.Value, 3);
+        audit.Add("Nhập giờ sạc cho phiếu tài xế", $"{p.Customer?.SoDienThoai}: cắm {gio:HH:mm dd/MM/yyyy}, {p.Kwh:0.##} kWh");
+        await db.SaveChangesAsync(ct);
+        TempData["Success"] = "Đã tìm lại theo giờ trên ảnh. Chọn lượt sạc đúng bên dưới.";
+        return RedirectToAction(nameof(Index), new { trangThai = p.TrangThai });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -115,7 +136,7 @@ public class PhieuTaiXeController(AppDbContext db, StationScope scope, AuditWrit
     /// <summary>Phiên quanh lúc gửi, đủ kWh, chưa ai tích điểm và chưa tài xế khác nhận.</summary>
     private async Task<List<DriverSession>> FreeSessionsAsync(DriverCharge p, CancellationToken ct)
     {
-        var list = DriverChargeRules.Candidates(p.GuiLuc, p.Kwh, await DriverChargeReconciler.SessionsAsync(db, p, ct)).Where(x => !x.ThieuKwh).ToList();
+        var list = DriverChargeRules.Candidates(p.GuiLuc, p.Kwh, await DriverChargeReconciler.SessionsAsync(db, p, ct), p.AnhBatDau).Where(x => !x.ThieuKwh).ToList();
         var ma = list.Select(x => x.MaPhien).ToList();
         var ids = list.Select(x => x.Id).ToList();
         var daTich = await db.PointClaims.Where(c => ma.Contains(c.MaPhien)).Select(c => c.MaPhien).ToListAsync(ct);

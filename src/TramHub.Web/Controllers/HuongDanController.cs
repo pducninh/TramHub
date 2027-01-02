@@ -32,7 +32,7 @@ public class HuongDanController : Controller
     [HttpGet("/huong-dan/in"), EnableRateLimiting(RateLimits.Public)]
     public async Task<IActionResult> In(string? t, CancellationToken ct) => View(await LoadAsync(t, ct));
 
-    /// <summary>Tài xế không có ứng dụng VinFast: xem trên điện thoại, và tờ A4 dán tại trạm. Hai bản cùng nội dung.</summary>
+    /// <summary>Tài xế xe dịch vụ (VD Xanh SM): xem trên điện thoại, và tờ A4 dán tại trạm. Hai bản cùng nội dung.</summary>
     [HttpGet("/huong-dan/tai-xe"), EnableRateLimiting(RateLimits.Public)]
     public async Task<IActionResult> TaiXe(string? tram, CancellationToken ct) => View(await LoadDriverAsync(tram, ct));
 

@@ -1,0 +1,19 @@
+@* Mô phỏng trang chi tiết "Lịch sử sạc" của mục Sạc xe - GSM trong ứng dụng VinFast (bản này KHÔNG có dòng "Mã dịch vụ"). Dùng chung hai bản hướng dẫn tài xế. *@
+<style>
+    .lsu { border-radius: 14px; background: var(--th-ink); color: #fff; padding: 14px; max-width: 340px; margin: 0 auto; font-size: .85em; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .lsu-ten { font-weight: 800; font-size: 1.15em; }
+    .lsu-dong { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+    .lsu-dong strong { border: 2px solid var(--th-volt); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+    .lsu-vien { border-top: 1px solid rgba(255, 255, 255, .25); margin-top: 8px; padding-top: 2px; }
+    .lsu-chu { text-align: center; font-size: .85em; color: var(--th-muted); margin: 6px 0 0; }
+</style>
+<div class="lsu" role="img" aria-label="Trang chi tiết lịch sử sạc: ngày, địa chỉ trạm, giờ cắm sạc và số điện đã sạc được khoanh lại">
+    <div class="lsu-ten">Đã sạc xong</div>
+    <div class="lsu-dong" style="justify-content:flex-start"><strong>12 tháng 12, 2026</strong></div>
+    <div style="margin-top:6px">Địa chỉ: tên và địa chỉ trạm</div>
+    <div class="lsu-vien">
+        <div class="lsu-dong"><span>Cắm sạc từ:</span><strong>13:40 - 14:20</strong></div>
+        <div class="lsu-dong"><span>Số điện đã sạc:</span><strong>18,42</strong></div>
+    </div>
+</div>
+<p class="lsu-chu">Hình mô phỏng. Chụp đủ các dòng được khoanh.</p>

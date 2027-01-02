@@ -81,6 +81,52 @@ public class DriverChargeRulesTests
         Assert.Equal(DriverChargeStatus.ChoCongDiem, M(34, P(1, 60)).Status);   // chỉ một phiên thì thời gian không cản
     }
 
+    private static readonly DateTime Cam = Gui.AddDays(-2);
+    private static DriverSession L(long id, decimal kwh, int lechPhut = 0, bool thieu = false) =>
+        new(id, "p" + id, Cam.AddMinutes(lechPhut), Cam.AddMinutes(40), Cam.AddMinutes(45), kwh, thieu);
+    private static DriverMatch History(decimal kwh, DateTime? den, DriverSession[] s, string? ma = null, IReadOnlySet<string>? daTich = null, bool kiemTra = false) =>
+        DriverChargeRules.Match(Gui, kwh, 40, kiemTra, s, den, daTich ?? KhongAi, KhongNhan, Cam, ma);
+
+    [Fact]
+    public void History_photo_is_matched_by_plug_in_time_not_by_sending_time()
+    {
+        // Gửi sau 2 ngày vẫn khớp, kể cả khi Excel cũ hơn lúc gửi.
+        var m = History(18.42m, Cam.AddHours(3), [L(1, 18.42m, 1), L(2, 18.42m, 9), L(3, 30m)]);
+        Assert.Equal((DriverChargeStatus.ChoCongDiem, 1L), (m.Status, m.Session!.Id));
+
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 18.42m), L(2, 18.5m, 1)]).Status);      // hai lượt giống hệt
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 18.42m, 10)]).Status);                  // lệch giờ
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 20m)]).Status);                         // lệch kWh
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 0, thieu: true)]).Status);
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 18.42m)], kiemTra: true).Status);
+        Assert.Equal(DriverChargeStatus.ChoDoiSoat, History(18.42m, Cam.AddHours(3), [L(1, 20m)]).Status);               // Excel chưa đủ mới: chưa kết luận
+        Assert.Equal(DriverChargeStatus.ChoDoiSoat, History(18.42m, null, []).Status);
+        Assert.Equal(DriverChargeStatus.KhongThay, History(18.42m, Gui.AddDays(2), [L(1, 18.42m, 31)]).Status);
+        Assert.Equal(DriverChargeStatus.NhuongUngDung, History(18.42m, ExcelDen, [L(1, 18.42m)], daTich: new HashSet<string> { "p1" }).Status);
+    }
+
+    [Fact]
+    public void Service_code_on_history_photo_must_agree_with_the_session()
+    {
+        Assert.Equal(DriverChargeStatus.ChoCongDiem, History(18.42m, ExcelDen, [L(1, 18.42m)], "p1").Status);
+        Assert.Equal(DriverChargeStatus.CanChon, History(18.42m, ExcelDen, [L(1, 18.42m)], "p9").Status);
+        var p = new DriverCharge { AnhMaPhien = "p1" };
+        Assert.Equal(Cam, DriverChargeRules.CongDiemTu(p, "p1", Cam));
+        Assert.True(DriverChargeRules.CongDiemTu(p, "p2", Cam) > Cam.AddDays(ClaimRules.HanGuiNgay));
+    }
+
+    [Fact]
+    public void History_photo_problems_are_told_at_once()
+    {
+        ChargerScreen A(DateTime? cam, decimal? kwh = 18m, bool dangSac = false) => new(true, dangSac, kwh, null) { LaLichSu = true, BatDau = cam };
+        Assert.Null(DriverChargeRules.CheckHistory(A(Cam), Gui));
+        Assert.Contains("chưa rõ", DriverChargeRules.CheckHistory(A(null), Gui));
+        Assert.Contains("chưa rõ", DriverChargeRules.CheckHistory(A(Cam, null), Gui));
+        Assert.Contains("chưa xong", DriverChargeRules.CheckHistory(A(Cam, dangSac: true), Gui));
+        Assert.Contains("quá 7 ngày", DriverChargeRules.CheckHistory(A(Gui.AddDays(-8)), Gui));
+        Assert.Contains("không hợp lệ", DriverChargeRules.CheckHistory(A(Gui.AddHours(1)), Gui));
+    }
+
     [Fact]
     public void Screen_json_is_parsed_strictly()
     {
@@ -92,6 +138,11 @@ public class DriverChargeRulesTests
         Assert.True(ChargerScreenPrompt.Parse("{\"la_man_hinh_sac\":true,\"da_xong\":false,\"so_kwh\":5}")!.DangSac);
         Assert.Equal(new ChargerScreen(false, false, null, null), ChargerScreenPrompt.Parse("{\"la_man_hinh_sac\":false,\"da_xong\":null,\"so_kwh\":null,\"so_phut\":null}"));
         Assert.Null(ChargerScreenPrompt.Parse("{}"));
+
+        // Lịch sử sạc mục "Sạc xe - GSM": không có mã dịch vụ, số điện ghi đơn vị KW, sạc qua nửa đêm.
+        var ls = ChargerScreenPrompt.Parse("{\"la_man_hinh_sac\":false,\"la_lich_su_sac\":true,\"da_xong\":true,\"so_kwh\":\"60 KW\",\"so_phut\":null," +
+            "\"ngay\":\"12/10/2026\",\"gio_cam\":\"23:40\",\"gio_rut\":\"00:20\",\"dia_chi\":\"Tran Khat Chan Station\",\"ma_dich_vu\":null}")!;
+        Assert.Equal((true, true, 60m, 40, new DateTime(2026, 10, 12, 23, 40, 0), (string?)null), (ls.LaManHinh, ls.LaLichSu, ls.Kwh!.Value, ls.Phut!.Value, ls.BatDau!.Value, ls.MaPhien));
         Assert.Null(ChargerScreenPrompt.Parse("xin lỗi"));
     }
 }
@@ -120,7 +171,7 @@ public class DriverChargeFlowTests : IDisposable
         db.Tenants.AddRange(new Tenant { Id = 1, Ten = "Chủ A" }, new Tenant { Id = 2, Ten = "Chủ B" });
         db.Stations.AddRange(
             new Station { Id = 10, TenantId = 1, MaTram = "C.A1", TenTram = "Trạm Một" },
-            new Station { Id = 11, TenantId = 1, MaTram = "C.A2", TenTram = "Trạm Hai" },
+            new Station { Id = 11, TenantId = 1, MaTram = "C.A2", TenTram = "Trạm Hai", TenNhanDien = "Trạm Hai Long Biên" },
             new Station { Id = 20, TenantId = 2, MaTram = "C.B1", TenTram = "Trạm Chủ B" });
         db.FleetCompanies.Add(new FleetCompany
         {
@@ -281,6 +332,66 @@ public class DriverChargeFlowTests : IDisposable
         Assert.Equal(0, await SettleAsync(7.1));
     }
 
+    // ------------------------------------------------------------ Lịch sử sạc (mục Sạc xe - GSM)
+
+    private ScreenReadResult LichSu(string? diaChi = null, string? ma = null, int ngayTruoc = 0) =>
+        new(new ChargerScreen(true, false, 35.98m, 50) { LaLichSu = true, BatDau = _start.AddSeconds(-_start.Second).AddDays(-ngayTruoc), DiaChi = diaChi, MaPhien = ma }, "Test", "m");
+
+    [Fact]
+    public async Task History_photo_without_code_is_credited_after_seven_days()
+    {
+        _reader.Screen = LichSu();
+        Assert.Null((await SendAsync()).Loi);
+        await ImportAsync();
+        Assert.Equal(DriverChargeStatus.ChoCongDiem, (await PhieuAsync()).TrangThai);
+        Assert.Equal(0, await SettleAsync(6));
+        Assert.Equal(1, await SettleAsync(7.1));
+        await using var db = _dbf.Create();
+        Assert.Equal(_start.AddSeconds(-_start.Second), (await db.PointClaims.SingleAsync()).AnhBatDau);
+    }
+
+    [Fact]
+    public async Task History_photo_with_code_is_credited_once_excel_arrives()
+    {
+        _reader.Screen = LichSu(ma: TestIds.For(_start));
+        await SendAsync();
+        Assert.Equal(0, await SettleAsync(0));
+        await ImportAsync();
+        Assert.Equal(1, await SettleAsync(0));
+        Assert.Equal(0, await SettleAsync(8));
+        Assert.Contains("đã được tích điểm", (await SendAsync()).Loi);
+        await using var db = _dbf.Create();
+        Assert.Single(await db.PointLedgers.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Station_written_on_history_photo_wins_over_the_scanned_code()
+    {
+        _reader.Screen = LichSu("Trạm Hai Long Biên, Số 25");
+        var kq = await SendAsync(tram: 10);
+        Assert.Equal((11, "Trạm Hai"), (kq.Phieu!.StationId, kq.TenTram));
+        _reader.Screen = LichSu("Trạm Chủ B, Số 9 Hà Nội");
+        Assert.Contains("trạm khác", (await SendAsync(tram: 10)).Loi);
+        _reader.Screen = LichSu(ngayTruoc: 8);
+        Assert.Contains("quá 7 ngày", (await SendAsync()).Loi);
+    }
+
+    [Fact]
+    public async Task Same_charge_sent_twice_by_the_driver_is_credited_once()
+    {
+        await SendAsync();
+        _reader.Screen = LichSu();
+        await SendAsync();
+        await ImportAsync();
+        await using (var db = _dbf.Create())
+        {
+            var ds = await db.DriverCharges.OrderBy(x => x.Id).ToListAsync();
+            Assert.Equal([DriverChargeStatus.ChoCongDiem, DriverChargeStatus.TuChoi], ds.Select(x => x.TrangThai));
+            Assert.Contains("đã gửi ảnh", ds[1].GhiChu);
+        }
+        Assert.Equal(1, await SettleAsync(7.1));
+    }
+
     // ------------------------------------------------------------ Zalo
 
     private async Task ZaloAsync(object ev)
@@ -300,9 +411,9 @@ public class DriverChargeFlowTests : IDisposable
         event_name = "user_send_text", sender = new { id = "u1" }, recipient = new { id = "111" }, message = new { text, msg_id = Guid.NewGuid().ToString() },
     });
 
-    private Task ImageAsync()
+    private Task ImageAsync(ReceiptData? doc = null)
     {
-        _reader.Result = new AiReadResult { Success = true, Provider = "Test", Model = "m", Data = new ReceiptData { LaPhieuSac = false } };
+        _reader.Result = new AiReadResult { Success = true, Provider = "Test", Model = "m", Data = doc ?? new ReceiptData { LaPhieuSac = false } };
         _api.Image = NewImage();
         return ZaloAsync(new
         {
@@ -327,6 +438,20 @@ public class DriverChargeFlowTests : IDisposable
         Assert.Empty(Directory.GetFiles(_storage.TempDir));
         await using var db = _dbf.Create();
         Assert.Null((await db.ZaloFollowers.SingleAsync()).CustomerId);          // SĐT tự gõ không được liên kết ví
+    }
+
+    [Fact]
+    public async Task Zalo_history_photo_without_code_goes_to_the_station_on_the_photo()
+    {
+        const string diaChi = "Trạm Hai Long Biên, Số 25";
+        var doc = new ReceiptData { LaPhieuSac = true, BatDau = _start, Kwh = 35.98m, DiaChi = diaChi };
+        _reader.Screen = LichSu(diaChi);
+        await ImageAsync(doc);
+        Assert.Contains("Tài xế Xanh SM", _api.LastText);   // chưa biết số điện thoại → nhắc nhắn số
+        await TextAsync(TaiXe);
+        await ImageAsync(doc);
+        Assert.Contains("Đã nhận ảnh lịch sử sạc tại Trạm Hai", _api.LastText);   // không phải hỏi trạm, không đòi mã
+        Assert.Equal(11, (await PhieuAsync()).StationId);
     }
 
     [Fact]

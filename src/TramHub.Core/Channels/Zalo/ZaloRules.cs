@@ -407,20 +407,22 @@ public static class ZaloText
 
     /// <summary>Mục 5 — hướng dẫn chụp ảnh đúng trang để AI đọc được.</summary>
     /// <summary>Tài xế không có phiếu ứng dụng nên không tự kích hoạt được bằng ảnh phiên cũ → nhờ nhân viên trạm.</summary>
-    public static string DriverReceived(string tenTram, decimal kwh, bool canKiemTra, bool daLienKet) =>
-        $"✅ Đã nhận ảnh màn hình trụ tại {tenTram}{(canKiemTra ? "" : $": {kwh:0.##} kWh")}.\n" +
-        (canKiemTra ? "Ảnh chưa rõ số kWh, nhân viên trạm sẽ xem lại.\n" : "") +
-        "⏳ Điểm được cộng khoảng 7 ngày sau khi sạc, nếu khớp dữ liệu của trạm." +
+    public static string DriverReceived(string tenTram, DriverCharge p, bool daLienKet) =>
+        $"✅ Đã nhận ảnh {(p.AnhBatDau != null ? "lịch sử sạc" : "màn hình trụ")} tại {tenTram}{(p.CanKiemTra ? "" : $": {p.Kwh:0.##} kWh")}" +
+        $"{(p.AnhBatDau is { } bd ? $", cắm sạc lúc {bd:HH:mm dd/MM}" : "")}.\n" +
+        (p.CanKiemTra ? "Ảnh chưa rõ số kWh, nhân viên trạm sẽ xem lại.\n" : "") +
+        (p.AnhMaPhien != null ? "⏳ Điểm được cộng sau khi trạm nhập dữ liệu sạc, thường 1–2 ngày."
+            : $"⏳ Điểm được cộng khoảng {ClaimRules.HanGuiNgay} ngày sau khi sạc, nếu khớp dữ liệu của trạm.") +
         (daLienKet ? "" : "\n\n🔐 Để xem điểm và đổi quà, nhờ nhân viên trạm kích hoạt ví và liên kết Zalo này. Miễn phí, chỉ làm một lần.");
 
     public static string DriverNotFound(string tenTram, DateTime guiLuc, decimal kwh) =>
         $"🔍 Không tìm thấy lượt sạc {(kwh > 0 ? $"{kwh:0.##} kWh " : "")}gửi lúc {guiLuc:HH:mm dd/MM} trong dữ liệu của {tenTram}. Bạn hỏi nhân viên trạm để được kiểm tra.";
 
     public static string DriverYielded(string tenTram, DateTime guiLuc) =>
-        $"⛔ Ảnh trụ sạc gửi lúc {guiLuc:HH:mm dd/MM} tại {tenTram} không được cộng điểm: lượt sạc này đã được tích bằng ảnh ứng dụng VinFast. Nếu có nhầm lẫn, bạn hỏi nhân viên trạm.";
+        $"⛔ Ảnh sạc gửi lúc {guiLuc:HH:mm dd/MM} tại {tenTram} không được cộng điểm: lượt sạc này đã được tích bằng ảnh ứng dụng VinFast. Nếu có nhầm lẫn, bạn hỏi nhân viên trạm.";
 
     public static string DriverRejected(string tenTram, DateTime guiLuc, string lyDo) =>
-        $"⛔ Ảnh trụ sạc gửi lúc {guiLuc:HH:mm dd/MM} tại {tenTram} không được nhận: {lyDo}";
+        $"⛔ Ảnh sạc gửi lúc {guiLuc:HH:mm dd/MM} tại {tenTram} không được nhận: {lyDo}";
 
     public static string DriverToReview(string tenTram, DateTime guiLuc, decimal kwh) =>
         $"🚕 Phiếu tài xế cần chọn phiên: {tenTram}, gửi lúc {guiLuc:HH:mm dd/MM}, {(kwh > 0 ? $"{kwh:0.##} kWh" : "chưa đọc được số kWh")}. Mở mục Tích điểm → Phiếu tài xế.";
@@ -692,7 +694,7 @@ public static class ZaloText
     /// <summary>Ảnh màn hình trụ không ghi tên trạm → tài xế nhắn số thứ tự trạm vừa sạc.</summary>
     public static string DriverStationChoices(IReadOnlyList<StationCandidate> stations, bool conNua)
     {
-        var sb = new StringBuilder("🚕 Đã nhận ảnh màn hình trụ. Bạn vừa sạc ở trạm nào?\n");
+        var sb = new StringBuilder("🚕 Đã nhận ảnh. Bạn vừa sạc ở trạm nào?\n");
         for (var i = 0; i < stations.Count; i++) sb.Append($"\n{i + 1}. {stations[i].TenTram}");
         sb.Append("\n\n👉 Nhắn SỐ của trạm (VD 1), nhắn 0 để hủy.");
         if (conNua) sb.Append("\nKhông thấy trạm của bạn? Quét mã QR tích điểm tại trạm để gửi ảnh.");

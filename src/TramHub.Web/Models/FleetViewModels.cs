@@ -40,7 +40,7 @@ public class FleetFormViewModel
     [StringLength(1000), Display(Name = "Ghi chú (ưu đãi đã thỏa thuận…)")]
     public string? GhiChu { get; set; }
 
-    [Display(Name = "Tài xế không có ứng dụng VinFast (VD Xanh SM)")]
+    [Display(Name = "Tài xế xe dịch vụ gửi ảnh sạc (VD Xanh SM)")]
     public bool ChoGuiAnhTru { get; set; }
 
     [Display(Name = "Đang hợp tác")]
@@ -69,7 +69,7 @@ public class FleetDetailViewModel
     public List<string> KetQuaDan { get; set; } = new();
 }
 
-/// <summary>Tài xế không có ứng dụng VinFast gửi ảnh màn hình trụ.</summary>
+/// <summary>Tài xế xe dịch vụ gửi ảnh lịch sử sạc hoặc màn hình trụ.</summary>
 public class TaiXeViewModel
 {
     public string? MaTram { get; set; }
@@ -78,7 +78,13 @@ public class TaiXeViewModel
     public string? Loi { get; set; }
 }
 
-public sealed record TaiXeKetQua(string TenTram, decimal Kwh, bool CanKiemTra, string? MaTram);
+/// <param name="CoMa">Ảnh có mã dịch vụ: cộng điểm ngay khi có dữ liệu Excel, không chờ 7 ngày.</param>
+public sealed record TaiXeKetQua(string TenTram, decimal Kwh, bool CanKiemTra, DateTime? CamSac, bool CoMa)
+{
+    public const string Khoa = "KetQuaTaiXe";
+    public static TaiXeKetQua Tu(TramHub.Infrastructure.Loyalty.DriverChargeResult r) =>
+        new(r.TenTram!, r.Phieu!.Kwh, r.Phieu.CanKiemTra, r.Phieu.AnhBatDau, r.Phieu.AnhMaPhien != null);
+}
 
 public class PhieuTaiXeViewModel
 {

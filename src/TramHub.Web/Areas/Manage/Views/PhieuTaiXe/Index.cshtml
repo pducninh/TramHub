@@ -6,7 +6,7 @@
 }
 
 <h1 class="h4 mb-1">Phiếu tài xế</h1>
-<p class="small text-secondary">Ảnh màn hình trụ của tài xế không có ứng dụng VinFast. Điểm tính theo kWh trong Excel và tự cộng sau 7 ngày kể từ lúc sạc.</p>
+<p class="small text-secondary">Ảnh lịch sử sạc (không có mã dịch vụ) hoặc ảnh màn hình trụ của tài xế Xanh SM, xe dịch vụ. Điểm tính theo kWh trong Excel và tự cộng sau 7 ngày kể từ lúc sạc.</p>
 <p><a class="btn btn-outline-secondary" style="min-height:44px" asp-action="HuongDan"><i class="bi bi-question-circle"></i> Hướng dẫn cho nhân viên</a></p>
 
 @if (Model.TramIn.Count > 0)
@@ -20,7 +20,7 @@
 }
 else
 {
-    <div class="alert alert-light border small">Chưa có doanh nghiệp nào bật "Tài xế không có ứng dụng VinFast". Chủ trạm bật ở Khách hàng → Khách doanh nghiệp → Sửa.</div>
+    <div class="alert alert-light border small">Chưa có doanh nghiệp nào bật "Tài xế xe dịch vụ gửi ảnh sạc". Chủ trạm bật ở Khách hàng → Khách doanh nghiệp → Sửa.</div>
 }
 
 <ul class="nav nav-pills mb-3 flex-wrap gap-1">
@@ -56,11 +56,13 @@ else
                         @if (p.AnhPath.Length > 0)
                         {
                             <a class="flex-shrink-0" asp-action="Anh" asp-route-id="@p.Id" target="_blank" rel="noopener">
-                                <img src="@Url.Action("Anh", new { id = p.Id })" loading="lazy" alt="Ảnh màn hình trụ" class="rounded border" style="width:96px;height:96px;object-fit:cover" />
+                                <img src="@Url.Action("Anh", new { id = p.Id })" loading="lazy" alt="Ảnh tài xế gửi" class="rounded border" style="width:96px;height:96px;object-fit:cover" />
                             </a>
                         }
                         <div class="small">
                             <div>@p.Station?.TenTram</div>
+                            <div>@(p.AnhBatDau != null ? "Ảnh lịch sử sạc" : p.CanKiemTra ? "Chưa rõ loại ảnh" : "Ảnh màn hình trụ")</div>
+                            @if (p.AnhBatDau is { } cam) { <div>Cắm sạc lúc <strong>@cam.ToString("HH:mm dd/MM/yyyy")</strong></div> }
                             <div>Gửi lúc <strong>@p.GuiLuc.ToString("HH:mm dd/MM/yyyy")</strong></div>
                             @if (p.Kwh > 0) { <div>Đọc trên ảnh: <strong>@p.Kwh.ToString("0.###", vi) kWh</strong>@(p.PhutSac is int ph ? $", sạc {ph} phút" : "")</div> }
                             else { <div class="text-danger">Máy chưa đọc được số kWh. Mở ảnh để xem rồi chọn phiên.</div> }
@@ -68,7 +70,7 @@ else
                             {
                                 <div class="mt-1">Phiên Excel: <strong>@s.Kwh.ToString("0.##", vi) kWh</strong>, bắt đầu @s.BatDau.ToString("HH:mm dd/MM")</div>
                                 @if (p.DiemCong is int d) { <div class="text-success">+@d.ToString("N0", vi) điểm</div> }
-                                else { <div>Cộng điểm từ @DriverChargeRules.CongDiemTu(s.MaPhien, s.BatDau).ToString("dd/MM/yyyy")</div> }
+                                else { <div>Cộng điểm từ @DriverChargeRules.CongDiemTu(p, s.MaPhien, s.BatDau).ToString("dd/MM/yyyy")</div> }
                             }
                             @if (p.GhiChu != null) { <div class="text-secondary">@p.GhiChu</div> }
                         </div>
@@ -78,7 +80,7 @@ else
                     {
                         @if (goiY.Count == 0)
                         {
-                            <div class="alert alert-light border small py-2">Không còn phiên nào trong Excel kết thúc quanh lúc gửi ảnh.</div>
+                            <div class="alert alert-light border small py-2">Không còn phiên trống nào trong Excel quanh @(p.AnhBatDau != null ? "giờ trên ảnh" : "lúc gửi ảnh"). Nếu lượt sạc này đã nhận nhầm cho phiếu khác, từ chối phiếu kia trước.</div>
                         }
                         else
                         {
@@ -95,6 +97,19 @@ else
                                 </form>
                             }
                         }
+                    }
+                    @if (DriverChargeRules.NhapGioDuoc(p))
+                    {
+                        <details class="mt-2">
+                            <summary class="small py-2">Đây là ảnh lịch sử sạc? Nhập giờ trên ảnh để tìm đúng lượt</summary>
+                            <form asp-action="NhapGio" asp-route-id="@p.Id" method="post" class="row g-2 mt-1" data-loading>
+                                <div class="col-12 col-sm-6"><label class="form-label small mb-1" for="gio-@p.Id">Giờ cắm sạc</label>
+                                    <input class="form-control" id="gio-@p.Id" type="datetime-local" name="gioCam" required /></div>
+                                <div class="col-12 col-sm-6"><label class="form-label small mb-1" for="kwh-@p.Id">Số điện đã sạc (kWh)</label>
+                                    <input class="form-control" id="kwh-@p.Id" name="kwh" inputmode="decimal" placeholder="VD 18,42" required /></div>
+                                <div class="col-12"><button class="btn btn-outline-success w-100" style="min-height:44px">Tìm lượt sạc</button></div>
+                            </form>
+                        </details>
                     }
                     @if (DriverChargeRules.IsOpen(p.TrangThai))
                     {

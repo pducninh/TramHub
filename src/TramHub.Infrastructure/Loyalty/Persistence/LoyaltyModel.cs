@@ -80,6 +80,7 @@ internal sealed class LoyaltyModel :
         e.HasIndex(x => x.AnhSha256).IsUnique();
         e.Property(x => x.AiNhaCungCap).HasMaxLength(30);
         e.Property(x => x.AiModel).HasMaxLength(100);
+        e.Property(x => x.AnhMaPhien).HasMaxLength(24).IsUnicode(false);
         e.Property(x => x.KwhAi).HasPrecision(10, 3);
         e.Property(x => x.Kwh).HasPrecision(10, 3);
         e.Property(x => x.GhiChu).HasMaxLength(500);

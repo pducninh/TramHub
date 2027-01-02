@@ -52,7 +52,7 @@
     <div class="sheet">
         <header>
             <h1>Nhân viên trạm: tích điểm cho tài xế Xanh SM</h1>
-            <p>Tài xế không có ứng dụng VinFast nên gửi ảnh màn hình trụ. Máy tự dò lượt sạc và cộng điểm. Bạn giúp tài xế lần đầu và xử lý những ảnh máy chưa chắc.</p>
+            <p>Ảnh của tài xế thường không có mã dịch vụ, nên họ gửi theo đường riêng. Máy tự dò lượt sạc và cộng điểm. Bạn giúp tài xế lần đầu và xử lý những ảnh máy chưa chắc.</p>
         </header>
 
         <section>
@@ -69,15 +69,16 @@
         <section>
             <h2>2. Nhắc tài xế mỗi lần sạc</h2>
             <ul>
-                <li>Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>. Màn hình tự tắt sau vài chục giây.</li>
-                <li>Quét mã QR tích điểm <strong>của trạm này</strong>, bấm <strong>Tài xế không có app VinFast</strong>, gửi ảnh. Có Zalo của trạm thì gửi ảnh qua Zalo cũng được.</li>
-                <li>Gửi trong <strong>30 phút</strong> sau khi rút sạc. Mỗi ngày tối đa @DriverChargeRules.ToiDaMoiNgay ảnh.</li>
+                <li><strong>Có ứng dụng VinFast:</strong> vào Sạc xe - GSM, bấm biểu tượng lịch sử ở góc phải trên, chọn lượt vừa sạc rồi chụp. Gửi trong @ClaimRules.HanGuiNgay ngày.</li>
+                <li><strong>Không có ứng dụng:</strong> chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>, màn hình tự tắt sau vài chục giây. Gửi trong 30 phút sau khi rút sạc.</li>
+                <li>Quét mã QR tích điểm <strong>của trạm này</strong>, bấm <strong>Tài xế Xanh SM, xe dịch vụ</strong>, gửi ảnh. Có Zalo của trạm thì gửi ảnh qua Zalo cũng được.</li>
+                <li>Mỗi ngày tối đa @DriverChargeRules.ToiDaMoiNgay ảnh.</li>
             </ul>
         </section>
 
         <section>
             <h2>3. Mỗi ngày: chọn phiên cho ảnh máy chưa chắc</h2>
-            <p>Vào <strong>Tích điểm → Phiếu tài xế</strong>, mở mục <strong>Cần chọn phiên</strong>. Bấm vào ảnh để xem số kWh và thời gian sạc, rồi chọn phiên giống nhất.</p>
+            <p>Vào <strong>Tích điểm → Phiếu tài xế</strong>, mở mục <strong>Cần chọn phiên</strong>. Bấm vào ảnh để xem số kWh và thời gian sạc, rồi chọn phiên giống nhất. Ảnh lịch sử sạc mà máy chưa đọc được thì nhập giờ cắm sạc và số điện trên ảnh để tìm.</p>
             <div class="mau">
                 <div>Ảnh ghi <strong>18.422kWh</strong> và <strong>0h34min</strong></div>
                 <div class="phien dung"><strong>18,42 kWh</strong> · 09:05–09:41 · 35 phút &nbsp;<strong>← chọn</strong></div>
@@ -110,10 +111,10 @@
         <section>
             <h2>6. Tài xế hỏi, bạn trả lời</h2>
             <dl>
-                <dt>"Báo số chưa có trong danh sách"</dt><dd>Kiểm tra lại số. Đúng số thì gọi chủ trạm thêm ngay, để tài xế kịp gửi lại trong 30 phút.</dd>
+                <dt>"Báo số chưa có trong danh sách"</dt><dd>Kiểm tra lại số. Đúng số thì gọi chủ trạm thêm ngay, để tài xế kịp gửi lại ảnh màn hình trụ trong 30 phút.</dd>
                 <dt>"Sao chưa có điểm?"</dt><dd>Điểm cộng sau 7 ngày. Quá 7 ngày thì tìm phiếu ở mục Tất cả để xem đang ở bước nào.</dd>
                 <dt>"Ảnh bị mờ, lóa"</dt><dd>Cứ gửi. Bạn xem ảnh và chọn phiên sau.</dd>
-                <dt>"Tôi quên chụp"</dt><dd>Không có ảnh thì lần sạc đó chưa tích điểm được.</dd>
+                <dt>"Tôi quên chụp"</dt><dd>Tài xế có ứng dụng thì mở lịch sử sạc để chụp. Không có ứng dụng thì lần sạc đó chưa tích điểm được.</dd>
                 <dt>"Tôi quên mật khẩu ví"</dt><dd>Mở trang của khách, bấm <strong>Cấp lại mật khẩu</strong>. Phải chắc đúng chủ số điện thoại.</dd>
             </dl>
         </section>
@@ -121,7 +122,7 @@
         <section>
             <h2>Việc của chủ trạm</h2>
             <ul>
-                <li><strong>Một lần:</strong> vào Khách hàng → Khách doanh nghiệp, tạo Xanh SM và bật <strong>Tài xế không có ứng dụng VinFast</strong>.</li>
+                <li><strong>Một lần:</strong> vào Khách hàng → Khách doanh nghiệp, tạo Xanh SM và bật <strong>Tài xế xe dịch vụ gửi ảnh sạc</strong>.</li>
                 <li><strong>Có tài xế mới:</strong> mở Xanh SM, dán biển số, số điện thoại, họ tên vào ô <strong>Thêm xe / tài xế</strong>.</li>
                 <li><strong>Đều đặn, tốt nhất mỗi ngày:</strong> nhập Excel phiên sạc. Chưa nhập thì máy không có gì để đối chiếu.</li>
             </ul>

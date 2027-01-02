@@ -92,10 +92,13 @@ public sealed record KhachNavModel(string Tab, string UrlTichDiem = "/TichDiem",
     public string UrlHuongDan => "/huong-dan" + (string.IsNullOrEmpty(HuongDanSlug) ? "" : "?t=" + HuongDanSlug);
 }
 
-/// <summary>Hướng dẫn riêng cho tài xế không có ứng dụng VinFast (VD Xanh SM).</summary>
+/// <summary>Hướng dẫn riêng cho tài xế xe dịch vụ (VD Xanh SM): ảnh lịch sử sạc hoặc màn hình trụ.</summary>
 public sealed class HuongDanTaiXeViewModel
 {
-    /// <summary>Trạm đang nhận ảnh màn hình trụ; null = bản chung, không có QR gửi ảnh.</summary>
+    /// <summary>Bài của Green SM hướng dẫn tài xế dùng ứng dụng VinFast để sạc (nguồn của Cách A, màn hình thật có thể đã đổi).</summary>
+    public const string LinkGreenSm = "https://www.greensm.com/vn-vi/news/sac-xe-gsm-voi-ung-dung-vinfast";
+
+    /// <summary>Trạm đang nhận ảnh của tài xế; null = bản chung, không có QR gửi ảnh.</summary>
     public string? MaTram { get; init; }
     public string? TenTram { get; init; }
     public string? SoDienThoaiTram { get; init; }

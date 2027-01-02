@@ -65,7 +65,7 @@ public static class ReceiptJson
         return first > 0 && last > first ? s[(first + 1)..last].Trim() : s;
     }
 
-    private static string? Str(JsonElement r, string name) =>
+    internal static string? Str(JsonElement r, string name) =>
         r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())
             ? v.GetString()!.Trim() : null;
 
@@ -97,10 +97,10 @@ public static class ReceiptJson
         return decimal.TryParse(t, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
     }
 
-    private static DateTime? ParseDate(string? s) =>
+    internal static DateTime? ParseDate(string? s) =>
         s != null && DateTime.TryParseExact(s, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.Date : null;
 
-    private static DateTime? Combine(DateTime? date, string? time)
+    internal static DateTime? Combine(DateTime? date, string? time)
     {
         if (date == null || time == null) return null;
         return DateTime.TryParseExact(time, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)

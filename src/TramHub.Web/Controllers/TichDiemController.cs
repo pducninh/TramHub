@@ -34,16 +34,18 @@ public class TichDiemController : Controller
     private readonly ClaimDraftProtector _drafts;
     private readonly StorageOptions _storage;
     private readonly SystemDbFactory _dbf;
+    private readonly DriverChargeService _drivers;
     private readonly ILogger<TichDiemController> _log;
 
     public TichDiemController(ClaimService claims, IReceiptReader reader, ClaimDraftProtector drafts,
-        StorageOptions storage, SystemDbFactory dbf, ILogger<TichDiemController> log)
+        StorageOptions storage, SystemDbFactory dbf, DriverChargeService drivers, ILogger<TichDiemController> log)
     {
         _claims = claims;
         _reader = reader;
         _drafts = drafts;
         _storage = storage;
         _dbf = dbf;
+        _drivers = drivers;
         _log = log;
     }
 
@@ -151,6 +153,22 @@ public class TichDiemController : Controller
         {
             _log.LogError(ex, "Lỗi đọc ảnh phiếu");
             ai = new AiReadResult { Success = false };
+        }
+
+        // Tài xế trong danh sách của trạm gửi ảnh không có mã dịch vụ (lịch sử sạc của GSM, màn hình trụ) → luồng tài xế, không bắt gõ mã.
+        if (ai.Success && (ai.Data!.LaPhieuSac == false || string.IsNullOrWhiteSpace(ai.Data.MaPhien))
+            && await _drivers.StationsAsync(phone, tenantScope, ct) is { Count: > 0 } trams)
+        {
+            var tram = station == null ? DriverChargeService.Guess(trams, ai.Data.DiaChi) : trams.FirstOrDefault(x => x.Id == station.Id);
+            if (tram != null || station == null)
+            {
+                TryDelete(temp);
+                if (tram == null) return GuiLoi(form, "Chưa rõ bạn sạc ở trạm nào. Quét mã QR tích điểm dán tại trạm rồi gửi lại ảnh.", slug);
+                var kq = await _drivers.SubmitAsync(new DriverChargeSubmission { Phone = phone, StationId = tram.Id, TenantScope = tenantScope, Image = bytes }, ct);
+                if (kq.Phieu is not { } p) return GuiLoi(form, kq.Loi!, slug);
+                TempData[TaiXeKetQua.Khoa] = JsonSerializer.Serialize(TaiXeKetQua.Tu(kq));
+                return Redirect("/tai-xe/da-gui");
+            }
         }
 
         if (ai.Success && ai.Data!.LaPhieuSac == false)

@@ -27,7 +27,7 @@ public sealed class ZaloClaimDraft
     public ReceiptData Receipt { get; set; } = new();
     public string? Phone { get; set; }
 
-    /// <summary>Ảnh màn hình trụ của tài xế không có ứng dụng VinFast (không có Receipt).</summary>
+    /// <summary>Ảnh của tài xế xe dịch vụ: màn hình trụ hoặc lịch sử sạc không có mã dịch vụ (không có Receipt).</summary>
     public bool LaAnhTru { get; set; }
     public DateTime? GuiLuc { get; set; }
 
@@ -479,16 +479,15 @@ public sealed class ZaloConversationService
         {
             if (await DriverImageAsync(c, bytes, kind.Value.Ext, sha)) return;
             await ReplyAsync(c, "Ảnh không phải màn hình chi tiết phiên sạc. Mở ứng dụng VinFast → Lịch sử sạc → chọn phiên → chụp màn hình chi tiết rồi gửi lại."
-                + (await _drivers.AnyAsync(ZaloOaResolver.TenantScope(c.Oa), c.Ct) && c.F.CustomerId == null && c.F.SoDienThoaiTam == null
-                    ? "\n\n🚕 Tài xế xe dịch vụ không có ứng dụng VinFast: nhắn số điện thoại trạm đã ghi cho bạn, rồi gửi lại ảnh màn hình trụ." : ""));
+                + await DriverHintAsync(c));
             return;
         }
         var ma = SessionIdDecoder.Normalize(r.MaPhien);
         if (ma == null)
         {
-            if (await DriverImageAsync(c, bytes, kind.Value.Ext, sha)) return;
+            if (await DriverImageAsync(c, bytes, kind.Value.Ext, sha, r.DiaChi)) return;
             var link = await ClaimFormUrlAsync(c);
-            await ReplyAsync(c, "Không đọc được mã dịch vụ (24 ký tự). Vui lòng chụp rõ toàn bộ màn hình chi tiết phiên sạc hoặc mở trang để nhập lại: " + link);
+            await ReplyAsync(c, "Không đọc được mã dịch vụ (24 ký tự). Vui lòng chụp rõ toàn bộ màn hình chi tiết phiên sạc hoặc mở trang để nhập lại: " + link + await DriverHintAsync(c));
             return;
         }
         if (await _claims.IsClaimedAsync(ma))
@@ -540,13 +539,19 @@ public sealed class ZaloConversationService
         await ReplyAsync(c, summary + "\n\n📱 Nhắn SỐ ĐIỆN THOẠI để tích điểm (VD 0912345678).");
     }
 
-    /// <summary>Ảnh không phải phiếu ứng dụng, người gửi là tài xế trong danh sách của trạm → nhận như ảnh màn hình trụ. Trả false nếu không phải tài xế.</summary>
-    private async Task<bool> DriverImageAsync(Ctx c, byte[] bytes, string ext, string sha)
+    /// <summary>Nhắc tài xế chưa nhắn số điện thoại: ảnh không có mã dịch vụ chỉ nhận theo số trạm đã đăng ký.</summary>
+    private async Task<string> DriverHintAsync(Ctx c) =>
+        c.F.CustomerId == null && c.F.SoDienThoaiTam == null && await _drivers.AnyAsync(ZaloOaResolver.TenantScope(c.Oa), c.Ct)
+            ? "\n\n🚕 Tài xế Xanh SM, xe dịch vụ: nhắn số điện thoại trạm đã ghi cho bạn, rồi gửi lại ảnh lịch sử sạc hoặc ảnh màn hình trụ." : "";
+
+    /// <summary>Ảnh không có mã dịch vụ, người gửi là tài xế trong danh sách của trạm → nhận theo luồng tài xế. Trả false nếu không phải tài xế.</summary>
+    private async Task<bool> DriverImageAsync(Ctx c, byte[] bytes, string ext, string sha, string? diaChi = null)
     {
         var phone = c.F.CustomerId is int cid
             ? await c.Db.Customers.Where(x => x.Id == cid).Select(x => x.SoDienThoai).FirstOrDefaultAsync(c.Ct)
             : c.F.SoDienThoaiTam;
-        if ((await _drivers.StationsAsync(phone, ZaloOaResolver.TenantScope(c.Oa), c.Ct)).Count == 0) return false;
+        var trams = await _drivers.StationsAsync(phone, ZaloOaResolver.TenantScope(c.Oa), c.Ct);
+        if (trams.Count == 0) return false;
         _storage.CleanupTemp();
         Directory.CreateDirectory(_storage.TempDir);
         var temp = Path.Combine(_storage.TempDir, $"{Guid.NewGuid():N}{ext}");
@@ -555,6 +560,7 @@ public sealed class ZaloConversationService
         await SubmitDriverAsync(c, new ZaloClaimDraft
         {
             TempFile = Path.GetFileName(temp), Sha256 = sha, Phone = phone, LaAnhTru = true, GuiLuc = c.F.TuongTacCuoi,
+            TramChon = DriverChargeService.Guess(trams, diaChi)?.Id,
         });
         return true;
     }
@@ -598,7 +604,7 @@ public sealed class ZaloConversationService
             await ReplyAsync(c, "⛔ " + kq.Loi);
             return;
         }
-        await ReplyAsync(c, ZaloText.DriverReceived(tram.TenTram, p.Kwh, p.CanKiemTra, c.F.CustomerId == p.CustomerId));
+        await ReplyAsync(c, ZaloText.DriverReceived(kq.TenTram ?? tram.TenTram, p, c.F.CustomerId == p.CustomerId));
     }
 
     private async Task PhoneForDraftAsync(Ctx c, string phone)

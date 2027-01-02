@@ -5,12 +5,12 @@
 }
 
 <h1 class="h4 mb-1">Tích điểm cho tài xế</h1>
-<p class="text-secondary mb-3">Dành cho xe dịch vụ không có ứng dụng VinFast. <a href="/huong-dan/tai-xe@(Model.MaTram == null ? "" : "?tram=" + Uri.EscapeDataString(Model.MaTram))">Xem hướng dẫn</a></p>
+<p class="text-secondary mb-3">Dành cho tài xế Xanh SM và xe dịch vụ. <a href="/huong-dan/tai-xe@(Model.MaTram == null ? "" : "?tram=" + Uri.EscapeDataString(Model.MaTram))">Xem hướng dẫn</a></p>
 
 @if (Model.TenTram == null)
 {
     <div class="alert alert-warning"><i class="bi bi-qr-code-scan"></i> Vui lòng quét mã QR tích điểm dán tại trạm bạn vừa sạc. Trạm cần có chương trình cho tài xế.</div>
-    <a class="btn btn-outline-success btn-lg w-100" href="/TichDiem">Tôi có ứng dụng VinFast</a>
+    <a class="btn btn-outline-success btn-lg w-100" href="/TichDiem">Tôi không phải tài xế xe dịch vụ</a>
     return;
 }
 
@@ -24,16 +24,19 @@
     <input type="hidden" name="maTram" value="@Model.MaTram" />
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <label class="form-label fw-semibold" for="anh">1. Chụp màn hình trụ khi vừa sạc xong</label>
+            <label class="form-label fw-semibold" for="anh">1. Ảnh lịch sử sạc hoặc màn hình trụ</label>
             <label class="drop-zone position-relative d-block" for="anh">
                 <img id="preview" class="d-none mb-2" alt="Ảnh đã chụp" />
                 <div id="pickText">
-                    <i class="bi bi-camera fs-1 text-success"></i><br />Bấm để chụp hoặc chọn ảnh
+                    <i class="bi bi-camera fs-1 text-success"></i><br />Bấm để chọn ảnh hoặc chụp
                 </div>
                 <input class="zalo-file-input" type="file" id="anh" name="anh" accept="image/*" data-shrink
                        data-receipt-preview="preview" data-receipt-text="pickText" required />
             </label>
-            <div class="form-text">Chụp ngay khi trụ hiện <strong>Hoàn thành sạc</strong>, thấy rõ số kWh. Màn hình tự tắt sau vài chục giây.</div>
+            <ul class="form-text mb-0 ps-3">
+                <li><strong>Lịch sử sạc</strong> trong ứng dụng VinFast: trang chi tiết lượt sạc, thấy ngày, giờ cắm sạc, số điện. Gửi trong @ClaimRules.HanGuiNgay ngày.</li>
+                <li><strong>Màn hình trụ</strong> báo Hoàn thành sạc, thấy số kWh. Gửi trong 30 phút sau khi rút sạc.</li>
+            </ul>
         </div>
     </div>
     <div class="card shadow-sm mb-3">
@@ -45,11 +48,10 @@
         </div>
     </div>
     <button type="submit" class="btn btn-volt btn-lg w-100"><i class="bi bi-send"></i> Gửi ảnh</button>
-    <p class="small text-secondary text-center mt-2 mb-0">Gửi trong vòng 30 phút sau khi rút sạc.</p>
     <p class="small text-secondary text-center mt-2 mb-0">Bấm gửi là bạn đồng ý với <a href="/quyen-rieng-tu" target="_blank" rel="noopener">Chính sách quyền riêng tư</a>.</p>
 </form>
 
-<p class="text-center small mt-4"><a href="/t/@Uri.EscapeDataString(Model.MaTram!)">Tôi có ứng dụng VinFast</a></p>
+<p class="text-center small mt-4"><a href="/t/@Uri.EscapeDataString(Model.MaTram!)">Tôi không phải tài xế xe dịch vụ</a></p>
 
 @section Scripts {
     <script src="~/js/zalo-app.js" asp-append-version="true"></script>

@@ -22,7 +22,7 @@ public interface IReceiptReader
 {
     Task<AiReadResult> ReadAsync(byte[] image, string mime, CancellationToken ct = default);
 
-    /// <summary>Đọc số kWh, thời gian sạc trên ảnh màn hình trụ sạc; null = AI không đọc được.</summary>
+    /// <summary>Đọc ảnh của tài xế (màn hình trụ hoặc lịch sử sạc); null = AI không đọc được.</summary>
     Task<ScreenReadResult?> ReadScreenAsync(byte[] image, string mime, CancellationToken ct = default);
 }
 

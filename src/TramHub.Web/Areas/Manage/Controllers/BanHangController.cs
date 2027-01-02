@@ -386,9 +386,11 @@ public class BanHangController : Controller
         var order = await LoadAsync(id, ct);
         if (order == null) return NotFound();
         var daThu = order.TrangThai == PosOrderStatus.DaThanhToan;
-        if (order.ChotCaId != null && !User.IsInRole(Roles.ChuDauTu))
+        // Quán đối tác: tiền thuộc quán nên quản lý quán cũng hủy được.
+        if (order.ChotCaId != null && !User.IsInRole(Roles.ChuDauTu)
+            && !(order.Shop is { LaCuaChuTram: false } && await _access.CanConfigureAsync(order.ShopId, ct)))
         {
-            TempData["Error"] = "Tiền của hóa đơn này đã nộp khi chốt ca. Chỉ chủ trạm hủy được.";
+            TempData["Error"] = $"Tiền của hóa đơn này đã nộp khi chốt ca. Chỉ {(order.Shop is { LaCuaChuTram: false } ? "quản lý quán" : "chủ trạm")} hủy được.";
             return RedirectToAction(nameof(DonHang), new { ngay = order.TaoLuc.ToString("yyyy-MM-dd") });
         }
         lyDo = PosEditRules.LyDo(lyDo, khac);

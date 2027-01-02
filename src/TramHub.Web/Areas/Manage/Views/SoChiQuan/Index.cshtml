@@ -1,0 +1,97 @@
+@using TramHub.Core.Pos
+@using TramHub.Web.Areas.Manage.Controllers
+@model SoChiQuanViewModel
+@{
+    ViewData["Title"] = "Sổ thu chi của quán";
+    var b = Model.So;
+    var quan = Model.Quan.ShopId;
+    var thang = Model.Thang.ToString("yyyy-MM");
+}
+<div class="mx-auto" style="max-width: 720px">
+    <a asp-controller="QuanCuaToi" asp-action="Index" asp-route-quan="@quan"><i class="bi bi-arrow-left"></i> Trang quán</a>
+    <h1 class="h4 mt-2 mb-1">Sổ thu chi của quán</h1>
+    <p class="small text-secondary mb-2">@Model.Quan.Ten · chỉ quản lý quán xem được, chủ trạm không thấy sổ này.</p>
+
+    @if (Model.CacQuan.Count > 1)
+    {
+        <select class="form-select form-select-lg mb-2" onchange="location.href=this.value" aria-label="Chọn quán">
+            @foreach (var x in Model.CacQuan) { <option value="@Url.Action("Index", new { quan = x.ShopId, thang })" selected="@(x.ShopId == quan)">@x.Ten · @x.TenTram</option> }
+        </select>
+    }
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <a class="btn btn-outline-secondary pos-tap" asp-action="Index" asp-route-quan="@quan" asp-route-thang="@Model.Thang.AddMonths(-1).ToString("yyyy-MM")" aria-label="Tháng trước"><i class="bi bi-chevron-left"></i></a>
+        <span class="fw-semibold">Tháng @Model.Thang.ToString("MM/yyyy")</span>
+        <a class="btn btn-outline-secondary pos-tap @(Model.Thang.AddMonths(1) > DateTime.Today ? "invisible" : "")" asp-action="Index" asp-route-quan="@quan" asp-route-thang="@Model.Thang.AddMonths(1).ToString("yyyy-MM")" aria-label="Tháng sau"><i class="bi bi-chevron-right"></i></a>
+    </div>
+
+    <div class="shop-kpi mb-3">
+        <div class="lbl">Còn lại sau khi chi</div>
+        <div class="val fs-2 @(b.ConLai >= 0 ? "text-success" : "text-danger")">@(b.ConLai < 0 ? "−" : "")@PosRules.Money(Math.Abs(b.ConLai))</div>
+        <div class="d-flex justify-content-between border-top py-1 mt-2"><span>Bán hàng, tiền mặt</span><b>@PosRules.Money(b.TienMat)</b></div>
+        <div class="d-flex justify-content-between border-top py-1"><span>Bán hàng, chuyển khoản</span><b>@PosRules.Money(b.ChuyenKhoan)</b></div>
+        @if (b.DoiSoat != 0)
+        {
+            <div class="d-flex justify-content-between border-top py-1"><span>@(b.DoiSoat > 0 ? "Chủ trạm trả đối soát điểm" : "Trả chủ trạm đối soát điểm")</span><b>@(b.DoiSoat < 0 ? "−" : "")@PosRules.Money(Math.Abs(b.DoiSoat))</b></div>
+        }
+        <div class="d-flex justify-content-between border-top py-1"><span>Đã chi</span><b class="text-danger">−@PosRules.Money(b.Chi)</b></div>
+        <div class="sub mt-1">Tính theo tiền thật vào và ra. Chỉ đúng khi ghi đủ các khoản chi.</div>
+    </div>
+
+    <form asp-action="Them" method="post" class="card shadow-sm mb-3" data-loading="Đang lưu...">
+        <div class="card-header bg-white fw-semibold">Ghi khoản chi</div>
+        <div class="card-body">
+            <input type="hidden" name="quan" value="@quan" />
+            <label class="form-label" for="tien">Số tiền</label>
+            <input class="form-control form-control-lg mb-2" id="tien" name="soTien" inputmode="numeric" autocomplete="off" required placeholder="VD: 250.000" />
+            <div class="row g-2 mb-2">
+                <div class="col-12 col-sm-7">
+                    <label class="form-label" for="loai">Chi cho</label>
+                    <select class="form-select form-select-lg" id="loai" name="loai">
+                        @foreach (var k in PosExpenseRules.All) { <option value="@((int)k)">@PosExpenseRules.Label(k)</option> }
+                    </select>
+                </div>
+                <div class="col-12 col-sm-5">
+                    <label class="form-label" for="ngay">Ngày</label>
+                    <input class="form-control form-control-lg" id="ngay" type="date" name="ngay" value="@Model.NgayMacDinh.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                </div>
+            </div>
+            <label class="form-label" for="gc">Ghi chú</label>
+            <input class="form-control form-control-lg mb-3" id="gc" name="ghiChu" maxlength="@PosExpenseRules.MaxGhiChu" autocomplete="off" placeholder="VD: 10 kg cà phê" />
+            <button class="btn btn-primary btn-lg w-100" type="submit">Lưu khoản chi</button>
+            <div class="form-text">Phiếu nhập ở trang Kho hàng tự tính vào đây, đừng ghi lại lần nữa.</div>
+        </div>
+    </form>
+
+    @if (b.TheoLoai.Count > 1)
+    {
+        <h2 class="h6 fw-bold">Chi theo khoản</h2>
+        <ul class="list-group shadow-sm mb-3">
+            @foreach (var (k, v) in b.TheoLoai)
+            {
+                <li class="list-group-item d-flex justify-content-between gap-2"><span><i class="bi @PosExpenseRules.Icon(k)"></i> @PosExpenseRules.Label(k)</span><span class="text-nowrap"><b>@PosRules.Money(v)</b> <span class="small text-secondary">@Math.Round(v * 100 / b.Chi)%</span></span></li>
+            }
+        </ul>
+    }
+
+    <h2 class="h6 fw-bold">Các khoản đã chi</h2>
+    @if (b.Dong.Count == 0) { <div class="alert alert-light border">Chưa ghi khoản chi nào trong tháng.</div> }
+    <ul class="list-group shadow-sm">
+        @foreach (var d in b.Dong)
+        {
+            <li class="list-group-item d-flex align-items-center gap-2">
+                <span class="flex-grow-1 min-w-0 @(d.DaXoa ? "text-decoration-line-through text-secondary" : "")">
+                    <span class="fw-semibold">@(d.Id == null ? "Nhập kho" : PosExpenseRules.Label(d.Loai))</span>@(d.GhiChu != null ? " · " + d.GhiChu : "")
+                    <span class="d-block small text-secondary">@d.Ngay.ToString("dd/MM") · @d.Nguoi@(d.TuTienBan ? " · chi từ tiền bán hàng" : "")@(d.DaXoa ? " · đã xóa" : "")</span>
+                </span>
+                <b class="text-nowrap @(d.DaXoa ? "text-decoration-line-through text-secondary" : "")">@PosRules.Money(d.SoTien)</b>
+                @if (d.Id != null && !d.DaXoa && !d.DaChotCa)
+                {
+                    <form asp-action="Xoa" method="post" class="m-0" data-loading>
+                        <input type="hidden" name="quan" value="@quan" /><input type="hidden" name="id" value="@d.Id" /><input type="hidden" name="thang" value="@thang" />
+                        <button class="btn btn-link text-secondary pos-tap" type="submit" data-confirm="Xóa khoản chi @PosRules.Money(d.SoTien) này?" aria-label="Xóa khoản chi"><i class="bi bi-trash"></i></button>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+</div>

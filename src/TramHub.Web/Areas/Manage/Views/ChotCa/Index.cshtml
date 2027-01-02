@@ -3,7 +3,8 @@
 @using TramHub.Infrastructure.Data.Reports
 @model ChotCaViewModel
 @{
-    ViewData["Title"] = Model.LaChuTram ? "Tiền mặt nhân viên giữ" : "Chốt ca tiền mặt";
+    ViewData["Title"] = Model.LaNguoiNhan ? "Tiền mặt nhân viên giữ" : "Chốt ca tiền mặt";
+    var quan = Model.Quan?.ShopId;
     string So(decimal v) => v.ToString("0");
     string Mau(decimal lech) => lech == 0 ? "text-bg-success" : lech < 0 ? "text-bg-danger" : "text-bg-warning";
 }
@@ -14,11 +15,24 @@
 
 <div class="mx-auto" style="max-width: 720px">
     <h1 class="h4 mb-1">@ViewData["Title"]</h1>
-    <p class="small text-secondary">Gồm tiền mặt thu từ rửa xe, bán hàng của chủ trạm và khách nạp ví. Chuyển khoản không tính ở đây.</p>
+    @if (Model.Quan == null)
+    {
+        <p class="small text-secondary">Gồm tiền mặt thu từ rửa xe, bán hàng của chủ trạm và khách nạp ví. Chuyển khoản không tính ở đây.</p>
+    }
+    else
+    {
+        @if (Model.CacQuan.Count > 1)
+        {
+            <select class="form-select form-select-lg my-2" onchange="location.href=this.value" aria-label="Chọn quán">
+                @foreach (var x in Model.CacQuan) { <option value="@Url.Action("Index", new { quan = x.ShopId })" selected="@(x.ShopId == quan)">@x.Ten · @x.TenTram</option> }
+            </select>
+        }
+        <p class="small text-secondary">Tiền mặt bán hàng của @Model.Quan.Ten. Chuyển khoản không tính ở đây.@(Model.LaNguoiNhan ? " Tiền bạn tự thu cũng không hiện vì không phải nộp cho ai." : "")</p>
+    }
 
     @if (Model.ChoNhan.Count > 0)
     {
-        <h2 class="h6 fw-bold mt-4">Chờ chủ trạm xác nhận</h2>
+        <h2 class="h6 fw-bold mt-4">Chờ @Model.NguoiNhan xác nhận</h2>
         @foreach (var h in Model.ChoNhan)
         {
             <div class="card shadow-sm mb-3">
@@ -30,9 +44,9 @@
                     @if (h.ChenhLech != 0) { <div class="small mt-1">Hệ thống tính @PosRules.Money(h.TienHeThong). Lý do: @h.GhiChu</div> }
                     else if (!string.IsNullOrEmpty(h.GhiChu)) { <div class="small mt-1">Ghi chú: @h.GhiChu</div> }
                     @if (h.TienDungGiuaChung > 0) { <div class="small text-danger mt-1">Có @PosRules.Money(h.TienDungGiuaChung) của lượt rửa bị dừng giữa chừng, không tính vào tiền nộp. Hỏi nhân viên đã trả lại khách chưa.</div> }
-                    @if (Model.LaChuTram)
+                    @if (Model.LaNguoiNhan)
                     {
-                        <form asp-action="Nhan" asp-route-id="@h.Id" method="post" class="mt-3" data-loading="Đang lưu...">
+                        <form asp-action="Nhan" asp-route-id="@h.Id" asp-route-quan="@quan" method="post" class="mt-3" data-loading="Đang lưu...">
                             <label class="form-label" for="nhan-@h.Id">Tiền đếm được</label>
                             <input class="form-control form-control-lg mb-2" id="nhan-@h.Id" name="tienNhan" value="@So(h.TienNop)" inputmode="numeric" autocomplete="off" required />
                             <input class="form-control form-control-lg mb-2" name="ghiChu" maxlength="300" placeholder="Lý do (nếu khác số đã nộp)" aria-label="Lý do nếu khác số đã nộp" autocomplete="off" />
@@ -44,10 +58,10 @@
         }
     }
 
-    <h2 class="h6 fw-bold mt-4">@(Model.LaChuTram ? "Đang giữ, chưa nộp" : "Bạn đang giữ")</h2>
+    <h2 class="h6 fw-bold mt-4">@(Model.LaNguoiNhan ? "Đang giữ, chưa nộp" : "Bạn đang giữ")</h2>
     @if (Model.DangGiu.Count == 0)
     {
-        <div class="alert alert-light border">@(Model.LaChuTram ? "Không có nhân viên nào đang giữ tiền mặt." : "Bạn không giữ khoản tiền mặt nào.")</div>
+        <div class="alert alert-light border">@(Model.LaNguoiNhan ? "Không có nhân viên nào đang giữ tiền mặt." : "Bạn không giữ khoản tiền mặt nào.")</div>
     }
     @foreach (var g in Model.DangGiu)
     {
@@ -55,10 +69,10 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
-                        @if (Model.LaChuTram) { <div class="fw-semibold">@g.HoTen</div> }
+                        @if (Model.LaNguoiNhan) { <div class="fw-semibold">@g.HoTen</div> }
                         <div class="small text-secondary">Từ @GioNgay(g.TuLuc) · @g.Items.Count khoản</div>
                     </div>
-                    <div class="fs-3 fw-bold text-nowrap">@PosRules.Money(g.PhaiNop)</div>
+                    <div class="fs-3 fw-bold text-nowrap">@(g.PhaiNop < 0 ? "−" : "")@PosRules.Money(Math.Abs(g.PhaiNop))</div>
                 </div>
                 @if (g.DungGiuaChung > 0)
                 {
@@ -74,16 +88,16 @@
                                     @i.Nguon · @i.MoTa <span class="font-mono">@i.Ma</span><br />
                                     <span class="text-secondary">@GioNgay(i.Luc)@(string.IsNullOrEmpty(i.GhiChu) ? "" : " · " + i.GhiChu)</span>
                                 </span>
-                                <span class="text-nowrap @(i.DungGiuaChung ? "text-danger" : "fw-semibold")">@PosRules.Money(i.SoTien)@(i.DungGiuaChung ? " (dừng)" : "")</span>
+                                <span class="text-nowrap @(i.DungGiuaChung ? "text-danger" : "fw-semibold")">@(i.SoTien < 0 ? "−" : "")@PosRules.Money(Math.Abs(i.SoTien))@(i.DungGiuaChung ? " (dừng)" : "")</span>
                             </li>
                         }
                     </ul>
                 </details>
-                @if (Model.LaChuTram)
+                @if (Model.LaNguoiNhan)
                 {
                     <details class="mt-1">
                         <summary class="small text-ev py-2">Nhận tiền trực tiếp (nhân viên chưa tự chốt)</summary>
-                        <form asp-action="ThuTrucTiep" method="post" data-loading="Đang lưu...">
+                        <form asp-action="ThuTrucTiep" asp-route-quan="@quan" method="post" data-loading="Đang lưu...">
                             <input type="hidden" name="userId" value="@g.UserId" />
                             <input type="hidden" name="tienHeThong" value="@So(g.PhaiNop)" />
                             <input class="form-control form-control-lg mb-2" name="tienNhan" value="@So(g.PhaiNop)" inputmode="numeric" aria-label="Tiền đếm được" autocomplete="off" required />
@@ -94,16 +108,54 @@
                 }
                 else
                 {
-                    <form asp-action="Nop" method="post" class="mt-3" data-loading="Đang chốt ca...">
+                    <form asp-action="Nop" asp-route-quan="@quan" method="post" class="mt-3" data-loading="Đang chốt ca...">
                         <input type="hidden" name="tienHeThong" value="@So(g.PhaiNop)" />
                         <label class="form-label" for="tienNop">Tiền bạn nộp</label>
                         <input class="form-control form-control-lg mb-2" id="tienNop" name="tienNop" value="@So(g.PhaiNop)" inputmode="numeric" autocomplete="off" required />
                         <input class="form-control form-control-lg mb-2" name="ghiChu" maxlength="300" placeholder="Lý do (nếu khác hệ thống)" aria-label="Lý do nếu khác hệ thống" autocomplete="off" />
-                        <button class="btn btn-primary btn-lg w-100" data-confirm="Chốt ca và nộp tiền cho chủ trạm?">Nộp tiền &amp; chốt ca</button>
+                        <button class="btn btn-primary btn-lg w-100" data-confirm="Chốt ca và nộp tiền cho @Model.NguoiNhan?">Nộp tiền &amp; chốt ca</button>
                     </form>
                 }
             </div>
         </div>
+    }
+
+    @if (Model.Quan != null && !Model.LaNguoiNhan)
+    {
+        @if (Model.DaChi.Count > 0)
+        {
+            <h2 class="h6 fw-bold mt-4">Bạn đã chi từ tiền đang giữ</h2>
+            <ul class="list-group shadow-sm mb-3">
+                @foreach (var x in Model.DaChi)
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span class="flex-grow-1 text-break">@x.GhiChu<span class="d-block small text-secondary">@GioNgay(x.TaoLuc)</span></span>
+                        <b class="text-nowrap">@PosRules.Money(x.SoTien)</b>
+                        <form asp-action="XoaChi" asp-route-id="@x.Id" asp-route-quan="@quan" method="post" class="m-0" data-loading>
+                            <button class="btn btn-link text-secondary pos-tap" type="submit" data-confirm="Xóa khoản chi @PosRules.Money(x.SoTien) này?" aria-label="Xóa khoản chi"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.DangGiu.Any(g => g.PhaiNop > 0))
+        {
+            <details class="card shadow-sm mb-3">
+                <summary class="card-body pos-tap fw-semibold"><i class="bi bi-cart"></i> Lấy tiền đang giữ mua đồ cho quán</summary>
+                <form asp-action="Chi" asp-route-quan="@quan" method="post" class="card-body pt-0" data-loading="Đang lưu...">
+                    <label class="form-label" for="chiTien">Số tiền đã chi</label>
+                    <input class="form-control form-control-lg mb-2" id="chiTien" name="soTien" inputmode="numeric" autocomplete="off" required placeholder="VD: 50.000" />
+                    <label class="form-label" for="chiGhiChu">Mua gì</label>
+                    <input class="form-control form-control-lg mb-2" id="chiGhiChu" name="ghiChu" maxlength="@PosExpenseRules.MaxGhiChu" autocomplete="off" required placeholder="VD: 3 bao đá" />
+                    <label class="form-label" for="chiLoai">Loại</label>
+                    <select class="form-select form-select-lg mb-3" id="chiLoai" name="loai">
+                        @foreach (var k in PosExpenseRules.All) { <option value="@((int)k)">@PosExpenseRules.Label(k)</option> }
+                    </select>
+                    <button class="btn btn-outline-primary btn-lg w-100" type="submit">Ghi khoản chi</button>
+                    <div class="form-text">Số này tự trừ vào tiền phải nộp và hiện trong sổ của quản lý quán.</div>
+                </form>
+            </details>
+        }
     }
 
     @if (Model.LichSu.Count > 0)

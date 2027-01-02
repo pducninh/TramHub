@@ -19,7 +19,7 @@ internal sealed class OpsModel : IEntityTypeConfiguration<CashEntry>, IEntityTyp
         e.Property(x => x.GhiChuNhan).HasMaxLength(300);
         e.Property(x => x.NguoiNhan).HasMaxLength(150);
         e.Ignore(x => x.ChenhLech);
-        e.HasIndex(x => new { x.TenantId, x.TrangThai, x.TaoLuc });
+        e.HasIndex(x => new { x.TenantId, x.QuanId, x.TrangThai, x.TaoLuc });
     }
 
     public void Configure(EntityTypeBuilder<CashEntry> e)

@@ -21,6 +21,9 @@
     var carWashOn = (isOwner || isStaff) && await Modules.IsEnabledAsync(SourceModule.CarWash);
     var posOn = (isOwner || isStaff || isShopStaff) && await Modules.IsEnabledAsync(SourceModule.Pos);
     var shopManager = isShopStaff && posOn && await PosAcc.CanManageAsync();
+    // Quán đối tác (chủ khác) có chốt ca và sổ thu chi riêng; quán của chủ trạm thì nộp tiền cho chủ trạm.
+    var quanDoiTac = isShopStaff && posOn ? (await PosAcc.SellersAsync()).Where(s => s.ShopId != null && !s.CuaChuTram).ToList() : [];
+    var soChiQuan = shopManager && await PosAcc.ManagedShopIdsAsync() is { } quanQuanLy && quanDoiTac.Any(s => quanQuanLy.Contains(s.ShopId!.Value));
     // Nhóm menu: sáng khi đang ở một trang trong nhóm.
     string Group(params string[] cs) => area == "Manage" && cs.Contains(ctrl) ? "active" : "";
     // Một mục trong menu thả xuống (vùng Manage), tự đánh dấu trang đang mở.
@@ -116,7 +119,7 @@
                                     </ul>
                                 </li>
                                 if (posOn) {
-                                <partial name="_PosMenu" model="@((isOwner, shopManager, isOwner && loyaltyOn))" />
+                                <partial name="_PosMenu" model="@((isOwner, shopManager, isOwner && loyaltyOn, false, false))" />
                                 }
                                 if (carWashOn) {
                                 <li class="nav-item dropdown">
@@ -151,7 +154,7 @@
                             }
                             @if (isShopStaff && posOn)
                             {
-                                <partial name="_PosMenu" model="@((false, shopManager, loyaltyOn))" />
+                                <partial name="_PosMenu" model="@((false, shopManager, loyaltyOn, quanDoiTac.Count > 0, soChiQuan))" />
                             }
                         </ul>
                         @if (isOwner)

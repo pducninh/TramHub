@@ -7,6 +7,7 @@ using TramHub.Core.Shared;
 using TramHub.Infrastructure.Channels.Zalo;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Data.Reports;
+using TramHub.Infrastructure.Pos;
 using TramHub.Web.Infrastructure;
 
 namespace TramHub.Web.Areas.Manage.Controllers;
@@ -14,6 +15,14 @@ namespace TramHub.Web.Areas.Manage.Controllers;
 public class ChotCaViewModel
 {
     public bool LaChuTram { get; set; }
+
+    /// <summary>Khác null: chốt ca riêng của quán đối tác, người nhận tiền là quản lý quán (trang /Manage/ChotCaQuan).</summary>
+    public PosSeller? Quan { get; set; }
+    public List<PosSeller> CacQuan { get; set; } = [];
+    /// <summary>Nhân viên: các khoản mình chi từ tiền đang giữ, chưa chốt ca.</summary>
+    public List<PosShopExpense> DaChi { get; set; } = [];
+    public bool LaNguoiNhan { get; set; }
+    public string NguoiNhan => Quan == null ? "chủ trạm" : "quản lý quán";
 
     /// <summary>Chủ trạm: mọi nhân viên đang giữ tiền. Nhân viên: chỉ chính mình (0 hoặc 1 dòng).</summary>
     public List<CashHolder> DangGiu { get; set; } = [];
@@ -45,8 +54,8 @@ public class ChotCaController : Controller
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         var uid = _tenant.UserId!;
-        var vm = new ChotCaViewModel { LaChuTram = LaChuTram };
-        var ls = _db.CashHandovers.AsNoTracking();
+        var vm = new ChotCaViewModel { LaChuTram = LaChuTram, LaNguoiNhan = LaChuTram };
+        IQueryable<CashHandover> ls = _db.CashHandovers.AsNoTracking().Where(h => h.QuanId == null);
         if (LaChuTram)
         {
             // Tiền chủ trạm tự thu thì không phải nộp cho ai.

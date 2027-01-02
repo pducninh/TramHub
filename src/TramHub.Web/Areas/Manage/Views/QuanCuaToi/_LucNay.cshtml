@@ -44,6 +44,7 @@
         {
             <a class="list-group-item list-group-item-action list-group-item-danger d-flex align-items-center gap-2 pos-tap" asp-controller="Ban" asp-action="ChiTiet" asp-route-id="@b.Id"><i class="bi bi-bell-fill"></i><span class="flex-grow-1"><b>@b.Ten</b> @(b.GoiViec == PosTableCall.TinhTien ? "xin tính tiền" : "gọi nhân viên") · @PosTableRules.WaitLabel(b.GoiLuc!.Value, now)</span><i class="bi bi-chevron-right"></i></a>
         }
+        @{ await Viec(l.ChotCaChoNhan, "bi-cash-stack", User.IsInRole(Roles.ChuDauTu) ? $"{l.ChotCaChoNhan} lần chốt ca chờ quản lý quán nhận tiền" : $"{l.ChotCaChoNhan} lần chốt ca chờ bạn đếm và nhận tiền", Url.Action("Index", "ChotCaQuan", new { quan })!); }
         @{ await Viec(l.TienCanXem, "bi-lightning-charge", $"{l.TienCanXem} khoản chuyển khoản cần xem lại", Url.Action("Index", "TienBanHang", new { quan })!); }
         @{ await Viec(l.HoaDonLoi, "bi-receipt-cutoff", $"{l.HoaDonLoi} hóa đơn điện tử chưa xuất được", Url.Action("Index", "HoaDonDienTu", new { quan })!); }
         @{ await Viec(l.SapHet.Count, "bi-box-seam", $"{l.SapHet.Count} món sắp hết hàng: {string.Join(", ", l.SapHet.Take(3))}{(l.SapHet.Count > 3 ? "…" : "")}", Url.Action("Index", "Kho", new { tram, quan })!); }

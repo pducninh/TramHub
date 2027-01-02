@@ -13,6 +13,7 @@ internal sealed class PosModel :
     IEntityTypeConfiguration<PosShop>,
     IEntityTypeConfiguration<PosShopStaff>,
     IEntityTypeConfiguration<PosShopPayout>,
+    IEntityTypeConfiguration<PosShopExpense>,
     IEntityTypeConfiguration<PosTable>,
     IEntityTypeConfiguration<PosVoid>,
     IEntityTypeConfiguration<PosStock>,
@@ -255,6 +256,21 @@ internal sealed class PosModel :
         e.HasIndex(x => new { x.ShopId, x.UserId }).IsUnique();
         e.HasIndex(x => x.UserId);
         e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<PosShopExpense> e)
+    {
+        e.Property(x => x.Ngay).HasColumnType("date");
+        e.Property(x => x.SoTien).HasPrecision(14, 0);
+        e.Property(x => x.GhiChu).HasMaxLength(PosExpenseRules.MaxGhiChu);
+        e.Property(x => x.NguoiTaoId).HasMaxLength(450).IsRequired();
+        e.Property(x => x.NguoiTao).HasMaxLength(150);
+        e.Property(x => x.NguoiXoa).HasMaxLength(150);
+        // Xóa khoản chi đúng lúc đang chốt ca: bên sau bị từ chối.
+        e.Property(x => x.ChotCaId).IsConcurrencyToken();
+        e.Property(x => x.XoaLuc).IsConcurrencyToken();
+        e.HasIndex(x => new { x.TenantId, x.ShopId, x.Ngay });
+        e.HasOne(x => x.Shop).WithMany().HasForeignKey(x => x.ShopId).OnDelete(DeleteBehavior.Restrict);
     }
 
     public void Configure(EntityTypeBuilder<PosShopPayout> e)

@@ -17,6 +17,10 @@ public class CashHandover : ITenantOwned
     public long Id { get; set; }
     public int TenantId { get; set; }
 
+    /// <summary>Quán đối tác (chủ khác) mà tiền này thuộc về; null = tiền của chủ trạm. Chỉ số nguyên: Shared không tham chiếu module Bán hàng.
+    /// Mọi truy vấn PHẢI lọc cột này, chủ trạm không thấy tiền của quán đối tác.</summary>
+    public int? QuanId { get; set; }
+
     /// <summary>Nhân viên giữ tiền.</summary>
     public string UserId { get; set; } = string.Empty;
     public string HoTen { get; set; } = string.Empty;

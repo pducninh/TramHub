@@ -125,6 +125,8 @@ public class QuanController : Controller
         s.StationId = f.StationId!.Value;
         s.Ten = f.Ten.Trim();
         s.Loai = f.Loai;
+        // Chuyển từ quán của chủ trạm sang chủ khác: tiền thu trước lúc này vẫn là của chủ trạm.
+        if (f.Id != null && s.LaCuaChuTram && !f.LaCuaChuTram) s.ChotCaTu = DateTime.Now;
         s.LaCuaChuTram = f.LaCuaChuTram;
         s.ChuQuan = string.IsNullOrWhiteSpace(f.ChuQuan) ? null : f.ChuQuan.Trim();
         s.SoDienThoai = phone;

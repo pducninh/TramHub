@@ -56,6 +56,11 @@
         <a class="btn btn-outline-secondary" asp-controller="BanHang" asp-action="CaiDat" asp-route-tram="@tram" asp-route-quan="@quan"><i class="bi bi-printer"></i> Thu tiền &amp; in</a>
         @if (doiTac)
         {
+            <a class="btn btn-outline-secondary" asp-controller="ChotCaQuan" asp-action="Index" asp-route-quan="@quan"><i class="bi bi-cash-stack"></i> Chốt ca tiền mặt</a>
+            @if (!User.IsInRole(Roles.ChuDauTu))
+            {
+                <a class="btn btn-outline-secondary" asp-controller="SoChiQuan" asp-action="Index" asp-route-quan="@quan"><i class="bi bi-journal-text"></i> Sổ thu chi</a>
+            }
             <a class="btn btn-outline-secondary" asp-controller="DoiSoatQuan" asp-action="Index"><i class="bi bi-arrow-left-right"></i> Đối soát điểm</a>
         }
     </div>

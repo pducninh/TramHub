@@ -5,6 +5,7 @@ using TramHub.Core.Pos;
 using TramHub.Core.Shared;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
+using TramHub.Infrastructure.Data.Reports;
 using TramHub.Infrastructure.Pos;
 using TramHub.Infrastructure.Shared.Wallet;
 
@@ -14,6 +15,7 @@ namespace TramHub.Tests;
 public class PosShopTests
 {
     private readonly SystemDbFactory _dbf;
+    private readonly DbContextOptions<AppDbContext> _options;
     private readonly WalletService _wallet;
     private readonly PosService _pos;
     private const int Chu = 1, Tram = 10, Khach = 5;
@@ -27,6 +29,7 @@ public class PosShopTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
+        _options = options;
         _dbf = new SystemDbFactory(options);
         using var db = _dbf.Create();
         db.Tenants.Add(new Tenant { Id = Chu, Ten = "Chủ", EnablePos = true });
@@ -204,5 +207,88 @@ public class PosShopTests
         Assert.True(PosShopRules.BelongsToOwner(null));
         Assert.True(PosShopRules.BelongsToOwner(new PosShop { LaCuaChuTram = true }));
         Assert.False(PosShopRules.BelongsToOwner(shop));
+    }
+
+    // ------------------------------------------------------------ chốt ca & sổ chi của quán đối tác
+
+    private static readonly PosActor Nv = new("Nhân viên Gió", NvCaPhe);
+
+    private static PosOrder DaThu(string so, int? quan, decimal tienMat, DateTime luc, string nguoi = NvCaPhe, decimal ck = 0) => new()
+    {
+        TenantId = Chu, StationId = Tram, ShopId = quan, SoHoaDon = so, TrangThai = PosOrderStatus.DaThanhToan, TienMat = tienMat, ChuyenKhoan = ck,
+        TongTien = tienMat + ck, NguoiThuId = nguoi, NguoiThu = nguoi, TaoLuc = luc, ThanhToanLuc = luc,
+    };
+
+    [Fact]
+    public async Task Partner_shop_shift_is_separate_from_station_owner()
+    {
+        await using var db = new AppDbContext(_options, new FixedTenantContext(Chu));
+        var now = DateTime.Now;
+        (await db.PosShops.FirstAsync(s => s.Id == QuanCaPhe)).ChotCaTu = now.AddHours(-5);
+        db.PosOrders.AddRange(DaThu("A", QuanCaPhe, 100000, now), DaThu("CU", QuanCaPhe, 900000, now.AddDays(-9)),
+            DaThu("B", QuanCom, 40000, now), DaThu("C", null, 10000, now), DaThu("D", QuanCaPhe, 7000, now, "khac"));
+        await db.SaveChangesAsync();
+
+        Assert.Equal(50000, (await CashShifts.HoldersAsync(db, NvCaPhe)).Single().PhaiNop);              // của chủ trạm
+        Assert.Equal(100000, (await CashShifts.HoldersAsync(db, NvCaPhe, default, QuanCaPhe)).Single().PhaiNop); // bỏ đơn trước mốc
+        Assert.Empty(await CashShifts.HoldersAsync(db, null, default, QuanCom));                          // quán của chủ trạm không có chốt ca riêng
+
+        Assert.False((await CashShifts.SpendAsync(db, QuanCaPhe, PosExpenseKind.NguyenLieu, 100001, "Đá", Nv, now)).Ok);
+        Assert.False((await CashShifts.SpendAsync(db, QuanCaPhe, PosExpenseKind.NguyenLieu, 30000, " ", Nv, now)).Ok);
+        Assert.False((await CashShifts.SpendAsync(db, QuanCaPhe, PosExpenseKind.NguyenLieu, 30000, "Đá", new PosActor("?"), now)).Ok);
+        var chi = await CashShifts.SpendAsync(db, QuanCaPhe, PosExpenseKind.NguyenLieu, 30000, "Đá", Nv, now);
+        Assert.True(chi.Ok, chi.Error);
+
+        Assert.False((await CashShifts.SubmitAsync(db, NvCaPhe, "A", 100000, 100000, null, null, now, default, QuanCaPhe)).Ok);   // số cũ
+        var nop = await CashShifts.SubmitAsync(db, NvCaPhe, "A", 70000, 70000, null, null, now, default, QuanCaPhe);
+        Assert.True(nop.Ok, nop.Error);
+        Assert.Equal((QuanCaPhe, 70000m), (nop.Value!.QuanId, nop.Value.TienHeThong));
+        Assert.Empty(await CashShifts.HoldersAsync(db, NvCaPhe, default, QuanCaPhe));
+        Assert.Equal(50000, (await CashShifts.HoldersAsync(db, NvCaPhe)).Single().PhaiNop);              // tiền chủ trạm còn nguyên
+        Assert.Equal(1, (await PosLive.LoadAsync(db, Tram, QuanCaPhe, now)).ChotCaChoNhan);
+
+        Assert.False((await PosShopBooks.DeleteAsync(db, QuanCaPhe, chi.Value!.Id, false, Nv, now)).Ok);  // đã trừ khi chốt ca
+        Assert.False((await CashShifts.ConfirmAsync(db, nop.Value.Id, 70000, null, "Chủ trạm", now)).Ok); // chủ trạm không nhận thay được
+        Assert.False((await CashShifts.ConfirmAsync(db, nop.Value.Id, 70000, null, "X", now, default, QuanCom)).Ok);
+        Assert.True((await CashShifts.ConfirmAsync(db, nop.Value.Id, 70000, null, "Quản lý", now, default, QuanCaPhe)).Ok);
+    }
+
+    [Fact]
+    public async Task Shift_cannot_close_when_spending_exceeds_cash()
+    {
+        await using var db = _dbf.Create();
+        var now = DateTime.Now;
+        var don = DaThu("A", QuanCaPhe, 50000, now);
+        db.PosOrders.Add(don);
+        await db.SaveChangesAsync();
+        Assert.True((await CashShifts.SpendAsync(db, QuanCaPhe, PosExpenseKind.Khac, 50000, "Ly giấy", Nv, now)).Ok);
+        don.TrangThai = PosOrderStatus.DaHuy;
+        await db.SaveChangesAsync();
+        Assert.False((await CashShifts.SubmitAsync(db, NvCaPhe, "A", -50000, 0, "x", null, now, default, QuanCaPhe)).Ok);
+    }
+
+    [Fact]
+    public async Task Partner_book_counts_cash_in_out_once()
+    {
+        await using var db = _dbf.Create();
+        var now = DateTime.Now;
+        db.PosOrders.AddRange(DaThu("A", QuanCaPhe, 300000, now, ck: 200000), DaThu("B", QuanCom, 999000, now), DaThu("C", QuanCaPhe, 5000, now.AddMonths(-2)));
+        db.PosPurchases.AddRange(new PosPurchase { TenantId = Chu, StationId = Tram, ShopId = QuanCaPhe, TongTien = 80000, Luc = now },
+            new PosPurchase { TenantId = Chu, StationId = Tram, ShopId = QuanCaPhe, TongTien = 70000, Luc = now, HuyLuc = now });
+        db.PosShopPayouts.Add(new PosShopPayout { TenantId = Chu, ShopId = QuanCaPhe, Thang = now.Date.AddMonths(-1), SoTien = -20000, ChotLuc = now });
+        await db.SaveChangesAsync();
+
+        Assert.True((await PosShopBooks.AddAsync(db, QuanCaPhe, PosExpenseKind.NhanCong, 100000, now, null, false, Nv, now)).Ok);
+        var sai = (await PosShopBooks.AddAsync(db, QuanCaPhe, PosExpenseKind.Khac, 1000, now, null, false, Nv, now)).Value!;
+        Assert.False((await PosShopBooks.DeleteAsync(db, QuanCaPhe, sai.Id, true, Nv, now)).Ok);   // nhân viên không xóa khoản của quản lý
+        Assert.False((await PosShopBooks.DeleteAsync(db, QuanCom, sai.Id, false, Nv, now)).Ok);
+        Assert.True((await PosShopBooks.DeleteAsync(db, QuanCaPhe, sai.Id, false, Nv, now)).Ok);
+        Assert.False((await PosShopBooks.AddAsync(db, QuanCom, PosExpenseKind.Khac, 1000, now, null, false, Nv, now)).Ok);          // quán của chủ trạm
+        Assert.False((await PosShopBooks.AddAsync(db, QuanCaPhe, PosExpenseKind.Khac, 1000, now.AddDays(1), null, false, Nv, now)).Ok);
+
+        var b = await PosShopBooks.LoadAsync(db, QuanCaPhe, now);
+        Assert.Equal((500000m, -20000m, 180000m, 300000m), (b.TienBan, b.DoiSoat, b.Chi, b.ConLai));
+        Assert.Equal((3, 1), (b.Dong.Count, b.Dong.Count(d => d.DaXoa)));
+        Assert.Empty(db.CashEntries);   // không đụng sổ của chủ trạm
     }
 }

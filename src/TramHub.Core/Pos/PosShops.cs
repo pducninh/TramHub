@@ -61,6 +61,9 @@ public class PosShop : ITenantOwned, IPosCheckoutConfig
     /// <summary>Giờ mở cửa dạng chữ (VD "6:00 – 22:00").</summary>
     public string? GioMoCua { get; set; }
 
+    /// <summary>Quán đối tác: chỉ tính chốt ca cho tiền thu từ lúc này (bỏ đơn cũ trước khi có chốt ca, hoặc lúc quán còn của chủ trạm). null = tính hết.</summary>
+    public DateTime? ChotCaTu { get; set; }
+
     public bool DangHoatDong { get; set; } = true;
     public DateTime NgayTao { get; set; } = DateTime.Now;
 

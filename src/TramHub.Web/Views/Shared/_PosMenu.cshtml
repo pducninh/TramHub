@@ -1,4 +1,4 @@
-@model (bool ChuTram, bool QuanLyQuan, bool MaQua)
+@model (bool ChuTram, bool QuanLyQuan, bool MaQua, bool ChotCa, bool SoChi)
 @{
     // Menu Bán hàng: chủ đầu tư thấy mọi mục; nhân viên trạm chỉ màn hình bán + đơn;
     // nhân viên quán (quán độc lập) thấy quán của mình, quản lý quán thêm thực đơn + đối soát.
@@ -6,7 +6,7 @@
     var quanLyMon = Model.ChuTram || Model.QuanLyQuan;
 }
 <li class="nav-item dropdown">
-    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "Ban" or "MonBan" or "Quan" or "DoiSoatQuan" or "QuanCuaToi" or "GiamGia" or "Kho" or "BaoCaoBan" or "TienBanHang" or "HoaDonDienTu" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
+    <a class="nav-link dropdown-toggle @(ctrl is "BanHang" or "Ban" or "MonBan" or "Quan" or "DoiSoatQuan" or "QuanCuaToi" or "GiamGia" or "Kho" or "BaoCaoBan" or "TienBanHang" or "HoaDonDienTu" or "ChotCaQuan" or "SoChiQuan" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-cup-hot"></i> Bán hàng</a>
     <ul class="dropdown-menu">
         @if (quanLyMon)
         {
@@ -18,6 +18,14 @@
         @if (Model.MaQua)
         {
             <li><a class="dropdown-item" asp-area="Manage" asp-controller="BanHang" asp-action="MaQua"><i class="bi bi-gift"></i> Xác nhận mã quà tại quán</a></li>
+        }
+        @if (Model.ChotCa)
+        {
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="ChotCaQuan" asp-action="Index"><i class="bi bi-cash-stack"></i> Chốt ca tiền mặt</a></li>
+        }
+        @if (Model.SoChi)
+        {
+            <li><a class="dropdown-item" asp-area="Manage" asp-controller="SoChiQuan" asp-action="Index"><i class="bi bi-journal-text"></i> Sổ thu chi của quán</a></li>
         }
         @if (quanLyMon)
         {

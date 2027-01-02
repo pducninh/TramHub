@@ -24,8 +24,10 @@ public sealed class PosLiveView
     public int BaoHetMon { get; init; }
     public int TienCanXem { get; init; }
     public int HoaDonLoi { get; init; }
+    /// <summary>Quán đối tác: số lần nhân viên nộp tiền chốt ca, chờ quản lý quán nhận.</summary>
+    public int ChotCaChoNhan { get; init; }
 
-    public bool CoViec => BanGoi.Count + BanChoDon + SapHet.Count + BaoHetMon + TienCanXem + HoaDonLoi > 0;
+    public bool CoViec => BanGoi.Count + BanChoDon + SapHet.Count + BaoHetMon + TienCanXem + HoaDonLoi + ChotCaChoNhan > 0;
 }
 
 /// <summary>Gom số liệu lúc này. CHỈ đọc (trang hỏi lại liên tục), không ghi gì vào CSDL.</summary>
@@ -61,6 +63,7 @@ public static class PosLive
             ChoLauNhat = board.CanLam.Count == 0 ? null : board.CanLam.Min(o => o.TaoLuc),
             SapHet = mon.Where(p => PosStockRules.SapHet(p, ton.GetValueOrDefault(p.Id))).OrderBy(p => ton.GetValueOrDefault(p.Id)).ThenBy(p => p.Ten).Select(p => p.Ten).ToList(),
             BaoHetMon = await db.PosSoldOuts.CountAsync(x => x.StationId == stationId && x.Den > now && x.Product!.ShopId == shopId && x.Product.DangBan, ct),
+            ChotCaChoNhan = shopId == null ? 0 : await db.CashHandovers.CountAsync(h => h.QuanId == shopId && h.TrangThai == Core.Shared.CashHandoverStatus.ChoNhan, ct),
             TienCanXem = await BankReviewAsync(db, shopId, now, ct),
             HoaDonLoi = await db.PosEInvoices.CountAsync(e => (e.TrangThai == PosEInvoiceStatus.Loi || e.TrangThai == PosEInvoiceStatus.CanKiemTra)
                 && db.PosOrders.Any(o => o.Id == e.OrderId && o.StationId == stationId && o.ShopId == shopId), ct),

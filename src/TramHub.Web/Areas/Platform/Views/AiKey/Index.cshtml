@@ -38,6 +38,7 @@ else
                     <td>
                         @AiDefaults.Label(k.NhaCungCap)
                         <div class="small text-secondary font-mono">@k.Model</div>
+                        @if (k.ModelTaoAnh != null) { <div class="small text-secondary"><i class="bi bi-image"></i> Tạo ảnh: <span class="font-mono">@k.ModelTaoAnh</span></div> }
                         @if (!string.IsNullOrEmpty(k.BaseUrl))
                         {
                             <div class="small text-secondary font-mono text-truncate" style="max-width:220px" title="@k.BaseUrl">@k.BaseUrl</div>

@@ -30,6 +30,9 @@ public class PosProduct : ITenantOwned
     /// </summary>
     public string? AnhTep { get; set; }
 
+    /// <summary>Ảnh do AI vẽ — khách thấy dòng "Ảnh minh họa". Đổi sang ảnh tự chụp thì tắt.</summary>
+    public bool AnhAi { get; set; }
+
     /// <summary>Mô tả ngắn cho khách (VD "Phin truyền thống, sữa đặc"), tối đa <see cref="PosPhotoRules.MaxMoTa"/> ký tự.</summary>
     public string? MoTa { get; set; }
 

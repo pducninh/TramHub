@@ -3,6 +3,8 @@ using TramHub.Core.Shared.Billing;
 using TramHub.Core.Shared.Wallet;
 using TramHub.Infrastructure.Data;
 using TramHub.Infrastructure.Loyalty;
+using TramHub.Infrastructure.Pos;
+using TramHub.Infrastructure.Shared.Ai;
 using TramHub.Infrastructure.Shared.Billing;
 using TramHub.Web.Infrastructure;
 using TramHub.Web.Models;
@@ -26,9 +28,14 @@ public class GoiDichVuController : Controller
     private readonly AuditWriter _audit;
     private readonly SiteOptions _site;
     private readonly ModuleAccess _modules;
+    private readonly PosAiPhotos _aiPhotos;
+    private readonly AiImageOptions _aiOptions;
 
-    public GoiDichVuController(AppDbContext db, ITenantContext tenant, BillingService billing, AuditWriter audit, SiteOptions site, ModuleAccess modules)
+    public GoiDichVuController(AppDbContext db, ITenantContext tenant, BillingService billing, AuditWriter audit, SiteOptions site, ModuleAccess modules,
+        PosAiPhotos aiPhotos, AiImageOptions aiOptions)
     {
+        _aiPhotos = aiPhotos;
+        _aiOptions = aiOptions;
         _modules = modules;
         _db = db;
         _tenant = tenant;
@@ -98,6 +105,8 @@ public class GoiDichVuController : Controller
         var list = await PlanLimits.UsageAsync(_db, TenantId, ct);
         if (await _modules.IsEnabledAsync(SourceModule.Loyalty))
             list.Add(await AiReceiptQuota.UsageAsync(_db, TenantId, DateTime.Now, ct));
+        if (await _modules.IsEnabledAsync(SourceModule.Pos) && await _aiPhotos.AvailableAsync(ct))
+            list.Add(await AiImageQuota.UsageAsync(_db, _aiOptions, TenantId, DateTime.Now, ct));
         return list;
     }
 

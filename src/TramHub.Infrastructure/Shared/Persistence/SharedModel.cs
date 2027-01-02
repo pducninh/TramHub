@@ -20,6 +20,7 @@ internal sealed class SharedModel :
     IEntityTypeConfiguration<Customer>,
     IEntityTypeConfiguration<CustomerOtp>,
     IEntityTypeConfiguration<AiKey>,
+    IEntityTypeConfiguration<AiImageUsage>,
     IEntityTypeConfiguration<PointLedger>,
     IEntityTypeConfiguration<PointHold>,
     IEntityTypeConfiguration<CustomerVehicle>,
@@ -128,10 +129,17 @@ internal sealed class SharedModel :
     {
         e.Property(x => x.Ten).HasMaxLength(100).IsRequired();
         e.Property(x => x.Model).HasMaxLength(100).IsRequired();
+        e.Property(x => x.ModelTaoAnh).HasMaxLength(100);
         e.Property(x => x.BaseUrl).HasMaxLength(300).IsUnicode(false);
         e.Property(x => x.KhoaMaHoa).HasMaxLength(2000).IsRequired();
         e.Property(x => x.DuoiKhoa).HasMaxLength(8);
         e.Property(x => x.LoiCuoi).HasMaxLength(500);
+    }
+
+    public void Configure(EntityTypeBuilder<AiImageUsage> e)
+    {
+        e.Property(x => x.Viec).HasMaxLength(120).IsRequired();
+        e.HasIndex(x => new { x.TenantId, x.TaoLuc });
     }
 
     public void Configure(EntityTypeBuilder<PointLedger> e)

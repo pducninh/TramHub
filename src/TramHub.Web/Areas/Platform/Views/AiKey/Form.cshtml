@@ -20,6 +20,7 @@
                         <option value="@p"
                                 data-model="@AiDefaults.Model(p)"
                                 data-base="@(AiDefaults.BaseUrl(p) ?? "")"
+                                data-anh="@(AiImageModels.Supports(p) ? "1" : "0")" data-model-anh="@AiImageModels.Suggested(p)"
                                 data-uses-base="@(AiDefaults.UsesBaseUrl(p) ? "1" : "0")">@AiDefaults.Label(p)</option>
                     }
                 </select>
@@ -33,6 +34,11 @@
                 <label class="form-label" asp-for="Model"></label>
                 <input class="form-control font-mono" asp-for="Model" id="model" />
                 <div class="form-text">Mặc định: <span class="font-mono" id="defaultModel"></span></div>
+            </div>
+            <div class="mb-3" id="anhWrap">
+                <label class="form-label" asp-for="ModelTaoAnh"></label>
+                <input class="form-control font-mono" asp-for="ModelTaoAnh" id="modelAnh" />
+                <div class="form-text">Chủ quán bấm "Tạo ảnh bằng AI" khi thêm món. Mỗi ảnh tính tiền vào khóa này.<span id="goiYAnh"> Gợi ý: <button type="button" class="btn btn-link btn-sm p-0 align-baseline font-mono" id="dungGoiY"></button></span></div>
             </div>
             <div class="mb-3 d-none" id="baseUrlWrap">
                 <label class="form-label" asp-for="BaseUrl"></label>
@@ -83,6 +89,9 @@
                 var opt = sel.options[sel.selectedIndex];
                 document.getElementById('defaultModel').textContent = opt.dataset.model;
                 document.getElementById('model').placeholder = opt.dataset.model;
+                document.getElementById('anhWrap').classList.toggle('d-none', opt.dataset.anh !== '1');
+                document.getElementById('goiYAnh').classList.toggle('d-none', !opt.dataset.modelAnh);
+                document.getElementById('dungGoiY').textContent = opt.dataset.modelAnh;
                 var usesBase = opt.dataset.usesBase === '1';
                 baseWrap.classList.toggle('d-none', !usesBase);
                 document.getElementById('defaultBase').textContent = opt.dataset.base || '';
@@ -90,6 +99,7 @@
                 document.getElementById('anthropicNote').classList.toggle('d-none', sel.value !== 'Anthropic');
             }
             sel.addEventListener('change', sync);
+            document.getElementById('dungGoiY').addEventListener('click', function () { document.getElementById('modelAnh').value = this.textContent; });
             sync();
 
             var btn = document.getElementById('btnProbe');

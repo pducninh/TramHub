@@ -556,6 +556,7 @@ public static class PosModule
     {
         services.AddScoped<PosService>();
         services.AddScoped<PosPhotos>();
+        services.AddScoped<PosAiPhotos>();
         return services;
     }
 }

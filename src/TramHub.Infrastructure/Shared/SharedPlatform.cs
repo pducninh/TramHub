@@ -41,6 +41,8 @@ public static class SharedPlatform
         services.AddTransient<IAiVisionProvider>(sp => sp.GetRequiredService<OpenAiVisionProvider>());
         services.AddSingleton<IAiVisionProvider, AnthropicVisionProvider>();
         services.AddScoped<IAiVisionGateway, RotatingAiVisionGateway>();
+        services.AddHttpClient<AiImageClient>(c => c.Timeout = TimeSpan.FromSeconds(120));
+        services.AddScoped<IAiImageGateway, RotatingAiImageGateway>();
         return services;
     }
 }

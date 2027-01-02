@@ -48,6 +48,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<MoneyHold> MoneyHolds => Set<MoneyHold>();
     public DbSet<MoneyTopUp> MoneyTopUps => Set<MoneyTopUp>();
     public DbSet<AiKey> AiKeys => Set<AiKey>();
+    public DbSet<AiImageUsage> AiImageUsages => Set<AiImageUsage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ScheduledJobRun> ScheduledJobRuns => Set<ScheduledJobRun>();
     // Gói dịch vụ & thu phí chủ đầu tư (nền tảng dùng chung)

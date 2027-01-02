@@ -25,6 +25,9 @@ public class AiKeyFormViewModel
     [StringLength(100), Display(Name = "Model (để trống = mặc định)")]
     public string? Model { get; set; }
 
+    [StringLength(100), Display(Name = "Model tạo ảnh món (để trống = không dùng khóa này để tạo ảnh)")]
+    public string? ModelTaoAnh { get; set; }
+
     [StringLength(300), Display(Name = "Địa chỉ API (Base URL — để trống = mặc định)")]
     public string? BaseUrl { get; set; }
 
@@ -107,6 +110,7 @@ public class AiKeyController : Controller
             NhaCungCap = k.NhaCungCap,
             Ten = k.Ten,
             Model = k.Model,
+            ModelTaoAnh = k.ModelTaoAnh,
             BaseUrl = k.BaseUrl,
             DuoiKhoa = k.DuoiKhoa,
             UuTien = k.UuTien,
@@ -280,6 +284,7 @@ public class AiKeyController : Controller
         k.NhaCungCap = vm.NhaCungCap;
         k.Ten = vm.Ten.Trim();
         k.Model = string.IsNullOrWhiteSpace(vm.Model) ? AiDefaults.Model(vm.NhaCungCap) : vm.Model.Trim();
+        k.ModelTaoAnh = AiImageModels.Supports(vm.NhaCungCap) && !string.IsNullOrWhiteSpace(vm.ModelTaoAnh) ? vm.ModelTaoAnh.Trim() : null;
         k.BaseUrl = AiDefaults.UsesBaseUrl(vm.NhaCungCap) && !string.IsNullOrWhiteSpace(vm.BaseUrl) ? vm.BaseUrl.Trim() : null;
         k.UuTien = vm.UuTien;
         k.DangBat = vm.DangBat;

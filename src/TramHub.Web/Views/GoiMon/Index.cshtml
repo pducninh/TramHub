@@ -166,7 +166,7 @@
             @foreach (var p in groups[i])
             {
                 <div class="gm-item gm-prod @(p.HetMon ? "is-out" : "")" @Html.Raw(Data(p))
-                     data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)"
+                     data-desc="@p.MoTa" data-img="@PosPhotoRules.UrlOf(p, thumb: false)" data-ai="@(p.AnhAi && p.AnhTep != null ? "1" : "")"
                      data-tone="@PosPhotoRules.Tile(p.Nhom).Tone" data-icon="@PosPhotoRules.Tile(p.Nhom).Icon">
                     <button type="button" class="gm-open" aria-label="Xem @p.Ten" disabled="@p.HetMon">@PosMenuHtml.Thumb(p, "thumb-96", eager: eagerLeft-- > 0)</button>
                     <div class="gm-info">
@@ -281,7 +281,8 @@
         onOpen: (id, hop) => {
             const r = document.querySelector('.gm-prod[data-id="' + id + '"]'), anh = hop.querySelector('[data-m=anh]');
             hop.querySelector('[data-m=mota]').textContent = r.dataset.desc || '';
-            anh.className = 'pos-thumb' + (r.dataset.img ? '' : ' tone-' + r.dataset.tone);
+            hop.querySelector('[data-m=anhai]').classList.toggle('d-none', !r.dataset.ai);
+            anh.className = 'pos-thumb' + (r.dataset.img ? '' : ' tone-' + r.dataset.tone) + (r.dataset.ai ? ' is-tron' : '');
             const x = document.createElement(r.dataset.img ? 'img' : 'i');
             if (r.dataset.img) { x.src = r.dataset.img; x.alt = ''; } else { x.className = 'bi ' + r.dataset.icon; x.style.fontSize = '3.5rem'; }
             anh.replaceChildren(x);

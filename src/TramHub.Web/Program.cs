@@ -33,6 +33,7 @@ builder.Services.AddSingleton(email);
 builder.Services.AddSingleton(builder.Configuration.GetSection("Billing").Get<BankWebhookOptions>() ?? new BankWebhookOptions());
 
 // Bảo mật (mục "BaoMat"): bắt buộc xác thực 2 lớp, proxy tin cậy.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Ai").Get<TramHub.Core.Shared.AiImageOptions>() ?? new());
 var security = builder.Configuration.GetSection("BaoMat").Get<SecurityOptions>() ?? new SecurityOptions();
 builder.Services.AddSingleton(security);
 // Đứng sau Cloudflare / Nginx: chỉ tin X-Forwarded-For từ proxy đã khai, để giới hạn tần suất & nhật ký thấy IP thật của khách.

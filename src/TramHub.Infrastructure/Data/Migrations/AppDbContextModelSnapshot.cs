@@ -2137,6 +2137,9 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AnhAi")
+                        .HasColumnType("bit");
+
                     b.Property<string>("AnhTep")
                         .HasMaxLength(32)
                         .IsUnicode(false)
@@ -2883,6 +2886,32 @@ namespace TramHub.Infrastructure.Data.Migrations
                     b.ToTable("PosVoids");
                 });
 
+            modelBuilder.Entity("TramHub.Core.Shared.AiImageUsage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("TaoLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Viec")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TaoLuc");
+
+                    b.ToTable("AiImageUsages");
+                });
+
             modelBuilder.Entity("TramHub.Core.Shared.AiKey", b =>
                 {
                     b.Property<int>("Id")
@@ -2920,6 +2949,10 @@ namespace TramHub.Infrastructure.Data.Migrations
 
                     b.Property<string>("Model")
                         .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ModelTaoAnh")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 

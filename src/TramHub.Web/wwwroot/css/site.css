@@ -481,6 +481,8 @@ label.pos-thumb:focus-within { outline: 3px solid rgba(11,110,79,.45); outline-o
 .cart-step { display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto; }
 .cart-step strong { min-width: 1.6rem; text-align: center; }
 #mon-hop .gm-sheet-img .pos-thumb { aspect-ratio: 16 / 9; max-height: 34vh; }
+/* Ảnh AI có logo ở góc: hiện trọn ảnh, không cắt mất logo. */
+#mon-hop .gm-sheet-img .pos-thumb.is-tron img { object-fit: contain; }
 #mon-hop .modal-content { max-height: 92vh; max-height: 92dvh; }
 #mon-hop .modal-body { overflow-y: auto; }
 .cart-step .btn { font-size: 1.25rem; line-height: 1; }

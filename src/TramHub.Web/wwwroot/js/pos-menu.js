@@ -45,6 +45,12 @@
         box.prepend(img);
     }
 
+    // Ô ẩn data-ai: ảnh đang chọn có phải ảnh AI vẽ không (khách sẽ thấy "Ảnh minh họa").
+    function markAi(input, on) {
+        var el = input.dataset.ai ? document.getElementById(input.dataset.ai) : null;
+        if (el) el.value = on ? 'true' : 'false';
+    }
+
     // input[type=file][data-photo]: data-preview = id ô xem trước; data-autosubmit = tự gửi form (đổi ảnh nhanh trên danh sách).
     document.querySelectorAll('input[type=file][data-photo]').forEach(function (input) {
         input.addEventListener('change', function () {
@@ -53,6 +59,7 @@
             var box = input.dataset.preview ? document.getElementById(input.dataset.preview) : input.closest('.pos-thumb');
             var xoa = input.dataset.remove ? document.getElementById(input.dataset.remove) : null;
             if (xoa) xoa.value = 'false';
+            markAi(input, false);
             if (box) box.classList.add('opacity-50');
             shrink(f).then(function (small) {
                 if (small !== f) replaceFile(input, small);
@@ -67,6 +74,47 @@
         });
     });
 
+    // Tạo ảnh món bằng AI: ảnh trả về được đặt vào ô chọn ảnh như ảnh tự chụp, bấm "Lưu món" mới lưu.
+    var ai = document.getElementById('ai-anh');
+    if (ai) document.getElementById('ai-tao').addEventListener('click', function () {
+        var btn = this, tin = document.getElementById('ai-tin'), input = document.getElementById('anh-input');
+        var ten = document.getElementById('ten'), box = document.getElementById(input.dataset.preview), form = input.form;
+        function bao(text, loi) { tin.textContent = text; tin.className = 'small mt-2 ' + (loi ? 'text-danger' : 'text-secondary'); }
+        if (!ten.value.trim()) { bao('Nhập tên món trước, rồi bấm tạo ảnh.', true); ten.focus(); return; }
+
+        var fd = new FormData(), logo = document.getElementById('ai-logo').checked, luu = form.querySelector('button[type=submit]');
+        fd.append('ten', ten.value);
+        fd.append('nhom', document.getElementById('nhom').value);
+        fd.append('moTa', document.getElementById('mota').value);
+        fd.append('ban', document.getElementById('ban').value);
+        fd.append('logo', logo);
+        fd.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
+        var chu = btn.innerHTML;
+        btn.disabled = luu.disabled = input.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Đang vẽ ảnh...';
+        bao('Thường mất 10 đến 40 giây, bạn giữ nguyên trang này.');
+        fetch(ai.dataset.url, { method: 'POST', body: fd })
+            .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+            .then(function (d) {
+                if (!d.ok) { bao(d.error, true); return; }
+                var bytes = Uint8Array.from(atob(d.anh), function (c) { return c.charCodeAt(0); });
+                var file = new File([bytes], 'anh-ai.jpg', { type: 'image/jpeg' });
+                input.disabled = false;   // ô đang khóa thì trình duyệt không nhận tệp
+                replaceFile(input, file);
+                if (!input.files || !input.files.length) { bao('Trình duyệt này quá cũ để dùng ảnh AI. Hãy cập nhật trình duyệt rồi thử lại.', true); return; }
+                document.getElementById(input.dataset.remove).value = 'false';
+                markAi(input, true);
+                showPreview(box, URL.createObjectURL(file));
+                document.querySelectorAll('[data-photo-remove="' + input.id + '"]').forEach(function (b) { b.classList.remove('d-none'); });
+                chu = '<i class="bi bi-arrow-repeat"></i> Vẽ ảnh khác';
+                bao('Xem ảnh có giống món thật không, ưng thì bấm "Lưu món". Khách sẽ thấy dòng "Ảnh minh họa".'
+                    + (logo && !d.coLogo ? ' Quán chưa có logo nên ảnh chưa gắn logo.' : '') + ' Còn ' + d.conLai + ' lượt trong tháng.');
+                box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            })
+            .catch(function () { bao('Chưa tạo được ảnh. Kiểm tra mạng, tải lại trang rồi thử lại.', true); })
+            .finally(function () { btn.disabled = luu.disabled = input.disabled = false; btn.innerHTML = chu; });
+    });
+
     // Nút "Bỏ ảnh" của form món: xóa tệp đã chọn + đánh dấu bỏ ảnh hiện có.
     document.querySelectorAll('[data-photo-remove]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -74,6 +122,7 @@
             var box = document.getElementById(input.dataset.preview);
             var xoa = document.getElementById(input.dataset.remove);
             input.value = '';
+            markAi(input, false);
             if (xoa) xoa.value = 'true';
             if (box) {
                 box.querySelectorAll('img').forEach(function (n) { n.remove(); });

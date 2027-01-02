@@ -213,8 +213,15 @@ public static class PosShopRules
     /// </summary>
     public static string? LogoOf(PosShop? shop, PosSetting? setting, bool thumb = true)
     {
-        if (shop != null && PosPhotoRules.LogoUrl(shop.TenantId, shop.LogoTep, thumb) is { } own) return own;
-        return BelongsToOwner(shop) && setting != null ? PosPhotoRules.LogoUrl(setting.TenantId, setting.LogoTep, thumb) : null;
+        if (LogoTepOf(shop, setting) is not { } tep) return null;
+        return PosPhotoRules.LogoUrl(shop?.TenantId ?? setting!.TenantId, tep, thumb);
+    }
+
+    /// <summary>Tên tệp logo theo cùng quy tắc với <see cref="LogoOf"/> (ghép vào ảnh món do AI vẽ).</summary>
+    public static string? LogoTepOf(PosShop? shop, PosSetting? setting)
+    {
+        if (shop != null && PosPhotoRules.IsValidName(shop.LogoTep)) return shop.LogoTep;
+        return BelongsToOwner(shop) && PosPhotoRules.IsValidName(setting?.LogoTep) ? setting!.LogoTep : null;
     }
 
     /// <summary>Chỉ chốt được tháng đã kết thúc (hóa đơn tháng đó không còn đổi).</summary>

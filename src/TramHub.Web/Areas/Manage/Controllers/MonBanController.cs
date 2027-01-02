@@ -39,6 +39,9 @@ public class PosProductForm
     /// <summary>Bỏ ảnh hiện có (khi không chọn ảnh mới).</summary>
     public bool XoaAnh { get; set; }
 
+    /// <summary>Ảnh đang gửi kèm là ảnh AI vẽ.</summary>
+    public bool AnhAi { get; set; }
+
     /// <summary>Ảnh hiện có (chỉ để hiển thị khi sửa).</summary>
     public string? AnhUrl { get; set; }
 
@@ -103,6 +106,8 @@ public class MonBanViewModel
     /// <summary>Quán người này được sửa thực đơn.</summary>
     public List<PosShop> Shops { get; set; } = new();
     public bool LaChuTram { get; set; }
+    /// <summary>Có khóa AI tạo ảnh → hiện nút "Tạo ảnh bằng AI".</summary>
+    public bool CoAiTaoAnh { get; set; }
     public PosProductForm Form { get; set; } = new();
     public PosSettingForm Setting { get; set; } = new();
     public List<PosStationQr> Qrs { get; set; } = new();
@@ -120,12 +125,13 @@ public class MonBanController : Controller
     private readonly ITenantContext _tenant;
     private readonly PosAccess _access;
     private readonly PosPhotos _photos;
+    private readonly PosAiPhotos _aiPhotos;
     private readonly IDataProtectionProvider _protection;
 
     /// <summary>Ảnh món tối đa gửi lên (trình duyệt đã thu nhỏ còn ~1–2 MB; chặn dự phòng).</summary>
     private const long MaxBody = PosPhotoRules.MaxUploadBytes + 256 * 1024;
 
-    public MonBanController(AppDbContext db, AuditWriter audit, SiteOptions site, ITenantContext tenant, PosAccess access, PosPhotos photos, IDataProtectionProvider protection)
+    public MonBanController(AppDbContext db, AuditWriter audit, SiteOptions site, ITenantContext tenant, PosAccess access, PosPhotos photos, PosAiPhotos aiPhotos, IDataProtectionProvider protection)
     {
         _db = db;
         _audit = audit;
@@ -208,6 +214,7 @@ public class MonBanController : Controller
         (p.GiaVon, p.TheoDoiKho, p.MucSapHet) = (giaVon, form.TheoDoiKho, form.MucSapHet);
 
         var hasPhoto = anh is { Length: > 0 };
+        if (hasPhoto || form.XoaAnh) p.AnhAi = hasPhoto && form.AnhAi;
         _audit.Add(isNew ? "Thêm món bán" : "Sửa món bán", $"{p.Ten} – {PosRules.Money(p.Gia)}" + (shopId != null ? $" (quán #{shopId})" : "")
             + (hasPhoto ? " · đổi ảnh" : form.XoaAnh && p.AnhTep != null ? " · bỏ ảnh" : ""));
         await using (var stream = hasPhoto ? anh!.OpenReadStream() : null)
@@ -238,12 +245,33 @@ public class MonBanController : Controller
             TempData["Error"] = "Bạn chưa chọn ảnh.";
             return Redirect(Url.Action(nameof(Index)) + "#mon-" + id);
         }
+        p.AnhAi = false;
         _audit.Add(xoa && anh == null ? "Bỏ ảnh món" : "Đổi ảnh món", p.Ten);
         await using var stream = anh is { Length: > 0 } ? anh.OpenReadStream() : null;
         var r = await _photos.SaveAsync(p, stream == null ? null : new PhotoUpload(stream, anh!.Length, anh.FileName), xoa, ct);
         if (r.Ok) TempData["Success"] = stream == null ? $"Đã bỏ ảnh món \"{p.Ten}\"." : $"Đã cập nhật ảnh món \"{p.Ten}\".";
         else TempData["Error"] = r.Error;
         return Redirect(Url.Action(nameof(Index)) + "#mon-" + id);
+    }
+
+    /// <summary>AI vẽ ảnh món theo tên + mô tả, gắn logo quán → trả ảnh để xem trước. Chưa lưu gì vào thực đơn.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> TaoAnh(string? ten, string? nhom, string? moTa, string? ban, bool logo, CancellationToken ct)
+    {
+        var managed = await _access.ManagedShopIdsAsync(ct);
+        if (managed is { Count: 0 }) return Forbid();
+        var place = await ResolveBanAsync(ban, managed, ct);
+        if (place.Error != null) return Json(new { ok = false, error = place.Error });
+
+        string? tep = null;
+        if (logo)
+        {
+            var shop = place.ShopId is int q ? await _db.PosShops.AsNoTracking().FirstAsync(s => s.Id == q, ct) : null;
+            tep = PosShopRules.LogoTepOf(shop, await PosService.SettingAsync(_db, _tenant.TenantId ?? 0, ct));
+        }
+        var r = await _aiPhotos.CreateAsync(ten, nhom, moTa, tep, ct);
+        if (!r.Ok) return Json(new { ok = false, error = r.Error });
+        return Json(new { ok = true, anh = Convert.ToBase64String(r.Value!.Jpeg), coLogo = tep != null, conLai = r.Value.ConLai });
     }
 
     private async Task<IActionResult> FormErrorAsync(PosProductForm form, CancellationToken ct)
@@ -504,6 +532,7 @@ public class MonBanController : Controller
         return new MonBanViewModel
         {
             LaChuTram = managed == null,
+            CoAiTaoAnh = await _aiPhotos.AvailableAsync(ct),
             Items = await items.OrderBy(p => p.ShopId).ThenBy(p => p.Nhom).ThenBy(p => p.ThuTu).ThenBy(p => p.Ten).ToListAsync(ct),
             Trams = trams,
             Shops = shops,

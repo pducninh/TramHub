@@ -17,7 +17,11 @@
                         </div>
                         <button type="button" class="btn-close p-3" data-bs-dismiss="modal" aria-label="Đóng"></button>
                     </div>
-                    @if (Model) { <div class="text-secondary mb-3" data-m="mota"></div> }
+                    @if (Model)
+                    {
+                        <div class="small text-secondary d-none" data-m="anhai"><i class="bi bi-image"></i> @PosAiPhotoRules.NhanMinhHoa</div>
+                        <div class="text-secondary mb-3" data-m="mota"></div>
+                    }
                     <div data-m="nhom"></div>
                     <label class="form-label fw-semibold" for="mon-hop-note">Ghi chú món này</label>
                     <input class="form-control form-control-lg" id="mon-hop-note" data-m="note" maxlength="@PosOptionRules.MaxGhiChu" placeholder="VD: ít đá, không hành" autocomplete="off" enterkeyhint="done" />

@@ -18,6 +18,9 @@ public class AiKey
     public string Ten { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
 
+    /// <summary>Model TẠO ảnh (ảnh món bán); null = khóa này chỉ đọc ảnh. Tính tiền riêng nên phải khai rõ.</summary>
+    public string? ModelTaoAnh { get; set; }
+
     /// <summary>Địa chỉ API tùy chỉnh cho nhà cung cấp chuẩn OpenAI-Compatible (Ollama, LiteLLM, vLLM, proxy...).</summary>
     public string? BaseUrl { get; set; }
 
